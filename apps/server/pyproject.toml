@@ -6,10 +6,10 @@ authors = [
 ]
 license = { text = "See LICENSE and NOTICE at the repository root" }
 dependencies = [
-    "fastapi==0.136.3",
+    "fastapi==0.165.0",
     "uvicorn[standard]==0.54.0",
-    "pydantic==2.14.3",
-    "python-multipart==0.0.33",
+    "pydantic==2.14.4",
+    "python-multipart==0.0.34",
     "itsdangerous==2.2.0",
 
     "python-socketio==5.18.1",
@@ -18,7 +18,7 @@ dependencies = [
     "bcrypt==5.0.0",
     "argon2-cffi==25.1.0",
     "PyJWT[crypto]==2.15.1",
-    "authlib==1.9.5",
+    "authlib==1.9.10",
     "joserfc==1.8.0",
 
     "requests==2.34.2",
@@ -30,16 +30,16 @@ dependencies = [
     "starlette-compress==2.0.0",
     "Brotli==1.2.0",
     "brotlicffi==1.2.1.0",
-    "httpx[socks,http2,zstd,cli,brotli]==0.28.1",
+    "httpx[socks,http2,zstd,cli,brotli]==0.29.0",
     "starsessions[redis]==2.2.1",
     "python-mimeparse==2.0.0",
 
-    "sqlalchemy[asyncio]==2.1.8",
+    "sqlalchemy[asyncio]==2.1.9",
     "aiosqlite==0.22.1",
     "psycopg[binary]==3.3.9",
     "alembic==1.20.1",
 
-    "redis==8.1.0",
+    "redis==8.2.0",
     "hiredis==3.5.0",
 
     "pytz==2026.6",
@@ -49,31 +49,31 @@ dependencies = [
     "asgiref==3.13.0",
 
     "tiktoken==0.14.0",
-    "regex==2026.11.9",
+    "regex==2026.11.25",
     "mcp==2.3.0",
 
-    "openai==3.50.0",
-    "anthropic==2.8.0",
-    "google-genai==3.3.0",
+    "openai==3.60.0",
+    "anthropic==2.14.0",
+    "google-genai==3.6.1",
 
-    "langchain==1.5.0",
+    "langchain==1.5.2",
     "langchain-community==0.4.2",
-    "langchain-classic==1.0.8",
-    "langchain-text-splitters==1.1.3",
+    "langchain-classic==1.1.0",
+    "langchain-text-splitters==1.2.0",
 
     "fake-useragent==2.2.0",
     "PyMySQL==1.2.0",
-    "boto3==1.44.2",
+    "boto3==1.44.12",
     
-    "transformers==5.23.0",
+    "transformers==5.24.1",
     "sentence-transformers==6.3.0",
-    "accelerate==1.15.0",
+    "accelerate==1.16.0",
     "pyarrow==26.0.1",
     "einops==0.8.2",
 
     "ftfy==6.3.1",
     "chardet==7.7.0",
-    "pypdf==7.1.0",
+    "pypdf==7.2.0",
     "fpdf2==2.9.0",
     "pymdown-extensions==12.3",
     "docx2txt==0.9",
@@ -82,7 +82,7 @@ dependencies = [
     "msoffcrypto-tool==6.1.0",
     "Markdown==3.10.2",
     "beautifulsoup4==4.15.0",
-    "lxml==6.1.3",
+    "lxml==6.2.0",
     "pypandoc==1.17",
     "pandas==3.1.1",
     "openpyxl==3.1.5",
@@ -95,7 +95,7 @@ dependencies = [
     "azure-ai-documentintelligence==1.0.2",
 
     "pillow==13.0.0",
-    "opencv-python-headless==5.0.0.93",
+    "opencv-python-headless==5.1.0.95",
     "rapidocr==3.10.0",
     "rank-bm25==0.2.2",
 
@@ -114,7 +114,7 @@ dependencies = [
     "google-auth-oauthlib==1.5.0",
 
     "googleapis-common-protos==1.76.0",
-    "google-cloud-storage==3.17.1",
+    "google-cloud-storage==3.17.2",
 
     "azure-identity==1.27.0",
     "azure-storage-blob==12.31.1",
@@ -130,10 +130,10 @@ dependencies = [
     "statsmodels==0.15.0",
     # Benchmarks > Pre-screen: the llama-bench search (Optuna, its studies in the
     # `optuna` Postgres schema) and its loopback dashboard.
-    "optuna==5.0.0",
+    "optuna==5.1.0",
     "optuna-dashboard==0.21.0",
     "matplotlib==3.11.2",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
 
     # CPU build, from the pytorch-cpu index below: torch only serves
     # sentence-transformers' embedding/reranking models here, and a CUDA build
@@ -171,7 +171,7 @@ classifiers = [
 
 [project.optional-dependencies]
 unstructured = [
-    "unstructured==0.27.37",
+    "unstructured==0.27.38",
 ]
 
 # Every optional backend the inherited code supports and this install doesn't use.
@@ -182,8 +182,8 @@ unstructured = [
 # Without `unstructured`, RAG uploads of .rst/.xml files report it missing;
 # Excel and PowerPoint fall back to pandas / python-pptx.
 all = [
-    "pymongo==4.20.0",
-    "playwright==1.65.1",
+    "pymongo==4.20.2",
+    "playwright==1.65.2",
 
     "qdrant-client==1.20.0",
     
@@ -191,7 +191,7 @@ all = [
     "colbert-ai==0.2.22",
 
     "azure-search-documents==12.1.0",
-    "unstructured==0.27.37",
+    "unstructured==0.27.38",
 ]
 
 [build-system]
@@ -210,7 +210,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
-    "ruff>=0.17.5",
+    "ruff>=0.17.6",
 ]
 
 # The single source of the backend's dependencies is this file plus uv.lock;
