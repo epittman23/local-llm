@@ -1,6 +1,6 @@
 {
 	"_comment": "basedpyright findings allowed per file and rule; may only shrink. See .github/scripts/lint_ratchet.py.",
-	"total": 2105,
+	"total": 2103,
 	"counts": {
 		"apps/server/local_llm/benchmarks/analysis/compare.py": {
 			"reportArgumentType": 9,
@@ -649,7 +649,7 @@
 			"reportOptionalMemberAccess": 3
 		},
 		"apps/server/local_llm/utils/telemetry/instrumentors.py": {
-			"reportArgumentType": 3,
+			"reportArgumentType": 1,
 			"reportAttributeAccessIssue": 3
 		},
 		"apps/server/local_llm/utils/telemetry/logs.py": {
