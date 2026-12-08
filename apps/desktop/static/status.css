@@ -282,13 +282,6 @@ button.primary {
 	background: var(--accent);
 	color: var(--accent-fg);
 }
-button:focus-visible,
-input:focus-visible,
-summary:focus-visible,
-pre:focus-visible {
-	outline: 2px solid var(--fg);
-	outline-offset: 2px;
-}
 #settings-view {
 	height: 100%;
 	padding: 20px 22px 16px;
@@ -314,6 +307,13 @@ input {
 	background: var(--bg);
 	color: var(--fg);
 	font-size: 13px;
+}
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+pre:focus-visible {
+	outline: 2px solid var(--fg);
+	outline-offset: 2px;
 }
 .row {
 	display: flex;
