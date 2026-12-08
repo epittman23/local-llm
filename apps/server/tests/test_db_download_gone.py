@@ -20,6 +20,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from fastapi import FastAPI
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
 from local_llm.constants import ERROR_MESSAGES
@@ -33,7 +34,9 @@ def test_the_database_download_route_is_gone():
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id='u1', role='admin')
 
     assert TestClient(app).get('/api/v1/utils/db/download').status_code == 404
-    assert not any(getattr(route, 'path', '').endswith('/db/download') for route in app.routes)
+    paths = [route.path or '' for route in iter_route_contexts(app.routes)]
+    assert any(path.startswith('/api/v1/utils/') for path in paths)
+    assert not any(path.endswith('/db/download') for path in paths)
 
 
 def test_its_sqlite_only_message_went_with_it():

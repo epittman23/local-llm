@@ -24,6 +24,7 @@ from base64 import b64encode
 from collections.abc import Iterable
 
 from fastapi import FastAPI, Request
+from fastapi.routing import iter_route_contexts
 from opentelemetry import metrics
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import (
     OTLPMetricExporter,
@@ -148,6 +149,29 @@ def _build_meter_provider(resource: Resource) -> MeterProvider:
     return provider
 
 
+def route_template(request: Request) -> str:
+    """The template of the route that served the request (`/api/v1/files/{id}`), else its raw path.
+
+    Since FastAPI 0.165 `scope['route']` is the router's own route, without the prefix it was included
+    under, and each `include_router` is one entry in the app's route table. `iter_route_contexts` gives
+    every route its full path, so the templates are read from it once per route table.
+    """
+    route = request.scope.get('route')
+    if route is None:
+        return request.url.path
+    app = request.app
+    routes = app.router.routes
+    cached = getattr(app.state, '_route_templates', None)
+    if cached is None or cached[0] != len(routes):
+        templates: dict[int, str] = {}
+        for context in iter_route_contexts(routes):
+            if context.path:
+                templates.setdefault(id(context.original_route), context.path)
+        cached = (len(routes), templates)
+        app.state._route_templates = cached
+    return cached[1].get(id(route)) or getattr(route, 'path', None) or request.url.path
+
+
 def setup_metrics(app: FastAPI, resource: Resource, db_engine: Engine) -> None:
     """Attach OTel metrics middleware to *app* and initialise provider."""
 
@@ -238,13 +262,9 @@ def setup_metrics(app: FastAPI, resource: Resource, db_engine: Engine) -> None:
         finally:
             elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 
-            # Route template e.g. "/items/{item_id}" instead of real path.
-            route = request.scope.get('route')
-            route_path = getattr(route, 'path', request.url.path)
-
             attrs: dict[str, str | int] = {
                 'http.method': request.method,
-                'http.route': route_path,
+                'http.route': route_template(request),
                 'http.status_code': status_code,
             }
 
