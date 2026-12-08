@@ -263,6 +263,58 @@ seat0 session, which `allow_active=yes` already admits, and the laptop
 runs no `sshd`, whose sessions are remote. It is to be proved on the home
 server, with nobody logged in.
 
+### No desktop automount of the workspaces
+
+A desktop that runs GNOME's volume monitor (`gvfs-udisks2-volume-monitor`)
+mounts every loop device its user attaches through udisks under
+`/run/media/<user>/`, the way it mounts a disk image opened from Files.
+udisks already marks these devices `HintAuto: false`; the volume monitor
+mounts them anyway because `SetupByUID` is the session's own user. A
+workspace mounted on the host is busy: the next create refuses to touch
+it (`the workspace is still mounted, so its uploads mount point cannot
+be fixed`) and the destroy fails (`the sandbox backend could not destroy
+the sandbox`), so the code interpreter stops working after a sandbox's
+first stop. Found on 2026-12-07 on Ubuntu 26.04 with GNOME (automount on,
+the default): five of the 38 Kata tests ("Backend", "Tests") failed this
+way and left 39 loop devices mounted. A headless server has no volume
+monitor and does not need the rule.
+
+This rule hides only the workspace images from udisks clients
+(`UDISKS_IGNORE`, udisks' `HintIgnore`), so the volume monitor skips them;
+the backend's own `udisksctl loop-setup` and `loop-delete` are unaffected,
+and USB drives still mount. It matches by backing file: the backend's
+`DATA_DIR/sandbox/volumes/` and the Kata tests' images under pytest's
+temporary directory.
+
+`/etc/udev/rules.d/91-local-llm-sandbox-noautomount.rules`:
+
+```udev
+# local-llm code sandbox: GNOME (gvfs) auto-mounts loop devices the user set up
+# with udisks, which would mount every workspace image the backend attaches
+# and leave it busy. Hide only those images from udisks clients; the backend's
+# own udisksctl loop-setup/loop-delete are unaffected.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="loop*", ATTR{loop/backing_file}=="*/sandbox/volumes/*.img|/tmp/pytest-of-*/volumes*/*.img", ENV{UDISKS_IGNORE}="1"
+```
+
+Install it with `sudo install -m 0644 -o root -g root
+91-local-llm-sandbox-noautomount.rules /etc/udev/rules.d/` and `sudo
+udevadm control --reload`. Check that a scratch image under a
+`sandbox/volumes/` directory is ignored and stays unmounted:
+
+```sh
+d=$(mktemp -d) && mkdir -p "$d/sandbox/volumes" && f="$d/sandbox/volumes/probe.img"
+truncate -s 64M "$f" && mkfs.ext4 -q "$f"
+udisksctl loop-setup --no-user-interaction --no-partition-scan -f "$f"   # "Mapped file ... as /dev/loopN"
+udisksctl info -b /dev/loopN | grep HintIgnore   # true
+findmnt -S /dev/loopN                            # prints nothing
+udisksctl loop-delete --no-user-interaction -b /dev/loopN && rm -r "$d"
+```
+
+Installed on the laptop on 2026-12-07; with it, all 38 Kata tests pass.
+Turning automount off for the whole session
+(`gsettings set org.gnome.desktop.media-handling automount false`) works
+too, but also stops USB drives mounting.
+
 ### No IPv6 on the sandbox bridge
 
 Docker's `internal` network and `inhibit_ipv4` leave the bridge its IPv6
@@ -305,6 +357,7 @@ sudo rm /etc/docker/daemon.json   # or remove only the kata-clh entry
 sudo systemctl restart docker
 sudo rm /etc/polkit-1/rules.d/50-local-llm-sandbox.rules
 sudo rm /etc/udev/rules.d/90-local-llm-sandbox.rules
+sudo rm /etc/udev/rules.d/91-local-llm-sandbox-noautomount.rules
 sudo mv /opt/kata/share/defaults/kata-containers/runtime-rs/configuration-clh-runtime-rs.toml.orig \
   /opt/kata/share/defaults/kata-containers/runtime-rs/configuration-clh-runtime-rs.toml
 ```
@@ -705,7 +758,8 @@ against a real symlink, restart sweep, the fixed-size volume, and the
 keep-or-remove dialog's listing of a stopped and of a running workspace
 through the helper, and four chats running at once under `max_running=4`
 while a fifth waits for a slot), on a host
-with Kata, both images, udisks and the loop-device permission above:
+with Kata, both images, udisks and the loop-device permission above (on a
+GNOME desktop, also the no-automount rule in "Host setup"):
 
 ```sh
 cd apps/server
