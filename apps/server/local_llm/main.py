@@ -26,6 +26,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.routing import iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -305,11 +306,13 @@ def backend_path_segments(routes) -> frozenset[str]:
     """The first path segment of every route and mount the backend serves itself (`api`, `ollama`, `ws`, ...).
 
     Read from the app's own route table, so a router added under a new prefix is covered without a list to
-    keep in step (#1131). The catch-all mount at `/` contributes nothing.
+    keep in step (#1131). The catch-all mount at `/` contributes nothing. Each `include_router` is one
+    entry in the table (FastAPI 0.165), so the routes are read through `iter_route_contexts`, which gives
+    every route its full prefixed path.
     """
     segments = set()
-    for route in routes:
-        first = getattr(route, 'path', '').lstrip('/').split('/', 1)[0]
+    for route in iter_route_contexts(routes):
+        first = (route.path or '').lstrip('/').split('/', 1)[0]
         if first and '{' not in first:
             segments.add(first)
     return frozenset(segments)

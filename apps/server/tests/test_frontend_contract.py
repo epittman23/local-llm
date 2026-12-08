@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 WEB_SRC = Path(__file__).resolve().parents[3] / 'apps' / 'web' / 'src'
 
@@ -191,14 +192,17 @@ def routes():
     import local_llm.main
 
     table = []
-    for route in local_llm.main.app.routes:
+    for route in iter_route_contexts(local_llm.main.app.routes):
+        path = route.path
+        if not path:
+            continue
         pattern = ''
         last = 0
-        for m in re.finditer(r'\{(\w+)(:path)?\}', route.path):
-            pattern += re.escape(route.path[last : m.start()]) + ('.+' if m.group(2) else '[^/]+')
+        for m in re.finditer(r'\{(\w+)(:path)?\}', path):
+            pattern += re.escape(path[last : m.start()]) + ('.+' if m.group(2) else '[^/]+')
             last = m.end()
-        pattern = re.compile('^' + pattern + re.escape(route.path[last:]) + '$')
-        methods = getattr(route, 'methods', None) or set()
+        pattern = re.compile('^' + pattern + re.escape(path[last:]) + '$')
+        methods = route.methods or set()
         table.append((methods, pattern))
     return table
 

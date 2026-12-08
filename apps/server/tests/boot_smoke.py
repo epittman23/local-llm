@@ -155,9 +155,10 @@ def get_routes(env: dict) -> list[str]:
     """Every GET path the app serves that takes no path parameter."""
     code = (
         'import json, local_llm.main as m\n'
+        'from fastapi.routing import iter_route_contexts\n'
         'paths = set()\n'
-        'for r in m.app.routes:\n'
-        "    if 'GET' in (getattr(r, 'methods', None) or ()) and '{' not in r.path:\n"
+        'for r in iter_route_contexts(m.app.routes):\n'
+        "    if 'GET' in (r.methods or ()) and r.path and '{' not in r.path:\n"
         '        paths.add(r.path)\n'
         'print(json.dumps(sorted(paths)))\n'
     )
