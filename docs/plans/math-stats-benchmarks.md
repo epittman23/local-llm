@@ -1,7 +1,9 @@
 # Plan: math and statistics benchmarks
 
 > **Status: approved 2026-12-08; Phase 1 (the answer budget, #1181) and
-> Phase 2 (MATH-500) built, Phases 3 and 4 planned.** Written 2026-12-08 from the owner's answers of the same
+> Phase 2 (MATH-500, #1186) built. Phases 3 and 4 are planned and on hold
+> since 2026-12-09, when the owner paused the run after Phase 2; nothing of
+> either is built.** Written 2026-12-08 from the owner's answers of the same
 > day (see "Decisions"). Each phase is one pull request; this file landed
 > with Phase 1.
 
