@@ -178,6 +178,40 @@ running tests finish.
   now adds less heat. Dynamic Boost handing the CPU more budget is possible
   but unconfirmed.
 
+### Measured (2026-12-09)
+
+Each setting ran 150 s under continuous generation (400-token
+completions, temperature 0), with the GPU cap on. Figures are from the
+last 90 s of each window. CPU power is RAPL package energy over that
+window, and fans are both fans' rpm added together. Hardware is the
+i9-12900H and RTX 3060 Laptop on Ubuntu 26.04, llama.cpp build 13085,
+using the profiles' own flags on port 8095, started by hand with no
+telemetry. `qwen4` has only 6-7 requests per window, so differences of a
+few percent there are within noise.
+
+| Model | Setting | CPU package | Fans | CPU power | Generation |
+|---|---|---|---|---|---|
+| ling3 | baseline | 93 °C (max 97) | 10700 rpm | 28.2 W | 181.2 t/s |
+| ling3 | turbo off | 61 °C (max 64) | 7600 rpm | 9.4 W | 175.3 t/s |
+| ling3 | 3.5 GHz ceiling | 79 °C (max 89) | 7600 rpm | 13.8 W | 179.1 t/s |
+| ling3 | RAPL 35/45 W | 93 °C (max 100) | 10700 rpm | 25.5 W | 181.6 t/s |
+| qwen4 | baseline | 85 °C (max 97) | 10200 rpm | 42.5 W | 30.8 t/s |
+| qwen4 | turbo off | 63 °C (max 66) | 7600 rpm | 19.1 W | 26.0 t/s |
+| qwen4 | 3.5 GHz ceiling | 86 °C (max 96) | 8060 rpm | 36.8 W | 30.2 t/s |
+| qwen4 | RAPL 35/45 W | 85 °C (max 99) | 10600 rpm | 40.8 W | 30.0 t/s |
+
+- **The spin is CUDA's.** `perf` on `ling3`'s main thread put 81% of its
+  time in `libcuda` and 5-12% in `[vdso]` clock reads: a busy-wait on
+  the GPU. llama.cpp forces spin scheduling only on compute capability
+  12.1 GPUs; on this card (8.6) it is the CUDA runtime's default.
+- **RAPL limits do nothing here.** `qwen4` drew 40.8 W under a 35 W
+  long-term limit. The firmware also appears to rewrite PL1 by itself:
+  it read 103.5 W at 16:57 and 115 W after the run.
+- **Turbo off is the only setting that cools both** (by about 22-32 °C).
+  It costs 3% on `ling3` and 16% on `qwen4`.
+- **The 3.5 GHz ceiling** cools `ling3` (79 °C) at 1% cost, but not
+  `qwen4` (86 °C), whose six expert threads are doing real work.
+
 ### Steps
 
 1. **Confirm why the main thread spins** (`perf top -p <pid>` on a served
