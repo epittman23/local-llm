@@ -65,7 +65,8 @@ job, and nothing is built until the plan is approved.
    before the PR. Nobody else reads the PR.
 7. Open the PR ready, not draft, so auto-merge applies. The body holds
    `Closes #N` (the squash commit uses the body, and the issue only closes
-   from it). For UI changes add dark-first screenshots: push them to the
+   from it). For UI changes add dark-first screenshots, 16:9 at 1440×810
+   and 9:16 at 390×693 (`ui-standard`): push them to the
    `ux-review-2026-11-14` evidence branch and link them by raw URL at a
    commit, so the link never moves.
 8. `make pr-gate PR=<n>` (`pr-gate` skill).

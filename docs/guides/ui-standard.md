@@ -1226,7 +1226,10 @@ finished steps fold into one line.
 For any pull request that changes what a page looks like or how it behaves:
 
 1. **Look at it in dark first**, then light, at 1440 px and 390 px wide.
-   Compare each control with its counterpart on `/ui`.
+   Compare each control with its counterpart on `/ui`. Screenshots are the
+   viewport, never the full page, at **1440×810** (16:9) and **390×693**
+   (9:16, the same ratio on its side); scroll and take another for what
+   lies below.
 2. **Use it from the keyboard only**: Tab reaches everything, the focus
    indicator is always visible, Escape closes one layer, focus comes back.
 3. **See all four states** of anything that shows data (STA-1), and the error
@@ -1294,4 +1297,5 @@ Not built yet:
 - An accessibility scan (axe) of `/ui` and the main pages in the Playwright
   suite, in dark and light.
 - Screenshot comparison of `/ui` in the Playwright suite, so a change to a
-  shared component shows up as a diff.
+  shared component shows up as a diff, at the review sizes (1440×810 and
+  390×693).
