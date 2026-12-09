@@ -33,7 +33,11 @@ the rules it shows.
    automatically a fault: read it.
 2. See it rendered. Build (`cd apps/web && bun run build`), run the backend,
    and look at every state you touched **in dark first**, then light, at
-   1440 px and 390 px wide. Take screenshots; look at them.
+   1440 px and 390 px wide. Take screenshots; look at them. Set the viewport
+   to **1440×810** (16:9) and **390×693** (9:16) first (in the browser pane,
+   `resize_window` with that width and height; in Playwright,
+   `page.setViewportSize`), and capture the viewport, never `fullPage`;
+   scroll for more. Reset the pane to `desktop` when done.
 3. Use it from the keyboard only: Tab order, a visible focus indicator on
    every stop, Escape closes one layer, focus returns to the trigger.
 4. For anything that shows data, see loading, empty, failed and full.
