@@ -23,8 +23,8 @@ Why the project exists, its conventions and its maintenance rules are in
 
 ## Running it
 
-Runs on native Linux (Fedora 44 since 2026-10-09; it ran under WSL2 before
-that). Requires Docker Engine with the Compose plugin, with your user in the
+Runs on native Linux (Ubuntu 26.04 since 2026-12-07, Fedora 44 from
+2026-10-09; it ran under WSL2 before that). Requires Docker Engine with the Compose plugin, with your user in the
 `docker` group so `make backend` can run `docker compose` without sudo,
 plus `make`, Bun, **Node ≥ 22.12** (Astro's `engines`), and
 **[uv](https://docs.astral.sh/uv/)** for the backend (it also provides the
