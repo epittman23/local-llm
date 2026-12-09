@@ -32,19 +32,18 @@ linux:
   desktop:
     entry:
       StartupWMClass: local-llm
-# Untested. The window runs, but managing the local stack (starting
+# Untested. The window should run, but managing the local stack (starting
 # `make backend` in a login shell, process groups, /proc) is written for
-# Linux, so these are clients of a server elsewhere until that is ported.
+# Linux, so these can at most be clients of a server elsewhere.
 win:
   target: nsis
   icon: ../web/public/icon-512.png
 nsis:
+  # An assisted installer: it asks this user or all users, and the folder.
   oneClick: false
-  perMachine: false
   allowToChangeInstallationDirectory: true
 mac:
-  # Built on a Mac only (a .dmg cannot be made on Linux), and unsigned, so
-  # Gatekeeper asks before the first launch.
+  # Built on a Mac only (a .dmg cannot be made on Linux), and unsigned.
   target: [dmg, zip]
   icon: ../web/public/icon-512.png
   category: public.app-category.developer-tools

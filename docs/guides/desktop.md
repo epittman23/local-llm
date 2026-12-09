@@ -24,9 +24,10 @@ sudo apt install ./release/local-llm-desktop_*.deb
 ```
 
 The `.deb` needs nothing installed to build it: electron-builder brings its
-own `fpm`, and Ubuntu has the `dpkg-deb` and `fakeroot` it calls. It installs
+own `fpm`, which assembles the package with `ar` (binutils, installed here with the
+system) and `tar`. It installs
 the app to `/opt/Local LLM`, links `/usr/bin/local-llm`, and adds an AppArmor
-profile (`/etc/apparmor.d/local-llm`). Ubuntu needs that profile: since 23.10
+profile (`/etc/apparmor.d/local-llm`). Ubuntu needs that profile: since 24.04
 it stops unprivileged programs from creating user namespaces
 (`kernel.apparmor_restrict_unprivileged_userns = 1`), which Chromium's
 sandbox needs, and the profile lets this one app do it. Its dependencies use
@@ -50,9 +51,9 @@ each is its first test.
 | Command | Writes | Builds on | Needs on the build machine |
 |---|---|---|---|
 | `bun run package:rpm` | `local-llm-desktop-<version>.x86_64.rpm` (Fedora, RHEL) | Linux | `rpmbuild` (`rpm` on Ubuntu, `rpm-build` on Fedora) and `libcrypt.so.1` for fpm's bundled Ruby (`libxcrypt-compat` on Fedora) |
-| `bun run package:arch` | `local-llm-desktop-<version>.pacman` (Arch) | Linux | whatever fpm's pacman output calls (`bsdtar` from `libarchive-tools`, probably; unchecked) |
-| `bun run package:win` | `Local LLM Setup <version>.exe`, an NSIS installer for one user, unsigned | Windows; from Linux it may need Wine to set the `.exe`'s icon | nothing else on Windows |
-| `bun run package:mac` | a `.dmg` and a `.zip`, unsigned, so Gatekeeper asks before the first launch | macOS only (a `.dmg` cannot be made on Linux) | unchecked |
+| `bun run package:arch` | `local-llm-desktop-<version>.pacman` (Arch) | Linux | `bsdtar` (`libarchive-tools` on Ubuntu), which fpm calls for the package's file list (read in its code, not run) |
+| `bun run package:win` | `Local LLM Setup <version>.exe`, an unsigned NSIS installer that asks whether to install for this user or all users and lets you choose the folder | Windows; from Linux it needs `wine` on `PATH`, which runs the built installer to write the uninstaller | nothing else on Windows |
+| `bun run package:mac` | a `.dmg` and a `.zip`, unsigned (a copy downloaded to another Mac is likely blocked until allowed in Privacy & Security) | macOS only (a `.dmg` cannot be made on Linux) | unchecked |
 
 **On Windows and macOS the app is a client only, at best.** Starting and
 stopping the local stack is written for Linux: it runs `make backend` through

@@ -15,7 +15,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   2026-12-07. `bun run package` now writes the `.deb`. The owner also asked
   for `.rpm`, Arch, Windows and macOS packages, with the note that they are
   untested: they are `package:rpm`, `package:arch` (pacman), `package:win`
-  (an NSIS installer, one user, unsigned) and `package:mac` (a `.dmg` and a
+  (an unsigned NSIS installer that asks this user or all users) and `package:mac` (a `.dmg` and a
   `.zip`, unsigned, built on a Mac only). None has been built or run.
   - The `.deb` built from this change has the same files and dependencies
     as the one installed on 2026-12-07, which apt configured without error,
