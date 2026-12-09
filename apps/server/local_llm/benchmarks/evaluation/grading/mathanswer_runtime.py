@@ -5,7 +5,7 @@ grading interpreter, never imported by the backend. It reads one JSON object
 on stdin, {"answer", "gold", "memory_limit"}, and writes one JSON object as
 the last line of stdout:
 
-    {"status": "match" | "differ" | "unreadable_answer" | "unreadable_gold",
+    {"status": "match" | "differ" | "unreadable_answer" | "unreadable_gold" | "memory",
      "versions": {"math-verify": "0.9.0", "sympy": "...", "antlr4-python3-runtime": "..."}}
 
 The versions are the ones installed under this interpreter, sent with every
@@ -17,6 +17,12 @@ parser, which reads LaTeX; nothing here evaluates it. Math-Verify's own
 timeouts are switched off (a limit of 0 means none to it): they use SIGALRM,
 and the deadline that counts is the parent's, which kills this whole process
 group.
+
+"memory" is the memory limit (RLIMIT_AS) being hit. Math-Verify and SymPy catch
+every Exception, MemoryError included, and turn it into "not equal" or "could
+not parse", even with raise_on_error, so a limit hit would read as a wrong
+answer. The program therefore watches for MemoryError itself (sys.monitoring,
+Python 3.12+) and reports "memory" in place of any verdict but a match.
 
 Exit status 97 means math_verify cannot be imported here, which the parent
 turns into a stopped run rather than a verdict.
@@ -42,6 +48,24 @@ def versions():
     return found
 
 
+def watch_memory_errors():
+    """A list that gains an item whenever a MemoryError is raised, caught or not."""
+    seen = []
+    monitoring = getattr(sys, 'monitoring', None)
+    if monitoring is None:
+        return seen
+    tool = monitoring.PROFILER_ID
+
+    def on_raise(code, offset, exc):
+        if isinstance(exc, MemoryError):
+            seen.append(exc)
+
+    monitoring.use_tool_id(tool, 'mathanswer')
+    monitoring.register_callback(tool, monitoring.events.RAISE, on_raise)
+    monitoring.set_events(tool, monitoring.events.RAISE)
+    return seen
+
+
 def main():
     payload = json.loads(sys.stdin.read())
     try:
@@ -60,6 +84,7 @@ def main():
         sys.stderr.write(f'cannot import math_verify: {exc}\n')
         sys.exit(MISSING)
 
+    memory_errors = watch_memory_errors()
     # Math-Verify logs to stdout in places; the verdict goes out on the real one.
     out, sys.stdout = sys.stdout, sys.stderr
     gold = parse('\\boxed{' + payload['gold'] + '}', parsing_timeout=NO_TIMEOUT)
@@ -70,6 +95,8 @@ def main():
         status = 'unreadable_answer'
     else:
         status = 'match' if verify(gold, answer, timeout_seconds=NO_TIMEOUT) else 'differ'
+    if memory_errors and status != 'match':
+        status = 'memory'
     sys.stdout = out
     os.write(1, (json.dumps({'status': status, 'versions': versions()}) + '\n').encode())
 

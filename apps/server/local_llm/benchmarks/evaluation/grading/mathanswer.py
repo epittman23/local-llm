@@ -8,7 +8,10 @@ which reads both as LaTeX and asks SymPy whether they are equal, so
 - `no_answer`: no `\\boxed{}` to read, or the last one is empty or was never
   closed (a reply cut off by the answer budget).
 - `fail_answer`: a box was found and it is not the dataset's answer.
-- `fail_timeout` / `fail_error`: the comparison ran past its limit or died.
+- `fail_timeout` / `fail_error`: the comparison ran past its limit, ran out of
+  memory (`memory_limit_gib`), or died. Math-Verify and SymPy swallow a
+  MemoryError and call the answer unequal, so the comparison program watches
+  for one itself and the grade is `fail_error`, never `fail_answer`.
 
 No model code runs. The comparison still happens in a subprocess under
 grader_python() with a timeout: SymPy can hang or exhaust memory on hostile
@@ -125,14 +128,18 @@ def grade(adapter: dict, item: dict, answer: str) -> tuple[str, str]:
         return grading.FAIL_ANSWER, f'could not read the answer {_quote(boxed)} (expected {_quote(gold)})'
     if status == 'timeout':
         return grading.FAIL_TIMEOUT, f'no verdict within {check.get("timeout", 30)}s for {_quote(boxed)}'
-    # Neither is the model's fault: the dataset's own answer cannot be read, or the comparison died.
+    # None of these is the model's fault: a resource limit, the dataset's own answer
+    # unreadable, or the comparison dying.
+    if status == 'memory':
+        limit = float(check.get('memory_limit_gib', 0))
+        return grading.FAIL_ERROR, f'the comparison ran out of memory (limit {limit:g} GiB) for {_quote(boxed)}'
     if status == 'unreadable_gold':
         return grading.FAIL_ERROR, f'could not read the dataset answer {_quote(gold)}'
     return grading.FAIL_ERROR, status
 
 
 def _compare(answer: str, gold: str, timeout: float, memory_limit: int, pins: dict[str, str]) -> str:
-    """'match', 'differ', 'unreadable_answer', 'unreadable_gold', 'timeout', or a description of a failure.
+    """'match', 'differ', 'unreadable_answer', 'unreadable_gold', 'memory', 'timeout', or a description of a failure.
 
     Raises GraderUnavailable when the grading interpreter cannot start, cannot
     import math_verify, or has a package at a version other than `pins`.

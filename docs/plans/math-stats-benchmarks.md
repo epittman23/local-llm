@@ -253,14 +253,18 @@ As planned, with these choices made during the build:
   instruction) and an unclosed one (a reply cut off) are `no_answer`.
 - **Limits.** The adapter's 30 s timeout and a 4 GiB address-space limit
   (`memory_limit_gib`), since hostile LaTeX can exhaust memory as well as
-  hang. Math-Verify's own timeouts are off in the child (`0`).
+  hang. Math-Verify's own timeouts are off in the child (`0`). Math-Verify
+  and SymPy swallow a `MemoryError` and report "not equal", so the child
+  watches for one (`sys.monitoring`) and a limit hit is `fail_error`.
 - **Versions.** `[check.versions]` pins math-verify 0.9.0, sympy 1.14.0 and
   antlr4-python3-runtime 4.13.2. Besides the test against the backend's
   venv, the child reports its versions with every verdict and any
   difference raises `GraderUnavailable`, so a `LLAMA_GRADER_PYTHON` pointing
   elsewhere stops the run too. A grading interpreter that cannot start or
   import math-verify raises it as well; the run ends with an error event and
-  nothing is recorded for the item, which stays resumable.
+  nothing is recorded for the item, which stays resumable. In Tune the visit
+  closes as aborted and the sweep ends (`ended_reason` `grader`, verdict
+  `incomplete`), leaving the round open for a resume.
 - **Migration** `7d2b9e4a1c58` uses `batch_alter_table`, so SQLite (which the
   app also migrates) works; its downgrade refuses while any row holds one of
   the new outcomes rather than rewriting results.

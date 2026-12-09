@@ -15,7 +15,10 @@ from __future__ import annotations
 import asyncio
 import copy
 import importlib.metadata
+import io
 import json
+import resource
+import runpy
 import stat
 import sys
 import time
@@ -26,6 +29,7 @@ import pytest
 from local_llm.benchmarks.analysis import compare, estimators, report
 from local_llm.benchmarks.evaluation import adapters, datasets, grading, runner
 from local_llm.benchmarks.evaluation.grading import mathanswer
+from local_llm.benchmarks.evaluation.grading import mathanswer_runtime as rt
 from local_llm.benchmarks.evaluation.suites import build_suite, load_suite
 from local_llm.models.benchmarks.tests import OUTCOMES
 from local_llm.routers.benchmarks import answers as answers_router
@@ -180,29 +184,204 @@ def test_a_package_at_another_version_in_the_grading_interpreter_stops_the_grade
     assert f'has sympy {found}' in message and 'calibrated with 0.0.1' in message
 
 
-FAKE_RUNTIME = (
-    'import json, os, sys\n'
-    'sys.stdin.read()\n'
-    'os.write(1, (json.dumps({"status": "match", "versions": %s}) + "\\n").encode())\n'
-)
+def fake_runtime(status: str = 'match', versions: dict | None = None) -> str:
+    """A comparison program that ignores its input and sends a fixed reply."""
+    reply = json.dumps({'status': status, 'versions': ADAPTER['check']['versions'] if versions is None else versions})
+    return f'import os, sys\nsys.stdin.read()\nos.write(1, ({reply!r} + "\\n").encode())\n'
 
 
 def test_versions_that_differ_or_are_missing_from_the_reply_stop_the_grade(monkeypatch):
     pins = ADAPTER['check']['versions']
     other = {**pins, 'math-verify': '9.9.9'}
-    monkeypatch.setattr(mathanswer, 'RUNTIME', FAKE_RUNTIME % json.dumps(other))
+    monkeypatch.setattr(mathanswer, 'RUNTIME', fake_runtime(versions=other))
     with pytest.raises(grading.GraderUnavailable, match=r'has math-verify 9\.9\.9.*calibrated with 0\.9\.0'):
         grade(boxed('5'), '5')
     gone = {k: v for k, v in pins.items() if k != 'antlr4-python3-runtime'}
-    monkeypatch.setattr(mathanswer, 'RUNTIME', FAKE_RUNTIME % json.dumps(gone))
+    monkeypatch.setattr(mathanswer, 'RUNTIME', fake_runtime(versions=gone))
     with pytest.raises(grading.GraderUnavailable, match='antlr4-python3-runtime not reported'):
         grade(boxed('5'), '5')
-    monkeypatch.setattr(mathanswer, 'RUNTIME', FAKE_RUNTIME % json.dumps(pins))
+    monkeypatch.setattr(mathanswer, 'RUNTIME', fake_runtime(versions=pins))
     assert grade(boxed('5'), '5') == (grading.PASS, '')
 
 
 def test_a_reply_with_no_box_needs_no_interpreter(without_math_verify):
     assert grade('no box here', '5')[0] == grading.NO_ANSWER
+
+
+# --- the comparison's other replies ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ('status', 'outcome', 'reason'),
+    [
+        ('unreadable_answer', grading.FAIL_ANSWER, 'could not read the answer 5 (expected 7)'),
+        ('unreadable_gold', grading.FAIL_ERROR, 'could not read the dataset answer 7'),
+        ('memory', grading.FAIL_ERROR, 'ran out of memory (limit 4 GiB) for 5'),
+    ],
+)
+def test_the_other_statuses_of_the_comparison_map_to_their_outcomes(monkeypatch, status, outcome, reason):
+    monkeypatch.setattr(mathanswer, 'RUNTIME', fake_runtime(status))
+    got_outcome, got_reason = grade(boxed('5'), '7')
+    assert got_outcome == outcome and reason in got_reason
+
+
+def test_a_comparison_that_dies_without_a_verdict_is_fail_error_with_its_last_stderr_line(monkeypatch):
+    monkeypatch.setattr(
+        mathanswer, 'RUNTIME', 'import sys\nsys.stdin.read()\nsys.stderr.write("one\\nboom\\n")\nsys.exit(3)\n'
+    )
+    assert grade(boxed('5'), '7') == (grading.FAIL_ERROR, 'the comparison died: boom')
+    monkeypatch.setattr(mathanswer, 'RUNTIME', 'import sys\nsys.stdin.read()\nsys.exit(3)\n')
+    assert grade(boxed('5'), '7') == (grading.FAIL_ERROR, 'the comparison died: exit 3 without a verdict')
+
+
+def test_a_child_in_its_own_session_cannot_hold_the_grade_past_the_bounded_drain(monkeypatch):
+    # It outlives the process group kill and keeps the pipes open, so the second
+    # communicate() times out too; the grade must still end as fail_timeout.
+    code = (
+        'import subprocess, sys, time\n'
+        'sys.stdin.read()\n'
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(9)'], start_new_session=True)\n"
+        'time.sleep(60)\n'
+    )
+    monkeypatch.setattr(mathanswer, 'RUNTIME', code)
+    started = time.monotonic()
+    assert grade(boxed('5'), '7', timeout=1)[0] == grading.FAIL_TIMEOUT
+    assert time.monotonic() - started < 20
+
+
+def test_hitting_the_memory_limit_is_fail_error_not_a_wrong_answer():
+    # Math-Verify and SymPy turn a MemoryError into "not equal"; the comparison program
+    # watches for one itself. 2^(10^10) is a 1.25 GB integer, and the limit is 0.5 GiB.
+    outcome, reason = grade(boxed('2^{10^{10}}'), '7', timeout=60, memory_limit_gib=0.5)
+    assert outcome == grading.FAIL_ERROR
+    assert reason == 'the comparison ran out of memory (limit 0.5 GiB) for 2^{10^{10}}'
+
+
+# --- the comparison program, in process -------------------------------------------------------------
+
+
+def free_monitoring_tool() -> None:
+    """main() installs a sys.monitoring tool for MemoryErrors; a second one would be refused."""
+    monitoring = sys.monitoring
+    if monitoring.get_tool(monitoring.PROFILER_ID) is not None:
+        monitoring.set_events(monitoring.PROFILER_ID, 0)
+        monitoring.free_tool_id(monitoring.PROFILER_ID)
+
+
+@pytest.fixture
+def program(monkeypatch, capfd):
+    """Run rt.main() on a payload and read its reply, leaving the test process as it was."""
+
+    def run(answer: str, gold: str, memory_limit: int = 0) -> dict:
+        payload = {'answer': answer, 'gold': gold, 'memory_limit': memory_limit}
+        monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(payload)))
+        capfd.readouterr()
+        try:
+            rt.main()
+        finally:
+            free_monitoring_tool()
+        return json.loads(capfd.readouterr().out.strip().splitlines()[-1])
+
+    return run
+
+
+def test_the_program_says_match_or_differ(program):
+    assert program('\\frac{1}{2}', '0.5')['status'] == 'match'
+    assert program('3', '4')['status'] == 'differ'
+
+
+def test_the_program_says_which_side_it_could_not_read(program):
+    assert program('', '4')['status'] == 'unreadable_answer'
+    assert program('4', '')['status'] == 'unreadable_gold'
+
+
+def test_the_program_reports_the_installed_versions_with_every_verdict(program):
+    expected = {name: importlib.metadata.version(name) for name in rt.PACKAGES}
+    assert program('3', '3')['versions'] == expected
+    assert program('3', '4')['versions'] == expected
+
+
+def test_a_missing_package_is_reported_as_not_installed(monkeypatch):
+    def gone(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, 'version', gone)
+    assert rt.versions() == dict.fromkeys(rt.PACKAGES, 'not installed')
+
+
+def test_the_program_exits_97_when_math_verify_cannot_be_imported(monkeypatch, capfd):
+    monkeypatch.setitem(sys.modules, 'math_verify', None)
+    monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps({'answer': '1', 'gold': '1'})))
+    with pytest.raises(SystemExit) as caught:
+        rt.main()
+    assert caught.value.code == rt.MISSING == mathanswer.MISSING == 97
+    assert 'cannot import math_verify' in capfd.readouterr().err
+
+
+def test_the_program_sets_the_address_space_limit_it_is_given(program):
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    try:
+        assert program('3', '3', memory_limit=2**50)['status'] == 'match'
+        assert resource.getrlimit(resource.RLIMIT_AS)[0] == (
+            2**50 if hard == resource.RLIM_INFINITY else min(2**50, hard)
+        )
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
+
+
+def test_a_memory_error_turns_any_verdict_but_a_match_into_memory(program, monkeypatch):
+    caught: list = []
+    monkeypatch.setattr(rt, 'watch_memory_errors', lambda: caught)
+    caught.append(MemoryError())
+    assert program('3', '4')['status'] == 'memory'
+    assert program('', '4')['status'] == 'memory'
+    assert program('3', '3')['status'] == 'match'
+
+
+def test_the_watcher_sees_a_memory_error_that_is_caught_and_nothing_else():
+    seen = rt.watch_memory_errors()
+    monitoring = sys.monitoring
+    try:
+        try:
+            raise ValueError('not memory')
+        except ValueError:
+            pass
+        assert seen == []
+        try:
+            raise MemoryError
+        except MemoryError:
+            pass
+        assert len(seen) == 1
+        # Coverage does not trace inside a monitoring callback, so call the registered one directly.
+        callback = monitoring.register_callback(monitoring.PROFILER_ID, monitoring.events.RAISE, None)
+        assert callback is not None
+        callback(None, 0, ValueError())
+        callback(None, 0, MemoryError())
+        assert len(seen) == 2
+    finally:
+        free_monitoring_tool()
+
+
+def test_a_limit_the_system_refuses_is_ignored_and_the_comparison_goes_ahead(program, monkeypatch):
+    def refuse(*_args):
+        raise ValueError('current limit exceeds maximum limit')
+
+    monkeypatch.setattr(resource, 'setrlimit', refuse)
+    assert program('3', '3', memory_limit=2**40)['status'] == 'match'
+
+
+def test_the_file_runs_as_a_script_too(monkeypatch, capfd):
+    monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps({'answer': '3', 'gold': '4'})))
+    try:
+        runpy.run_path(rt.__file__, run_name='__main__')
+    finally:
+        free_monitoring_tool()
+    assert json.loads(capfd.readouterr().out.strip().splitlines()[-1])['status'] == 'differ'
+
+
+def test_the_watcher_does_nothing_where_there_is_no_sys_monitoring(monkeypatch):
+    monkeypatch.delattr(sys, 'monitoring')
+    assert rt.watch_memory_errors() == []
 
 
 # --- a run -------------------------------------------------------------------------------------
@@ -311,7 +490,7 @@ def test_the_tests_job_reports_that_message_and_ends(monkeypatch, without_math_v
 
 def test_a_version_mismatch_ends_a_run_and_records_nothing(monkeypatch):
     other = {**ADAPTER['check']['versions'], 'sympy': '9.9.9'}
-    monkeypatch.setattr(mathanswer, 'RUNTIME', FAKE_RUNTIME % json.dumps(other))
+    monkeypatch.setattr(mathanswer, 'RUNTIME', fake_runtime(versions=other))
     stub = Stub(monkeypatch, content=reference(ITEM))
     with pytest.raises(grading.GraderUnavailable, match='sympy 9.9.9'):
         asyncio.run(runner.run_items(NO_SESSION, [_row(ITEM)], _ctx()))

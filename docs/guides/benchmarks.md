@@ -859,8 +859,14 @@ Each harness uses the benchmark's own evaluation logic:
     (`-I`, the answer on stdin as JSON, never in source text), with the
     adapter's 30 s timeout and a 4 GiB address-space limit:
     `\boxed{9^{9^{9^{9^{9}}}}}` hangs SymPy, and Math-Verify's own timeout
-    needs `SIGALRM`, which grading's worker threads cannot use. Past the limit
-    is `fail_timeout`.
+    needs `SIGALRM`, which grading's worker threads cannot use. Past the
+    timeout is `fail_timeout`. Hitting the memory limit is `fail_error`
+    ("ran out of memory"), never `fail_answer`: Math-Verify and SymPy swallow
+    a `MemoryError` and call the answer unequal (`\boxed{2^{10^{10}}}` under
+    1 GiB, measured 2026-12-08), so the comparison program watches for one
+    itself through `sys.monitoring` (Python 3.12 or later in the grading
+    interpreter; an older one would let such a case read as a wrong
+    answer).
   - **The verifier's versions are pinned in the adapter** (`[check.versions]`:
     math-verify 0.9.0, sympy 1.14.0, antlr4-python3-runtime 4.13.2), so they
     are part of `adapter_sha`. A test fails when the backend's installed
@@ -868,7 +874,11 @@ Each harness uses the benchmark's own evaluation logic:
     with every verdict, so a dependency bump (Dependabot's included) cannot
     change verdicts without a deliberate adapter change, which starts a new
     Compare block. A grading interpreter without math-verify, or with other
-    versions, stops the run with a message instead of scoring items.
+    versions, stops the run with a message instead of scoring items: a Tests
+    run ends with an error event and the item stays resumable, and a Tune
+    sweep closes that visit as aborted, ends with the verdict `incomplete`
+    ("the grading environment cannot grade: ...") and resumes the same round
+    once the environment is fixed.
   - **Known leniencies,** Math-Verify's own, measured on 2026-12-08: `x=5`
     matches `5`; `90^\circ` matches `90`; `52_8` matches `52`; an interval's
     open and closed ends are not told apart (`(2,\infty)` matches
