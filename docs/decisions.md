@@ -24,8 +24,11 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     now defaults to 8,192 in the runner and harness mode (Tune follows,
     since it asks through the runner); the variable still overrides it.
     Thinking models spend most of 2,048 tokens reasoning, so a MATH-500
-    answer would often be cut off before it is stated. 8,192 plus
-    DS-1000's longest prompts still fits the 16,384-token profiles.
+    answer would often be cut off before it is stated. In a bare run,
+    8,192 plus the longest prompt in the suite (DS-1000's, about 4,700
+    characters) fits the 16,384-token profiles; in harness mode the
+    budget caps each round, so a later round carrying a long first answer
+    and tool output can still overflow 16,384 (benchmarks.md says so).
   - **Results at different budgets are never averaged.** The budget was
     recorded in each result's `params` but was in neither Compare's
     grouping key nor Report's design, so a 2,048 run and an 8,192 run of

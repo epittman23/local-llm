@@ -575,8 +575,9 @@ the only copy of it). The shape is:
 | `style-only` | the tone and punctuation rules alone |
 | `minimal` | answer directly, code in one fence: the floor |
 
-Three things the rewrite changes, because they matter on a 7B model with a 2048
-token cap and do not on a hosted 27B. The deployed prompt's "do not hesitate to
+Three things the rewrite changes, because they matter on a 7B model with the
+2048-token cap these prompts were written under (the default has been 8192
+since 2026-12-08) and do not on a hosted 27B. The deployed prompt's "do not hesitate to
 ask clarifying questions before providing a full response" is a scored failure
 on a single-turn item, since a model that asks instead of answering produces no
 code; the rewrite keeps the intent and puts the question *after* the answer. Its
