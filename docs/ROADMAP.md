@@ -121,6 +121,7 @@ timeline
       2026-12-08 (and then) : MATH-500 added to every tier, graded by Math-Verify in a subprocess with its versions pinned : two outcomes for answers that are not code, wrong answer and no answer
       2026-12-09 : Agents load the workflow skill before every change and pull request : a rule in AGENTS.md rather than a per-prompt hook, small fixes and dependency PRs included
       2026-12-09 (later) : Screenshots are 16:9 : 1440×810, and 390×693 (9:16) at phone width, viewport only, never full-page
+      2026-12-09 (once more) : The desktop app is packaged as a .deb for Ubuntu : .rpm, Arch, Windows and macOS packages can be built, untested : stack management stays Linux-only
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-4 weeks" : First measurements on native Linux : pre-screen each local profile, then confirm the leaders with Tests runs : statistics benchmarks, the last two PRs of docs/plans/math-stats-benchmarks.md

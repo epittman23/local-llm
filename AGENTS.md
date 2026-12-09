@@ -193,7 +193,8 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
 - `make desktop`: the desktop app from this checkout. It starts the stack
   itself when nothing answers on `:4000` and stops it on close; a stack
   started from a terminal is attached to and left alone. The installed app
-  is `cd apps/desktop && bun run package` (an `.rpm`).
+  is `cd apps/desktop && bun run package` (a `.deb`; `package:rpm`,
+  `package:arch`, `package:win` and `package:mac` build untested others).
 - `infra/.env` (gitignored) holds `OPENROUTER_API_KEY`, `POSTGRES_PASSWORD`
   and `LLLM_SECRET_KEY`. Backend settings use the `LLLM_` prefix
   (`LLLM_SECRET_KEY`, `LLLM_AUTH`, `LLLM_NAME`, ...; `WEBUI_*` until
@@ -220,7 +221,8 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
   (the code interpreter) also needs `/dev/kvm`, Kata
   Containers 4.3.1 registered with Docker as `kata-clh`, udisks2 with its
   polkit rule, and the host steps in `docs/guides/sandbox.md`. Packaging the
-  desktop app as an `.rpm` needs `rpm-build` and `libxcrypt-compat`.
+  desktop app as a `.deb` needs nothing more (docs/guides/desktop.md lists
+  what the untested `.rpm`, Arch, Windows and macOS packages need).
 
 ## Agent tooling
 
