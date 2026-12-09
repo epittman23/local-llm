@@ -1,0 +1,63 @@
+# Search space for the qwen4 MoE profile (Qwen4-35B-A3B UD-Q4_K_XL, 33.75 GiB
+# in two files, -ngl 99 --n-cpu-moe 40, against 6 GiB of VRAM).
+#
+# Same shape as qwen36.toml: generation is bound by system-RAM bandwidth for
+# the experts kept there, so LLAMA_MOE is the knob the profile exists to make
+# a trade on. The profile keeps every main layer's experts in system RAM (40)
+# and loaded on 2026-12-08 with about 2.2 GiB of VRAM to spare; one layer's
+# experts are roughly 0.78 GiB, so at q8_0 and 65536 two layers (38) is
+# about all that fits. The values still walk the same 40 down to 36 as the
+# Pre-screen grid, because q4_0 cache or 32768 context frees VRAM that 37 or
+# 36 might use; expect those to run out of memory otherwise, and always with
+# draft-mtp. An OOM is recorded and prunes the rest of that direction.
+#
+# Values chosen, not measured (2026-12-09).
+id = "qwen4"
+profile = "qwen4"
+
+# 32K is the floor, half the profile's 65536, for qwen36's reason: below it
+# this stops being the long-context configuration the profile was built for.
+min_ctx = 32768
+
+[knob.LLAMA_MOE]
+values = [36, 37, 38, 39, 40]
+
+[knob.LLAMA_THREADS]
+values = [6, 8, 10]
+
+[knob.LLAMA_BATCH]
+values = [512, 1024]
+
+[knob.LLAMA_UBATCH]
+values = [256, 512]
+
+# The hybrid attention keeps the q8_0 cache near 0.75 GiB at 65536; q4_0
+# halves that, VRAM that LLAMA_MOE can spend.
+[knob.LLAMA_CACHE_K]
+values = ["q4_0", "q8_0"]
+ordered = false
+
+[knob.LLAMA_CACHE_V]
+values = ["q4_0", "q8_0"]
+ordered = false
+
+[knob.LLAMA_CTX]
+values = [32768, 65536]
+
+# The file carries an MTP block (blk.40.nextn.*), which build 13085 can load
+# for this architecture, but nothing has drafted from it here yet. It is a
+# 41st layer outside --n-cpu-moe's 40, so drafting from it costs VRAM; a
+# candidate that does not load is recorded and pruned like any OOM. "off" is
+# the profile's own setting: with the other knobs at the profile's values it
+# is the baseline, and Tune measures it once.
+[knob.LLAMA_SPEC]
+values = ["off",
+          "--spec-type draft-mtp --spec-draft-n-max 2",
+          "--spec-type draft-mtp --spec-draft-n-max 3"]
+ordered = false
+
+[[constraint]]
+expr = "LLAMA_UBATCH <= LLAMA_BATCH"
+
+[[constraint]]
+expr = "LLAMA_CTX >= min_ctx"

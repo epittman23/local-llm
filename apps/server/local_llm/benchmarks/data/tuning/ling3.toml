@@ -1,0 +1,55 @@
+# Search space for the ling3 MoE profile (Ling-3.0-tiny Q4_K_M, 4.49 GiB),
+# the second model after qwen25c that fits in 6 GiB outright: -ngl 99 with
+# every expert on the GPU.
+#
+# With nothing in system RAM there is no placement to choose, so LLAMA_MOE is
+# not a knob: any value would only move experts off the card. What is left is
+# compute shape, the KV cache type, and speculation.
+#
+# The file has no MTP block (no nextn tensors or nextn_predict_layers key in
+# inclusionAI's Q4_K_M), and there is no draft model for it on disk, so
+# LLAMA_SPEC tries the two n-gram drafters, which need neither. By hand on
+# 2026-12-09 (build 13085, the profile's flags, temperature 0), ngram-mod took
+# generation from 196 to 380 tokens/s on a prompt that copies code back
+# (1,767 of 2,240 drafted tokens accepted) and from 200 to 193 on a short
+# math question (none accepted): one prompt each, not a measurement. "off" is
+# the profile's own setting: with the other knobs at the profile's values it
+# is the baseline, and Tune measures it once.
+#
+# Values chosen, not measured (2026-12-09).
+id = "ling3"
+profile = "ling3"
+
+# The profile serves the model's full 131072 context, which loaded with 677
+# MiB of VRAM free (2026-12-08). LLAMA_CTX is not a knob: a faster result at
+# less context would be a capability cut.
+
+# Threads should barely matter with every layer on the GPU.
+[knob.LLAMA_THREADS]
+values = [4, 6]
+
+[knob.LLAMA_BATCH]
+values = [256, 512, 1024, 2048]
+
+[knob.LLAMA_UBATCH]
+values = [128, 256, 512, 1024]
+
+# Only 6 of the 24 layers keep a KV cache, and it is compressed (MLA), so the
+# type matters less here than on qwen36. f16 may not fit in the 677 MiB
+# spare; an OOM prunes it and is recorded.
+[knob.LLAMA_CACHE_K]
+values = ["q4_0", "q8_0", "f16"]
+ordered = false
+
+[knob.LLAMA_CACHE_V]
+values = ["q4_0", "q8_0", "f16"]
+ordered = false
+
+[knob.LLAMA_SPEC]
+values = ["off",
+          "--spec-type ngram-mod",
+          "--spec-type ngram-simple"]
+ordered = false
+
+[[constraint]]
+expr = "LLAMA_UBATCH <= LLAMA_BATCH"

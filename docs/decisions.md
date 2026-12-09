@@ -7,6 +7,18 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-09** (latest): **`ling3` and `qwen4` get Tune grids, and
+  `ling3`'s speculation is n-gram, not MTP.** The owner's first Tune sweep of
+  `ling3` was refused with "no search space": #1182 seeded both profiles
+  with Pre-screen grids but no Tune grids, and Tune needs
+  `benchmarks/data/tuning/<profile>.toml`. Both now have one, and a test
+  checks that every seeded profile does. `ling3`'s file has no MTP block,
+  so `draft-mtp` cannot run on it; `--spec-type ngram-mod` roughly doubled
+  generation on one code-copying prompt and cost about 3% on one math
+  prompt (by hand, build 13085, details in llama-cpp.md), so its grid tries
+  `ngram-mod`, `ngram-simple` and off. `qwen4`'s grid walks `--n-cpu-moe`
+  40 down to 36 and tries MTP draft depths 2 and 3, which nothing has run
+  yet. All values are chosen, not measured.
 - **2026-12-09** (latest): **The desktop app is packaged as a `.deb`, and
   `.rpm`, Arch, Windows and macOS packages can be built, untested.** The
   owner's machine moved to Ubuntu 26.04 on 2026-12-07, which cannot install

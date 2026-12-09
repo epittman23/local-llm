@@ -213,13 +213,26 @@ load checks under "Building llama.cpp" are all there is.
   `qwen38`'s (full attention on every fourth layer, 2 KV heads of 256), so
   the `q8_0` KV cache is about 12 KiB/token, ~0.75 GiB at 65536 of the
   model's 1,048,576. llama-server ignores the MTP block unless asked to
-  draft from it, and nothing here has tried `--spec-type draft-mtp` on it.
+  draft from it, and nothing here has tried `--spec-type draft-mtp` on it
+  yet; its Tune grid (since 2026-12-09) offers draft depths 2 and 3 beside
+  off, with the same `--n-cpu-moe` walk, cache types and 32768 or 65536
+  context.
 - `ling3` is the second profile after `qwen25c` whose weights fit in VRAM
   outright, experts included: `-ngl 99` with no `--n-cpu-moe`. Only 6 of its
   24 layers have attention with a KV cache, and that cache is compressed
   (multi-head latent attention, `kv_lora_rank` 512), so the model's full
   131072 context loaded with 677 MiB of VRAM still free. Its Pre-screen grid
   sweeps batch sizes and threads, like `qwen25c`'s.
+  The file has no MTP block (no `nextn` tensors or `nextn_predict_layers`
+  key), so `draft-mtp` cannot run on it, and there is no draft model for it.
+  N-gram speculation needs neither: by hand on 2026-12-09 (build 13085, the
+  profile's flags, temperature 0) `--spec-type ngram-mod` took generation
+  from 196 to 380 tokens/s on a prompt that copies 80 lines of code back
+  with one rename (1,767 of 2,240 drafted tokens accepted), and from 200 to
+  193 on a short probability question (none accepted). That is one prompt
+  each, not a measurement. Its Tune grid (since 2026-12-09) tries
+  `ngram-mod`, `ngram-simple` and off, with batch sizes, threads and cache
+  types, at the full context.
 
 Neither sets samplers or a reasoning effort, so each GGUF's own chat
 template and llama-server's defaults apply.
