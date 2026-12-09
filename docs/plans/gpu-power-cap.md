@@ -156,6 +156,48 @@ migration changes.
 - **Old numbers.** Every recorded measurement was already historical
   (pre-Ubuntu). Capped runs get new ids and do not mix with them.
 
+## Phase 2: a CPU cap (planned, not built)
+
+Asked for by the owner on 2026-12-09, after the GPU cap went live: with the
+GPU at 68 W and 68 °C serving `ling3`, the CPU package sat at 91-97 °C with
+both fans at 5100-5600 rpm, while overall CPU use was about 6%. Agreed that
+afternoon: plan a CPU cap, measure it, and apply it only after the owner's
+running tests finish.
+
+### What was seen (2026-12-09, `ling3`, GPU cap on)
+
+- `llama-server`'s main thread holds one core at 100%, at 4.88 GHz (full
+  turbo), even though `ling3` is entirely on the GPU. The other threads are
+  near idle. The likely cause is the host thread busy-waiting on CUDA rather
+  than sleeping; not yet confirmed.
+- The firmware sets RAPL limits of 103.5 W long-term, 115 W short-term and
+  215 W peak, against Intel's 45 W rating for the i9-12900H. Turbo is on
+  (`intel_pstate` active), and cores reach 4.9-5.0 GHz.
+- The GPU cap is unlikely to be the cause: the spinning thread is the same
+  capped or uncapped, and the CPU and GPU likely share heatpipes, so the GPU
+  now adds less heat. Dynamic Boost handing the CPU more budget is possible
+  but unconfirmed.
+
+### Steps
+
+1. **Confirm why the main thread spins** (`perf top -p <pid>` on a served
+   model). If it is the CUDA wait, look for a llama.cpp or CUDA setting
+   that makes the thread block instead of spin. That would remove the cause
+   rather than capping it, and would be the preferred fix.
+2. **Measure the candidates** once the owner's tests are done, each under
+   `ling3` (GPU-bound) and `qwen36` (CPU and RAM-bound experts):
+   - turbo off (`intel_pstate/no_turbo`);
+   - a clock ceiling (`scaling_max_freq`, e.g. 3.5 GHz);
+   - lower RAPL limits (`intel-rapl:0` long-term and short-term).
+
+   Record package temperature, fan speed and tokens/s for each.
+3. **Owner picks one** from the measurements.
+4. **Build it like the GPU cap:**
+   - the same boot unit and resume hook apply it;
+   - `/run/lllm/` records what was applied;
+   - a config line fingerprints it, and a new migration adds the schema
+     note.
+
 ## Docs that move with it
 
 `AGENTS.md` "Local inference" (the cap, the hardware note); `llama-cpp.md`
