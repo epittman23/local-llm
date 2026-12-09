@@ -7,7 +7,28 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
-- **2026-12-08** (latest, 2): **MATH-500 joins the benchmarks, graded by
+- **2026-12-09** (latest): **Screenshots are 16:9.** The owner asked that
+  screenshots be taken in 16:9. A UI change is still checked at 1440 px and
+  390 px wide; its screenshots are now the viewport at 1440×810 (16:9) and,
+  chosen by the owner for the phone width, 390×693 (9:16, the same ratio on
+  its side, since a 390 px-wide 16:9 shot would be 219 px tall). Full-page
+  captures are out: what lies below the fold gets another viewport shot.
+  The rule is in docs/guides/ui-standard.md's "Verifying a change" and the
+  `ui-standard` and `workflow` skills, and the planned `/ui` screenshot
+  comparison is to use the same sizes. The viewports the Playwright tests
+  set (1440×900, 390×844) are layout checks nobody reviews as images, so
+  they are unchanged, and so are earlier evidence screenshots.
+- **2026-12-09** (latest): **Agents load the `workflow` skill before every
+  change and every pull request.** A skill is loaded at the agent's
+  discretion, from its one-line description, so `workflow` could be skipped
+  for work that did not look like "a feature" (a Dependabot fix, a docs
+  change) or forgotten after a long session was compacted. The owner chose
+  a rule in AGENTS.md's "Agent tooling" over a `UserPromptSubmit` hook that
+  would inject a reminder into every prompt: the rule is always loaded and
+  costs nothing per turn, and a hook can still be added if the rule is
+  seen to be skipped. Small fixes and dependency PRs are included, and the
+  skill is loaded again after a compaction while work is in progress.
+- **2026-12-08** (latest): **MATH-500 joins the benchmarks, graded by
   Math-Verify, with two new outcomes (math and statistics Phase 2).** The
   Tests page now measures math: MATH-500, the 500 MATH test problems
   "Let's Verify Step by Step" held out, vendored from openai/prm800k at

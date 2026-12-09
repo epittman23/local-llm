@@ -230,7 +230,10 @@ Project skills in `.claude/skills/` turn the rules below into procedures:
 and the `config_id` fingerprint), `ui-standard` (checking a UI change
 against the interface standard), `reindex` (refreshing the code-graph
 index below) and `workflow` (issue to merged PR, and unattended runs).
-Use the one that matches the change. The
+Use the one that matches the change. **Load the `workflow` skill before
+starting any change or opening a pull request**, including small fixes and
+dependency PRs, and again after a context compaction if the work is still
+in progress; it holds the order of work the others slot into. The
 `reviewer` subagent (`.claude/agents/`) reviews a branch before
 its PR. `.claude/settings.json` turns off Claude Code's attribution
 defaults, which the commit policy below forbids. `.mcp.json` registers `codebase-memory-mcp`, a local code-graph

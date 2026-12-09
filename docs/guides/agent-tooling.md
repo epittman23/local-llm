@@ -25,7 +25,7 @@ that applies it.
 | `serving-change` | any edit to `benchmarks/serving/` or a profile | every place a launch-flag change touches, so `config_id` stays right |
 | `ui-standard` | any change to what a page looks like or how it behaves | checking it against `docs/guides/ui-standard.md`: dark first, two widths, keyboard, the four states, the words; keeping the document, the tokens and `/ui` in step |
 | `reindex` | after a pull, checkout or merge, or when graph answers look stale | rebuilding the codebase-memory-mcp index, `full` vs `fast`, checking it against `grep` |
-| `workflow` | starting a change, opening or watching a PR, briefing a subagent, verifying on a real backend, planning an unattended run | the order of work from issue to merged PR, PR shape, the gate stop rule, subagent briefs, real-backend checks, the owner's stack, unattended-run pacing (added 2026-11-26) |
+| `workflow` | starting a change, opening or watching a PR, briefing a subagent, verifying on a real backend, planning an unattended run | the order of work from issue to merged PR, PR shape, the gate stop rule, subagent briefs, real-backend checks, the owner's stack, unattended-run pacing (added 2026-11-26; AGENTS.md requires loading it before every change and PR since 2026-12-09) |
 
 Claude Code offers them automatically when a task matches their
 description, and `/docs-sync` (and so on) runs one by name.
