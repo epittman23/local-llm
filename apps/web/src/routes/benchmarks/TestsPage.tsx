@@ -368,7 +368,7 @@ export function TestsPage() {
 			<div>
 				<h2 className="text-lg font-medium">Tests</h2>
 				<p className="text-foreground-muted text-dense">
-					Run scored coding items against the model being served, and follow each answer as it is graded.
+					Run scored benchmark items against the model being served, and follow each answer as it is graded.
 				</p>
 			</div>
 
