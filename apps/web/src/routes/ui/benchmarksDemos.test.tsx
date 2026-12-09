@@ -12,7 +12,9 @@ describe('the Benchmarks demos on /ui', () => {
 			'assert failed',
 			'error',
 			'timed out',
+			'wrong answer',
 			'no code',
+			'no answer',
 			'skipped'
 		]);
 		expect(badges.map((b) => b.getAttribute('data-outcome'))).toContain('fail_timeout');

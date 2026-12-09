@@ -171,7 +171,7 @@ import time
 import aiohttp
 
 from local_llm.benchmarks.analysis import report
-from local_llm.benchmarks.evaluation import runner
+from local_llm.benchmarks.evaluation import grading, runner
 from local_llm.benchmarks.evaluation.adapters import load_adapters, render_prompt
 from local_llm.benchmarks.evaluation.datasets import DatasetError
 from local_llm.benchmarks.evaluation.runner import SuiteLoadError
@@ -226,7 +226,7 @@ log = logging.getLogger(__name__)
 # is cheaper than the coupling.
 # ---------------------------------------------------------------------------
 PASS = 'pass'
-FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'no_code'}
+FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'}
 GRADED = FAILURES | {PASS}
 
 
@@ -808,6 +808,8 @@ class Sweep:
         self.load_ms: list[float] = []
         self.serve_seconds = 0.0
         self.ended_reason = 'complete'
+        # Why the grading environment cannot grade, when ended_reason is 'grader'.
+        self.grader_reason = ''
         self.cancel_requested = False
 
     @classmethod
@@ -1074,6 +1076,20 @@ class Sweep:
             )
             log.warning('  server gone after %s items', len(records))
             return {'status': 'aborted', 'items': len(records), 'drift': None}
+        except grading.GraderUnavailable as exc:
+            # The grading environment cannot grade (MATH-500 without
+            # math-verify, or under other versions than the adapter's), so
+            # no item of this or any later visit has a verdict. Like a dead
+            # server the visit closes as aborted, but a retry in the next
+            # round would fail the same way, so the sweep ends here: round
+            # loops stop on ended_reason, and the verdict is `incomplete`,
+            # which a resume (after the environment is fixed) picks up.
+            await BenchmarkTuneVisits.close_visit(
+                visit_id, status='aborted', reason=str(exc)[:400], items_done=len(records), counts_toward_round=False
+            )
+            self.ended_reason, self.grader_reason = 'grader', str(exc)
+            log.warning('  the grading environment cannot grade: %s', exc)
+            return {'status': 'aborted', 'items': len(records), 'drift': None}
         except asyncio.CancelledError:
             # A real task cancellation (e.g. backend shutdown) mid-visit.
             # Close what ran as aborted, then re-raise so the cancellation
@@ -1234,6 +1250,12 @@ class Sweep:
         order = [c for c in order if c.sha not in already]
         cut_short = False
         for cand in order:
+            # Before the budget: a grader failure on the visit that also
+            # spent the budget must keep its reason, or the sweep would say
+            # it ran out of visits and the owner resumes into the same error.
+            if self.ended_reason == 'grader':
+                cut_short = True
+                break
             if self.spent():
                 self.ended_reason = self.spent()
                 cut_short = True
@@ -1276,6 +1298,10 @@ class Sweep:
 
         if self.baseline_unusable():
             return await self.end_for_baseline(rnd)
+
+        if self.ended_reason == 'grader':
+            # The last visit was the one that could not be graded.
+            cut_short = True
 
         if cut_short:
             # Leave the round open (no close_round) and nobody eliminated: a
@@ -1637,6 +1663,8 @@ class Sweep:
                 'cancelled': 'a cancellation was requested',
                 'drift': 'gave up on drift recovery before finishing',
             }[self.ended_reason]
+        if self.ended_reason == 'grader':
+            return 'incomplete', f'the grading environment cannot grade: {self.grader_reason}'[:400]
         if self.ended_reason == 'baseline':
             why = self.baseline.reason if self.baseline else ''
             return 'indeterminate', (

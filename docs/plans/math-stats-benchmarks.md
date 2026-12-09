@@ -1,7 +1,9 @@
 # Plan: math and statistics benchmarks
 
-> **Status: approved 2026-12-08; Phase 1 (the answer budget) built, Phases
-> 2 to 4 planned.** Written 2026-12-08 from the owner's answers of the same
+> **Status: approved 2026-12-08; Phase 1 (the answer budget, #1181) and
+> Phase 2 (MATH-500, #1186) built. Phases 3 and 4 are planned and on hold
+> since 2026-12-09, when the owner paused the run after Phase 2; nothing of
+> either is built.** Written 2026-12-08 from the owner's answers of the same
 > day (see "Decisions"). Each phase is one pull request; this file landed
 > with Phase 1.
 
@@ -217,7 +219,9 @@ changes. If one appears anyway, the work stops for the owner (workflow C).
   `no_answer`; `OUTCOMES`, `GRADED` and `FAILURES` in models, estimators,
   compare, report and the answers router; `OutcomeBadge` ("wrong answer",
   "no answer"), TestsPage's failure pattern, the `/ui` benchmarks demo.
-- **M5.** `uv add "math-verify[antlr4_13_2]"`; `grading/math.py`: its own
+- **M5.** `uv add "math-verify[antlr4_13_2]"`; `grading/mathanswer.py`
+  (named so that it cannot shadow the standard library's `math` inside the
+  package; its harness name and REGISTRY key are still `math`): its own
   `grade()`, extraction and verification in a subprocess under
   `grader_python()` with a timeout, `reference_answer()`; registered. The
   adapter's pinned verifier versions and the test comparing them with the
@@ -236,6 +240,42 @@ changes. If one appears anyway, the work stops for the owner (workflow C).
 - **Docs:** benchmarks.md (adapters, outcomes, coverage gap now partly
   closed, tiers), AGENTS.md "Local inference" (math covered), NOTICE,
   MAP.md if a new file is major, decisions, roadmap.
+
+#### Phase 2: what was built (2026-12-08)
+
+As planned, with these choices made during the build:
+
+- **Files.** `grading/mathanswer.py` and `grading/mathanswer_runtime.py`, the
+  comparison program run as `python -I -c`, as LiveCodeBench's runtime is.
+  The answer and the gold reach it as JSON on stdin.
+- **Gold read as `\boxed{<answer>}`.** Both forms (boxed and `$...$`) parse
+  identically on all 500; boxed matches how the model's answer is read.
+- **Extraction.** `\boxed{` and `\fbox{` only (Math-Verify reads no other
+  form); the last box alone decides. An empty last box (a model echoing the
+  instruction) and an unclosed one (a reply cut off) are `no_answer`.
+- **Limits.** The adapter's 30 s timeout and a 4 GiB address-space limit
+  (`memory_limit_gib`), since hostile LaTeX can exhaust memory as well as
+  hang. Math-Verify's own timeouts are off in the child (`0`). Math-Verify
+  and SymPy swallow a `MemoryError` and report "not equal", so the child
+  watches for one (`sys.monitoring`) and a limit hit is `fail_error`.
+- **Versions.** `[check.versions]` pins math-verify 0.9.0, sympy 1.14.0 and
+  antlr4-python3-runtime 4.13.2. Besides the test against the backend's
+  venv, the child reports its versions with every verdict and any
+  difference raises `GraderUnavailable`, so a `LLAMA_GRADER_PYTHON` pointing
+  elsewhere stops the run too. A grading interpreter that cannot start or
+  import math-verify raises it as well; the run ends with an error event and
+  nothing is recorded for the item, which stays resumable. In Tune the visit
+  closes as aborted and the sweep ends (`ended_reason` `grader`, verdict
+  `incomplete`), leaving the round open for a resume.
+- **Migration** `7d2b9e4a1c58` uses `batch_alter_table`, so SQLite (which the
+  app also migrates) works; its downgrade refuses while any row holds one of
+  the new outcomes rather than rewriting results.
+- **Smoke** is 32 items without a window (40 with one); `smoke.toml`'s
+  description and `tune_schedule.py`'s docstring say so. `tune.py`'s own
+  failure list gained the two outcomes.
+- **Calibration** passes 500 of 500. The leniencies Math-Verify has (listed
+  in benchmarks.md) were probed directly, and a 22-item sample of tricky
+  answers is a test.
 
 ### Phase 3: MMLU statistics and the `choice` grader
 

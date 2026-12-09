@@ -146,6 +146,8 @@ describe('compareFormat', () => {
 		expect(formatCell(257.7319, 'ms_per_token')).toBe('257.7');
 		expect(formatCell(0.705, 'acceptance')).toBe('70.5');
 		expect(formatCell('humanevalplus', 'benchmark')).toBe('HumanEval+');
+		expect(formatCell('math500', 'benchmark')).toBe('MATH-500');
+		expect(benchmarkName('math500')).toBe('MATH-500');
 		expect(formatCell(12345, 'unknown')).toBe('12,345');
 		expect(formatCell(1.23456, 'unknown')).toBe('1.23');
 		expect(formatCell([], 'x')).toBe('–');

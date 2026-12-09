@@ -126,8 +126,8 @@ Start here for "how do I run/use this."
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
-  and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08, Phase 1,
-  the 8,192-token answer budget, built),
+  and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
+  the 8,192-token answer budget, and Phase 2, MATH-500, built),
   `canvas.md` (the document viewer and text editor beside a chat: the viewer
   and the editor are built, the version comparison, the HTML editor with
   its preview, a cited knowledge file and the CSV table editor too; its interface is on `/ui` and in the
@@ -311,7 +311,9 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   harnesses: `evalplus.py` for HumanEval+ and MBPP+, with
   `evalplus_runtime.py`, the EvalPlus comparison embedded in each grading
   program; `ds1000.py`; `livecodebench.py`, with `livecodebench_runtime.py`
-  for its LeetCode problems), and `livecodebench_data.py` (fetching
+  for its LeetCode problems; `mathanswer.py`, harness `math`, with
+  `mathanswer_runtime.py`, MATH-500's Math-Verify comparison run in a
+  subprocess), and `livecodebench_data.py` (fetching
   LiveCodeBench's release increments, decoding them, and its release-date
   window). `utils/upstream_trace.py` is the
   observer `harness.py` relies on: the upstream requests and code runs one
@@ -344,7 +346,8 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   pre-screen grids, 2026-10-28), `data/prompts/`, moved
   here from this repo's old `tests/adapters/`, `tests/suites/`,
   `tests/tuning/`, `prompts/system/`), the vendored datasets
-  (`data/datasets/<id>/`, HumanEval+, MBPP+ and DS-1000, since 2026-10-25),
+  (`data/datasets/<id>/`, HumanEval+, MBPP+ and DS-1000 since 2026-10-25,
+  MATH-500 since 2026-12-08),
   and the one module that locates them.
 
 ### `apps/web/` (Astro + React + shadcn/ui)

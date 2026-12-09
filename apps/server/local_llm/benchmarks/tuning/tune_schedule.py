@@ -160,7 +160,7 @@ def plan_schedule(tier_size: int, candidates: int, round_items: int, eta: int = 
     Refuses rather than truncating. A sweep asked for more rounds than the
     tier has items would otherwise quietly pick a "winner" on three items,
     which is the failure mode this whole module exists to avoid -- and
-    `smoke` is 24 items, so it is the common case rather than a corner one.
+    `smoke` is 32 items, so it is the common case rather than a corner one.
     """
     if candidates < 2:
         raise TuneRefused('llama-tune: candidates must be at least 2 (the baseline plus something to compare it with)')

@@ -47,6 +47,37 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   costs nothing per turn, and a hook can still be added if the rule is
   seen to be skipped. Small fixes and dependency PRs are included, and the
   skill is loaded again after a compaction while work is in progress.
+- **2026-12-08** (latest): **MATH-500 joins the benchmarks, graded by
+  Math-Verify, with two new outcomes (math and statistics Phase 2).** The
+  Tests page now measures math: MATH-500, the 500 MATH test problems
+  "Let's Verify Step by Step" held out, vendored from openai/prm800k at
+  commit `7ecc7947` (MIT; the Hugging Face copy states no licence, so it is
+  not the source). It is in every tier, smoke included (smoke is now 32
+  items without a window), as the owner decided.
+  - **The answer is the last `\boxed{}` of the final message, compared
+    with the dataset's by Math-Verify** (Apache-2.0, a new dependency, owner
+    decision), which asks SymPy whether two answers are equal, so `1/2`
+    and `\frac{1}{2}` agree. The comparison runs in a subprocess with a
+    timeout and a memory limit, because SymPy can hang on hostile LaTeX and
+    Math-Verify's own timeout needs signals that grading's worker threads
+    cannot use. No model code runs.
+  - **Two outcomes, `fail_answer` ("wrong answer") and `no_answer` ("no
+    answer"),** added by revision `7d2b9e4a1c58`, because "assert failed"
+    and "no code" would describe a math answer falsely. Both count as
+    failures everywhere.
+  - **A verifier upgrade cannot change verdicts silently.** The adapter
+    pins math-verify, sympy and the ANTLR runtime, which puts them in
+    `adapter_sha`; a test fails when the backend's versions differ, and the
+    grading interpreter reports its versions with every verdict, stopping
+    the run on a difference. Dependabot's grouped bumps merge themselves,
+    and neither the adapter fingerprint nor the calibration covered these
+    packages before.
+  - **Known limits, written down rather than patched:** Math-Verify
+    accepts `x=5` for `5`, ignores degree signs and open versus closed
+    interval ends, and does not check the order of a list; benchmarks.md
+    lists what was measured. Calibration passes 500 of 500, which shows the
+    grader reads every answer the dataset gives, not that it never accepts
+    a wrong one.
 - **2026-12-08** (latest): **The laptop runs Ubuntu 26.04, llama.cpp is
   rebuilt at build 13085 with CUDA 13.5, and two profiles are added:
   `qwen4` (Qwen4 35B-A3B) and `ling3` (Ling 3.0 Tiny).** The machine was

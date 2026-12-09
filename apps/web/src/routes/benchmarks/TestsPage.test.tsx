@@ -386,6 +386,39 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		expect(log.textContent).toContain('HumanEval/1');
 	});
 
+	it('treats a wrong answer and no answer as failures in the failures-only view (MATH-500)', async () => {
+		serving();
+		const item = (n: number, outcome: string, reason: string, i: number, passed: number) => ({
+			type: 'item',
+			benchmark: 'math500',
+			item_id: `test/algebra/${n}.json`,
+			outcome,
+			reason,
+			i,
+			total: 3,
+			passed,
+			attempted: i
+		});
+		vi.mocked(api.streamTestRun).mockResolvedValue(
+			stream([
+				{ type: 'start', suite_run_id: 'smoke-3', total: 3, skipped: 0 },
+				item(1, 'pass', '', 1, 1),
+				item(2, 'fail_answer', 'answered 4, expected 3', 2, 1),
+				item(3, 'no_answer', 'no \\boxed{} answer in the response', 3, 1),
+				{ type: 'done', passed: 1, attempted: 3, cancelled: false }
+			])
+		);
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
+		const log = await screen.findByRole('region', { name: 'Item log' });
+		await waitFor(() => expect(log.textContent).toContain('no answer'));
+		expect(log.textContent).toContain('wrong answer');
+		fireEvent.click(screen.getByLabelText('Show failures only'));
+		expect(log.textContent).not.toContain('test/algebra/1.json');
+		expect(log.textContent).toContain('test/algebra/2.json');
+		expect(log.textContent).toContain('test/algebra/3.json');
+	});
+
 	it('counts a skipped item as done and numbers it in the log, but leaves it out of the pass rate', async () => {
 		serving();
 		// The server's shapes (routers/benchmarks/tests.py): `i` and `attempted` leave the skipped item out.

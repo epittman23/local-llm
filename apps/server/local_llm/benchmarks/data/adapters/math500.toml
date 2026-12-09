@@ -1,0 +1,65 @@
+# MATH-500 - Lightman et al. 2023, "Let's Verify Step by Step"
+# https://arxiv.org/abs/2305.20050, a 500-problem test split of MATH
+# (Hendrycks et al. 2021, "Measuring Mathematical Problem Solving With the MATH
+# Dataset", https://arxiv.org/abs/2103.03874).
+#
+# Competition problems (AMC, AIME and the like) across seven subjects and five
+# difficulty levels, each with a worked solution and a short final answer. The
+# 500 are the problems PRM800K held out, and they are the usual MATH
+# evaluation set. Old and widely trained on, so a strong model sits near the
+# ceiling; the question here is whether a serving configuration degrades its
+# answers, which a near-ceiling benchmark still shows.
+#
+# Grading is by answer, not by running code: the last \boxed{} of the final
+# message is compared with the dataset's `answer` by Math-Verify, which reads
+# both as LaTeX and asks SymPy whether they are equal (grading/mathanswer.py).
+# This file never states an answer.
+#
+# Vendored from openai/prm800k (MIT), not from Hugging Face's
+# HuggingFaceH4/MATH-500 copy, whose card names no license.
+
+id       = "math500"
+name     = "MATH-500"
+license  = "MIT (openai/prm800k), over MATH (MIT)"
+homepage = "https://github.com/openai/prm800k"
+citation = "Lightman et al. 2023, arXiv:2305.20050; Hendrycks et al. 2021, arXiv:2103.03874"
+
+# The instruction MATH-500's usual evaluations and Qwen's model cards use. The
+# grader reads only the final message's last \boxed{}, so the template has to
+# ask for one. Braces are not a problem: render_prompt substitutes {prompt}
+# alone and leaves the rest as written.
+prompt_template = """{prompt}
+
+Please reason step by step, and put your final answer within \\boxed{}."""
+
+# prm800k's math_splits/test.jsonl at the commit below, unchanged and gzipped
+# (`gzip -n`, so the archive is reproducible). Its sha256 is that of the
+# decompressed bytes, and equals the Git LFS oid GitHub reports for the file.
+[source]
+kind    = "vendored"
+release = "7ecc7947"
+url     = "https://github.com/openai/prm800k/blob/7ecc794703b2877f63226f2477a49b34f9b25163/prm800k/math_splits/test.jsonl"
+path    = "math500/MATH-500-7ecc7947.jsonl.gz"
+sha256  = "35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4ccc5a06132"
+
+# No cluster fields: the 500 problems are independent draws, so their results
+# are treated as independent observations.
+[item]
+id_field     = "unique_id"
+prompt_field = "problem"
+
+[check]
+harness = "math"    # last \boxed{} of the answer, compared by Math-Verify in a subprocess
+timeout = 30
+# Address-space limit for the comparison, so hostile LaTeX cannot take the machine's memory.
+memory_limit_gib = 4
+
+# What decides a verdict, and none of it is in the calibration's environment
+# fingerprint. Being inside [check], these are part of adapter_sha, and
+# tests/test_math500.py fails when the installed versions differ, so a
+# dependency bump starts a new Compare block on purpose instead of silently
+# mixing old and new verdicts. Update them together with the calibration.
+[check.versions]
+math-verify            = "0.9.0"
+sympy                  = "1.14.0"
+antlr4-python3-runtime = "4.13.2"

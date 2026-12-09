@@ -43,6 +43,9 @@ and Report. The estimators that use it are imported on first use rather than
 at backend startup, since statsmodels and the parts of scipy it loads take
 about three seconds to import. matplotlib is installed by
 default but optional in code (the report falls back to unicode plots).
+`math-verify[antlr4_13_2]` (Apache-2.0, added 2026-12-08) grades MATH-500
+answers by equivalence; the adapter pins its version, SymPy's and the ANTLR
+runtime's, and a test fails when the installed ones differ.
 
 ### Optuna
 

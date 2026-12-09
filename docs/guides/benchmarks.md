@@ -626,6 +626,7 @@ otherwise show up raw in a browser rather than being rendered.
 | [HumanEval+](https://github.com/evalplus/evalplus) (`humanevalplus`), release v0.1.10 | 164 | `base_input` + `plus_input` (a median of 973 inputs per task); the expected outputs come from `canonical_solution` | Apache-2.0 (EvalPlus), over HumanEval (MIT) | Liu et al. 2023, [arXiv:2305.01210](https://arxiv.org/abs/2305.01210); Chen et al. 2021, [arXiv:2107.03374](https://arxiv.org/abs/2107.03374) |
 | [MBPP+](https://github.com/evalplus/evalplus) (`mbppplus`), release v0.2.0 | 378 | the same, a median of 105 plus inputs | Apache-2.0 (EvalPlus), over MBPP (CC-BY-4.0) | Liu et al. 2023; Austin et al. 2021, [arXiv:2108.07732](https://arxiv.org/abs/2108.07732) |
 | [DS-1000](https://github.com/xlang-ai/DS-1000) (`ds1000`), revision `4416080a` | 1000 (511 Pandas/Numpy) | `code_context`, which defines `test_execution(solution)` | CC-BY-SA-4.0 | Lai et al. 2022, [arXiv:2211.11501](https://arxiv.org/abs/2211.11501) |
+| [MATH-500](https://github.com/openai/prm800k) (`math500`), prm800k commit `7ecc7947` | 500 competition problems, 7 subjects, levels 1 to 5 | each problem's `answer`, compared for equivalence | MIT (prm800k), over MATH (MIT) | Lightman et al. 2023, [arXiv:2305.20050](https://arxiv.org/abs/2305.20050); Hendrycks et al. 2021, [arXiv:2103.03874](https://arxiv.org/abs/2103.03874) |
 | [LiveCodeBench](https://livecodebench.github.io/) (`livecodebench`), release_v6 at commit `0fe84c39` | 1055, dated 2023-05-07 to 2025-04-06 | public and private tests per problem (stdin, or functional for LeetCode); no reference solutions | unclear (card `cc`, loader MIT), fetched, not redistributed | Jain et al. 2024, [arXiv:2403.07974](https://arxiv.org/abs/2403.07974) |
 
 HumanEval+ and MBPP+ replaced HumanEval and MBPP (sanitized) on 2026-10-25.
@@ -650,6 +651,11 @@ Datasets panel shows the refusal on that dataset's row.
 - The DS-1000 file is the pinned revision's `test.jsonl`, gzipped. Its 1000
   rows are identical, field for field, to what the datasets-server fetch
   returned before.
+- The MATH-500 file (since 2026-12-08) is `prm800k/math_splits/test.jsonl` at
+  openai/prm800k commit `7ecc7947`, gzipped: the 500 MATH test problems
+  "Let's Verify Step by Step" held out, chosen at random. The pinned SHA-256
+  is the file's own Git LFS object id. Hugging Face's `HuggingFaceH4/MATH-500`
+  copy states no licence, so it is not the source.
 
 **Every result records the dataset's revision**, `<release>@<sha256[:12]>`
 (for example `v0.1.10@42526ec0e7d5`). DS-1000 is the exception: its rows are
@@ -737,26 +743,31 @@ acceptable here because the question is not model capability but whether a
 detects a config that breaks things. DS-1000 is explicitly perturbed against
 memorization and carries most of the discriminating power.
 
+MATH-500 is old and widely trained on too, and a 27B model scores high on
+it. The same reasoning applies: it is here to show that a configuration
+breaks math answers, not to rank capable models.
+
 **Coverage gap:** [AGENTS.md](../../AGENTS.md#why) lists math and statistics among four primary use
-cases; the suite covers coding and data analysis, and measures neither of the
-other two. Adding GSM8K or a MATH subset is a new file in
-`apps/server/local_llm/benchmarks/data/adapters/` rather than new code, but until that exists, a
-pass rate here says nothing about
-the math and statistics work this assistant is also for.
+cases. Since 2026-12-08 MATH-500 measures math; statistics is not measured
+yet. The plan in [docs/plans/math-stats-benchmarks.md](../plans/math-stats-benchmarks.md)
+adds MMLU's statistics and econometrics questions and DS-1000's SciPy and
+Sklearn problems next. Until then, a pass rate here says nothing about the
+statistics work this assistant is also for.
 
 ## Tiers
 
 | Tier | Composition | Purpose |
 | --- | --- | --- |
-| `smoke` | 8 per benchmark: 24 items, 32 with a window | The tuning loop: fast enough to run between two serving configurations |
-| `standard` | 100 per benchmark: 300 items, 400 with a window | An overnight run |
-| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25; DS-1000's count depends on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
+| `smoke` | 8 per benchmark: 32 items, 40 with a window (24 and 32 before MATH-500 joined, 2026-12-08) | The tuning loop: fast enough to run between two serving configurations |
+| `standard` | 100 per benchmark: 400 items, 500 with a window | An overnight run |
+| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25, plus MATH-500's 500 since 2026-12-08; DS-1000's count depends on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
 
 Sampling is seeded (`seed = 20260830`, recorded in each result) and sorted by the
-dataset's own id before sampling, so `smoke` is the same 24 items on every run
-and under every configuration.
+dataset's own id before sampling, so `smoke` is the same items on every run
+and under every configuration. Each benchmark is sampled on its own, so adding
+one (MATH-500, 2026-12-08) leaves the others' items unchanged.
 
-**`smoke` is n=24. One item is about four percentage points.** Use it to detect
+**`smoke` is n=32 (24 before MATH-500). One item is about three percentage points.** Use it to detect
 that a configuration *broke* something, not to rank two that both work. The
 comparison output prints `passed/attempted` beside every rate and refuses to
 rank rows from different tiers against each other.
@@ -832,6 +843,55 @@ Each harness uses the benchmark's own evaluation logic:
     mocked. That mock fails two common correct idioms (repeated
     `sys.stdin.buffer.readline()`, and a `global` in a helper), so real stdin
     is used here; the decisions entry records it.
+- **MATH-500** (`grading/mathanswer.py`, harness `math`, since 2026-12-08) —
+  no model code runs. The prompt asks the model to reason step by step and
+  put its final answer in `\boxed{}`.
+  - The answer is the content of the **last** `\boxed{...}` (or `\fbox{...}`)
+    in the final message, braces nested and `\{`, `\}` escaped. The reasoning
+    field is never read. No box, an empty last box, or a last box that is never
+    closed (a reply cut off by the budget) is `no_answer`.
+  - It is compared with the item's `answer` by
+    [Math-Verify](https://github.com/huggingface/Math-Verify), which parses
+    both as LaTeX and asks SymPy whether they are equal: `\frac{1}{2}`,
+    `1/2` and `0.5` agree. A mismatch, or a box Math-Verify cannot read, is
+    `fail_answer`, with both answers in the reason.
+  - The comparison runs in a subprocess under the grading interpreter
+    (`-I`, the answer on stdin as JSON, never in source text), with the
+    adapter's 30 s timeout and a 4 GiB address-space limit:
+    `\boxed{9^{9^{9^{9^{9}}}}}` hangs SymPy, and Math-Verify's own timeout
+    needs `SIGALRM`, which grading's worker threads cannot use. Past the
+    timeout is `fail_timeout`. Hitting the memory limit is `fail_error`
+    ("ran out of memory"), never `fail_answer`: Math-Verify and SymPy swallow
+    a `MemoryError` and call the answer unequal (`\boxed{2^{10^{10}}}` under
+    1 GiB, measured 2026-12-08), so the comparison program watches for one
+    itself through `sys.monitoring` (Python 3.12 or later in the grading
+    interpreter; an older one would let such a case read as a wrong
+    answer).
+  - **The verifier's versions are pinned in the adapter** (`[check.versions]`:
+    math-verify 0.9.0, sympy 1.14.0, antlr4-python3-runtime 4.13.2), so they
+    are part of `adapter_sha`. A test fails when the backend's installed
+    versions differ, and the grading interpreter reports its own versions
+    with every verdict, so a dependency bump (Dependabot's included) cannot
+    change verdicts without a deliberate adapter change, which starts a new
+    Compare block. A grading interpreter without math-verify, or with other
+    versions, stops the run with a message instead of scoring items: a Tests
+    run ends with an error event and the item stays resumable, and a Tune
+    sweep closes that visit as aborted, ends with the verdict `incomplete`
+    ("the grading environment cannot grade: ...") and resumes the same round
+    once the environment is fixed.
+  - **Known leniencies,** Math-Verify's own, measured on 2026-12-08: `x=5`
+    matches `5`; `90^\circ` matches `90`; `52_8` matches `52`; an interval's
+    open and closed ends are not told apart (`(2,\infty)` matches
+    `(2,\infty]`); `1,-2` matches `(-2,1)`, so order and tuple-versus-list
+    are not checked; `\$36` matches `36`. It is stricter about `4.667`
+    against `\frac{14}{3}` (no match) and a Unicode `°` (no match). Comparing
+    every item's answer with every other item's found one false positive
+    that matters among 250,000 pairs: `0` against a plane equation ending in
+    `= 0`.
+  - Calibration (every reference answer, boxed, through the same path)
+    passes 500 of 500 here. That shows the grader reads every answer the
+    dataset gives; it cannot show false positives, which is what the
+    leniencies above are for.
 
 **How a verdict is reached.** The program is not run directly: a small
 driver (`DRIVER` in `evaluation/grading/__init__.py`) runs it as the module
@@ -869,8 +929,12 @@ earlier one. A per-input timeout is `fail_timeout`, with a reason naming the
 input, its limit and the reference's time (harness version 3 recognises
 it).
 
-Outcomes are `pass`, `fail_assert`, `fail_error`, `fail_timeout`, `no_code`, and
-`skipped`. `reasoning_content` is never graded — it is chain of thought, not the
+Outcomes are `pass`, `fail_assert`, `fail_error`, `fail_timeout`, `no_code`,
+`fail_answer`, `no_answer` and `skipped`. The two answer outcomes (since
+2026-12-08, revision `7d2b9e4a1c58`) are for benchmarks whose answer is not
+code: `fail_answer` ("wrong answer") is an answer found and not equal to the
+dataset's, `no_answer` ("no answer") is none found. Both are failures in every
+rate. `reasoning_content` is never graded — it is chain of thought, not the
 answer. **`skipped` is not a failure** and is excluded from every rate; counting
 it would make installing a library look like a quality improvement.
 

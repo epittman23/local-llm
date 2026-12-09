@@ -65,7 +65,7 @@ flowchart LR
     direction TB
     bServe["Serve: start llama-server from a profile"]
     bLive["Live: GPU telemetry"]
-    bTests["Tests: graded coding items, bare, or through the harness (API only)"]
+    bTests["Tests: graded coding and math items, bare, or through the harness (API only)"]
     bCompare["Compare, Answers, Report"]
     bTune["Tune and Pre-screen: search serving flags"]
   end
@@ -218,7 +218,7 @@ throughput is acceptable.
 |---|---|
 | Serve | Starts `llama-server` from a serving profile on `:8090`, with GPU telemetry recording |
 | Live | The run being recorded, refreshed every 5 s |
-| Tests | Graded items from HumanEval+, MBPP+, DS-1000 and LiveCodeBench, sent bare or through the harness (below) |
+| Tests | Graded items from HumanEval+, MBPP+, DS-1000, MATH-500 and LiveCodeBench, sent bare or through the harness (below) |
 | Compare, Answers, Report | Pass rate and passes per minute by configuration, the stored answers, and the statistical report |
 | Tune, Pre-screen | Search serving flags: a served round-elimination sweep, and a llama-bench Optuna study |
 

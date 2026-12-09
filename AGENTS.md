@@ -101,14 +101,15 @@ nothing has been served from the Serve page or measured on Ubuntu yet.
   the default connection Completions may not work.
 - **Measuring**: the Tests page runs scored items from HumanEval+, MBPP+
   and DS-1000 (vendored under `benchmarks/data/datasets/`, graded as EvalPlus
-  grades them), and from LiveCodeBench (fetched by increment, drawn from a
+  grades them), from MATH-500 (vendored, answers checked for equivalence by
+  Math-Verify), and from LiveCodeBench (fetched by increment, drawn from a
   release-date window the run gives), against whatever is being served, either straight to
   `llama-server` or, with `harness_model` (a Workspace model entry; API only
   so far), through the app's own chat pipeline with the entry's prompt and
   the code interpreter on the sandbox (`benchmarks/evaluation/harness.py`); Compare ranks configurations by
   pass rate and passes per minute; Report writes the statistical comparison,
-  auditing the design first. Coding and data analysis are covered; math and
-  statistics are not yet.
+  auditing the design first. Coding, data analysis and math are covered;
+  statistics is not yet (planned in `docs/plans/math-stats-benchmarks.md`).
 - **Last measured** (historical, WSL2, llama.cpp build 10472): `qwen36` at
   about 7-8 tokens/s generation and 72-78 tokens/s prompt processing, bound
   by system-RAM bandwidth for the CPU-resident experts. That is roughly an

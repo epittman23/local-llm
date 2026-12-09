@@ -98,7 +98,7 @@ type JobEvent =
 type Job = 'run' | 'fetch' | 'selfcheck' | 'item';
 
 const ALL_OPTION = '__all__';
-const FAILURE = /^(fail_|no_code)/;
+const FAILURE = /^(fail_|no_code|no_answer)/;
 
 /** " · profile qwen38": one labelled fact of the served target, the value in mono (DAT-4). */
 function Fact({ label, value }: { label: string; value?: string | number | null }) {
@@ -368,7 +368,7 @@ export function TestsPage() {
 			<div>
 				<h2 className="text-lg font-medium">Tests</h2>
 				<p className="text-foreground-muted text-dense">
-					Run scored coding items against the model being served, and follow each answer as it is graded.
+					Run scored benchmark items against the model being served, and follow each answer as it is graded.
 				</p>
 			</div>
 

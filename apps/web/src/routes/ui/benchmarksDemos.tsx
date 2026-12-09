@@ -23,7 +23,7 @@ export function OutcomeBadgesDemo() {
 const FAILURES = Array.from({ length: 24 }, (_, i) => ({
 	config: ['demo1a2b', 'demo3c4d', 'demo5e6f'][i % 3],
 	item: `Demo/${100 + i}`,
-	outcome: ['fail_assert', 'fail_error', 'fail_timeout', 'no_code'][i % 4],
+	outcome: ['fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'][i % 6],
 	reasoning: 400 + ((i * 937) % 6000)
 }));
 
