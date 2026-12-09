@@ -13,77 +13,100 @@ The Serve page runs `llama-server` from `LLAMA_BIN` (default
 built there with CUDA. That needs the NVIDIA driver, the CUDA toolkit
 (`nvcc`) and `cmake`.
 
-**The driver** comes from RPM Fusion (`akmod-nvidia`, 615.71 on 2026-10-23).
-Its `nvidia-smi` header names the newest CUDA it runs ("CUDA UMD Version").
+The machine runs Ubuntu 26.04 LTS since 2026-12-07 (Fedora 44 from
+2026-10-09, WSL2 before that), so everything below is the Ubuntu procedure.
+The Fedora builds (11875 and the 10597 kept beside it) did not survive the
+reinstall.
 
-**The CUDA toolkit** comes from NVIDIA's own repository; Fedora does not
-package it. That repository also carries NVIDIA's driver packages, which
-would collide with RPM Fusion's, so they are excluded. Install the toolkit
-version the driver supports, by its versioned name: plain `cuda-toolkit`
-would later move to a newer CUDA than the driver runs, and the `cuda`
-meta-package pulls in NVIDIA's driver.
+**The driver** is Ubuntu's own (`nvidia-driver-620-open`, 620.73.04 on
+2026-12-08). Its `nvidia-smi` header names the newest CUDA it runs ("CUDA
+UMD Version").
+
+**The CUDA toolkit** comes from NVIDIA's own repository, for a newer version
+than Ubuntu's `nvidia-cuda-toolkit` (12.4). That repository also carries
+NVIDIA's driver packages, and its keyring package gives the repository a
+priority of 600, above Ubuntu's archive, so an upgrade could replace
+Ubuntu's driver with NVIDIA's. A pin file stops that: NVIDIA's driver
+packages at -1 (never installed), everything else from it at 100 (only what
+is asked for by name). Install the toolkit by its versioned name: plain
+`cuda-toolkit` would later move to a newer CUDA than the driver runs, and
+the `cuda` meta-package pulls in NVIDIA's driver.
 
 ```bash
-sudo dnf config-manager addrepo --from-repofile=https://developer.download.nvidia.com/compute/cuda/repos/fedora44/x86_64/cuda-fedora44.repo
-sudo dnf config-manager setopt "cuda-fedora44-x86_64.excludepkgs=nvidia-driver*,nvidia-modprobe,nvidia-persistenced,nvidia-settings,nvidia-libXNVCtrl*,nvidia-xconfig,kmod-nvidia*,dkms-nvidia*"
-sudo dnf install cuda-toolkit-13-4
+sudo tee /etc/apt/preferences.d/00-nvidia-cuda-pin >/dev/null <<'EOF'
+# Keep NVIDIA's CUDA repository from replacing Ubuntu's driver packages.
+# Only the versioned CUDA toolkit is meant to come from it.
+Package: nvidia-* libnvidia-* xserver-xorg-video-nvidia* cuda-drivers* nvidia-driver* nvidia-dkms* nvidia-kernel* linux-objects-nvidia* linux-modules-nvidia* nvidia-open*
+Pin: origin developer.download.nvidia.com
+Pin-Priority: -1
+
+Package: *
+Pin: origin developer.download.nvidia.com
+Pin-Priority: 100
+EOF
+curl -fLO https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/cuda-keyring_1.1-1_all.deb
+sudo dpkg -i cuda-keyring_1.1-1_all.deb && sudo apt-get update
+apt-get -s install --no-install-recommends cuda-toolkit-13-5 | grep -E '^Inst (nvidia|libnvidia)' || echo 'no driver packages'
+sudo apt-get install --no-install-recommends cuda-toolkit-13-5
 ```
 
-(In a Claude Code session there is no TTY for `sudo`; run them through
-`pkexec`.) It installs to `/usr/local/cuda-13.4`, which is not on `PATH`.
-CUDA 13.4 accepts GCC up to 16 as its host compiler
-(`targets/x86_64-linux/include/crt/host_config.h`), so Fedora 44's GCC 16
-needs no older `gcc`. Check that header again for a newer GCC or CUDA:
-Fedora ships `gcc15` / `gcc15-c++` for `-DCMAKE_CUDA_HOST_COMPILER`.
+The dry run (`-s`) is the check that the pin holds before anything is
+installed. (In a Claude Code session there is no TTY for `sudo`; run them
+through `pkexec`.) It installs CUDA 13.5.1 to `/usr/local/cuda-13.5`, which
+is not on `PATH`. Ubuntu 26.04's GCC 15 is within what CUDA 13.5 accepts as
+a host compiler (`targets/x86_64-linux/include/crt/host_config.h`); check
+that header again after a GCC or CUDA upgrade.
 
-**llama.cpp.** The installed build is 11875 (`f0fb5984b`), since
-2026-10-25. The recorded serving measurements used build 10597
-(`95b8e33e1`), and the thread-count sweep is older still, on 10472. Build
-10597 lacks support for newer models (K2 Horizon, for one) and several
-tool-call parser and MTP fixes; see the 2026-10-25 entry in
-[the decisions log](../decisions.md).
+**llama.cpp.** The installed build is 13085 (`aa16847d7`, tag `b13085`,
+commit dated 2026-12-07), since 2026-12-08. The recorded serving
+measurements used build 10597 (`95b8e33e1`), the first pre-screen used 11875
+(`f0fb5984b`), and the thread-count sweep is older still, on 10472. The
+reinstall removed 11875, and 13085 was the newest tag when it was rebuilt;
+11875 already had both new architectures (`qwen4exp` since 2026-08-27,
+`bailingmoe3` since 2026-08-17), so the upgrade was not needed for them. See
+the 2026-12-08 entry in [the decisions log](../decisions.md).
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp ~/llama.cpp && cd ~/llama.cpp
-git checkout f0fb5984b
-export PATH=/usr/local/cuda-13.4/bin:$PATH
+git checkout b13085
+export PATH=/usr/local/cuda-13.5/bin:$PATH
 cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86
-cmake --build build -j "$(nproc)"
+cmake --build build --config Release -j "$(nproc)"
 ```
 
 `86` is the RTX 3060 Laptop's compute capability (8.6). A configure that
 failed (for example "CUDA Toolkit not found") leaves `build/` behind:
 remove it before configuring again. Check the result with
-`build/bin/llama-server --version` (build 11875, commit `f0fb5984b`) and
-`build/bin/llama-server --list-devices` (`CUDA0: NVIDIA GeForce RTX 3060
-Laptop GPU`). The runtime libraries resolve from `/usr/local/cuda`, so the
-backend needs no `PATH` change to run it.
+`build/bin/llama-server --version` (build 13085, commit `aa16847d7`, GNU
+15.2.0) and `build/bin/llama-server --list-devices` (`CUDA0: NVIDIA GeForce
+RTX 3060 Laptop GPU`). The runtime libraries resolve from
+`/usr/local/cuda`, so the backend needs no `PATH` change to run it.
 
-On 2026-10-23 build 10597 was built on the Fedora machine this way, with
-CUDA 13.4.3 and GCC 16.2.1, which accepts `-fit off`. On 2026-10-25 build
-11875 replaced it, with the same options and compilers. The 10597 binaries
-were moved to `~/llama.cpp/build-b10597/bin` to reproduce the recorded
-runs. Their RUNPATH still points at `build/bin`, so run them with
-`LD_LIBRARY_PATH=~/llama.cpp/build-b10597/bin`, or they load 11875's
-libraries.
+No older build is kept. Reproducing a run recorded on 10597 or 11875 means
+building that commit the same way into another directory (`cmake -B
+build-b10597`, say) and pointing `LLAMA_BIN` at its `bin`.
 
-Checked after the upgrade with `qwen38`'s exact argv, one tool-call probe
-on each build: both answered correctly and made a structured
-`execute_code` call (the Jupyter engine's tool, removed 2026-11-13), at
-about 1.1 tok/s generation on both. That speed
-reflects the laptop's power-saving profile at the time, not either build,
-so it is not a measurement. Run `smoke` on `qwen38` under 11875 before
-recording new numbers.
+**Load checks on 2026-12-08** (Ubuntu 26.04, driver 620.73.04, CUDA 13.5.1,
+build 13085), each `llama-server` started by hand with exactly the argv
+`build_argv()` makes from the profile (so `--cache-type-k q8_0
+--cache-type-v q8_0 -b 512 --ubatch-size 512 -t 6 --jinja --parallel 1 -fit
+off -fa on`, on port 8099 instead of 8090) and asked one short question at
+temperature 0:
 
-It first served on 2026-10-24, from Benchmarks > Serve with each profile's
-stored flags, for the harness test run of
-[benchmarks-through-the-app](../plans/benchmarks-through-the-app.md):
+- `qwen4` (`-ngl 99 --n-cpu-moe 40 -c 65536`): healthy, 3,883 of 6,144 MiB
+  in use, a correct answer after a reasoning block;
+- `ling3` (`-ngl 99 -c 131072`): healthy, 5,467 of 6,144 MiB in use, a
+  correct answer after a reasoning block.
 
-- `qwen25c` was healthy in 2 s, fully on the GPU at 4,987 of 6,144 MiB;
-- `qwen38` was healthy in 12 s, at 5,571 MiB with `-ngl 20`.
+Each reply's generation speed was printed too, but one 400-token reply at
+an unrecorded power profile is not a measurement, so it is not quoted here.
+Nothing has been served from the Serve page or measured on Ubuntu yet.
 
-These are load checks, not measurements. No throughput has been measured on
-native Linux yet.
+The 2026-10-24 Fedora load checks, from Benchmarks > Serve, for the harness
+test run of [benchmarks-through-the-app](../plans/benchmarks-through-the-app.md):
+`qwen25c` healthy in 2 s, fully on the GPU at 4,987 of 6,144 MiB; `qwen38`
+healthy in 12 s, at 5,571 MiB with `-ngl 20`. Load checks, not
+measurements, and historical with the rest of the Fedora numbers.
 
 ## Serving
 
@@ -122,7 +145,7 @@ vars, stored in Postgres (`benchmark_profile`/`benchmark_profile_version`,
 versioned and append-only — editing a profile inserts a new version rather
 than overwriting one) and resolved by
 `apps/server/local_llm/benchmarks/serving/profiles.py`. The
-Serve page's profile list shows all four and whether their weights are on
+Serve page's profile list shows all six and whether their weights are on
 disk; the table below is the same information for reference:
 
 | profile | arch  | model                                    | size on disk | ctx   | threads | ngl | slots | n-cpu-moe | override-tensors                         |
@@ -131,11 +154,14 @@ disk; the table below is the same information for reference:
 | qwen38  | dense | `Qwen3.8-27B-UD-Q3_K_XL.gguf`            |    12.24 GiB | 16384 |      12 |  20 |     1 |       n/a | `output\.weight`, `blk\.64\..*` -> CUDA0 |
 | qwen25c | dense | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf`  |     4.36 GiB | 16384 |       6 |  99 |     1 |       n/a | n/a                                      |
 | qwen3c  | MoE   | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` |    17.87 GiB | 65536 |       6 |  99 |     1 |        34 | n/a                                      |
+| qwen4   | MoE   | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (+ `00002`) | 33.75 GiB | 65536 | 6 | 99 | 1 | 40 | n/a |
+| ling3   | MoE   | `Ling-3.0-tiny-Q4_K_M.gguf`              |     4.49 GiB | 131072 |      6 |  99 |     1 |       n/a | n/a                                      |
 
-As of 2026-10-09, only `qwen38`'s weights are on disk
+As of 2026-12-08, the weights of `qwen38`
 (`~/models/qwen38-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf`, 13,146,393,504 bytes,
-the same size Hugging Face lists for it). The other three have to be
-downloaded first ([model-downloads.md](model-downloads.md)); the Serve page's profile list
+the same size Hugging Face lists for it), `qwen25c`, `qwen4` and `ling3` are
+on disk. `qwen36` and `qwen3c` have to be downloaded first
+([model-downloads.md](model-downloads.md)); the Serve page's profile list
 shows the same thing.
 
 `qwen25c` is the only profile here whose weights fit in 6 GB outright, so
@@ -173,6 +199,31 @@ sweeps" below), then a Tests run of what it finds, is how that would
 actually get confirmed. It sets no `-ot` and no speculative flags:
 unlike `qwen38`, nothing here has checked this GGUF for an MTP head.
 
+`qwen4` (`unsloth/Qwen4-35B-A3B-GGUF`, `UD-Q4_K_XL`, 33.75 GiB in two split
+files, alias `qwen4-35b-a3b`) and `ling3` (`inclusionAI/Ling-3.0-tiny-GGUF`,
+`Q4_K_M`, 4.49 GiB, alias `ling-3.0-tiny`) were added on 2026-12-08 by
+migration `7a9807e21ba6`, both thinking models and both unmeasured: the
+load checks under "Building llama.cpp" are all there is.
+
+- `qwen4` is the `qwen36` shape with a larger model: 256 experts, 8 per
+  token, over 40 layers plus an MTP block (`blk.40.nextn.*`). It starts at
+  `--n-cpu-moe 40`, every main layer's experts in system RAM, which left
+  about 2.2 GiB of VRAM free at 65536 context, so a lower value probably
+  fits; its Pre-screen grid walks 40 down to 36. Attention is hybrid like
+  `qwen38`'s (full attention on every fourth layer, 2 KV heads of 256), so
+  the `q8_0` KV cache is about 12 KiB/token, ~0.75 GiB at 65536 of the
+  model's 1,048,576. llama-server ignores the MTP block unless asked to
+  draft from it, and nothing here has tried `--spec-type draft-mtp` on it.
+- `ling3` is the second profile after `qwen25c` whose weights fit in VRAM
+  outright, experts included: `-ngl 99` with no `--n-cpu-moe`. Only 6 of its
+  24 layers have attention with a KV cache, and that cache is compressed
+  (multi-head latent attention, `kv_lora_rank` 512), so the model's full
+  131072 context loaded with 677 MiB of VRAM still free. Its Pre-screen grid
+  sweeps batch sizes and threads, like `qwen25c`'s.
+
+Neither sets samplers or a reasoning effort, so each GGUF's own chat
+template and llama-server's defaults apply.
+
 `qwen38`'s `-ngl 20` is a placeholder pending a GPU-layer sweep;
 `--n-cpu-moe` is MoE-only and the resolver refuses to pass it to a dense
 model. `qwen38` also pins two tensor groups to the GPU with `-ot` regardless
@@ -203,9 +254,9 @@ and a literal `off` there is refused when the version is saved, since it would
 reach `llama-server` as a bare argument (in any case: `OFF` too). Both an
 override's `spec` and a stored version's hold only speculative-decoding options
 (since 2026-11-20): every token that starts with `-` and is not a number must be
-one of llama.cpp build 11875's speculative options (`--spec-*`, `--draft*`,
+one of llama.cpp's speculative options (`--spec-*`, `--draft*`,
 `-md`, `-ngld`, ...; the list is `SPEC_OPTIONS` in `serving/profiles.py`, read
-from `common/arg.cpp`), and the first token must be one. The launcher passes
+from build 11875's `common/arg.cpp` and not yet re-read from 13085's), and the first token must be one. The launcher passes
 `spec` after its own `--host` and `--port`, and the last of a repeated option
 wins, so without this a Serve link's `spec=--host 0.0.0.0` would have served on
 every interface. `--spec-draft-hf` is left out because it downloads a model.
@@ -352,11 +403,13 @@ MoE profiles (`qwen36`, `qwen3c`) sweep `--n-cpu-moe` instead, at `-ngl 99`:
 ## Hardware and model
 
 - GPU: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM (compute capability 8.6).
-- Host: 20 threads and 62 GiB RAM, on native Fedora 44 since 2026-10-09.
-  **Every measurement in these guides was taken under WSL2**, before that
-  move. Same hardware, but a different kernel, driver stack and memory path
-  (which matters most for the CPU-resident MoE experts). Treat the numbers
-  as historical until they are re-measured on native Linux.
+- Host: 20 threads and 62 GiB RAM, on Ubuntu 26.04 since 2026-12-07 (native
+  Fedora 44 from 2026-10-09, WSL2 before that). **Every measurement in these
+  guides predates Ubuntu**: the serving numbers were taken under WSL2, the
+  first pre-screen (2026-11-20) under Fedora. Same hardware, but a different
+  kernel, driver stack and memory path (which matters most for the
+  CPU-resident MoE experts). Treat the numbers as historical until they are
+  re-measured.
 - Model: `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` : 34.66 B total parameters, ~3 B
   active per token (MoE), 20.81 GiB on disk.
 

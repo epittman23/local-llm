@@ -28,7 +28,7 @@ def test_every_shipped_grid_loads_and_fits_the_grid_sampler_limit():
     from local_llm.benchmarks.prescreen import study
 
     names = prescreen_grid.grid_names()
-    assert set(names) >= {'qwen25c', 'qwen36', 'qwen38', 'qwen3c'}
+    assert set(names) >= {'ling3', 'qwen25c', 'qwen36', 'qwen38', 'qwen3c', 'qwen4'}
     for name in names:
         grid = prescreen_grid.load_grid(name)
         assert grid.profile == name

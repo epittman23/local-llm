@@ -9,8 +9,8 @@ declared; add or change one with `uv add` / `uv lock` from `apps/server/`.
 The backend needs **Python 3.12**: `requires-python = ">= 3.12, < 3.13.0a1"`
 (3.11 was listed until 2026-10-09, but the pinned scipy 1.18 already needed
 3.12, so it never actually installed there). uv picks or downloads a 3.12
-interpreter itself, so a newer system `python3` (3.14 on the current Fedora
-44 machine) doesn't matter.
+interpreter itself, so a newer system `python3` (3.15 on the current Ubuntu
+26.04 machine) doesn't matter.
 
 What the default install includes, and what it leaves out:
 
