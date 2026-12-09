@@ -139,7 +139,7 @@ Chat is then at `http://localhost:4000/`. While editing the UI, run
 hot reload, proxying API/WebSocket calls to the backend (see
 [docs/guides/frontend.md](docs/guides/frontend.md)).
 
-**The desktop app** (`apps/desktop`, Linux) shows the same pages in a window
+**The desktop app** (`apps/desktop`, Linux; a `.deb` for Ubuntu) shows the same pages in a window
 of their own and needs no terminal. Opened from the app launcher, it starts the
 stack above when nothing is running, showing each step, and stops it again
 when it closes. With a stack already started from a terminal, it just
@@ -148,10 +148,12 @@ not taken for nothing, and the app asks you to wait for it rather than start
 a second one. Build and install it once:
 
 ```bash
-sudo dnf install rpm-build libxcrypt-compat
 cd apps/desktop && bun install && bun run package
-sudo dnf install ./release/local-llm-desktop-*.rpm
+sudo apt install ./release/local-llm-desktop_*.deb
 ```
+
+`.rpm`, Arch, Windows and macOS packages have their own commands but are
+untested (see [docs/guides/desktop.md](docs/guides/desktop.md#other-packages)).
 
 or run it from the checkout with `make desktop`. Its server address is a
 setting, so moving to a remote server is one change in File > Settings

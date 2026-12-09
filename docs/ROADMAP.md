@@ -120,6 +120,7 @@ timeline
       2026-12-08 (later) : Ubuntu 26.04 replaces Fedora 44; llama.cpp rebuilt at build 13085 with CUDA 13.5 from NVIDIA's repo, Ubuntu's driver pinned in place : qwen4 (Qwen4 35B-A3B, --n-cpu-moe 40) and ling3 (Ling 3.0 Tiny, fully on the GPU at 131072 context) profiles added with Pre-screen grids : both load, neither measured
       2026-12-09 : Agents load the workflow skill before every change and pull request : a rule in AGENTS.md rather than a per-prompt hook, small fixes and dependency PRs included
       2026-12-09 (later) : Screenshots are 16:9 : 1440×810, and 390×693 (9:16) at phone width, viewport only, never full-page
+      2026-12-09 (once more) : The desktop app is packaged as a .deb for Ubuntu : .rpm, Arch, Windows and macOS packages can be built, untested : stack management stays Linux-only
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-4 weeks" : First measurements on native Linux : pre-screen each local profile, then confirm the leaders with Tests runs : math and statistics benchmarks, four PRs from docs/plans/math-stats-benchmarks.md

@@ -7,6 +7,25 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-09** (latest): **The desktop app is packaged as a `.deb`, and
+  `.rpm`, Arch, Windows and macOS packages can be built, untested.** The
+  owner's machine moved to Ubuntu 26.04 on 2026-12-07, which cannot install
+  the `.rpm` that `bun run package` made (decided 2026-10-23, when it was
+  Fedora); a `.deb` had already been built by hand and installed there on
+  2026-12-07. `bun run package` now writes the `.deb`. The owner also asked
+  for `.rpm`, Arch, Windows and macOS packages, with the note that they are
+  untested: they are `package:rpm`, `package:arch` (pacman), `package:win`
+  (an NSIS installer, one user, unsigned) and `package:mac` (a `.dmg` and a
+  `.zip`, unsigned, built on a Mac only). None has been built or run.
+  - The `.deb` built from this change has the same files and dependencies
+    as the one installed on 2026-12-07, which apt configured without error,
+    including the AppArmor profile Ubuntu needs for Chromium's sandbox.
+  - The app's local-stack management (`make backend` in a login shell,
+    process groups, `/proc`) is Linux-only, so on Windows and macOS it can
+    at most load a server on another machine. Porting it is not planned.
+  - The Fedora build instructions (`rpm-build`, `libxcrypt-compat`, `dnf`)
+    move from the install steps to the `.rpm` row of desktop.md's "Other
+    packages".
 - **2026-12-09** (latest): **Screenshots are 16:9.** The owner asked that
   screenshots be taken in 16:9. A UI change is still checked at 1440 px and
   390 px wide; its screenshots are now the viewport at 1440×810 (16:9) and,
