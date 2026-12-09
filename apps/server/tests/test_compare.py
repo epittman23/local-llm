@@ -35,7 +35,19 @@ CONFIG_B = [line.replace('fa: on', 'fa: off') for line in CONFIG_A]
 CONFIG_C = [line.replace('ngl: 20', 'ngl: 24').replace('batch: 512 |', 'batch: 1024 |') for line in CONFIG_A]
 
 
-def rec(config, item, outcome, *, benchmark='ds1000', tier='smoke', window=None, cluster=None, wall_ms=60000, at=1):
+def rec(
+    config,
+    item,
+    outcome,
+    *,
+    benchmark='ds1000',
+    tier='smoke',
+    window=None,
+    cluster=None,
+    wall_ms=60000,
+    at=1,
+    max_tokens=None,
+):
     return {
         'model': 'm',
         'config_id': config,
@@ -51,7 +63,7 @@ def rec(config, item, outcome, *, benchmark='ds1000', tier='smoke', window=None,
         'wall_ms': wall_ms,
         'at': at,
         'timings': {'predicted_n': 100, 'predicted_ms': 10000},
-        'params': {},
+        'params': {} if max_tokens is None else {'max_tokens': max_tokens},
     }
 
 
@@ -212,10 +224,44 @@ def test_a_small_block_is_named_in_words_not_by_its_raw_key():
 
 
 def test_block_words_fall_back_to_the_benchmark_id_and_name_the_prompt_and_revision():
-    key = ('full', 'newbench', 'sha1', 'terse', '', 'abcdef0123456789')
+    key = ('full', 'newbench', 'sha1', 'terse', '', 'abcdef0123456789', '8192')
     words = compare.block_words(key, {})
     assert words.startswith('newbench at the full tier, system prompt terse, revision ')
-    assert compare.block_words(('smoke', '', '', '', '', ''), {}) == 'an unnamed benchmark at the smoke tier'
+    assert words.endswith(', answer budget 8,192 tokens')
+    assert compare.block_words(('smoke', '', '', '', '', '', ''), {}) == (
+        'an unnamed benchmark at the smoke tier, answer budget unrecorded'
+    )
+
+
+def test_two_answer_budgets_are_two_blocks_never_averaged():
+    # An answer cut off at 2,048 tokens and one that fit in 8,192 are different
+    # questions, so the same configuration at both is two groups in two blocks.
+    records = run('aaaa', [1, 0], max_tokens=2048) + run('aaaa', [1, 1], max_tokens=8192)
+    groups = compare.group_records(records)
+    assert len(groups) == 2
+    assert {g.max_tokens for g in groups} == {'2048', '8192'}
+    assert len(compare.blocks_of(groups)) == 2
+    rows, blocks = compare.rows_for(groups, {'aaaa': CONFIG_A})
+    assert len(blocks) == 2
+    assert {b['max_tokens'] for b in blocks} == {'2048', '8192'}
+    assert {r['block'] for r in rows} == {b['key'] for b in blocks}
+    assert any('budget 2048' in b['key'] for b in blocks)
+
+
+def test_a_row_without_a_recorded_budget_is_its_own_group():
+    records = run('aaaa', [1, 0]) + run('aaaa', [1, 1], max_tokens=8192)
+    groups = compare.group_records(records)
+    assert {g.max_tokens for g in groups} == {'', '8192'}
+    unknown = next(g for g in groups if not g.max_tokens)
+    assert 'budget ?' in compare.block_label(unknown.block_key)
+    assert len(compare.blocks_of(groups)) == 2
+
+
+def test_a_missing_params_dict_does_not_break_grouping():
+    row = rec('aaaa', '0', 'pass')
+    row['params'] = None
+    (group,) = compare.group_records([row])
+    assert group.max_tokens == ''
 
 
 # ---------------------------------------------------------------------------

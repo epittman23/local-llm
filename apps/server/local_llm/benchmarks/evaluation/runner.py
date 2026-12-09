@@ -183,7 +183,7 @@ def build_body(prompt: str, model: str, prof: dict, stream: bool, system: dict |
     body = {
         'model': model,
         'messages': messages,
-        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', 2048),
+        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', harness.DEFAULT_MAX_TOKENS),
         'temperature': 0,
         'cache_prompt': os.environ.get('LLAMA_TEST_CACHE_PROMPT', '0') == '1',
     }

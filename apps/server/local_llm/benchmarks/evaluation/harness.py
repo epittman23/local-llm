@@ -58,6 +58,13 @@ from local_llm.utils.upstream_trace import tracing
 
 log = logging.getLogger(__name__)
 
+#: The answer budget a request carries unless LLAMA_TEST_MAX_TOKENS says
+#: otherwise; the bare runner reads it from here too. 2,048 cut reasoning
+#: models off mid-answer on math and statistics items, scoring the budget
+#: instead of the model; see docs/plans/math-stats-benchmarks.md ("The
+#: answer budget").
+DEFAULT_MAX_TOKENS = 8192
+
 #: The only tools offered to the model (D3), per code interpreter engine: the
 #: ones utils/tools.py's _code_interpreter_tools offers on that engine, which
 #: only the sandbox has.
@@ -228,7 +235,7 @@ async def prepare(source: Request, user, model_entry: str, port: int) -> dict:
         'model': model,
         'model_info': model_info,
         'port': port,
-        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', 2048),
+        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', DEFAULT_MAX_TOKENS),
         'timeout': float_env('LLAMA_TEST_TIMEOUT', 900.0),
         'engine': engine,
         'tools': ENGINE_TOOLS[engine],

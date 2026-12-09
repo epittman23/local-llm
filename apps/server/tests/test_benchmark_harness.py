@@ -171,6 +171,23 @@ def test_a_local_entry_is_accepted(app_with):
     assert (hctx['model_entry'], hctx['base_model'], hctx['port']) == ('coder', 'qwen25c', PORT)
 
 
+def test_the_default_answer_budget_is_8192_and_the_environment_overrides_it(app_with, monkeypatch):
+    # 2,048 cut reasoning models off mid-answer (docs/plans/math-stats-benchmarks.md).
+    _, prepare = app_with
+    monkeypatch.delenv('LLAMA_TEST_MAX_TOKENS', raising=False)
+    assert harness.DEFAULT_MAX_TOKENS == 8192
+    assert prepare()['max_tokens'] == 8192
+    monkeypatch.setenv('LLAMA_TEST_MAX_TOKENS', '3000')
+    assert prepare()['max_tokens'] == 3000
+
+
+def test_the_bare_runner_shares_the_default_answer_budget(monkeypatch):
+    monkeypatch.delenv('LLAMA_TEST_MAX_TOKENS', raising=False)
+    assert runner.build_body('2+2', 'm', {}, False)['max_tokens'] == harness.DEFAULT_MAX_TOKENS == 8192
+    monkeypatch.setenv('LLAMA_TEST_MAX_TOKENS', '512')
+    assert runner.build_body('2+2', 'm', {}, False)['max_tokens'] == 512
+
+
 @pytest.mark.parametrize(
     ('change', 'message'),
     [

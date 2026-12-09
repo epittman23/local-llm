@@ -7,6 +7,39 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-08** (latest): **Math and statistics benchmarks are planned,
+  and the answer budget moves from 2,048 to 8,192 tokens (Phase 1).** The
+  Tests page measured coding and data analysis only, although AGENTS.md
+  names math and statistics among the assistant's four primary uses. The
+  owner chose to close that gap next and settled the plan's questions the
+  same day ([docs/plans/math-stats-benchmarks.md](plans/math-stats-benchmarks.md)):
+  MATH-500 graded with Math-Verify; statistics measured twice, by MMLU's
+  `high_school_statistics` and `econometrics` questions (multiple choice,
+  one benchmark) and by DS-1000's SciPy and Sklearn problems (a new
+  benchmark over the vendored DS-1000 file, the existing Pandas/Numpy one
+  untouched); all three in every tier, smoke included, though Tune's
+  sweeps get slower; one global answer budget of 8,192 tokens; the item
+  timeout left at 900 s. Four PRs, one per phase.
+  - **This first phase moves the budget only.** `LLAMA_TEST_MAX_TOKENS`
+    now defaults to 8,192 in the runner and harness mode (Tune follows,
+    since it asks through the runner); the variable still overrides it.
+    Thinking models spend most of 2,048 tokens reasoning, so a MATH-500
+    answer would often be cut off before it is stated. In a bare run,
+    8,192 plus the longest prompt in the suite (DS-1000's, about 4,700
+    characters) fits the 16,384-token profiles; in harness mode the
+    budget caps each round, so a later round carrying a long first answer
+    and tool output can still overflow 16,384 (benchmarks.md says so).
+  - **Results at different budgets are never averaged.** The budget was
+    recorded in each result's `params` but was in neither Compare's
+    grouping key nor Report's design, so a 2,048 run and an 8,192 run of
+    the same configuration would have been pooled. It is now part of
+    Compare's block and one of Report's design factors; a result without a
+    recorded budget is its own level (`?`). Every earlier result stays
+    readable, in blocks of its own.
+  - **Kept as it was:** the 900 s item timeout (owner decision). At the
+    historical 7-8 tokens/s of `qwen36`, 8,192 tokens take longer than
+    that, so a slow profile can time out on a long answer, which counts as
+    a failure; `LLAMA_TEST_TIMEOUT` raises it.
 - **2026-11-26** (latest): **How work is done is written down as the
   `workflow` skill, with a throwaway stack for real-backend checks.** The
   owner settled these points after the 2026-11-25 unattended run

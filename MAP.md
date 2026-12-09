@@ -125,6 +125,9 @@ Start here for "how do I run/use this."
   microVM sandbox, the code interpreter: its Kata host setup, images,
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
+  `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
+  and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08, Phase 1,
+  the 8,192-token answer budget, built),
   `canvas.md` (the document viewer and text editor beside a chat: the viewer
   and the editor are built, the version comparison, the HTML editor with
   its preview, a cited knowledge file and the CSV table editor too; its interface is on `/ui` and in the

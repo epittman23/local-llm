@@ -22,7 +22,19 @@ class Rows:
     def __init__(self):
         self.rows: list[dict] = []
 
-    def add(self, item, ok, *, config='aaaa', system=None, benchmark='mbpp', window=None, wall_ms=30000, cluster=None):
+    def add(
+        self,
+        item,
+        ok,
+        *,
+        config='aaaa',
+        system=None,
+        benchmark='mbpp',
+        window=None,
+        wall_ms=30000,
+        cluster=None,
+        max_tokens=None,
+    ):
         self.rows.append(
             {
                 'tier': 'smoke',
@@ -37,7 +49,7 @@ class Rows:
                 'at': len(self.rows) + 1,
                 'run_id': None,
                 'timings': {'predicted_n': 10, 'predicted_ms': 1000, 'prompt_n': 5, 'prompt_ms': 100},
-                'params': {'temperature': 0},
+                'params': {'temperature': 0} | ({} if max_tokens is None else {'max_tokens': max_tokens}),
                 'wall_ms': wall_ms,
                 'dataset_revision': 'rev',
                 'item_window': window,
@@ -245,3 +257,59 @@ def test_unicode_bars_refuses_labels_and_values_of_different_lengths():
     # zip(strict=True): a dropped bar would otherwise go unnoticed.
     with pytest.raises(ValueError):
         unicode_bars(['a', 'b'], [1.0])
+
+
+# ---------------------------------------------------------------------------
+# the answer budget is a design factor and a block boundary
+# ---------------------------------------------------------------------------
+def test_level_of_reads_the_budget_from_params_and_marks_absence_unknown():
+    assert report.level_of({'params': {'max_tokens': 8192}}, 'max_tokens') == '8192'
+    assert report.level_of({'params': {'temperature': 0}}, 'max_tokens') == report.UNKNOWN
+    assert report.level_of({'params': None}, 'max_tokens') == report.UNKNOWN
+    assert report.level_of({}, 'max_tokens') == report.UNKNOWN
+
+
+def test_different_budgets_are_different_blocks_and_never_pair():
+    rows = Rows()
+    rows.run([True] * 12, max_tokens=2048)
+    rows.run([i < 6 for i in range(12)], system='sha1', max_tokens=2048)
+    rows.run([True] * 12, max_tokens=8192)
+    rows.run([True] * 12, system='sha1', max_tokens=8192)
+    blocks = report.blocks_of(rows.rows)
+    assert sorted(b.max_tokens for b in blocks) == ['2048', '8192']
+    assert all(len(b.levels()) == 2 for b in blocks)
+    assert len({b.slug() for b in blocks}) == 2
+    assert all('budget' in b.label() for b in blocks)
+
+
+def test_a_row_without_a_budget_is_its_own_block():
+    rows = Rows()
+    rows.run([True] * 5)
+    rows.run([True] * 5, max_tokens=8192)
+    assert sorted(b.max_tokens for b in report.blocks_of(rows.rows)) == ['8192', report.UNKNOWN]
+
+
+def test_repeats_do_not_cross_budgets():
+    rows = Rows()
+    rows.run([True] * 4, max_tokens=2048)
+    rows.run([True] * 4, max_tokens=8192)
+    assert report.repeat_cells(rows.rows) == {}
+    rows.run([True] * 4, max_tokens=8192)
+    assert len(report.repeat_cells(rows.rows)) == 4
+
+
+def test_the_audit_names_the_budget_when_it_varies():
+    rows = Rows()
+    rows.run([True] * 8, max_tokens=2048)
+    rows.run([True] * 8, max_tokens=8192)
+    audit = section(build(rows).markdown, '## 2. Design audit')
+    assert any('max_tokens' in ln and '2048, 8192' in ln for ln in audit.splitlines())
+    assert 'Answer budget varies' in audit
+
+
+def test_the_audit_is_quiet_about_a_single_budget():
+    rows = Rows()
+    rows.run([True] * 8, max_tokens=8192)
+    audit = section(build(rows).markdown, '## 2. Design audit')
+    assert 'Answer budget varies' not in audit
+    assert 'max_tokens' in audit

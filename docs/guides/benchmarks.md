@@ -575,8 +575,9 @@ the only copy of it). The shape is:
 | `style-only` | the tone and punctuation rules alone |
 | `minimal` | answer directly, code in one fence: the floor |
 
-Three things the rewrite changes, because they matter on a 7B model with a 2048
-token cap and do not on a hosted 27B. The deployed prompt's "do not hesitate to
+Three things the rewrite changes, because they matter on a 7B model with the
+2048-token cap these prompts were written under (the default has been 8192
+since 2026-12-08) and do not on a hosted 27B. The deployed prompt's "do not hesitate to
 ask clarifying questions before providing a full response" is a scored failure
 on a single-turn item, since a model that asks instead of answering produces no
 code; the rewrite keeps the intent and puts the question *after* the answer. Its
@@ -595,7 +596,13 @@ match in the same change. Winning a benchmark here changes nothing on its own.
 
 Request knobs, unchanged from the shell version and read the same way, just
 now by the backend process rather than a CLI: `LLAMA_TEST_MAX_TOKENS`
-(2048), `LLAMA_TEST_TIMEOUT` (900 s), `LLAMA_TEST_CACHE_PROMPT` (`0`;
+(8192 since 2026-12-08, 2048 before; reasoning counts against it, and it
+caps each upstream call, so in harness mode a later round carrying a long
+first answer and tool output can overflow a 16,384-token context; the
+prompt plus the budget must fit the profile's context, 16,384 at the
+smallest today), `LLAMA_TEST_TIMEOUT` (900 s, unchanged when the budget
+moved, so a slow profile can time out on a long answer, which counts as a
+failure; raise it for such a profile), `LLAMA_TEST_CACHE_PROMPT` (`0`;
 prompt-cache reuse makes a prefill figure meaningless, so it is off unless
 asked for), `LLAMA_TEST_STREAM` (`1`), and `LLAMA_REASONING` for the effort
 level — set them for `make backend` the same way any other override is set
@@ -1057,7 +1064,9 @@ rather than left to whether the viewer happens to expand an element.
 ## Comparing — the Compare page
 
 Results are grouped into **blocks**: one tier, benchmark, adapter, system
-prompt, release-date window and dataset revision. Inside a block every
+prompt, release-date window, dataset revision and answer budget
+(`max_tokens`, read from the result's recorded `params`; a result without
+one is its own block, labelled `?`, since 2026-12-08). Inside a block every
 configuration was asked the same problems, so a difference is the
 configuration's; across blocks it is not, and rows are never ordered or
 compared across them. Each block is one table, headed by what defines it (the
@@ -1226,6 +1235,13 @@ sentence dismisses differences as noise only when none survived and all are
 below the floor (until 2026-10-19 the headline was fixed text that always
 reported no difference, #128). The page shows the release-date windows in scope
 above the document.
+
+Since 2026-12-08 the answer budget (`max_tokens` from each result's
+`params`) is one of the design's factors, beside the model, configuration,
+tier, benchmark, adapter and system prompt: a paired test never crosses two
+budgets, a repeat counts as one only at the same budget, and the audit names
+the budget when it varies in scope. Results from before the default moved
+(2048) and after it (8192) therefore stay apart.
 
 The design audit is the part that earns the report. It is mechanical, and
 against the current store it finds:
