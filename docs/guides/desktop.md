@@ -9,28 +9,61 @@ the frontend. Its window loads the backend's own address
 from the same origin, with the same features. A UI or backend change never
 needs the desktop app rebuilt.
 
-Linux (Fedora) only, packaged as an `.rpm` (docs/decisions.md, 2026-10-23).
+Built and used on Linux, packaged as a `.deb` for the owner's Ubuntu 26.04
+machine (docs/decisions.md, 2026-12-09; an `.rpm` for Fedora until then).
+Packages for other systems can be built too, but **only the `.deb` has been
+installed and used**; see "Other packages" below.
 
 ## Installing it
 
 ```bash
-sudo dnf install rpm-build libxcrypt-compat   # once: what electron-builder's rpm step runs on
 cd apps/desktop
 bun install
-bun run package                     # writes release/local-llm-desktop-<version>.x86_64.rpm
-sudo dnf install ./release/local-llm-desktop-*.rpm
+bun run package                     # writes release/local-llm-desktop_<version>_amd64.deb
+sudo apt install ./release/local-llm-desktop_*.deb
 ```
 
-`libxcrypt-compat` is there for the Ruby that electron-builder bundles to
-make the `.rpm` (`fpm`), which needs `libcrypt.so.1`. Without it the build
-stops with "libcrypt.so.1: cannot open shared object file". After pulling
-changes to `apps/desktop`, build and install it again; changes to the
+The `.deb` needs nothing installed to build it: electron-builder brings its
+own `fpm`, which assembles the package with `ar` (binutils, installed here with the
+system) and `tar`. It installs
+the app to `/opt/Local LLM`, links `/usr/bin/local-llm`, and adds an AppArmor
+profile (`/etc/apparmor.d/local-llm`). Ubuntu needs that profile: since 24.04
+it stops unprivileged programs from creating user namespaces
+(`kernel.apparmor_restrict_unprivileged_userns = 1`), which Chromium's
+sandbox needs, and the profile lets this one app do it. Its dependencies use
+the pre-`t64` library names (`libgtk-3-0`, `libatspi2.0-0`), which
+Ubuntu 26.04's renamed packages still provide. Installing a build of the same
+version again needs `sudo apt install --reinstall ./release/...`. After
+pulling changes to `apps/desktop`, build and install it again; changes to the
 backend or `apps/web` need nothing.
 
 It then appears in the app launcher as **Local LLM** (its `.desktop` entry). The package records the
 checkout it was built from as the default repository folder
 (`dist/build-info.json`). Build it from the checkout you use, or set the
 folder in Settings.
+
+### Other packages
+
+None of these has been built, installed or run; they are electron-builder's
+standard targets, configured in `electron-builder.yml`, so the first build of
+each is its first test.
+
+| Command | Writes | Builds on | Needs on the build machine |
+|---|---|---|---|
+| `bun run package:rpm` | `local-llm-desktop-<version>.x86_64.rpm` (Fedora, RHEL) | Linux | `rpmbuild` (`rpm` on Ubuntu, `rpm-build` on Fedora) and `libcrypt.so.1` for fpm's bundled Ruby (`libxcrypt-compat` on Fedora) |
+| `bun run package:arch` | `local-llm-desktop-<version>.pacman` (Arch) | Linux | `bsdtar` (`libarchive-tools` on Ubuntu), which fpm calls for the package's file list (read in its code, not run) |
+| `bun run package:win` | `Local LLM Setup <version>.exe`, an unsigned NSIS installer that asks whether to install for this user or all users and lets you choose the folder | Windows; from Linux it needs `wine` on `PATH`, which runs the built installer to write the uninstaller | nothing else on Windows |
+| `bun run package:mac` | a `.dmg` and a `.zip`, unsigned (a copy downloaded to another Mac is likely blocked until allowed in Privacy & Security) | macOS only (a `.dmg` cannot be made on Linux) | unchecked |
+
+**On Windows and macOS the app is a client only, at best.** Starting and
+stopping the local stack is written for Linux: it runs `make backend` through
+the login shell (`$SHELL`, else `/bin/bash`), stops it by process group, and
+recognises a stack it started from `/proc/<pid>/stat`. None of that exists on
+Windows, and macOS has no `/proc`. With File > Settings pointed at a server
+on another machine the app only loads that server's pages, which is the part
+expected to work there; nothing has checked it.
+
+## Running it from the checkout
 
 To run it from the checkout instead, while working on it, use `make desktop`.
 Ctrl-C there closes the app, the same way as closing its window. Press it
