@@ -1,7 +1,7 @@
 """allow the outcomes fail_answer and no_answer in benchmark_result
 
 Revision ID: 7d2b9e4a1c58
-Revises: c17c2aeb2577
+Revises: 7a9807e21ba6
 Create Date: 2026-12-08
 
 MATH-500 (docs/plans/math-stats-benchmarks.md) grades an answer, not code, so
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '7d2b9e4a1c58'
-down_revision: str | None = 'c17c2aeb2577'
+down_revision: str | None = '7a9807e21ba6'
 branch_labels = None
 depends_on = None
 

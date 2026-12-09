@@ -1,6 +1,6 @@
 """Revision 7d2b9e4a1c58 lets benchmark_result hold the outcomes fail_answer and no_answer.
 
-Migrates a fresh database to the revision before it (c17c2aeb2577),
+Migrates a fresh database to the revision before it (7a9807e21ba6),
 checks the old constraint refuses the new outcomes, upgrades, and checks the
 new constraint takes them and still refuses anything else. The downgrade
 restores the old list, and refuses while a row holds a new outcome. See
@@ -23,7 +23,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
-BEFORE = 'c17c2aeb2577'
+BEFORE = '7a9807e21ba6'
 REVISION = '7d2b9e4a1c58'
 OLD = ('pass', 'fail_assert', 'fail_error', 'fail_timeout', 'no_code', 'skipped')
 NEW = ('fail_answer', 'no_answer')
