@@ -37,6 +37,7 @@ from typing import BinaryIO
 
 from local_llm.benchmarks.serving.build_info import llama_server_build
 from local_llm.benchmarks.serving.fingerprint import FIT, config_id, config_lines
+from local_llm.benchmarks.serving.gpu_cap import applied_cap
 from local_llm.benchmarks.serving.model_name import split_model
 from local_llm.benchmarks.serving.profiles import ARCH_DENSE, ResolvedConfig
 from local_llm.env import int_env
@@ -217,6 +218,7 @@ def telemetry_argv(
     port: int,
     llama_build: str,
     server_log: str,
+    gpu_cap: int | None,
     interval: float = 5.0,
     wait: int = 600,
     profile_version_id: int | None = None,
@@ -230,9 +232,10 @@ def telemetry_argv(
     shell, so this cannot drift from what the server was actually launched
     with. `ngl` is passed through unconditionally: the recorder only uses it
     to derive the layer split when the server's own load log does not report
-    one (see telemetry_recorder.py's `--ngl` help text).
+    one (see telemetry_recorder.py's `--ngl` help text). `gpu_cap` is the
+    host's applied GPU clock cap (gpu_cap.applied_cap()), which the id covers.
     """
-    lines = config_lines(config)
+    lines = config_lines(config, gpu_cap=gpu_cap)
     cfg_id = config_id(config, lines)
     basename = Path(resolved_model_path).name.removesuffix('.gguf')
     model_name, quant = split_model(basename)
@@ -400,6 +403,7 @@ class ServeProcess:
             port=self.port,
             llama_build=build,
             server_log=str(self.server_log_path),
+            gpu_cap=applied_cap(),
             profile_version_id=self.profile_version_id,
             server_pid=self.server_proc.pid if self.server_proc is not None else None,
         )

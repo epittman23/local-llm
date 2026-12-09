@@ -45,6 +45,7 @@ from pathlib import Path
 
 from local_llm.benchmarks.paths import GRID_DIR
 from local_llm.benchmarks.serving.fingerprint import config_id, config_lines
+from local_llm.benchmarks.serving.gpu_cap import applied_cap
 from local_llm.benchmarks.serving.profiles import Overrides, ProfileError, resolve
 from local_llm.models.benchmarks.profiles import BenchmarkProfiles
 
@@ -415,7 +416,9 @@ async def config_id_of(candidate: Candidate) -> dict:
         resolved = resolve(entry.to_serving_profile(), Overrides.from_env(candidate.env()))
     except ProfileError as e:
         raise TuneRefused(f'llama-tune: {candidate.flags()}: {e}') from e
-    lines = config_lines(resolved)
+    # The host's GPU clock cap, read as the launcher reads it at serve time,
+    # so the prediction and the recorder's id agree.
+    lines = config_lines(resolved, gpu_cap=applied_cap())
     return {'config_id': config_id(resolved, lines), 'alias': resolved.alias, 'lines': lines}
 
 

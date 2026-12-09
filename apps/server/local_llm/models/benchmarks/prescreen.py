@@ -95,6 +95,8 @@ class BenchmarkPrescreenSweep(Base):
     vram_total_mib = Column(Integer, nullable=True)
     ram_total_mib = Column(Integer, nullable=True)
     kernel = Column(Text, nullable=True)
+    #: The SM clock ceiling the host applied (serving/gpu_cap.py); NULL = uncapped.
+    gpu_clock_cap_mhz = Column(Integer, nullable=True)
 
 
 class BenchmarkPrescreenSweepModel(BaseModel):
@@ -128,6 +130,7 @@ class BenchmarkPrescreenSweepModel(BaseModel):
     vram_total_mib: int | None = None
     ram_total_mib: int | None = None
     kernel: str | None = None
+    gpu_clock_cap_mhz: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -31,6 +31,7 @@ from pathlib import Path
 from local_llm.benchmarks.analysis import stats
 from local_llm.benchmarks.prescreen import PrescreenRefused
 from local_llm.benchmarks.serving.gpu import sample_gpu
+from local_llm.benchmarks.serving.gpu_cap import applied_cap
 from local_llm.benchmarks.serving.launcher import resolve_model_path
 from local_llm.benchmarks.serving.profiles import ResolvedConfig
 from local_llm.benchmarks.tuning.tune_probe import OOM_PATTERN
@@ -371,9 +372,16 @@ def _peaks(result: PointResult) -> None:
 # the host, recorded once per sweep
 # ---------------------------------------------------------------------------
 def host_info(nvidia_smi: str = 'nvidia-smi') -> dict:
-    """Driver version, VRAM and RAM totals, and the kernel: what llama-bench's
-    own output does not record. Each is None when it cannot be read."""
-    info: dict = {'driver_version': None, 'vram_total_mib': None, 'ram_total_mib': None, 'kernel': platform.release()}
+    """Driver version, VRAM and RAM totals, the kernel and the GPU clock cap:
+    what llama-bench's own output does not record. Each is None when it
+    cannot be read (the cap is None when none is applied)."""
+    info: dict = {
+        'driver_version': None,
+        'vram_total_mib': None,
+        'ram_total_mib': None,
+        'kernel': platform.release(),
+        'gpu_clock_cap_mhz': applied_cap(),
+    }
     try:
         out = subprocess.run(
             [nvidia_smi, '--query-gpu=driver_version,memory.total', '--format=csv,noheader,nounits'],

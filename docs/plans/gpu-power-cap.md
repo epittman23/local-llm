@@ -1,0 +1,166 @@
+# Plan: a global GPU power cap for local serving
+
+> **Status: planned, not built.** Written 2026-12-09 from the owner's
+> answers of the same day (see "Decisions"). One pull request.
+
+## What the owner asked for
+
+Cap the GPU at 100 W for all local model serving, on every profile, with
+lower throughput accepted as the cost (2026-12-09).
+
+When this is done, every boot (and every resume from suspend) puts the cap
+in place before anything is served, whatever starts the model: the Serve
+page, a Tune sweep, a pre-screen, or a hand-started `llama-server`. Every
+serving run and pre-screen records the cap it ran under, so Compare and
+Report never mix capped and uncapped measurements.
+
+## What exists today
+
+- **The card will not take a wattage limit.** The RTX 3060 Laptop GPU is
+  under the HP OMEN's platform power management (`nvidia-powerd`, Dynamic
+  Boost): default limit 80 W, maximum 140 W, current limit moving between
+  them. On 2026-12-09, `pkexec nvidia-smi -pl 100` returned "Changing power
+  management limit is not supported in current scope", and nothing changed.
+- **It does take a clock ceiling.** `nvidia-smi -lgc 210,<max>` succeeded at
+  every value tried, and the throttle mask reads `0x0` under a lock (no
+  `SwPowerCap` or thermal bit), so the Tune cooldown's `throttled()` check
+  is unaffected.
+- Nothing in the app sets or records GPU power state. Telemetry samples
+  power draw and the SM clock every interval (`serving/gpu.py`), so a run's
+  real draw is already on record.
+- `config_id` covers nine lines (`serving/fingerprint.py`); none describes
+  the host's GPU limits. Pre-screen sweeps record driver, VRAM, RAM and
+  kernel (`prescreen/bench.py`'s `host_info()`), but no GPU limits.
+
+### Calibration (2026-12-09)
+
+Load: `llama-bench -m Ling-3.0-tiny-Q4_K_M.gguf -ngl 99 -fa 1 -p 2048 -n 0`
+in a loop. That is prompt processing on the one fully GPU-resident thinking
+model, the highest draw any profile produces. Hardware: RTX 3060 Laptop
+(6 GB), Ubuntu 26.04, driver 620.73.04, llama.cpp build 13085
+(`aa16847d7`). Busy samples only (utilisation > 50%), 1 s apart.
+
+| SM clock ceiling | Peak draw | Mean draw | GPU temp max | pp t/s |
+|---|---|---|---|---|
+| none (2100) | 136.0 W | 125.8 W | 87 °C (thermal slowdown) | ~5080 |
+| 1800 MHz | 130.0 W | 117.6 W | 87 °C | ~4965 |
+| 1650 MHz | 107.1 W | 102.0 W | 84 °C | ~4735 |
+| 1625 MHz | 98.9 W | 93.8 W | 77 °C | ~4725 |
+| 1600 MHz | 97.2 W | 93.4 W | 77 °C | ~4680 |
+| 1575 MHz | 94.3 W | 91.3 W | 76 °C | ~4635 |
+| 1500 MHz | 88.2 W | 84.2 W | 80 °C | ~4425 |
+
+Draw at a fixed clock rises with temperature: 1650 MHz drew 107 W at 84 °C.
+1575 MHz leaves about 5 W of margin for a hotter card or room, at about 9%
+below uncapped prompt processing. Generation on the MoE profiles is bound
+by CPU and system RAM and draws far less, so it should lose less.
+
+## Design
+
+### Host side: a boot-time systemd unit
+
+New files under `infra/gpu-cap/`:
+
+- `gpu-cap.conf`, installed to `/etc/lllm/gpu-cap.conf`. It holds
+  `MAX_SM_MHZ=1575`, the one number to change, with a comment saying it
+  was calibrated for about 100 W and how to recalibrate.
+- `lllm-gpu-cap`, installed to `/usr/local/sbin/`. A short script that
+  enables persistence mode (`nvidia-smi -pm 1`, so the lock outlives the
+  last client), locks the clock (`nvidia-smi -lgc 210,$MAX_SM_MHZ`), and
+  only then writes `/run/lllm/gpu-cap` (`max_sm_mhz=1575`). On failure it
+  removes that file and exits non-zero. `/run` is cleared at every boot, so
+  the file records "applied this boot", never just "intended".
+- `lllm-gpu-cap.service`. Oneshot with `RemainAfterExit=yes`, wanted by
+  `multi-user.target` and by the sleep targets, ordered after them, so it
+  re-applies after resume. Re-applying is idempotent.
+- `README.md`: install, check, change the value, recalibrate, remove. All
+  of it runs as root through `pkexec`, like the sandbox's host steps.
+
+The cap is host configuration, not serving configuration. It applies to
+everything on the GPU, so it lives with the host, not in a profile. It
+never reaches the Windows install: a clock lock lives only in the running
+Linux driver's state, and booting Windows resets the GPU.
+
+### App side: record it, fingerprint it
+
+- New `serving/gpu_cap.py`: `applied_cap() -> int | None` reads
+  `/run/lllm/gpu-cap` (path overridable through `LLLM_GPU_CAP_FILE` for
+  tests). None means no cap applied this boot.
+- `fingerprint.config_lines(config, *, gpu_cap)`, a required keyword so no
+  caller can forget it. When the cap is set, it appends a tenth line,
+  `gpu clock cap: 1575 MHz`. When it is None, no line is added, so every
+  uncapped configuration keeps its existing id and the golden fingerprints
+  (`docs/serving-baseline/`) do not change.
+- Callers: the launcher's `telemetry_argv` (Serve, Tune servers), the
+  Serve preview, and `tune_schedule.config_id_of`. Each reads
+  `applied_cap()` once. A Tune sweep reads it once at start and keeps it.
+  Resuming a sweep under a different cap from the one it started with is
+  refused, because its baseline would no longer be comparable.
+- Pre-screen: `host_info()` gains `gpu_clock_cap_mhz`, stored in a new
+  nullable column of `benchmark_prescreen_sweep`.
+- One Alembic revision adds that column and a `benchmark_schema_note` row:
+  from this revision, a run served under a GPU clock cap carries a tenth
+  config line, so its id differs from the same configuration uncapped.
+- Compare's flag summary (`compare.flags_of`) shows the cap, so a capped
+  row is labelled as such.
+
+### Not in scope
+
+- No UI for changing the cap: it needs root, and the backend runs
+  unprivileged. The Serve preview shows the config line, so the cap is
+  visible before a Start.
+- No live re-check of the lock. If someone runs `nvidia-smi -rgc` by hand,
+  `/run/lllm/gpu-cap` goes stale until the next boot or resume. The
+  telemetry's SM-clock samples show it, and the guide says so.
+
+## Decisions
+
+- 2026-12-09, owner: the stand-in for the wattage limit is a clock ceiling
+  calibrated to about 100 W peak (over Dynamic Boost off, a hard 80 W, and
+  over the laptop's platform power mode).
+- 2026-12-09, owner: always on, applied at boot, since it does not reach
+  the Windows partition.
+- 2026-12-09, owner: record the cap with every run and fingerprint it, with
+  a `benchmark_schema_note`.
+- 2026-12-09, owner: stop the running ling3 overnight Tune sweep
+  (`tune-20261209T201333Z`) for the calibration. It closed as
+  `interrupted` and was uncapped, so its resume is refused by the rule above
+  once the cap is in place.
+- Decided here: 1575 MHz (margin for a hot card); persistence mode on (the
+  dGPU drives the display, so it costs nothing); the cap line is omitted
+  when unset so uncapped ids are unchanged.
+
+## PR
+
+One PR: the `infra/gpu-cap/` files, `gpu_cap.py`, the fingerprint change and
+its callers, the Tune resume refusal, the pre-screen column and migration,
+Compare's flag, tests, and docs. Then installing the unit on this machine
+(one pkexec prompt, owner present) and checking that a served run records
+the cap.
+
+Tests: `gpu_cap.py` (absent, valid and malformed files); `config_lines`
+with and without a cap (unchanged lines and id when None, the goldens still
+pass); a Tune resume under a changed cap is refused; `host_info()` carries
+the cap; the migration applies.
+
+Predicted PR-gate findings: none. No Makefile, gate file, golden or applied
+migration changes.
+
+## Risks
+
+- **A clock ceiling is not a wattage limit.** A heavier kernel or a hotter
+  room can draw more at the same clock. Telemetry records the real draw;
+  if a run shows peaks over 100 W, lower `MAX_SM_MHZ`.
+- **Suspend and resume.** The lock may not survive resume; the unit
+  re-applies it. Checked by hand after the first suspend.
+- **Old numbers.** Every recorded measurement was already historical
+  (pre-Ubuntu). Capped runs get new ids and do not mix with them.
+
+## Docs that move with it
+
+`AGENTS.md` "Local inference" (the cap, the hardware note); `llama-cpp.md`
+(a "GPU power cap" section with the calibration table and its
+configuration); `telemetry.md` (the new config line); `benchmarks.md` if
+Compare's flags are described there; `decisions.md` and
+`roadmap-timeline.mmd` + ROADMAP.md (a dated entry); `MAP.md`
+(`infra/gpu-cap/`); README.md "Running it" (the host step).

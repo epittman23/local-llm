@@ -403,6 +403,8 @@ def test_preview_config_id_is_the_one_start_would_record(client, real_launcher, 
     """One source of truth: the id the preview shows is the one the recorder is given for the same form."""
     from local_llm.benchmarks.serving.fingerprint import config_id
 
+    # Hermetic: no GPU cap, whatever the machine running the tests applied.
+    monkeypatch.setenv('LLLM_GPU_CAP_FILE', '/nonexistent/lllm-gpu-cap')
     form = {'profile': 'qwen25c', 'ngl': 18, 'threads': 8, 'parallel': 2, 'reasoning': 'high', 'spec': 'off'}
     preview = client.get('/preview', params=form).json()
 
@@ -410,6 +412,24 @@ def test_preview_config_id_is_the_one_start_would_record(client, real_launcher, 
     assert client.post('/start', json=form).status_code == 200
     (proc,) = _StubServeProcess.instances
     assert preview['config_id'] == config_id(proc.config)
+
+
+def test_preview_fingerprints_the_hosts_gpu_cap(client, real_launcher, monkeypatch, tmp_path):
+    """A host that applied a GPU clock cap gets a tenth line and a different id from the uncapped one."""
+    from local_llm.benchmarks.serving.fingerprint import config_id
+
+    cap = tmp_path / 'gpu-cap'
+    cap.write_text('max_sm_mhz=1575\n')
+    monkeypatch.setenv('LLLM_GPU_CAP_FILE', str(cap))
+    form = {'profile': 'qwen25c', 'ngl': 18}
+    preview = client.get('/preview', params=form).json()
+    assert preview['config_lines'][-1] == 'gpu clock cap: 1575 MHz'
+
+    monkeypatch.setattr(serve_router, 'ServeProcess', _StubServeProcess)
+    assert client.post('/start', json=form).status_code == 200
+    (proc,) = _StubServeProcess.instances
+    assert preview['config_id'] != config_id(proc.config)
+    assert preview['config_id'] == config_id(proc.config, preview['config_lines'])
 
 
 def test_preview_spec_on_keeps_the_profiles_own_flags(client, real_launcher):

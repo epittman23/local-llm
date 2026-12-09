@@ -178,6 +178,7 @@ from local_llm.benchmarks.evaluation.runner import SuiteLoadError
 from local_llm.benchmarks.evaluation.suites import build_suite, interleave, load_suite
 from local_llm.benchmarks.evaluation.suites import order_sha as order_sha_of
 from local_llm.benchmarks.serving import env_profile
+from local_llm.benchmarks.serving.gpu_cap import applied_cap
 from local_llm.benchmarks.tuning.tune_probe import (
     CollapseWatch,
     GpuProbe,
@@ -927,6 +928,7 @@ class Sweep:
             alpha=self.o.alpha,
             on_drift=self.o.on_drift,
             seed=self.o.seed,
+            gpu_clock_cap_mhz=applied_cap(),
         )
 
     async def guard_port(self) -> None:
@@ -1932,6 +1934,10 @@ async def start_sweep(opts: SweepOptions, session: aiohttp.ClientSession) -> dic
     return await sweep.execute()
 
 
+def _cap_words(cap: int | None) -> str:
+    return f'{cap} MHz' if cap is not None else 'none'
+
+
 async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: aiohttp.ClientSession) -> dict:
     """Continue the last (or named) sweep. The async port of `cmd_resume`.
 
@@ -1992,6 +1998,16 @@ async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: ai
             f'llama-tune: {row.grid_path} has changed since this sweep started '
             f'({row.grid_sha} then, {sweep.grid.sha} now). The rounds already run measured the old '
             f'space. Restore the file, or start a new sweep.'
+        )
+    # A GPU clock cap (serving/gpu_cap.py) changes every candidate's speed
+    # and its config_id, so rounds run under one cap and rounds run under
+    # another (or none) are not one experiment.
+    cap = applied_cap()
+    if cap != row.gpu_clock_cap_mhz:
+        raise TuneRefused(
+            f'llama-tune: the GPU clock cap has changed since this sweep started '
+            f'({_cap_words(row.gpu_clock_cap_mhz)} then, {_cap_words(cap)} now). The rounds already run '
+            f'were measured under the old one. Start a new sweep.'
         )
     if sweep.order_sha != row.item_order_sha:
         raise TuneRefused(

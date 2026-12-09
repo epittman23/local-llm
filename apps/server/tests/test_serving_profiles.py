@@ -78,7 +78,7 @@ def test_seed_reproduces_golden_fingerprints(case, seed):
     """Every captured shell case, recomputed from the seed literal: the shell's lines and hash."""
     profile = ServingProfile.from_definition(case['profile'], seed[case['profile']]['definition'])
     resolved = resolve(profile, Overrides.from_env(case['env']))
-    lines = config_lines(resolved)[:SHELL_LINES]
+    lines = config_lines(resolved, gpu_cap=None)[:SHELL_LINES]
     assert lines == case['lines'], case['note']
     assert config_id(resolved, lines=lines) == case['config_id'], case['note']
 
@@ -93,7 +93,7 @@ def test_seed_reproduces_the_nine_line_fingerprints(case, seed):
     """The same cases in the form #127 introduced, from the seed literal rather than the captures."""
     profile = ServingProfile.from_definition(case['profile'], seed[case['profile']]['definition'])
     resolved = resolve(profile, Overrides.from_env(case['env']))
-    assert config_lines(resolved) == case['lines'], case['note']
+    assert config_lines(resolved, gpu_cap=None) == case['lines'], case['note']
     assert config_id(resolved) == case['config_id'], case['note']
 
 

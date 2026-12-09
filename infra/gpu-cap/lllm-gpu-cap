@@ -1,0 +1,33 @@
+#!/bin/sh
+# lllm-gpu-cap - apply the global GPU power cap (an SM clock ceiling).
+#
+# Run as root by lllm-gpu-cap.service at boot and after every resume.
+# Writes /run/lllm/gpu-cap only once the lock has succeeded; the app reads
+# that file to record and fingerprint the cap
+# (apps/server/local_llm/benchmarks/serving/gpu_cap.py).
+set -eu
+
+CONF=${LLLM_GPU_CAP_CONF:-/etc/lllm/gpu-cap.conf}
+STATE=/run/lllm/gpu-cap
+NVIDIA_SMI=${NVIDIA_SMI:-nvidia-smi}
+
+rm -f "$STATE"
+
+MAX_SM_MHZ=
+# shellcheck source=/dev/null
+. "$CONF"
+case "$MAX_SM_MHZ" in
+  '' | *[!0-9]*)
+    echo "lllm-gpu-cap: MAX_SM_MHZ in $CONF must be a whole number of MHz, got '$MAX_SM_MHZ'" >&2
+    exit 1
+    ;;
+esac
+
+# Persistence keeps the driver initialised with no client attached, so the
+# lock is not lost before the desktop or a model first opens the GPU.
+"$NVIDIA_SMI" --persistence-mode=1
+"$NVIDIA_SMI" --lock-gpu-clocks="210,$MAX_SM_MHZ"
+
+mkdir -p "$(dirname "$STATE")"
+printf 'max_sm_mhz=%s\n' "$MAX_SM_MHZ" > "$STATE"
+echo "lllm-gpu-cap: SM clock locked to at most $MAX_SM_MHZ MHz"
