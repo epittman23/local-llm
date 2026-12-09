@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompareBlock, ComparePair, CompareRow } from '@/lib/apis/benchmarks';
 import {
+	answerBudget,
 	benchmarkName,
 	blockFacts,
 	columnSpec,
@@ -109,12 +110,25 @@ describe('compareFormat', () => {
 			'?',
 			'-',
 			'abc',
-			'–'
+			'–',
+			'?'
 		]);
 		expect(blockFacts(block({ item_window: '2025-01-01..' }))[0]).toEqual({
 			label: 'Release-date window',
 			value: '2025-01-01..'
 		});
+	});
+
+	it('names the answer budget in a block header, "?" when unrecorded', () => {
+		expect(blockFacts(block({ max_tokens: '8192' })).at(-1)).toEqual({
+			label: 'Answer budget',
+			value: '8,192 tokens'
+		});
+		expect(answerBudget('2048')).toBe('2,048 tokens');
+		expect(answerBudget(null)).toBe('?');
+		expect(answerBudget(undefined)).toBe('?');
+		expect(answerBudget('')).toBe('?');
+		expect(answerBudget('lots')).toBe('?');
 	});
 
 	it("formats generic cells in their column's one precision (#1041, DAT-2)", () => {

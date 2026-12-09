@@ -432,7 +432,11 @@ def detectable_effect(n: int, discordance: float, power: float = 0.80, alpha: fl
 # ---------------------------------------------------------------------------
 # the design: what was actually run, and what that permits
 # ---------------------------------------------------------------------------
-FACTORS = ['model', 'config_id', 'tier', 'benchmark', 'adapter_sha', 'system_sha']
+# `max_tokens` is the answer budget, read from each row's recorded params. A
+# budget that cuts answers off changes the score, so it is a design factor and
+# a block boundary (docs/plans/math-stats-benchmarks.md); a row that recorded
+# none is `?`, unknown, never pooled with a known budget.
+FACTORS = ['model', 'config_id', 'tier', 'benchmark', 'adapter_sha', 'system_sha', 'max_tokens']
 
 # system_sha NULL means no system prompt was sent -- a real level, per the
 # outer repo's migration 2 schema note. adapter_sha NULL means the adapter
@@ -444,6 +448,9 @@ UNKNOWN = '?'
 
 
 def level_of(record: dict, factor: str) -> str:
+    if factor == 'max_tokens':
+        budget = (record.get('params') or {}).get('max_tokens')
+        return str(budget) if budget is not None else UNKNOWN
     value = record.get(factor)
     if factor == 'system_sha':
         if not value:
@@ -457,25 +464,27 @@ def level_of(record: dict, factor: str) -> str:
 
 
 class Block:
-    """One (tier, model, config, benchmark, adapter) with its system levels.
+    """One (tier, model, config, benchmark, adapter, budget) with its system levels.
 
     The block is the unit the paired tests run on, because it is the largest
     set of rows inside which the only thing that differs is the system
     prompt. Crossing a benchmark or an adapter boundary would change the
     items or the wrapper around them, and pooling across either would be
-    comparing prompts by comparing questions.
+    comparing prompts by comparing questions. A different answer budget is
+    the same: a prompt that fits its answer in 8,192 tokens and one cut off
+    at 2,048 differ by the cutoff, not the prompt.
     """
 
-    def __init__(self, key: tuple[str, str, str, str, str]):
-        self.tier, self.model, self.config, self.benchmark, self.adapter = key
+    def __init__(self, key: tuple[str, str, str, str, str, str]):
+        self.tier, self.model, self.config, self.benchmark, self.adapter, self.max_tokens = key
         self.cells: dict[tuple[str, str], list[dict]] = {}
 
     @property
     def key(self):
-        return (self.tier, self.model, self.config, self.benchmark, self.adapter)
+        return (self.tier, self.model, self.config, self.benchmark, self.adapter, self.max_tokens)
 
     def label(self) -> str:
-        return f'{self.benchmark} x adapter {self.adapter} ({self.model}, tier {self.tier})'
+        return f'{self.benchmark} x adapter {self.adapter} ({self.model}, tier {self.tier}, budget {self.max_tokens})'
 
     def slug(self) -> str:
         """A filename for this block's figures.
@@ -486,7 +495,8 @@ class Block:
         link that does not resolve is worse than an ugly filename.
         """
         adapter = 'unknown-adapter' if self.adapter == UNKNOWN else self.adapter
-        return f'{self.benchmark}-{adapter}-{self.tier}'
+        budget = 'unknown-budget' if self.max_tokens == UNKNOWN else self.max_tokens
+        return f'{self.benchmark}-{adapter}-{self.tier}-{budget}'
 
     def levels(self) -> list[str]:
         seen: dict[str, int] = {}
@@ -559,7 +569,7 @@ class Block:
 
 #: The block key when the levels are system prompts, which is what every
 #: caller wants by default: hold everything else fixed and vary the prompt.
-BLOCK_KEY = ['tier', 'model', 'config_id', 'benchmark', 'adapter_sha']
+BLOCK_KEY = ['tier', 'model', 'config_id', 'benchmark', 'adapter_sha', 'max_tokens']
 
 
 def blocks_of(
@@ -753,6 +763,15 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
         shown = ', '.join(levels[:6]) + (' ...' if len(levels) > 6 else '')
         rows.append([factor, str(len(levels)), shown])
     out += [h(3, 'Factors and their levels'), '', table(['factor', 'levels', 'values'], rows), '']
+    budgets = sorted({level_of(r, 'max_tokens') for r in graded_records})
+    if len(budgets) > 1:
+        out += [
+            f'**Answer budget varies** (`max_tokens`: {", ".join(budgets)}). '
+            'A budget that cuts an answer off changes its score, so rows under '
+            'different budgets are never pooled: each budget is its own block, '
+            'and no paired test crosses one.',
+            '',
+        ]
 
     # --- constant factors -------------------------------------------------
     constant = [f for f in factors if len({level_of(r, f) for r in graded_records}) < 2]
@@ -831,6 +850,7 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
             [
                 b.benchmark,
                 b.adapter,
+                b.max_tokens,
                 b.model,
                 b.tier,
                 str(len(b.levels())),
@@ -844,7 +864,7 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
     out += [
         h(3, 'Blocks'),
         '',
-        'A *block* is one (tier, model, config, benchmark, adapter): the largest',
+        'A *block* is one (tier, model, config, benchmark, adapter, answer budget): the largest',
         'set of rows inside which the only thing that differs is the system',
         'prompt. `holes` counts item x level cells with no graded result;',
         '`repl` counts cells measured more than once; `regimes` is how many',
@@ -852,7 +872,19 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
         'and a `!` marks a block whose levels did not share one.',
         '',
         table(
-            ['benchmark', 'adapter', 'model', 'tier', 'levels', 'items', 'holes', 'repl', 'level order', 'regimes'],
+            [
+                'benchmark',
+                'adapter',
+                'budget',
+                'model',
+                'tier',
+                'levels',
+                'items',
+                'holes',
+                'repl',
+                'level order',
+                'regimes',
+            ],
             rows,
         ),
         '',
@@ -985,6 +1017,7 @@ def repeat_cells(records: list[dict]) -> dict[tuple, list[dict]]:
             str(r.get('item_id')),
             level_of(r, 'system_sha'),
             level_of(r, 'adapter_sha'),
+            level_of(r, 'max_tokens'),
         )
         cells.setdefault(key, []).append(r)
     return {k: v for k, v in cells.items() if len(v) > 1}
@@ -1014,14 +1047,20 @@ def section_reliability(records: list[dict]) -> tuple[str, float | None]:
         '',
         'Before comparing conditions, measure the noise inside one. These are',
         'cells -- one (model, config, tier, benchmark, item, system prompt,',
-        'adapter) -- that were measured more than once. Nothing distinguishes',
+        'adapter, answer budget) -- that were measured more than once. Nothing distinguishes',
         'the two measurements except the sampler, so a cell that changed its',
         "verdict is the instrument's own error rate.",
         '',
     ]
     loose: dict[tuple, int] = {}
     for r in graded(records):
-        key = (level_of(r, 'benchmark'), str(r.get('item_id')), level_of(r, 'system_sha'), level_of(r, 'adapter_sha'))
+        key = (
+            level_of(r, 'benchmark'),
+            str(r.get('item_id')),
+            level_of(r, 'system_sha'),
+            level_of(r, 'adapter_sha'),
+            level_of(r, 'max_tokens'),
+        )
         loose[key] = loose.get(key, 0) + 1
     loose_repeats = sum(1 for v in loose.values() if v > 1)
 
@@ -1039,7 +1078,7 @@ def section_reliability(records: list[dict]) -> tuple[str, float | None]:
         if loose_repeats:
             out += [
                 f'There *are* {loose_repeats} cells that repeat on a looser key '
-                '-- same benchmark item, same system prompt, same adapter, but '
+                '-- same benchmark item, same system prompt, same adapter and budget, but '
                 'a different model, configuration or tier. They are deliberately '
                 'not counted above. A different model answering the same '
                 'question is a different condition, so a verdict that changes '

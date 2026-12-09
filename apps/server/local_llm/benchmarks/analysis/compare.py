@@ -180,7 +180,7 @@ class Group:
     """One configuration's results on one block: the unit Compare reports.
 
     The key is (model, config-id, tier, system prompt, adapter, benchmark,
-    release-date window, dataset revision). Everything after the first two
+    release-date window, dataset revision, answer budget). Everything after the first two
     is the *block*: the question the configuration was asked. Two groups are
     compared only when their blocks are equal, because then the problems are
     the same and the difference is the configuration.
@@ -196,6 +196,7 @@ class Group:
         benchmark: str = '',
         item_window: str = '',
         revision: str = '',
+        max_tokens: str = '',
     ):
         self.model = model
         self.config_id = config_id
@@ -216,6 +217,12 @@ class Group:
         # problems, so they are two blocks.
         self.item_window = item_window
         self.revision_id = revision
+        # The answer budget (`max_tokens`) the rows were measured under, as
+        # text, or "" for a row that recorded none. A budget that cuts an
+        # answer off changes the score, so two budgets are two questions
+        # (docs/plans/math-stats-benchmarks.md); "" is unknown, labelled `?`
+        # and never pooled with a known budget.
+        self.max_tokens = max_tokens
         self.records: list[dict] = []
         self._summary: Summary | None = None
 
@@ -230,11 +237,20 @@ class Group:
             self.benchmark,
             self.item_window,
             self.revision_id,
+            self.max_tokens,
         )
 
     @property
     def block_key(self) -> tuple:
-        return (self.tier, self.benchmark, self.adapter, self.system, self.item_window, self.revision_id)
+        return (
+            self.tier,
+            self.benchmark,
+            self.adapter,
+            self.system,
+            self.item_window,
+            self.revision_id,
+            self.max_tokens,
+        )
 
     @property
     def level(self) -> str:
@@ -347,7 +363,10 @@ def group_records(records: list[dict], by_benchmark: bool = False) -> list[Group
         # so "" is a real group here, not a missing value. adapter_sha is
         # NULL only for rows written before adapter fingerprinting, where it
         # means "not recorded" -- so it is its own group, and rows either
-        # side of the fingerprint are never averaged together.
+        # side of the fingerprint are never averaged together. The budget
+        # is read from the params the request recorded; a row with none is
+        # its own group, like a row with no adapter fingerprint.
+        budget = (r.get('params') or {}).get('max_tokens')
         key = (
             r.get('model', '?'),
             r.get('config_id') or 'unrecorded',
@@ -357,6 +376,7 @@ def group_records(records: list[dict], by_benchmark: bool = False) -> list[Group
             r.get('benchmark', '') or '',
             r.get('item_window') or '',
             r.get('dataset_revision') or '',
+            '' if budget is None else str(budget),
         )
         groups.setdefault(key, Group(*key)).records.append(r)
     return list(groups.values())
@@ -371,8 +391,14 @@ def blocks_of(groups: list[Group]) -> dict[tuple, list[Group]]:
 
 
 def block_label(key: tuple) -> str:
-    tier, benchmark, adapter, system, window, revision = key
-    parts = [f'tier {tier}', benchmark or '?', f'adapter {adapter or "?"}', f'system {system or "-"}']
+    tier, benchmark, adapter, system, window, revision, budget = key
+    parts = [
+        f'tier {tier}',
+        benchmark or '?',
+        f'adapter {adapter or "?"}',
+        f'system {system or "-"}',
+        f'budget {budget or "?"}',
+    ]
     if window:
         parts.append(f'window {window}')
     if revision:
@@ -384,9 +410,11 @@ def block_words(key: tuple, names: dict[str, str]) -> str:
     """A block in a sentence (WRD-2): "MBPP+ at the smoke tier, system prompt terse".
 
     `names` maps a benchmark id to its adapter's name; the adapter and an
-    absent system prompt or window are left out, as nobody reads them.
+    absent system prompt or window are left out, as nobody reads them. The
+    answer budget is named, because the same benchmark under two budgets is
+    two blocks that would otherwise read as one.
     """
-    tier, benchmark, _adapter, system, window, revision = key
+    tier, benchmark, _adapter, system, window, revision, budget = key
     words = f'{names.get(benchmark, benchmark) or "an unnamed benchmark"} at the {tier} tier'
     if system:
         words += f', system prompt {system}'
@@ -394,6 +422,7 @@ def block_words(key: tuple, names: dict[str, str]) -> str:
         words += f', items from {window}'
     if revision:
         words += f', revision {short_revision(revision)}'
+    words += f', answer budget {int(budget):,} tokens' if budget.isdigit() else ', answer budget unrecorded'
     return words
 
 
@@ -556,7 +585,7 @@ def compare_block(groups: list[Group]) -> dict:
         )
 
     key = ordered[0].block_key
-    tier, benchmark, adapter, system, window, revision = key
+    tier, benchmark, adapter, system, window, revision, budget = key
     return {
         'key': block_label(key),
         'tier': tier,
@@ -565,6 +594,7 @@ def compare_block(groups: list[Group]) -> dict:
         'system': ordered[0].system_label(),
         'item_window': window or None,
         'dataset_revision': short_revision(revision) if revision else None,
+        'max_tokens': budget or None,
         'levels': [g.level for g in ordered],
         'letters': _est().letters([g.level for g in ordered], different),
         'holm_m': m,
@@ -580,7 +610,7 @@ def rows_for(
 
     Returns (rows, blocks). Rows are never ranked across blocks: two blocks
     asked different questions (another tier, benchmark, system prompt,
-    window or dataset revision), and a rate from one is not comparable with
+    window, dataset revision or answer budget), and a rate from one is not comparable with
     a rate from the other (#132).
 
     `baseline`, when given, is a config-id; each row gets `vs_baseline`, its

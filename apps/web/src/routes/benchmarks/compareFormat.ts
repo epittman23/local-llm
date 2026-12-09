@@ -210,6 +210,16 @@ export function rowsByBlock(rows: CompareRow[]): Map<string, CompareRow[]> {
 	return out;
 }
 
+/**
+ * A block's answer budget (`max_tokens`) in words: "8,192 tokens", or "?" for
+ * results that recorded none. Two budgets are two blocks, so the header has to
+ * say which one this is.
+ */
+export function answerBudget(maxTokens: string | null | undefined): string {
+	const n = Number(maxTokens);
+	return maxTokens && Number.isInteger(n) ? `${thousands.format(n)} tokens` : '?';
+}
+
 /** The facts that identify a block, for its header; the window first when there is one. */
 export function blockFacts(block: CompareBlock): { label: string; value: string }[] {
 	const facts = [
@@ -217,7 +227,8 @@ export function blockFacts(block: CompareBlock): { label: string; value: string 
 		{ label: 'Benchmark', value: block.benchmark ? benchmarkName(block.benchmark) : '?' },
 		{ label: 'System prompt', value: block.system },
 		{ label: 'Adapter', value: block.adapter },
-		{ label: 'Revision', value: block.dataset_revision ?? '–' }
+		{ label: 'Revision', value: block.dataset_revision ?? '–' },
+		{ label: 'Answer budget', value: answerBudget(block.max_tokens) }
 	];
 	if (block.item_window) facts.unshift({ label: 'Release-date window', value: block.item_window });
 	return facts;

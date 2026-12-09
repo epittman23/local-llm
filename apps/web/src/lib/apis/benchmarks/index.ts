@@ -610,7 +610,7 @@ export type ComparePair = {
 	note: string;
 };
 
-/** One tier/benchmark/adapter/system/window/revision: the unit comparisons are made in. */
+/** One tier/benchmark/adapter/system/window/revision/answer budget: the unit comparisons are made in. */
 export type CompareBlock = {
 	key: string;
 	tier: string;
@@ -619,6 +619,8 @@ export type CompareBlock = {
 	system: string;
 	item_window: string | null;
 	dataset_revision: string | null;
+	/** The answer budget (`max_tokens`) as text, or null when the results recorded none. */
+	max_tokens?: string | null;
 	levels: string[];
 	letters: Record<string, string>;
 	holm_m: number;
