@@ -4,18 +4,24 @@ The manual replacement for the deleted `lllm-fetch` shell command (Phase 2c
 of the migration, 2026-09-18): there is no "download weights" action in the
 Serve page (`serving/weights.py`'s `FetchProcess` exists, but no route mounts
 it), so weights for a profile not already on disk are fetched by hand
-with these `hf` CLI commands, one per profile in `LLAMA_PROFILE_NAMES`'
-former order. Repo, quant pattern and local dir come from
-[`docs/serving-baseline/profiles.json`](../serving-baseline/profiles.json) / `serving/profiles.py`, the single
-source of truth for profile definitions now that the shell case statement is
-gone.
+with these `hf` CLI commands, one per profile. Repo, quant pattern and local
+dir come from the seed migrations below, which are what `serving/profiles.py`
+reads from Postgres (the first four were copied from
+[`docs/serving-baseline/profiles.json`](../serving-baseline/profiles.json),
+the frozen record of the old shell profiles).
 
 These are the four profiles the seed migration
 (`migrations/versions/5a1f0c3e9b27_add_benchmark_serving_profiles.py`)
 creates, and the two `7a9807e21ba6_add_qwen4_and_ling3_serving_profiles.py`
 added on 2026-12-08. A profile created later from the Serve page lives only in Postgres;
 its command is the template below filled in from that profile's `hf_repo`,
-`hf_pattern` and `model_path` directory.
+`hf_pattern` and `model_path` directory. The exception is a repository that
+keeps a quant in a folder of its own, as `qwen4`'s does: `hf download` keeps
+the repository's folders, so `--local-dir` is the folder *above* the one
+`model_path` names, or the file lands one level too deep.
+`serving/weights.py`'s `fetch_argv()` does not know that and would use
+`model_path`'s own directory, which is harmless only while no route
+mounts it.
 
 ## Template
 ```
@@ -71,7 +77,10 @@ hf download unsloth/Qwen4-35B-A3B-GGUF --local-dir ~/models/qwen4-35b-a3b --incl
 The repository keeps this quant in a `UD-Q4_K_XL/` folder as two split files,
 so it lands in `~/models/qwen4-35b-a3b/UD-Q4_K_XL/`, where the profile's
 `model_path` expects the first. The pattern leaves out the separate MTP-head
-GGUF and the `mmproj` vision files, which nothing here uses.
+GGUFs (`MTP/`) and the `mmproj` vision files, which nothing here uses.
+Checked on 2026-12-08 against the repository's file list (the pattern
+matches exactly the two split files); the weights on this machine were
+fetched by URL rather than with `hf`, so the command itself has not been run.
 
 ## Ling 3.0 Tiny (`ling3`)
 ```

@@ -206,3 +206,39 @@ def test_downgrade_keeps_a_profile_a_run_has_served(engine, alembic):
     after = profiles(engine)
     assert 'ling3' in after
     assert 'qwen4' not in after
+
+
+@pytest.mark.parametrize(
+    'change',
+    [
+        "UPDATE benchmark_profile SET is_default = (name = 'ling3')",
+        "UPDATE benchmark_profile SET archived_at = 1 WHERE name = 'ling3'",
+        "UPDATE benchmark_profile SET display_name = 'Mine' WHERE name = 'ling3'",
+    ],
+    ids=['made-default', 'archived', 'renamed'],
+)
+def test_downgrade_keeps_a_profile_the_owner_has_changed(engine, alembic, change):
+    alembic('upgrade', REVISION)
+    with engine.begin() as conn:
+        conn.execute(text(change))
+    alembic('downgrade', BEFORE)
+    after = profiles(engine)
+    assert 'ling3' in after
+    assert 'qwen4' not in after
+
+
+def test_downgrade_keeps_a_profile_with_a_second_version(engine, alembic):
+    alembic('upgrade', REVISION)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO benchmark_profile_version (profile_id, version, created_at, arch, alias, model_path, '
+                'ctx, threads, ngl, moe, spec, samplers, extra) '
+                "SELECT profile_id, 2, 2, 'moe', 'x', '/m/x.gguf', 8192, 6, 99, NULL, '[]', '[]', '[]' "
+                "FROM benchmark_profile WHERE name = 'ling3'"
+            )
+        )
+    alembic('downgrade', BEFORE)
+    after = profiles(engine)
+    assert [version for version, *_ in after['ling3'][1]] == [1, 2]
+    assert 'qwen4' not in after

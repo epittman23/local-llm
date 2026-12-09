@@ -14,9 +14,10 @@ already exists (one created from the Serve page, say) is left as it is and
 gets no second version from here, and a re-run inserts nothing.
 
 No config_id changes: the profiles add rows, not launch flags, so there is no
-benchmark_schema_note. downgrade() removes the two profiles only while no row
-anywhere references one of their versions; once a run has served one, it is
-history and stays.
+benchmark_schema_note. downgrade() removes each profile only while it is as
+this migration left it: one version, not the default, not archived, its
+display name unchanged, and no row anywhere referencing its version. Once a
+run has served it, or the owner has changed it, it stays.
 
 Revision ID: 7a9807e21ba6
 Revises: c17c2aeb2577
@@ -132,6 +133,7 @@ def _profile_table():
         sa.column('display_name', sa.Text),
         sa.column('is_default', sa.Boolean),
         sa.column('created_at', sa.BigInteger),
+        sa.column('archived_at', sa.BigInteger),
     )
 
 
@@ -218,8 +220,15 @@ def downgrade():
     profile, version = _profile_table(), _version_table()
     references = _referencing_columns(inspector)
     for entry in SEED:
-        profile_id = conn.execute(sa.select(profile.c.profile_id).where(profile.c.name == entry['name'])).scalar()
-        if profile_id is None:
+        row = conn.execute(
+            sa.select(profile.c.profile_id, profile.c.display_name, profile.c.is_default, profile.c.archived_at).where(
+                profile.c.name == entry['name']
+            )
+        ).first()
+        if row is None:
+            continue
+        profile_id, display_name, is_default, archived_at = row
+        if is_default or archived_at is not None or display_name != entry['display_name']:
             continue
         version_ids = [
             row[0] for row in conn.execute(sa.select(version.c.version_id).where(version.c.profile_id == profile_id))

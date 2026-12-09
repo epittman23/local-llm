@@ -14,7 +14,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   which took the CUDA 13.4 toolkit and both llama.cpp builds (11875 and the
   10597 kept beside it) with it.
   - **CUDA** is 13.5.1 from NVIDIA's `ubuntu2604` repository, chosen by the
-    owner over Ubuntu's own `nvidia-cuda-toolkit` (13.1). The driver stays
+    owner over Ubuntu's own `nvidia-cuda-toolkit` (12.4). The driver stays
     Ubuntu's (`nvidia-driver-620-open`, 620.73.04): NVIDIA's keyring gives
     its repository priority 600, so a pin file
     (`/etc/apt/preferences.d/00-nvidia-cuda-pin`) puts NVIDIA's driver
@@ -47,8 +47,11 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     need a Pre-screen run and then Tests runs against the existing
     profiles.
   - **Still Fedora-shaped:** the desktop app is packaged as an `.rpm`
-    (docs/guides/desktop.md, README.md), which Ubuntu does not install.
-    Moving it to a `.deb` or AppImage is not done here.
+    (docs/guides/desktop.md, README.md), which Ubuntu does not install,
+    and docs/guides/sandbox.md describes the sandbox host as Fedora 44
+    (its kernel, `/`'s mode, where `udisks2` comes from) although Kata
+    4.3.1 and `kata-clh` were set up again on Ubuntu. Neither is updated
+    here.
 - **2026-12-08** (latest): **Math and statistics benchmarks are planned,
   and the answer budget moves from 2,048 to 8,192 tokens (Phase 1).** The
   Tests page measured coding and data analysis only, although AGENTS.md

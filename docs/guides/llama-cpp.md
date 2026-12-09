@@ -23,7 +23,7 @@ reinstall.
 UMD Version").
 
 **The CUDA toolkit** comes from NVIDIA's own repository, for a newer version
-than Ubuntu's `nvidia-cuda-toolkit` (13.1). That repository also carries
+than Ubuntu's `nvidia-cuda-toolkit` (12.4). That repository also carries
 NVIDIA's driver packages, and its keyring package gives the repository a
 priority of 600, above Ubuntu's archive, so an upgrade could replace
 Ubuntu's driver with NVIDIA's. A pin file stops that: NVIDIA's driver
@@ -254,9 +254,9 @@ and a literal `off` there is refused when the version is saved, since it would
 reach `llama-server` as a bare argument (in any case: `OFF` too). Both an
 override's `spec` and a stored version's hold only speculative-decoding options
 (since 2026-11-20): every token that starts with `-` and is not a number must be
-one of llama.cpp build 11875's speculative options (`--spec-*`, `--draft*`,
+one of llama.cpp's speculative options (`--spec-*`, `--draft*`,
 `-md`, `-ngld`, ...; the list is `SPEC_OPTIONS` in `serving/profiles.py`, read
-from `common/arg.cpp`), and the first token must be one. The launcher passes
+from build 11875's `common/arg.cpp` and not yet re-read from 13085's), and the first token must be one. The launcher passes
 `spec` after its own `--host` and `--port`, and the last of a repeated option
 wins, so without this a Serve link's `spec=--host 0.0.0.0` would have served on
 every interface. `--spec-draft-hf` is left out because it downloads a model.
