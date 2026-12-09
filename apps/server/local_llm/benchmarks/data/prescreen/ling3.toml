@@ -1,0 +1,24 @@
+# Pre-screen grid for the ling3 MoE profile (Ling-3.0-tiny Q4_K_M, 4.49 GiB),
+# the second model fully resident on the 6 GB card (-ngl 99), after qwen25c.
+#
+# With every layer and every expert on the GPU there is no offload to choose,
+# so this grid sweeps the batch sizes, which set the compute buffer and
+# prompt-processing speed, and two thread counts, which should barely matter
+# at full offload. At its full 131072 context it loaded on 2026-12-08 with
+# 677 MiB of VRAM free, so the largest batches may not fit.
+#
+# No cache-type knob, for the reason in qwen38.toml. Values chosen, not
+# measured (2026-12-08).
+profile = "ling3"
+
+[knob.LLAMA_BATCH]
+values = [256, 512, 1024, 2048]
+
+[knob.LLAMA_UBATCH]
+values = [128, 256, 512, 1024]
+
+[knob.LLAMA_THREADS]
+values = [4, 6]
+
+[[constraint]]
+expr = "LLAMA_UBATCH <= LLAMA_BATCH"

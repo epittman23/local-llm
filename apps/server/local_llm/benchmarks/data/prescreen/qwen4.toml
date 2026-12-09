@@ -1,0 +1,28 @@
+# Pre-screen grid for the qwen4 MoE profile (Qwen4-35B-A3B UD-Q4_K_XL, 33.75
+# GiB in two files, -ngl 99 --n-cpu-moe 40, against 6 GiB of VRAM).
+#
+# --n-cpu-moe is the knob this grid exists for, as in qwen36.toml. The profile
+# keeps every main layer's experts in system RAM (40) and loaded on 2026-12-08
+# with about 2.2 GiB of VRAM to spare. One layer's experts are roughly 0.78
+# GiB (most of the 33.75 GiB over 40 layers), so only a few can move to the
+# GPU. Each VRAM group is walked from the most layers' experts in RAM down, so
+# the first point that runs out of memory prunes the rest.
+#
+# No cache-type knob, for the reason in qwen38.toml. Values chosen, not
+# measured (2026-12-08).
+profile = "qwen4"
+
+[knob.LLAMA_MOE]
+values = [36, 37, 38, 39, 40]
+
+[knob.LLAMA_BATCH]
+values = [512, 1024]
+
+[knob.LLAMA_UBATCH]
+values = [256, 512]
+
+[knob.LLAMA_THREADS]
+values = [6, 8]
+
+[[constraint]]
+expr = "LLAMA_UBATCH <= LLAMA_BATCH"

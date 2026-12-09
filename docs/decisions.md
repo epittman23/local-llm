@@ -7,6 +7,48 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-08** (latest): **The laptop runs Ubuntu 26.04, llama.cpp is
+  rebuilt at build 13085 with CUDA 13.5, and two profiles are added:
+  `qwen4` (Qwen4 35B-A3B) and `ling3` (Ling 3.0 Tiny).** The machine was
+  reinstalled with Ubuntu 26.04.1 LTS on 2026-12-07, replacing Fedora 44,
+  which took the CUDA 13.4 toolkit and both llama.cpp builds (11875 and the
+  10597 kept beside it) with it.
+  - **CUDA** is 13.5.1 from NVIDIA's `ubuntu2604` repository, chosen by the
+    owner over Ubuntu's own `nvidia-cuda-toolkit` (13.1). The driver stays
+    Ubuntu's (`nvidia-driver-620-open`, 620.73.04): NVIDIA's keyring gives
+    its repository priority 600, so a pin file
+    (`/etc/apt/preferences.d/00-nvidia-cuda-pin`) puts NVIDIA's driver
+    packages at -1 and the rest of that repository at 100, and a dry run
+    confirmed the toolkit install touched no driver package. Ubuntu's GCC
+    15.2 is within what CUDA 13.5 accepts.
+  - **llama.cpp** is build 13085 (`aa16847d7`, tag `b13085`, commit dated
+    2026-12-07), the newest tag at the time, built with the same CMake
+    options as before. 11875 already supported both new architectures
+    (`qwen4exp`, `bailingmoe3`), so the newer build is for currency, not
+    need. No older build is kept; reproducing a 10597 or 11875 run means
+    building that commit into another directory and pointing `LLAMA_BIN`
+    at it. The Fedora build instructions and the `~/llama.cpp/build-b10597`
+    notes are deleted from llama-cpp.md and AGENTS.md, since neither
+    exists any more.
+  - **`qwen4`** (unsloth's `UD-Q4_K_XL`, 33.75 GiB in two split files): the
+    owner asked for it; it is the same size class as `qwen36`. Seeded at `-ngl 99 --n-cpu-moe 40`, every main layer's experts in
+    system RAM, with 65536 context; it loaded with 3,883 of 6,144 MiB in
+    use, so a lower `--n-cpu-moe` probably fits, and its Pre-screen grid
+    (`data/prescreen/qwen4.toml`) walks 40 down to 36 to find out. Its GGUF
+    carries an MTP block, untried.
+  - **`ling3`** (inclusionAI's own `Q4_K_M`, 4.49 GiB): added because the
+    owner was curious about it. Small enough to run fully on the GPU,
+    experts included, and its compressed, sparse KV cache lets the full
+    131072 context load with 677 MiB of VRAM free. Its grid sweeps batch
+    sizes and threads, like `qwen25c`'s.
+  - Both are seeded by migration `7a9807e21ba6` (data only; no `config_id`
+    changes, so no `benchmark_schema_note`), are thinking models, and are
+    unmeasured. Making either part of anything beyond evaluation would
+    need a Pre-screen run and then Tests runs against the existing
+    profiles.
+  - **Still Fedora-shaped:** the desktop app is packaged as an `.rpm`
+    (docs/guides/desktop.md, README.md), which Ubuntu does not install.
+    Moving it to a `.deb` or AppImage is not done here.
 - **2026-12-08** (latest): **Math and statistics benchmarks are planned,
   and the answer budget moves from 2,048 to 8,192 tokens (Phase 1).** The
   Tests page measured coding and data analysis only, although AGENTS.md

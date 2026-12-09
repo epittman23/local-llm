@@ -12,7 +12,8 @@ gone.
 
 These are the four profiles the seed migration
 (`migrations/versions/5a1f0c3e9b27_add_benchmark_serving_profiles.py`)
-creates. A profile created later from the Serve page lives only in Postgres;
+creates, and the two `7a9807e21ba6_add_qwen4_and_ling3_serving_profiles.py`
+added on 2026-12-08. A profile created later from the Serve page lives only in Postgres;
 its command is the template below filled in from that profile's `hf_repo`,
 `hf_pattern` and `model_path` directory.
 
@@ -28,16 +29,18 @@ download there instead, or the Serve page will not find the file.
 
 ---
 ## Every profile
-All four downloads in one go, into `LLAMA_MODELS` (default `~/models`). The
-three sizes recorded in [AGENTS.md](../../AGENTS.md#models-in-use) alone come to about 43 GiB
-(`qwen36` 20.81, `qwen3c` 17.87, `qwen25c` 4.36); `qwen38` comes on top of
-that.
+All six downloads in one go, into `LLAMA_MODELS` (default `~/models`). The
+sizes recorded in [AGENTS.md](../../AGENTS.md#models-in-use) come to about 94 GiB
+(`qwen4` 33.75, `qwen36` 20.81, `qwen3c` 17.87, `qwen38` 12.24, `ling3` 4.49,
+`qwen25c` 4.36).
 ```
 M="${LLAMA_MODELS:-$HOME/models}"
 hf download unsloth/Qwen3.8-27B-GGUF --local-dir "$M/qwen38-27b" --include "*UD-Q3_K_XL*"
 hf download unsloth/Qwen3.6-35B-A3B-GGUF --local-dir "$M/qwen36-35b-a3b" --include "*UD-Q4_K_XL*"
 hf download unsloth/Qwen2.5-Coder-7B-Instruct-GGUF --local-dir "$M/qwen25-coder-7b" --include "*Q4_K_M*"
 hf download unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF --local-dir "$M/qwen3-coder-30b-a3b" --include "*Q4_1*"
+hf download unsloth/Qwen4-35B-A3B-GGUF --local-dir "$M/qwen4-35b-a3b" --include "*UD-Q4_K_XL*"
+hf download inclusionAI/Ling-3.0-tiny-GGUF --local-dir "$M/ling3-tiny" --include "*Q4_K_M*"
 ```
 
 ## Qwen 3.8 27B (`qwen38`)
@@ -58,4 +61,19 @@ hf download unsloth/Qwen2.5-Coder-7B-Instruct-GGUF --local-dir ~/models/qwen25-c
 ## Qwen 3 Coder 30B A3B (`qwen3c`)
 ```
 hf download unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF --local-dir ~/models/qwen3-coder-30b-a3b --include "*Q4_1*"
+```
+
+## Qwen 4 35B A3B (`qwen4`)
+```
+hf download unsloth/Qwen4-35B-A3B-GGUF --local-dir ~/models/qwen4-35b-a3b --include "*UD-Q4_K_XL*"
+```
+
+The repository keeps this quant in a `UD-Q4_K_XL/` folder as two split files,
+so it lands in `~/models/qwen4-35b-a3b/UD-Q4_K_XL/`, where the profile's
+`model_path` expects the first. The pattern leaves out the separate MTP-head
+GGUF and the `mmproj` vision files, which nothing here uses.
+
+## Ling 3.0 Tiny (`ling3`)
+```
+hf download inclusionAI/Ling-3.0-tiny-GGUF --local-dir ~/models/ling3-tiny --include "*Q4_K_M*"
 ```

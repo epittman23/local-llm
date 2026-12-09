@@ -52,19 +52,23 @@ Local models, all evaluation only, one serving profile each:
 | `qwen36` | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` | MoE, ~3 B active | 20.81 GiB | `-ngl 99 --n-cpu-moe 34`; sparse MoE keeps per-token compute small with most weights in system RAM |
 | `qwen25c` | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | dense, 7.6 B | 4.36 GiB | the only model fully GPU-resident on the 6 GB card; coding only, not a thinking model; on disk since 2026-10-24; writes tool calls as fenced JSON text instead of structured calls, so the code interpreter never runs on it (seen with the since-removed Jupyter engine's `execute_code`; not re-checked against the sandbox's tools); unmeasured |
 | `qwen3c` | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | MoE | 17.87 GiB | copies `qwen36`'s shape as an unverified starting point; coding only; unmeasured |
+| `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | `-ngl 99 --n-cpu-moe 40`, a safe start with ~2.2 GiB of VRAM spare at 65536 context, not tuned; thinking model; on disk since 2026-12-08; unmeasured |
+| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; unmeasured |
 
 ## Local inference
 
 Hardware: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM, compute capability 8.6,
-on native Fedora 44 since 2026-10-09. Every recorded measurement was taken
-under WSL2 on the same laptop, so all of them are historical until
-re-measured. Since 2026-10-23 the Fedora machine has the CUDA 13.4 toolkit.
-Since 2026-10-25 it has llama.cpp build 11875 (`f0fb5984b`, commit dated
-2026-10-25), replacing build 10597 (`95b8e33e1`, commit dated 2026-08-23),
-which is kept in `~/llama.cpp/build-b10597`. Build 10597 first served on
-2026-10-24 (`qwen25c` fully on the GPU at 4,987 of 6,144 MiB, `qwen38` at
-5,571 MiB, each healthy within 12 s), for a harness test run; nothing has
-been measured on either build yet.
+on Ubuntu 26.04 LTS since 2026-12-07 (native Fedora 44 from 2026-10-09,
+WSL2 before that). Every recorded measurement predates Ubuntu (the serving
+numbers under WSL2, the first pre-screen under Fedora), so all of them are
+historical until re-measured. Since 2026-12-08 the machine has Ubuntu's
+NVIDIA driver 620.73.04, the CUDA 13.5 toolkit from NVIDIA's repository
+(its driver packages pinned out), and llama.cpp build 13085 (`aa16847d7`,
+commit dated 2026-12-07). The Fedora builds, 11875 (`f0fb5984b`) and 10597
+(`95b8e33e1`, which the recorded serving runs used), did not survive the
+reinstall. On 2026-12-08 `qwen4` and `ling3` loaded at their profiles'
+contexts in a hand-started `llama-server` with the launcher's flags;
+nothing has been served from the Serve page or measured on Ubuntu yet.
 
 - **Profiles** are versioned rows in Postgres (`benchmark_profile`,
   `benchmark_profile_version`), resolved by
@@ -206,11 +210,11 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
   basedpyright (`make test-types`) and Biome's linter run against baselines
   of inherited findings that only shrink; after fixing some, record them
   with `make baselines`.
-- Requirements: native Linux (Fedora 44 since 2026-10-09), Docker Engine with
+- Requirements: native Linux (Ubuntu 26.04 since 2026-12-07), Docker Engine with
   the Compose plugin and the user in the `docker` group, `make`, Bun,
   Node ≥ 22.12, and **uv**, which builds the backend venv from
   `apps/server/pyproject.toml` + `uv.lock` and supplies Python 3.12
-  (the system `python3` is 3.14). Local serving also needs llama.cpp built
+  (the system `python3` is 3.15). Local serving also needs llama.cpp built
   with CUDA at `~/llama.cpp/build/bin` (`LLAMA_BIN`). The code sandbox
   (the code interpreter) also needs `/dev/kvm`, Kata
   Containers 4.3.1 registered with Docker as `kata-clh`, udisks2 with its
