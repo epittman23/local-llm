@@ -14,7 +14,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-info.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "package": "bun run build && electron-builder --linux rpm",
+    "package": "bun run build && electron-builder --linux deb",
+    "package:rpm": "bun run build && electron-builder --linux rpm",
+    "package:arch": "bun run build && electron-builder --linux pacman",
+    "package:win": "bun run build && electron-builder --win nsis",
+    "package:mac": "bun run build && electron-builder --mac dmg zip",
     "package:dir": "bun run build && electron-builder --linux dir",
     "test:unit": "vitest run",
     "lint": "biome check",

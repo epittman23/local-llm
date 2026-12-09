@@ -1,5 +1,9 @@
-# Packaging for `bun run package` (an .rpm in release/) and CI's
-# `bun run package:dir` smoke. Linux only (docs/decisions.md, 2026-10-23).
+# Packaging, into release/. `bun run package` builds the .deb, the one format
+# built and installed on the owner's machine (Ubuntu). `package:rpm`,
+# `package:arch`, `package:win` and `package:mac` build the others, none of
+# them tested (docs/decisions.md, 2026-12-09); `package:dir` is CI's
+# unpacked smoke. The target lists below only apply when electron-builder is
+# run without a target on its command line, which no script does.
 appId: dev.local-llm.desktop
 productName: Local LLM
 directories:
@@ -13,7 +17,7 @@ extraResources:
   - from: ../web/public/icon-512.png
     to: icon.png
 linux:
-  target: rpm
+  target: [deb, rpm, pacman]
   executableName: local-llm
   # Names the installed .desktop file after package.json's desktopName, so it
   # matches StartupWMClass and Electron's Wayland app_id (`local-llm`, the
@@ -22,12 +26,27 @@ linux:
   syncDesktopName: true
   icon: ../web/public/icon-512.png
   category: Development
-  # The rpm needs a maintainer; no email on purpose.
+  # The .deb, .rpm and pacman packages need a maintainer; no email on purpose.
   maintainer: epittman23
   synopsis: local-llm, the private assistant, in its own window
   desktop:
     entry:
       StartupWMClass: local-llm
+# Untested. The window should run, but managing the local stack (starting
+# `make backend` in a login shell, process groups, /proc) is written for
+# Linux, so these can at most be clients of a server elsewhere.
+win:
+  target: nsis
+  icon: ../web/public/icon-512.png
+nsis:
+  # An assisted installer: it asks this user or all users, and the folder.
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  # Built on a Mac only (a .dmg cannot be made on Linux), and unsigned.
+  target: [dmg, zip]
+  icon: ../web/public/icon-512.png
+  category: public.app-category.developer-tools
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

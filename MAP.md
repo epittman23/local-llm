@@ -631,7 +631,8 @@ structural summary.
   (latin woff2) with their OFL licences, and `mark.svg` is a copy of the
   web app's `favicon.svg` (the mark) for its header.
 - **`test/fixtures/`**: `make backend` logs the progress tests replay.
-- **`electron-builder.yml`**: the `.rpm` and its fuses.
+- **`electron-builder.yml`**: the `.deb` (and the untested `.rpm`, Arch, Windows
+  and macOS packages) and its fuses.
   **`scripts/build-info.mjs`** records the checkout and commit a build came
   from.
   `tsconfig.json` type-checks everything and `tsconfig.build.json` emits
