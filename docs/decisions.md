@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-09** (latest): **Agents load the `workflow` skill before every
+  change and every pull request.** A skill is loaded at the agent's
+  discretion, from its one-line description, so `workflow` could be skipped
+  for work that did not look like "a feature" (a Dependabot fix, a docs
+  change) or forgotten after a long session was compacted. The owner chose
+  a rule in AGENTS.md's "Agent tooling" over a `UserPromptSubmit` hook that
+  would inject a reminder into every prompt: the rule is always loaded and
+  costs nothing per turn, and a hook can still be added if the rule is
+  seen to be skipped. Small fixes and dependency PRs are included, and the
+  skill is loaded again after a compaction while work is in progress.
 - **2026-12-08** (latest): **The laptop runs Ubuntu 26.04, llama.cpp is
   rebuilt at build 13085 with CUDA 13.5, and two profiles are added:
   `qwen4` (Qwen4 35B-A3B) and `ling3` (Ling 3.0 Tiny).** The machine was
