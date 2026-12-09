@@ -5,8 +5,11 @@
 # the experts kept there, so LLAMA_MOE is the knob the profile exists to make
 # a trade on. The profile keeps every main layer's experts in system RAM (40)
 # and loaded on 2026-12-08 with about 2.2 GiB of VRAM to spare; one layer's
-# experts are roughly 0.78 GiB, so only a few can move, and the values walk
-# the same 40 down to 36 as the Pre-screen grid.
+# experts are roughly 0.78 GiB, so at q8_0 and 65536 two layers (38) is
+# about all that fits. The values still walk the same 40 down to 36 as the
+# Pre-screen grid, because q4_0 cache or 32768 context frees VRAM that 37 or
+# 36 might use; expect those to run out of memory otherwise, and always with
+# draft-mtp. An OOM is recorded and prunes the rest of that direction.
 #
 # Values chosen, not measured (2026-12-09).
 id = "qwen4"
@@ -45,7 +48,8 @@ values = [32768, 65536]
 # for this architecture, but nothing has drafted from it here yet. It is a
 # 41st layer outside --n-cpu-moe's 40, so drafting from it costs VRAM; a
 # candidate that does not load is recorded and pruned like any OOM. "off" is
-# the profile's own setting, so it collapses onto the baseline.
+# the profile's own setting: with the other knobs at the profile's values it
+# is the baseline, and Tune measures it once.
 [knob.LLAMA_SPEC]
 values = ["off",
           "--spec-type draft-mtp --spec-draft-n-max 2",

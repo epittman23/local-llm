@@ -20,26 +20,6 @@ from local_llm.benchmarks.tuning.tune_schedule import TuneRefused, load_grid
 #: Every seeded serving profile; each needs a grid or Tune refuses it.
 SEEDED = {'ling3', 'qwen25c', 'qwen36', 'qwen38', 'qwen3c', 'qwen4'}
 
-#: The LLAMA_* variables Overrides.from_env reads. A knob outside these would
-#: be dropped on the way to llama-server, so every candidate would be the baseline.
-OVERRIDES = {
-    'LLAMA_MODEL',
-    'LLAMA_CTX',
-    'LLAMA_THREADS',
-    'LLAMA_NGL',
-    'LLAMA_MOE',
-    'LLAMA_OT',
-    'LLAMA_PARALLEL',
-    'LLAMA_CACHE_K',
-    'LLAMA_CACHE_V',
-    'LLAMA_BATCH',
-    'LLAMA_UBATCH',
-    'LLAMA_SPEC',
-    'LLAMA_REASONING',
-    'LLAMA_FA',
-    'LLAMA_FA_LEGACY',
-}
-
 DENSE = {'qwen25c', 'qwen38'}
 
 
@@ -61,7 +41,10 @@ def test_grid_loads_and_names_its_own_profile(name):
     grid = load_grid(None, name)
     assert grid.id == name
     assert grid.profile == name
-    assert set(grid.knobs) <= OVERRIDES
+    for knob, values in grid.knobs.items():
+        # A knob Overrides.from_env does not read would never reach
+        # llama-server, so every candidate would be the baseline.
+        assert Overrides.from_env({knob: str(values[0])}) != Overrides(), knob
     if name in DENSE:
         assert 'LLAMA_MOE' not in grid.knobs
 
@@ -77,14 +60,14 @@ def test_every_speculative_value_resolves(name):
 
 
 @pytest.mark.parametrize('name', _names())
-def test_every_point_satisfies_or_names_a_constraint(name):
-    """Constraints parse against every point, so none raises mid-sweep."""
+def test_constraints_parse_and_leave_points_to_measure(name):
+    """violated() raises on a malformed constraint, which would stop a sweep mid-way."""
     grid = load_grid(None, name)
     defaults = {'ctx': 65536, 'batch': 512, 'ubatch': 512}
     knobs = sorted(grid.knobs)
-    points = list(itertools.product(*(grid.knobs[k] for k in knobs)))
-    assert points
-    for point in points:
-        overrides = {k: str(v) for k, v in zip(knobs, point, strict=True)}
-        broken = grid.violated(overrides, defaults)
-        assert broken is None or broken in grid.constraints
+    points = [
+        {k: str(v) for k, v in zip(knobs, point, strict=True)}
+        for point in itertools.product(*(grid.knobs[k] for k in knobs))
+    ]
+    feasible = [p for p in points if grid.violated(p, defaults) is None]
+    assert feasible

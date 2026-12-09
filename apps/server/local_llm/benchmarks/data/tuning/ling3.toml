@@ -13,7 +13,8 @@
 # generation from 196 to 380 tokens/s on a prompt that copies code back
 # (1,767 of 2,240 drafted tokens accepted) and from 200 to 193 on a short
 # math question (none accepted): one prompt each, not a measurement. "off" is
-# the profile's own setting, so it collapses onto the baseline.
+# the profile's own setting: with the other knobs at the profile's values it
+# is the baseline, and Tune measures it once.
 #
 # Values chosen, not measured (2026-12-09).
 id = "ling3"
