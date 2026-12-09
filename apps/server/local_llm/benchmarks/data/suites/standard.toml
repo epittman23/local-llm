@@ -27,3 +27,8 @@ n  = 100
 [[benchmark]]
 id = "livecodebench"
 n  = 100
+
+# Answer-graded, not code-graded; see smoke.toml.
+[[benchmark]]
+id = "math500"
+n  = 100

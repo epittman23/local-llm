@@ -226,7 +226,7 @@ log = logging.getLogger(__name__)
 # is cheaper than the coupling.
 # ---------------------------------------------------------------------------
 PASS = 'pass'
-FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'no_code'}
+FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'}
 GRADED = FAILURES | {PASS}
 
 

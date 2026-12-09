@@ -13,6 +13,11 @@ single-admin local deployment and not safe against adversarial output. This is
 an unchanged trust model from the original CLI tool; no new sandboxing was
 added in this port.
 
+The exception is mathanswer.py (MATH-500), which runs no model code: it reads
+the model's `\\boxed{}` answer as data and has Math-Verify compare it with the
+dataset's. It still runs in a subprocess under a timeout, because SymPy can
+hang on hostile LaTeX.
+
 REGISTRY dispatches by harness name (adapter['check']['harness']), which for
 every adapter shipped today is also the benchmark id -- but the dispatch key
 is the harness, since that is what determines how a program is built and
@@ -35,7 +40,7 @@ from pathlib import Path
 from local_llm.benchmarks.evaluation.datasets import dataset_identity, datasets_base_dir
 from local_llm.env import SERVER_DIR
 
-from . import ds1000, evalplus, livecodebench
+from . import ds1000, evalplus, livecodebench, mathanswer
 
 # ---------------------------------------------------------------------------
 # outcomes
@@ -44,15 +49,22 @@ from . import ds1000, evalplus, livecodebench
 # installed says nothing about the model or the serving configuration, and
 # counting it as a miss would make installing requirements-extra.txt look like
 # a quality improvement.
+#
+# `fail_answer` and `no_answer` are for benchmarks whose answer is not code
+# (MATH-500): an answer was found and is not the dataset's, or none could be
+# found. `fail_assert` ("assert failed") and `no_code` ("no code") would put
+# false words on the page for them. Both count as failures.
 # ---------------------------------------------------------------------------
 PASS = 'pass'
 FAIL_ASSERT = 'fail_assert'
 FAIL_ERROR = 'fail_error'
 FAIL_TIMEOUT = 'fail_timeout'
+FAIL_ANSWER = 'fail_answer'
 NO_CODE = 'no_code'
+NO_ANSWER = 'no_answer'
 SKIPPED = 'skipped'
 
-FAILURES = {FAIL_ASSERT, FAIL_ERROR, FAIL_TIMEOUT, NO_CODE}
+FAILURES = {FAIL_ASSERT, FAIL_ERROR, FAIL_TIMEOUT, FAIL_ANSWER, NO_CODE, NO_ANSWER}
 GRADED = FAILURES | {PASS}  # everything except skipped
 
 
@@ -63,7 +75,21 @@ REGISTRY = {
     ds1000.NAME: ds1000,
     evalplus.NAME: evalplus,
     livecodebench.NAME: livecodebench,
+    mathanswer.NAME: mathanswer,
 }
+
+
+class GraderUnavailable(RuntimeError):
+    """The grading environment cannot grade at all, so no item may be scored.
+
+    Raised by a harness whose interpreter cannot run it (MATH-500 without
+    math-verify in LLAMA_GRADER_PYTHON), instead of a `fail_error` outcome
+    for every item. It leaves grade() as an ordinary exception: run_item
+    records nothing for the item, run_items lets it propagate, and the Tests
+    job reports its message and ends the run, as it does for a dead server
+    (ServerGone). A verdict about the model would be false here, and a
+    recorded `fail_error` would make the item unresumable.
+    """
 
 
 def _harness(adapter: dict):

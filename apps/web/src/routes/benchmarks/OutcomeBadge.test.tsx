@@ -8,7 +8,9 @@ describe('OutcomeBadge (DAT-3, COL-3, #975)', () => {
 		['fail_assert', 'assert failed', 'danger'],
 		['fail_error', 'error', 'danger'],
 		['fail_timeout', 'timed out', 'danger'],
+		['fail_answer', 'wrong answer', 'danger'],
 		['no_code', 'no code', 'danger'],
+		['no_answer', 'no answer', 'danger'],
 		['skipped', 'skipped', 'secondary']
 	])('shows %s as "%s" in the %s colour', (outcome, label, variant) => {
 		render(<OutcomeBadge outcome={outcome} />);
@@ -31,9 +33,9 @@ describe('OutcomeBadge (DAT-3, COL-3, #975)', () => {
 		expect(outcomeLabel('fail_timeout')).toBe('timed out');
 	});
 
-	it('covers the six outcomes of the database check constraint', () => {
+	it('covers the eight outcomes of the database check constraint', () => {
 		expect(Object.keys(OUTCOMES).sort()).toEqual(
-			['fail_assert', 'fail_error', 'fail_timeout', 'no_code', 'pass', 'skipped'].sort()
+			['fail_answer', 'fail_assert', 'fail_error', 'fail_timeout', 'no_answer', 'no_code', 'pass', 'skipped'].sort()
 		);
 	});
 });

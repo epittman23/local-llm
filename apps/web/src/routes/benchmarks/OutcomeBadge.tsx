@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 type Outcome = { label: string; variant: 'success' | 'danger' | 'secondary'; icon?: LucideIcon };
 
 /**
- * The six outcomes a graded item can have (the `benchmark_result` outcome
+ * The eight outcomes a graded item can have (the `benchmark_result` outcome
  * check constraint), each with one word and one colour on every page
  * (DAT-3, COL-3): a pass is success, every way of failing is danger, and an
  * item nobody attempted is neutral.
@@ -14,7 +14,9 @@ export const OUTCOMES: Record<string, Outcome> = {
 	fail_assert: { label: 'assert failed', variant: 'danger', icon: CircleXIcon },
 	fail_error: { label: 'error', variant: 'danger', icon: CircleXIcon },
 	fail_timeout: { label: 'timed out', variant: 'danger', icon: CircleXIcon },
+	fail_answer: { label: 'wrong answer', variant: 'danger', icon: CircleXIcon },
 	no_code: { label: 'no code', variant: 'danger', icon: CircleXIcon },
+	no_answer: { label: 'no answer', variant: 'danger', icon: CircleXIcon },
 	skipped: { label: 'skipped', variant: 'secondary' }
 };
 

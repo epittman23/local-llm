@@ -157,6 +157,10 @@ dependencies = [
 
     # The code sandbox's Kata backend (local_llm/sandbox/kata.py) talks to the Docker daemon.
     "docker==7.2.0",
+
+    # Benchmarks > Tests: grades MATH-500 answers for equivalence (grading/mathanswer.py).
+    # The ANTLR extra pins the LaTeX parser's runtime; the adapter records all three versions.
+    "math-verify[antlr4_13_2]==0.9.0",
 ]
 requires-python = ">= 3.12, < 3.13.0a1"
 version = "0.11.3"

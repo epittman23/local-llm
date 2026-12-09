@@ -168,7 +168,7 @@ def _epoch_dt(ts: int | None) -> dt.datetime | None:
 # ---------------------------------------------------------------------------
 PASS = 'pass'
 SKIPPED = 'skipped'
-FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'no_code'}
+FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'}
 GRADED = FAILURES | {PASS}
 
 
