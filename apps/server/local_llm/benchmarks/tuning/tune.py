@@ -1250,11 +1250,14 @@ class Sweep:
         order = [c for c in order if c.sha not in already]
         cut_short = False
         for cand in order:
-            if self.spent():
-                self.ended_reason = self.spent()
+            # Before the budget: a grader failure on the visit that also
+            # spent the budget must keep its reason, or the sweep would say
+            # it ran out of visits and the owner resumes into the same error.
+            if self.ended_reason == 'grader':
                 cut_short = True
                 break
-            if self.ended_reason == 'grader':
+            if self.spent():
+                self.ended_reason = self.spent()
                 cut_short = True
                 break
             attempt = next_attempt.get(cand.sha, 1)

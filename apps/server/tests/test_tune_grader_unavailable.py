@@ -15,6 +15,7 @@ Run from apps/server:
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 
 from local_llm.benchmarks.evaluation import grading
@@ -26,12 +27,12 @@ OTHER = Candidate('q', {'LLAMA_THREADS': '8'}, stage='explore')
 WHY = 'math_verify cannot be imported by the grading interpreter /x/python; MATH-500 cannot be graded.'
 
 
-def _sweep() -> tune.Sweep:
+def _sweep(visits: int | None = None) -> tune.Sweep:
     no_session: Any = None  # the sweep only hands it to what these tests replace
     sweep = tune.Sweep(tune.SweepOptions(), session=no_session)
     sweep.sweep_id = 'sweep-grader'
     sweep.suite = {'id': 'tier', 'seed': 0}
-    sweep.budget = Budget('trials', seconds=None, visits=None, candidates=2, round_items=1)
+    sweep.budget = Budget('trials', seconds=None, visits=visits, candidates=2, round_items=1)
     return sweep
 
 
@@ -150,3 +151,59 @@ def test_a_last_candidate_the_grader_could_not_grade_does_not_close_the_round(mo
     monkeypatch.setattr(sweep, 'visit', visit)
 
     assert asyncio.run(sweep.run_round(1, 'explore', [CAND], 0, 1)) == [CAND]
+
+
+def _round_without_db(monkeypatch, sweep: tune.Sweep, earlier_visits: list) -> None:
+    async def open_round(*args, **kwargs):
+        return None
+
+    async def sweep_visits(*args, **kwargs):
+        return earlier_visits
+
+    async def close_round(*args, **kwargs):
+        raise AssertionError('a round the grader stopped must stay open for a resume')
+
+    monkeypatch.setattr(tune.BenchmarkTuneRounds, 'open_round', staticmethod(open_round))
+    monkeypatch.setattr(tune.BenchmarkTuneRounds, 'close_round', staticmethod(close_round))
+    monkeypatch.setattr(tune.BenchmarkTuneVisits, 'sweep_visits', staticmethod(sweep_visits))
+
+
+def test_the_grader_reason_survives_a_visit_that_also_spent_the_budget(monkeypatch):
+    sweep = _sweep(visits=1)
+    _round_without_db(monkeypatch, sweep, [])
+
+    async def visit(cand, rnd, lo, hi, attempt=1):
+        sweep.ended_reason, sweep.grader_reason = 'grader', WHY
+        return {'status': 'aborted', 'items': 0, 'drift': None}
+
+    monkeypatch.setattr(sweep, 'visit', visit)
+
+    asyncio.run(sweep.run_round(1, 'explore', [CAND, OTHER], 0, 1))
+
+    assert sweep.spent() == 'visits'
+    assert sweep.ended_reason == 'grader'
+    assert sweep.verdict_for(blocked=[], winner=None) == (
+        'incomplete',
+        f'the grading environment cannot grade: {WHY}',
+    )
+
+
+def test_a_resume_revisits_the_aborted_candidate_under_the_next_attempt_number(monkeypatch):
+    sweep = _sweep()
+    aborted = SimpleNamespace(candidate_sha=CAND.sha, status='aborted', counts_toward_round=False, attempt=1)
+    _round_without_db(monkeypatch, sweep, [aborted])
+    attempts: list[tuple[str, int]] = []
+
+    async def visit(cand, rnd, lo, hi, attempt=1):
+        attempts.append((cand.sha, attempt))
+        sweep.ended_reason, sweep.grader_reason = 'grader', WHY
+        return {'status': 'aborted', 'items': 0, 'drift': None}
+
+    monkeypatch.setattr(sweep, 'visit', visit)
+
+    # Round 2 of two candidates is not rotated, so CAND, aborted at attempt 1
+    # before the resume, is visited first: under attempt 2, since attempt 1's
+    # row is still there and (sweep, candidate, round, attempt) is unique.
+    asyncio.run(sweep.run_round(2, 'explore', [CAND, OTHER], 0, 1))
+
+    assert attempts == [(CAND.sha, 2)]

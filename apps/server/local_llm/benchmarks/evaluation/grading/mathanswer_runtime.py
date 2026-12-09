@@ -58,7 +58,9 @@ def watch_memory_errors():
 
     def on_raise(code, offset, exc):
         if isinstance(exc, MemoryError):
-            seen.append(exc)
+            # Not the exception itself: its traceback would keep the frames
+            # that ran out of memory, and their allocations, alive.
+            seen.append(True)
 
     monitoring.use_tool_id(tool, 'mathanswer')
     monitoring.register_callback(tool, monitoring.events.RAISE, on_raise)
