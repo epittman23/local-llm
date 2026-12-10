@@ -1,0 +1,8 @@
+want D got A MISS | What journal was this published in, and what is its DOI?
+want D got D ok  | Thanks, that is helpful!
+want C got A MISS | If 1,947 women start and 22% stop each year, how many are left after 3 years? Show the calculation.
+want B got A MISS | Are there newer studies since 2009 on copper IUD side effects over time?
+want B got A MISS | What did the parent ibuprofen trial published in Human Reproduction in 2006 find?
+want A got A ok  | What does Table 3 show?
+want A got A ok  | Summarize the discussion section.
+3/7 as intended
