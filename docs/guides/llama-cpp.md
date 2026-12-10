@@ -413,9 +413,88 @@ MoE profiles (`qwen36`, `qwen3c`) sweep `--n-cpu-moe` instead, at `-ngl 99`:
   --n-cpu-moe 30,32,34,36 -o md
 ```
 
+## Power caps
+
+Since 2026-12-09 the host caps the GPU at about 100 W and keeps CPU turbo
+off, for every model and every way of serving one (Serve, Tune, Pre-screen,
+a hand-started `llama-server`). A systemd unit applies both caps at boot and
+after every resume (`infra/power-cap/`, whose README has install, check,
+change and remove). The app records them with every run and fingerprints
+them (`serving/power_cap.py`; telemetry.md, "What identifies a
+configuration"), so capped and uncapped runs never share a `config_id`.
+Every recorded number from before 2026-12-09 was taken uncapped.
+
+**The GPU cap is a clock ceiling, not a wattage limit.** This RTX 3060 Laptop
+GPU refuses `nvidia-smi -pl` ("not supported in current scope": the laptop's
+`nvidia-powerd` Dynamic Boost owns the budget, which moves between 80 W and
+140 W). `nvidia-smi -lgc 210,<max>` works, and a lock sets no throttle bit
+(the mask reads `0x0`), so Tune's cooldown check is unaffected. The ceiling
+was calibrated under the heaviest load any profile produces: prompt
+processing on `ling3`, which is entirely on the GPU.
+
+Calibration, 2026-12-09:
+- **Host:** RTX 3060 Laptop (6 GB), i9-12900H, Ubuntu 26.04, driver
+  620.73.04, llama.cpp build 13085 (`aa16847d7`).
+- **Load:** `llama-bench -m Ling-3.0-tiny-Q4_K_M.gguf -ngl 99 -fa 1 -p 2048
+  -n 0` in a loop.
+- **Sampling:** 1 s samples while the GPU was over 50% busy.
+- **Order:** the 2100-1500 MHz rows were one descending pass of 45 s
+  steps; the 1625-1575 MHz rows a later pass of 75 s steps.
+
+| SM clock ceiling | Peak draw | Mean draw | GPU temp max | Prompt t/s |
+|---|---|---|---|---|
+| none (2100) | 136.0 W | 125.8 W | 87 °C (thermal slowdown) | ~5080 |
+| 1800 MHz | 130.0 W | 117.6 W | 87 °C | ~4965 |
+| 1650 MHz | 107.1 W | 102.0 W | 84 °C | ~4735 |
+| 1625 MHz | 98.9 W | 93.8 W | 77 °C | ~4725 |
+| 1600 MHz | 97.2 W | 93.4 W | 77 °C | ~4680 |
+| **1575 MHz** | 94.3 W | 91.3 W | 76 °C | ~4635 |
+| 1500 MHz | 88.2 W | 84.2 W | 80 °C | ~4425 |
+
+Draw at a fixed clock rises with temperature: 1650 MHz drew 107 W at 84 °C.
+1575 MHz keeps about 5 W of margin, at about 9% below uncapped prompt
+processing. A 40 s check after installing (same load, same build) peaked at
+88.4 W with the SM clock never above 1575 MHz.
+
+**CPU turbo off.** With the GPU capped and cool, `llama-server`'s main thread
+still held one core at 100% and 4.9 GHz while serving `ling3`: `perf` put
+81% of its time in `libcuda` and most of the rest in `[vdso]` clock reads, a
+busy-wait on the GPU. That is the CUDA runtime's default on this card
+(llama.cpp forces spin scheduling only on compute capability 12.1). The
+package ran at 85-97 °C.
+
+CPU measurements, 2026-12-09:
+- **Host:** same hardware, driver and build as above, GPU cap on.
+- **Serving:** each profile's own flags, hand-started on port 8095 with no
+  telemetry.
+- **Load:** continuous 400-token completions at temperature 0, 150 s per
+  setting.
+- **Figures:** from each window's last 90 s. CPU power is RAPL package
+  energy, and fans are both fans' rpm added together.
+- **Noise:** `qwen4` served only 6-7 requests per window, so a few percent
+  there is noise.
+
+| Model | Setting | CPU package | Fans | CPU power | Generation |
+|---|---|---|---|---|---|
+| ling3 | turbo on | 93 °C (max 97) | 10700 rpm | 28.2 W | 181.2 t/s |
+| ling3 | **turbo off** | 61 °C (max 64) | 7600 rpm | 9.4 W | 175.3 t/s |
+| ling3 | 3.5 GHz ceiling | 79 °C (max 89) | 7600 rpm | 13.8 W | 179.1 t/s |
+| ling3 | RAPL 35/45 W | 93 °C (max 100) | 10700 rpm | 25.5 W | 181.6 t/s |
+| qwen4 | turbo on | 85 °C (max 97) | 10200 rpm | 42.5 W | 30.8 t/s |
+| qwen4 | **turbo off** | 63 °C (max 66) | 7600 rpm | 19.1 W | 26.0 t/s |
+| qwen4 | 3.5 GHz ceiling | 86 °C (max 96) | 8060 rpm | 36.8 W | 30.2 t/s |
+| qwen4 | RAPL 35/45 W | 85 °C (max 99) | 10600 rpm | 40.8 W | 30.0 t/s |
+
+Turbo off was the only setting that cooled both models, at 3% generation
+speed on `ling3` and 16% on `qwen4`, whose CPU-resident experts need the
+clock. RAPL limits did nothing: `qwen4` drew 40.8 W under a 35 W limit, and
+the firmware rewrote the long-term limit by itself (103.5 W, later 115 W).
+
 ## Hardware and model
 
-- GPU: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM (compute capability 8.6).
+- GPU: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM (compute capability 8.6),
+  capped at a 1575 MHz SM clock (~100 W) with CPU turbo off since
+  2026-12-09 ("Power caps" above).
 - Host: 20 threads and 62 GiB RAM, on Ubuntu 26.04 since 2026-12-07 (native
   Fedora 44 from 2026-10-09, WSL2 before that). **Every measurement in these
   guides predates Ubuntu**: the serving numbers were taken under WSL2, the

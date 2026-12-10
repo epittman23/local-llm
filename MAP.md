@@ -37,7 +37,7 @@ local-llm/
 │   ├── web/                   Astro + React + shadcn/ui frontend
 │   └── desktop/               Electron desktop app (Linux), loading the backend's pages
 ├── docs/                      decisions log, roadmap, guides, proposals, history
-└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror
+└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps
 ```
 
 The old shell orchestrator and `llama-console` CLI helpers (the former `scripts/`) and
@@ -207,6 +207,12 @@ Infrastructure this repo runs but does not write.
   (`allowlist.in`), its hash-locked wheel list (`requirements.lock`; `make
   wheelhouse` downloads it) and the mirror's nginx configuration
   (`mirror/nginx.conf`); `docs/guides/sandbox.md` "Mirror and wheelhouse".
+- **`power-cap/`** — the host's power caps, since 2026-12-09: a GPU SM clock
+  ceiling (~100 W) and CPU turbo off. It holds a root systemd unit, the
+  script it runs, a system-sleep hook that re-applies the caps after resume,
+  and the settings file installed as `/etc/lllm/power-cap.conf`. Its
+  `README.md` has install, check and remove. The app reads the result in
+  `apps/server/local_llm/benchmarks/serving/power_cap.py`.
 - **`.env.example`** — the keys `infra/.env` needs, with empty values.
 - **`.env`** — secrets (API keys, DB password, webui secret key); not
   enumerated here, and not tracked. Compose resolves it relative to the
@@ -294,7 +300,8 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   (small `vram-log.sh` parsers). Also `env_profile.py` (resolves a serving
   profile and what's actually being served, in-process) and
   `gpu.py` (one `nvidia-smi` reading, shared by the recorder and the
-  pre-screen) and
+  pre-screen), `power_cap.py` (the host's GPU clock cap and CPU turbo state,
+  which the fingerprint covers; since 2026-12-09) and
   `telemetry_recorder.py` (the GPU telemetry recorder: a detached subprocess
   for crash-independence, spawned by `ServeProcess.start()` as
   `python -m local_llm.benchmarks.serving.telemetry_recorder`, inheriting the

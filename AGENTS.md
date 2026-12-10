@@ -95,6 +95,15 @@ nothing has been served from the Serve page or measured on Ubuntu yet.
   422, as is a `spec` override holding anything but speculative-decoding
   options (since 2026-11-20), and the read-only `GET /benchmarks/serve/preview` shows the command
   and `config_id` a Start would use (since 2026-11-16).
+- **Power caps** (since 2026-12-09): the host holds the GPU to a 1575 MHz
+  SM clock ceiling, about 100 W at peak, and keeps CPU turbo off. Both are
+  applied by a root systemd unit at boot and after resume
+  (`infra/power-cap/`). The card refuses a wattage limit, and without turbo
+  off the CPU ran at 85-97 °C from CUDA's busy-wait. Turbo off costs about
+  3% generation on `ling3` and 16% on `qwen4`. `serving/power_cap.py` reads
+  both caps, and each one in force adds a line to the `config_id`
+  fingerprint, so capped and uncapped runs never compare. Calibration is in
+  llama-cpp.md, "Power caps".
 - **Text completion**: the Playground's Completions tab goes through the
   backend's `POST /openai/completions` to the connection's OpenAI-compatible
   `/v1/completions`. llama-server has one; OpenRouter's is unverified, so on
@@ -220,7 +229,8 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
   with CUDA at `~/llama.cpp/build/bin` (`LLAMA_BIN`). The code sandbox
   (the code interpreter) also needs `/dev/kvm`, Kata
   Containers 4.3.1 registered with Docker as `kata-clh`, udisks2 with its
-  polkit rule, and the host steps in `docs/guides/sandbox.md`. Packaging the
+  polkit rule, and the host steps in `docs/guides/sandbox.md`. The power
+  caps are a separate root step (`infra/power-cap/README.md`). Packaging the
   desktop app as a `.deb` needs nothing more (docs/guides/desktop.md lists
   what the untested `.rpm`, Arch, Windows and macOS packages need).
 

@@ -1,7 +1,10 @@
 # Plan: a global GPU power cap for local serving
 
-> **Status: planned, not built.** Written 2026-12-09 from the owner's
-> answers of the same day (see "Decisions"). One pull request.
+> **Status: built 2026-12-09, GPU cap and CPU turbo off (Phase 2) in one
+> pull request.** Written 2026-12-09 from the owner's answers of the same
+> day (see "Decisions"). The host files moved from `infra/gpu-cap/` to
+> `infra/power-cap/` when Phase 2 added the CPU cap; the sections below
+> describe the GPU cap as first planned.
 
 ## What the owner asked for
 

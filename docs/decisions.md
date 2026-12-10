@@ -7,6 +7,38 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-09** (latest): **Local serving runs under power caps: the GPU
+  at about 100 W, held by a 1575 MHz SM clock ceiling, and CPU turbo off.**
+  The owner asked for a global 100 W GPU limit and accepted the speed cost.
+  - **The GPU cap is a clock ceiling.** This RTX 3060 Laptop GPU refuses
+    `nvidia-smi -pl` ("not supported in current scope": `nvidia-powerd`'s
+    Dynamic Boost owns the budget). `nvidia-smi -lgc` works, so the cap is
+    a clock ceiling calibrated on `ling3` prompt processing, the heaviest
+    load any profile produces: 1575 MHz peaked at 94.3 W against 136 W
+    uncapped, at about 9% prompt-processing speed. Turning Dynamic Boost
+    off (a hard 80 W) and the laptop's platform power mode were the
+    alternatives.
+  - **CPU turbo goes off as well.** With the GPU cool, the CPU package
+    still ran at 85-97 °C, because `llama-server`'s main thread busy-waits
+    on CUDA at full turbo. Measured on `ling3` and `qwen4`, turbo off was
+    the only setting that cooled both (to 61-63 °C), at 3% and 16%
+    generation speed. A 3.5 GHz ceiling cooled only `ling3`. RAPL power
+    limits did nothing, because the firmware overrides them. The owner chose
+    turbo off over those, and over patching llama.cpp to stop the
+    busy-wait.
+  - **How it is applied.** A root systemd unit (`infra/power-cap/`) applies
+    both caps at boot, and a system-sleep hook after every resume. The app
+    cannot set them, since it runs unprivileged. The owner chose always-on
+    over caps that only hold while the app serves. It does not reach
+    Windows on the same machine.
+  - **How runs are kept apart.** Each cap in force adds a line to the
+    `config_id` fingerprint (`gpu clock cap: 1575 MHz`, `cpu turbo: off`),
+    with schema notes, so capped and uncapped runs never compare.
+    Uncapped ids are unchanged. Pre-screen and Tune sweeps record both caps,
+    and a Tune sweep cannot resume under other caps. That refusal covers
+    the `ling3` sweep interrupted for the calibration.
+  - Details are in llama-cpp.md, "Power caps", and the plan is
+    `docs/plans/gpu-power-cap.md`.
 - **2026-12-09** (latest): **`ling3` and `qwen4` get Tune grids, and
   `ling3`'s speculation is n-gram, not MTP.** The owner's first Tune sweep of
   `ling3` was refused with "no search space": #1182 seeded both profiles
