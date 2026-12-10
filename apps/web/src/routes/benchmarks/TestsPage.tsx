@@ -246,11 +246,13 @@ export function TestsPage() {
 		let endedAt: number | undefined;
 		try {
 			for await (const { event, data } of parseBenchmarksEventStream<JobEvent>(res.body)) {
-				if (event === 'done') break;
+				// The parser can still hand over an event it had queued before the abort.
+				if (controller.signal.aborted || event === 'done') break;
 				if (!data) continue;
 
 				if (data.type === 'job') {
-					setJob(data.job);
+					// Every replay starts from a clean page, so following the same job twice never doubles it.
+					reset(data.job);
 					setStartedAt(data.started_at);
 					setRunning(true);
 				} else if (data.type === 'start') {
@@ -289,11 +291,13 @@ export function TestsPage() {
 		} catch (err) {
 			console.error(err);
 		}
+		// A stream replaced by a newer one (or by leaving the page) leaves the page to it.
+		if (abortControllerRef.current !== controller) return;
 		// A replayed job keeps the time it took, not the time until it was opened again.
 		setNow(endedAt ?? Date.now());
 		void datasetsQuery.refetch();
 		void optionsQuery.refetch();
-		if (abortControllerRef.current === controller) setRunning(false);
+		setRunning(false);
 	};
 
 	// Pick up the job the server is running, or the last one it ran, on opening the page.
@@ -352,7 +356,11 @@ export function TestsPage() {
 			}
 			return startTestRun(token, form);
 		},
-		onMutate: (next) => reset(next.job),
+		// Stop following the job the page opened on first, or its replay would land in this one.
+		onMutate: (next) => {
+			stopStream();
+			reset(next.job);
+		},
 		onSuccess: () => {
 			void startStream();
 		}

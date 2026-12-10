@@ -270,9 +270,18 @@ def _start(kind: str, job) -> dict:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
         )
-    _log = _JobLog(kind)
+    log = _log = _JobLog(kind)
     _cancel = False
-    _task = asyncio.create_task(job(_log))
+
+    async def run() -> None:
+        try:
+            await job(log)
+        except asyncio.CancelledError:
+            # Stopped with the backend: end the log, so no reader waits on it forever.
+            log.put_nowait({'type': 'error', 'message': 'the backend stopped this job'})
+            raise
+
+    _task = asyncio.create_task(run())
     return {'started': True}
 
 

@@ -583,6 +583,39 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeEnabled();
 	});
 
+	it('keeps the job it opened on out of a run started before that replay arrived', async () => {
+		let answerAttach: (value: [Response, AbortController]) => void = () => {};
+		let answerRun: (value: { started: boolean }) => void = () => {};
+		vi.mocked(api.startTestRun).mockReturnValueOnce(
+			new Promise((resolve) => {
+				answerRun = resolve;
+			})
+		);
+		vi.mocked(api.streamTestRun)
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					answerAttach = resolve;
+				})
+			)
+			.mockResolvedValueOnce(stream([start, item]));
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
+		// While Run's request is out, the opening request answers with the selfcheck that ran before.
+		answerAttach(
+			stream([
+				{ type: 'job', job: 'selfcheck', started_at: 1_000_000 },
+				{ type: 'reference', benchmark: 'mbppplus', item_id: 'Mbpp/2', outcome: 'pass', i: 1, total: 1, passed: 1 },
+				{ type: 'done', cancelled: false, ended_at: 1_090_000 }
+			])
+		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByRole('progressbar', { name: 'Selfcheck progress' })).toBeNull();
+		answerRun({ started: true });
+		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
+		await waitFor(() => expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 items'));
+		expect(screen.getByRole('region', { name: 'Item log' }).textContent).not.toContain('Mbpp/2');
+	});
+
 	it('stays empty and idle when no job has run', async () => {
 		renderPage();
 		expect(await screen.findByRole('button', { name: 'Run smoke' })).toBeEnabled();

@@ -334,6 +334,31 @@ def test_readers_attached_mid_job_each_get_every_event_in_order():
     assert early[-1]['ended_at'] >= early[0]['started_at']
 
 
+def test_a_job_stopped_with_the_backend_ends_its_log_so_no_reader_waits_forever(monkeypatch):
+    monkeypatch.setattr(tests_router, '_task', None)
+    monkeypatch.setattr(tests_router, '_log', None)
+    monkeypatch.setattr(tests_router, '_cancel', False)
+
+    async def scenario():
+        async def stuck(log) -> None:
+            await log.put({'type': 'progress', 'benchmark': 'sample', 'message': 'fetching'})
+            await asyncio.Event().wait()
+
+        tests_router._start('fetch', stuck)
+        reader = asyncio.create_task(_collect(tests_router._log))
+        await asyncio.sleep(0)
+        await tests_router.shutdown()
+        return await asyncio.wait_for(reader, 1)
+
+    events = asyncio.run(scenario())
+    assert [e['type'] for e in events] == ['job', 'progress', 'error']
+    assert events[-1]['message'] == 'the backend stopped this job'
+
+
+async def _collect(log) -> list[dict]:
+    return [e async for e in log.follow()]
+
+
 # --- one item -------------------------------------------------------------------------------
 
 
