@@ -53,7 +53,7 @@ Local models, all evaluation only, one serving profile each:
 | `qwen25c` | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | dense, 7.6 B | 4.36 GiB | the only model fully GPU-resident on the 6 GB card; coding only, not a thinking model; on disk since 2026-10-24; writes tool calls as fenced JSON text instead of structured calls, so the code interpreter never runs on it (seen with the since-removed Jupyter engine's `execute_code`; not re-checked against the sandbox's tools); unmeasured |
 | `qwen3c` | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | MoE | 17.87 GiB | copies `qwen36`'s shape as an unverified starting point; coding only; unmeasured |
 | `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | `-ngl 99 --n-cpu-moe 40`, a safe start with ~2.2 GiB of VRAM spare at 65536 context, not tuned; thinking model; on disk since 2026-12-08; unmeasured |
-| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; unmeasured |
+| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval ([docs/experiments/2026-12-10-ling3-files-and-tools.md](docs/experiments/2026-12-10-ling3-files-and-tools.md)); unmeasured |
 
 ## Local inference
 
@@ -487,5 +487,6 @@ Code" footer, a Claude Code session link, or
 | [docs/ROADMAP.md](docs/ROADMAP.md) | history and planned direction |
 | [docs/guides/](docs/guides/) | llama.cpp, telemetry, benchmarks, testing, dependencies, frontend, the interface standard, desktop, model downloads, agent tooling, assistant tools, features and the model harness |
 | [docs/proposals/](docs/proposals/) | not yet built (the dedicated inference server) |
+| [docs/experiments/](docs/experiments/) | dated records of one-off experiments and their results (ling3 with attached files and tools) |
 | [docs/history/](docs/history/) | completed records: the migration plan, reviews, migration-era mappings, the sandbox design that was built |
 | [docs/serving-baseline/](docs/serving-baseline/README.md) | test input pinning the serving fingerprint |
