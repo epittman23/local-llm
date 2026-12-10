@@ -13,6 +13,7 @@ Run from apps/server:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from types import SimpleNamespace
@@ -98,7 +99,7 @@ def data_dir(tmp_path, monkeypatch):
     # A fixed environment, so calibration_stale does not start the grader.
     monkeypatch.setattr(grading, 'env_fingerprint', lambda: {'python': 'test'})
     monkeypatch.setattr(tests_router, '_task', None)
-    monkeypatch.setattr(tests_router, '_queue', None)
+    monkeypatch.setattr(tests_router, '_log', None)
     monkeypatch.setattr(tests_router, '_cancel', False)
     return base
 
@@ -111,10 +112,24 @@ def _client(admin=True) -> TestClient:
     return TestClient(app)
 
 
-def _events(client: TestClient) -> list[dict]:
+def _replay(client: TestClient) -> list[dict]:
+    """Every event /tests/stream sends, the job header and timestamps included."""
     with client.stream('GET', '/tests/stream') as res:
         assert res.status_code == 200
         return [json.loads(line[6:]) for line in res.iter_lines() if line.startswith('data: ')]
+
+
+def _events(client: TestClient) -> list[dict]:
+    """The job's own events: the header checked and dropped, and the end time too."""
+    return _strip(_replay(client))
+
+
+def _strip(events: list[dict]) -> list[dict]:
+    head, *rest = events
+    assert head['type'] == 'job' and isinstance(head['started_at'], int)
+    end = rest[-1]
+    assert end['type'] in ('done', 'error') and end.pop('ended_at') >= head['started_at']
+    return rest
 
 
 # --- admin only -----------------------------------------------------------------------------
@@ -263,6 +278,60 @@ def test_selfcheck_of_a_dataset_not_fetched_is_an_error(data_dir):
         events = _events(client)
     assert events[-1]['type'] == 'error'
     assert 'not downloaded yet' in events[-1]['message'] and 'Tests page' in events[-1]['message']
+
+
+# --- the stream replays the job, so a page can leave and come back ---------------------------
+
+
+def test_the_stream_is_a_404_before_any_job(data_dir):
+    with _client() as client:
+        assert client.get('/tests/stream').status_code == 404
+
+
+def test_a_finished_job_replays_whole_to_every_reader_and_each_stream_ends(data_dir):
+    with _client() as client:
+        client.post('/tests/fetch', json={'benchmarks': ['sample']})
+        first = _replay(client)
+        # Read again after the job is over: the old single-reader queue blocked here forever.
+        again = _replay(client)
+    assert first == again
+    assert first[0]['job'] == 'fetch'
+    assert [e['type'] for e in first] == ['job', 'progress', 'dataset', 'done']
+
+
+def test_each_job_names_its_kind_and_replaces_the_last_log(data_dir):
+    with _client() as client:
+        client.post('/tests/fetch', json={'benchmarks': ['sample']})
+        _replay(client)
+        client.post('/tests/selfcheck', json={'benchmarks': ['sample']})
+        events = _replay(client)
+    assert events[0]['job'] == 'selfcheck'
+    assert not any(e['type'] == 'dataset' for e in events)
+
+
+def test_readers_attached_mid_job_each_get_every_event_in_order():
+    async def scenario():
+        log = tests_router._JobLog('run')
+        await log.put({'type': 'start', 'total': 2})
+
+        async def read() -> list[dict]:
+            return [e async for e in log.follow()]
+
+        early = asyncio.create_task(read())
+        await asyncio.sleep(0)
+        log.put_nowait({'type': 'item', 'item_id': '1'})
+        late = asyncio.create_task(read())
+        await asyncio.sleep(0)
+        await log.put({'type': 'item', 'item_id': '2'})
+        await log.put({'type': 'done', 'cancelled': False})
+        # Nothing after the terminal event reaches a reader.
+        await log.put({'type': 'progress', 'message': 'stray'})
+        return await asyncio.wait_for(early, 1), await asyncio.wait_for(late, 1)
+
+    early, late = asyncio.run(scenario())
+    assert early == late
+    assert [e['type'] for e in early] == ['job', 'start', 'item', 'item', 'done']
+    assert early[-1]['ended_at'] >= early[0]['started_at']
 
 
 # --- one item -------------------------------------------------------------------------------

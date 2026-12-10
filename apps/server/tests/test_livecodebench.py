@@ -561,8 +561,12 @@ def _client():
 
 
 def _events(client) -> list[dict]:
+    """The job's own events, without the job header /tests/stream starts with or the end time."""
     with client.stream('GET', '/tests/stream') as res:
-        return [json.loads(line[6:]) for line in res.iter_lines() if line.startswith('data: ')]
+        head, *events = [json.loads(line[6:]) for line in res.iter_lines() if line.startswith('data: ')]
+    assert head['type'] == 'job'
+    events[-1].pop('ended_at')
+    return events
 
 
 @pytest.fixture
@@ -571,7 +575,7 @@ def router(lcb, monkeypatch):
 
     monkeypatch.setattr(tests_router, 'load_adapters', lambda: {'livecodebench': lcb})
     monkeypatch.setattr(tests_router, '_task', None)
-    monkeypatch.setattr(tests_router, '_queue', None)
+    monkeypatch.setattr(tests_router, '_log', None)
     monkeypatch.setattr(tests_router, '_cancel', False)
     monkeypatch.setattr(grading, 'env_fingerprint', lambda: {'python': 'test'})
     return tests_router

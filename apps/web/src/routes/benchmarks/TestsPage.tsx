@@ -74,8 +74,13 @@ type ItemResult = {
 	content?: string;
 };
 
-/** The events every Tests job streams: a suite run, a fetch, a selfcheck, or one item. */
+/**
+ * The events every Tests job streams: a suite run, a fetch, a selfcheck, or one item.
+ * The stream replays the current or last job from its `job` header, so the page
+ * picks a job back up when it is opened again; `done` and `error` carry when it ended.
+ */
 type JobEvent =
+	| { type: 'job'; job: Job; started_at: number }
 	| { type: 'start'; suite_run_id: string; total: number; skipped: number; window?: string | null; notes?: string[] }
 	| ItemEvent
 	| {
@@ -92,8 +97,8 @@ type JobEvent =
 	| ({ type: 'dataset' } & DatasetEvent)
 	| { type: 'calibrated'; benchmark: string; n_checked: number; n_ungradeable: number }
 	| ({ type: 'result' } & ItemResult)
-	| { type: 'done'; passed?: number; attempted?: number; cancelled: boolean }
-	| { type: 'error'; message: string };
+	| { type: 'done'; passed?: number; attempted?: number; cancelled: boolean; ended_at?: number }
+	| { type: 'error'; message: string; ended_at?: number };
 
 type Job = 'run' | 'fetch' | 'selfcheck' | 'item';
 
@@ -120,7 +125,8 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
  * represent an empty string as a selectable item.
  *
  * The tier, benchmark and system prompt are in the address (NAV-1):
- * `?tier=&benchmark=&system=`. It opens on `smoke` (B-D1).
+ * `?tier=&benchmark=&system=`. It opens on `smoke` (B-D1), and follows the
+ * job already running, or shows the last one, from the stream's replay.
  */
 export function TestsPage() {
 	const token = useAuthStore((state) => state.token) ?? '';
@@ -213,29 +219,41 @@ export function TestsPage() {
 		setRunning(false);
 	};
 
-	const startStream = async () => {
+	/**
+	 * Follows the Tests stream, which replays the job from its start. `attach`
+	 * is opening the page: it stays idle unless the server has a job to show
+	 * (a 404 means none has run since the backend started).
+	 */
+	const startStream = async (attach = false) => {
 		stopStream();
-		setRunning(true);
-		setStartedAt(Date.now());
-		setNow(Date.now());
+		if (!attach) {
+			setRunning(true);
+			setStartedAt(Date.now());
+			setNow(Date.now());
+		}
 
 		const controller = new AbortController();
 		abortControllerRef.current = controller;
 		const [res] = await streamTestRun(token, controller).catch(() => [null] as const);
 
 		if (controller.signal.aborted) return;
-		if (!res?.body) {
+		if (!res?.ok || !res.body) {
 			setRunning(false);
 			return;
 		}
 
 		const note = (line: string) => setNotes((prev) => appendNote(prev, line));
+		let endedAt: number | undefined;
 		try {
 			for await (const { event, data } of parseBenchmarksEventStream<JobEvent>(res.body)) {
 				if (event === 'done') break;
 				if (!data) continue;
 
-				if (data.type === 'start') {
+				if (data.type === 'job') {
+					setJob(data.job);
+					setStartedAt(data.started_at);
+					setRunning(true);
+				} else if (data.type === 'start') {
 					setSuiteRunId(data.suite_run_id);
 					setTotal(data.total);
 					setSkipped(data.skipped);
@@ -260,8 +278,10 @@ export function TestsPage() {
 					const { type: _type, ...rest } = data;
 					setResult(rest);
 				} else if (data.type === 'done') {
+					endedAt = data.ended_at;
 					setDone({ passed: data.passed, attempted: data.attempted, cancelled: data.cancelled });
 				} else if (data.type === 'error') {
+					endedAt = data.ended_at;
 					setStreamError(data.message);
 					break;
 				}
@@ -269,14 +289,29 @@ export function TestsPage() {
 		} catch (err) {
 			console.error(err);
 		}
-		setNow(Date.now());
+		// A replayed job keeps the time it took, not the time until it was opened again.
+		setNow(endedAt ?? Date.now());
 		void datasetsQuery.refetch();
 		void optionsQuery.refetch();
 		if (abortControllerRef.current === controller) setRunning(false);
 	};
 
-	// Abort the SSE connection when leaving the page.
-	useEffect(() => () => abortControllerRef.current?.abort(), []);
+	// Pick up the job the server is running, or the last one it ran, on opening the page.
+	const attachedFor = useRef('');
+	useEffect(() => {
+		if (!token || attachedFor.current === token) return;
+		attachedFor.current = token;
+		void startStream(true);
+	});
+
+	// Abort the SSE connection when leaving the page; opening it again attaches again.
+	useEffect(
+		() => () => {
+			abortControllerRef.current?.abort();
+			attachedFor.current = '';
+		},
+		[]
+	);
 
 	const reset = (next: Job) => {
 		setJob(next);
@@ -327,7 +362,7 @@ export function TestsPage() {
 	const failedJob = jobMutation.isError ? jobMutation.variables?.job : undefined;
 	const allIncrements = windowedNames.flatMap((name) => windowed[name].increments);
 
-	const progress = runProgress(items, total, startedAt ? now - startedAt : 0);
+	const progress = runProgress(items, total, startedAt ? Math.max(0, now - startedAt) : 0);
 	const shown = failuresOnly ? items.filter((item) => FAILURE.test(item.outcome)) : items;
 	// One dataset's cells, shared by the wide table and the narrow blocks (DAT-6).
 	const datasetName = (d: (typeof datasets)[number]) => (
