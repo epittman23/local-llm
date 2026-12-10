@@ -4,7 +4,14 @@ import { Link, Outlet } from 'react-router';
 import { SectionSkeleton, SectionTabs } from '@/components/layout/SectionTabs';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
-import { checkServe, getLiveStatus, getPrescreenSweeps, getRecentSweeps } from '@/lib/apis/benchmarks';
+import {
+	checkServe,
+	getLiveStatus,
+	getPrescreenSweeps,
+	getRecentSweeps,
+	getTestsStatus,
+	type TestsStatus
+} from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { routePaths } from '@/routes/routePaths';
 import { useBenchmarksGate } from './useBenchmarksGate';
@@ -63,12 +70,13 @@ export type ChipState = { label: string; detail?: string; to: string };
 /**
  * B-D2: what the section is doing now, linking to the page that owns it.
  * Reads the same queries the pages do (so a page's Start or Stop updates it
- * at once): a pre-screen, then a tune sweep, then a served model, then a run
- * still being recorded, else nothing. The recorded run is read by identity
- * only (`GET /live/status`): Live's own read summarises every sample, too
- * much for a poll on every page. Its key sits under ['live'], so whatever
- * refreshes Live refreshes the chip. A Tests run has no status to read
- * without consuming its stream, so it shows as the model it is served on.
+ * at once): a pre-screen, then a tune sweep, then a Tests job, then a served
+ * model, then a run still being recorded, else nothing. The recorded run is
+ * read by identity only (`GET /live/status`): Live's own read summarises
+ * every sample, too much for a poll on every page. Its key sits under
+ * ['live'], so whatever refreshes Live refreshes the chip. A Tests job is
+ * read from `GET /tests/status`, which holds no stream open; Tests and
+ * Answers share its ['tests-status'] key.
  */
 export function BenchmarksStatusChip() {
 	const token = useAuthStore((state) => state.token) ?? '';
@@ -81,13 +89,20 @@ export function BenchmarksStatusChip() {
 		queryFn: () => getPrescreenSweeps(token, 20),
 		...options
 	});
+	const tests = useQuery({ queryKey: ['tests-status'], queryFn: () => getTestsStatus(token), ...options });
 
-	const queries = [check, live, tune, prescreen];
+	const queries = [check, live, tune, prescreen, tests];
 	if (queries.every((q) => q.isPending)) {
 		return <span aria-hidden className="bg-surface-3 mb-1 h-6 w-32 shrink-0 animate-pulse rounded-4xl" />;
 	}
 
-	const state = chipState({ check: check.data, live: live.data, tune: tune.data, prescreen: prescreen.data });
+	const state = chipState({
+		check: check.data,
+		live: live.data,
+		tune: tune.data,
+		prescreen: prescreen.data,
+		tests: tests.data
+	});
 	return <StatusChip state={state} unavailable={queries.some((q) => q.isError)} />;
 }
 
@@ -118,17 +133,27 @@ export function StatusChip({ state, unavailable = false }: { state: ChipState | 
 	);
 }
 
-/** The chip's words and destination, from what the four status reads answered; null when idle. */
+/** What the chip calls each kind of Tests job. */
+const TESTS_JOB_LABEL: Record<NonNullable<TestsStatus['job']>, string> = {
+	run: 'Tests running',
+	fetch: 'Fetching datasets',
+	selfcheck: 'Selfcheck running',
+	item: 'Testing one item'
+};
+
+/** The chip's words and destination, from what the five status reads answered; null when idle. */
 export function chipState({
 	check,
 	live,
 	tune,
-	prescreen
+	prescreen,
+	tests
 }: {
 	check?: { running?: boolean; profile?: string | null } | null;
 	live?: { run?: { config_id?: string | null; model?: string | null } | null } | null;
 	tune?: { sweeps?: { sweep_id: string; verdict?: string | null }[]; running?: boolean } | null;
 	prescreen?: { running?: boolean; active?: { sweep_id?: string } | null } | null;
+	tests?: Pick<TestsStatus, 'active' | 'job'> | null;
 }): ChipState | null {
 	const sweepLink = (path: string, id?: string) => (id ? `${path}?${new URLSearchParams({ sweep: id })}` : path);
 	if (prescreen?.running) {
@@ -140,6 +165,7 @@ export function chipState({
 		const open = tune.sweeps?.find((s) => s.verdict === 'running') ?? tune.sweeps?.[0];
 		return { label: 'Tune sweep running', to: sweepLink(routePaths.benchmarksTune, open?.sweep_id) };
 	}
+	if (tests?.active && tests.job) return { label: TESTS_JOB_LABEL[tests.job], to: routePaths.benchmarksTests };
 	const detail = live?.run?.config_id ? live.run.config_id.slice(0, 8) : undefined;
 	if (check?.running) {
 		return { label: `Serving ${check.profile ?? 'a model'}`, detail, to: routePaths.benchmarksServe };

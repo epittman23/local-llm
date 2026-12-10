@@ -293,6 +293,25 @@ export const getLiveStatus = async (
 	return res.json();
 };
 
+/** What a Tests job is doing, as `GET /benchmarks/tests/status` reads it from the job's log. */
+export type TestsStatus = {
+	active: boolean;
+	job: 'run' | 'fetch' | 'selfcheck' | 'item' | null;
+	suite_run_id: string | null;
+	started_at: number | null;
+};
+
+export const getTestsStatus = async (token: string = ''): Promise<TestsStatus> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/status`, {
+		method: 'GET',
+		headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+	}).catch((err) => {
+		throw requestError(err);
+	});
+	if (!res.ok) throw errorDetail(await errorBody(res));
+	return res.json();
+};
+
 export const getLive = async (token: string = '') => {
 	let error = null;
 

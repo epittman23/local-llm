@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -135,6 +135,9 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
  */
 export function TestsPage() {
 	const token = useAuthStore((state) => state.token) ?? '';
+	const queryClient = useQueryClient();
+	// The section's chip and Answers read the job from ['tests-status']: tell them at once when it starts or ends.
+	const statusChanged = () => void queryClient.invalidateQueries({ queryKey: ['tests-status'] });
 	const [params, setParams] = useSearchParams();
 
 	const optionsQuery = useQuery({
@@ -306,6 +309,7 @@ export function TestsPage() {
 		}
 		// A stream replaced by a newer one (or by leaving the page) leaves the page to it.
 		if (abortControllerRef.current !== controller) return;
+		statusChanged();
 		// A replayed job keeps the time it took, not the time until it was opened again.
 		setNow(endedAt ?? Date.now());
 		void datasetsQuery.refetch();
@@ -375,6 +379,7 @@ export function TestsPage() {
 			reset(next.job);
 		},
 		onSuccess: () => {
+			statusChanged();
 			void startStream();
 		}
 	});

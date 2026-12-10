@@ -15,7 +15,8 @@ vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 		getLive: vi.fn(),
 		getLiveStatus: vi.fn(),
 		getRecentSweeps: vi.fn(),
-		getPrescreenSweeps: vi.fn()
+		getPrescreenSweeps: vi.fn(),
+		getTestsStatus: vi.fn()
 	};
 });
 
@@ -41,6 +42,7 @@ beforeEach(() => {
 	vi.mocked(api.getLiveStatus).mockResolvedValue({ run: null });
 	vi.mocked(api.getRecentSweeps).mockResolvedValue({ sweeps: [] });
 	vi.mocked(api.getPrescreenSweeps).mockResolvedValue({ sweeps: [], running: false, active: null, last_error: null });
+	vi.mocked(api.getTestsStatus).mockResolvedValue({ active: false, job: null, suite_run_id: null, started_at: null });
 });
 
 afterEach(() => {
@@ -130,6 +132,31 @@ describe('chipState', () => {
 		).toEqual({ label: 'Recording qwen3.8-27b', detail: 'bd04a851', to: '/benchmarks/live' });
 		expect(chipState({ live: { run: { config_id: null, model: null } } })?.label).toBe('Recording a run');
 		expect(chipState({ check: { running: false }, live: { run: null }, tune: { sweeps: [] } })).toBeNull();
+	});
+
+	it('names a running Tests job after a sweep and before the served model, and links to Tests', () => {
+		const serving = { running: true, profile: 'qwen38' };
+		const run = { active: true, job: 'run' } as const;
+		expect(chipState({ check: serving, tests: run })).toEqual({ label: 'Tests running', to: '/benchmarks/tests' });
+		expect(chipState({ tests: { active: true, job: 'fetch' } })?.label).toBe('Fetching datasets');
+		expect(chipState({ tests: { active: true, job: 'selfcheck' } })?.label).toBe('Selfcheck running');
+		expect(chipState({ tests: { active: true, job: 'item' } })?.label).toBe('Testing one item');
+		expect(chipState({ check: serving, tune: { sweeps: [], running: true }, tests: run })?.label).toBe(
+			'Tune sweep running'
+		);
+		// A finished job names its kind but is not running.
+		expect(chipState({ check: serving, tests: { active: false, job: 'run' } })?.label).toBe('Serving qwen38');
+	});
+
+	it('shows a running Tests job from the status read', async () => {
+		vi.mocked(api.getTestsStatus).mockResolvedValue({
+			active: true,
+			job: 'run',
+			suite_run_id: 'S1',
+			started_at: 1
+		});
+		renderAt('/benchmarks/answers');
+		expect(await screen.findByRole('link', { name: /Tests running/ })).toHaveAttribute('href', '/benchmarks/tests');
 	});
 
 	it('does not call a sweep running when no sweep task is alive, however its row reads (#1053)', () => {

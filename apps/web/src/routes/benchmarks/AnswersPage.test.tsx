@@ -9,7 +9,7 @@ import { AnswersPage, formatRunLabel, recordTime, timingText } from './AnswersPa
 
 vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@/lib/apis/benchmarks')>();
-	return { ...real, getAnswerRuns: vi.fn(), getAnswers: vi.fn(), getAnswerOne: vi.fn() };
+	return { ...real, getAnswerRuns: vi.fn(), getAnswers: vi.fn(), getAnswerOne: vi.fn(), getTestsStatus: vi.fn() };
 });
 
 vi.mock('@/lib/settings/userSettings', () => ({ useUserSettings: () => ({ settings: {} }) }));
@@ -65,6 +65,7 @@ const renderPage = (url = '/benchmarks/answers') =>
 
 beforeEach(() => {
 	useAuthStore.setState({ token: 'test-token' });
+	vi.mocked(api.getTestsStatus).mockResolvedValue({ active: false, job: null, suite_run_id: null, started_at: null });
 	vi.mocked(api.getAnswerRuns).mockResolvedValue({ runs: [RUN] });
 	vi.mocked(api.getAnswers).mockResolvedValue({ rows: ROWS } as never);
 	vi.mocked(api.getAnswerOne).mockImplementation(async (_t, q) => answerFor(q.item_id) as never);

@@ -12,13 +12,14 @@ import {
 import { type ReactNode, useContext, useState } from 'react';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { ReplyOrb, ReplySteps } from '@/components/chat/ReplySteps';
+import { UserBubble } from '@/components/chat/UserBubble';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
-import { type CanvasDocument, messageDocuments, UUID } from '@/lib/chat/documents';
 import type { CodeRunner } from '@/lib/chat/codeRun';
+import { type CanvasDocument, messageDocuments, UUID } from '@/lib/chat/documents';
 import {
 	canContinue,
 	cutOffReason,
@@ -37,12 +38,12 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
 import { shownTime } from '@/lib/utils/dates';
+import { CanvasContext } from './canvas/CanvasContext';
+import { DocumentCard } from './canvas/DocumentCard';
 import { ErrorReply } from './ErrorReply';
 import { modelImage } from './ModelSelector';
 import { StatusLine } from './StatusLine';
 import { useChatPrefs } from './useChatPrefs';
-import { CanvasContext } from './canvas/CanvasContext';
-import { DocumentCard } from './canvas/DocumentCard';
 import { useModels } from './useModels';
 
 /** What a message's extra actions are told about it (see MessageActions.tsx). */
@@ -275,11 +276,7 @@ function UserMessage({
 	return (
 		<div className="group flex w-full flex-col items-end gap-1" data-testid="user-message" id={`message-${message.id}`}>
 			{message.files?.length ? <Attachments files={message.files} documents={messageDocuments(message)} /> : null}
-			{edit ?? (
-				<div className="bg-muted max-w-[90%] rounded-3xl px-4 py-2" dir="auto">
-					{body}
-				</div>
-			)}
+			{edit ?? <UserBubble>{body}</UserBubble>}
 			{actions}
 		</div>
 	);
