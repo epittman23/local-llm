@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellBarSlotContext } from '@/components/layout/ShellBarSlot';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { getChatById } from '@/lib/apis/chats';
+import { getChatById, updateChatById } from '@/lib/apis/chats';
 import { getFolderById } from '@/lib/apis/folders';
 import { getNoteById } from '@/lib/apis/notes';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -17,7 +17,7 @@ import { ChatPage } from './ChatPage';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn() }) }));
 const modelsState = vi.hoisted(() => ({ ready: true }));
-const MODELS = vi.hoisted(() => [{ id: 'm1', name: 'Model One' }]);
+const MODELS = vi.hoisted((): { id: string; name: string; info?: object }[] => [{ id: 'm1', name: 'Model One' }]);
 vi.mock('./useModels', () => ({
 	useModels: () => ({ models: modelsState.ready ? MODELS : [], loaded: modelsState.ready, failed: false })
 }));
@@ -125,6 +125,9 @@ function Go() {
 			</button>
 			<button type="button" onClick={() => navigate('/c/c2')}>
 				to c2
+			</button>
+			<button type="button" onClick={() => navigate('/c/c3')}>
+				to c3
 			</button>
 		</>
 	);
@@ -257,6 +260,164 @@ describe('ChatPage: a saved chat', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'Jump to latest' }));
 		expect(scroller.scrollTop).toBe(3000);
 		expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
+	});
+});
+
+describe('ChatPage: a chat keeps its own Tools switches', () => {
+	// What the server reports for every model by default: all capabilities, web search on by default.
+	const meta = { capabilities: { web_search: true, code_interpreter: true }, defaultFeatureIds: ['web_search'] };
+	const stored: Record<string, Record<string, unknown>> = {};
+	// c1 runs m1, c2 m2, c3 m1 and m2 together (so no one model's defaults); all are u1's but `owner`'s.
+	const chatModels: Record<string, string[]> = { c1: ['m1'], c2: ['m2'], c3: ['m1', 'm2'] };
+	const owner: Record<string, string> = {};
+	const record = (id: string) => ({
+		...SAVED,
+		id,
+		title: id,
+		user_id: owner[id] ?? 'u1',
+		chat: { ...SAVED.chat, title: id, models: chatModels[id], ...stored[id] }
+	});
+
+	beforeEach(() => {
+		MODELS.splice(
+			0,
+			MODELS.length,
+			{ id: 'm1', name: 'Model One', info: { meta } } as never,
+			{
+				id: 'm2',
+				name: 'Model Two',
+				info: { meta }
+			} as never
+		);
+		useConfigStore.setState({
+			config: { features: { enable_web_search: true, enable_code_interpreter: true } }
+		} as never);
+		for (const k of Object.keys(stored)) delete stored[k];
+		for (const k of Object.keys(owner)) delete owner[k];
+		vi.mocked(getChatById).mockImplementation(async (_t, id) => record(id) as never);
+		vi.mocked(updateChatById).mockImplementation(async (_t, id, chat) => {
+			stored[id] = { ...stored[id], ...(chat as object) };
+			return record(id) as never;
+		});
+	});
+	afterEach(() => {
+		MODELS.splice(0, MODELS.length, { id: 'm1', name: 'Model One' });
+		useConfigStore.setState({ config: null } as never);
+		vi.mocked(getChatById).mockReset();
+		vi.mocked(updateChatById).mockReset();
+		vi.mocked(updateChatById).mockImplementation(async () => ({}) as never);
+	});
+
+	function showSwitching() {
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider>
+					<RouterProvider
+						router={createMemoryRouter(
+							[
+								{
+									element: (
+										<>
+											<Go />
+											<Outlet />
+										</>
+									),
+									children: [{ path: '/c/:id', element: <ChatPage /> }]
+								}
+							],
+							{ initialEntries: ['/c/c1'] }
+						)}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>
+		);
+	}
+	const open = async (title: string) =>
+		screen.findByRole('button', { name: `Chat title: ${title}. Rename` }, { timeout: 3000 });
+	const codeSwitch = async () => {
+		fireEvent.keyDown(await screen.findByRole('button', { name: /^Tools/ }), { key: 'Enter' });
+		return screen.findByRole('switch', { name: 'Code interpreter' });
+	};
+	const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+	it('saves a switch turned on in a saved chat with the chat', async () => {
+		showSwitching();
+		await open('c1');
+		fireEvent.click(await codeSwitch());
+		await waitFor(() =>
+			expect(updateChatById).toHaveBeenCalledWith(
+				't',
+				'c1',
+				expect.objectContaining({
+					features: { web_search: true, image_generation: false, code_interpreter: true },
+					tool_ids: []
+				})
+			)
+		);
+	});
+
+	it('still has the code interpreter on after another chat with another model was opened', async () => {
+		showSwitching();
+		await open('c1');
+		fireEvent.click(await codeSwitch());
+		closeMenu();
+		await waitFor(() => expect(stored.c1).toBeDefined());
+
+		fireEvent.click(screen.getByRole('button', { name: 'to c2' }));
+		await open('c2');
+		fireEvent.click(screen.getByRole('button', { name: 'to c1' }));
+		await open('c1');
+		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('true'));
+	});
+
+	it('starts a chat with nothing saved from its model’s defaults, not the last chat’s switches', async () => {
+		showSwitching();
+		await open('c1');
+		fireEvent.click(await codeSwitch());
+		closeMenu();
+		await waitFor(() => expect(stored.c1).toBeDefined());
+
+		fireEvent.click(screen.getByRole('button', { name: 'to c2' }));
+		await open('c2');
+		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
+		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('true');
+		expect(stored.c2).toBeUndefined();
+	});
+
+	it('starts a chat of several models with nothing saved with every switch off, not with the last chat’s', async () => {
+		showSwitching();
+		await open('c1');
+		fireEvent.click(await codeSwitch());
+		closeMenu();
+		await waitFor(() => expect(stored.c1).toBeDefined());
+
+		fireEvent.click(screen.getByRole('button', { name: 'to c3' }));
+		await open('c3');
+		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
+		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('false');
+		expect(stored.c3).toBeUndefined();
+	});
+
+	it('changes the switches of a chat someone else owns on this page only', async () => {
+		owner.c1 = 'u2';
+		showSwitching();
+		await open('c1');
+		const code = await codeSwitch();
+		fireEvent.click(code);
+		await waitFor(() => expect(code.getAttribute('aria-checked')).toBe('true'));
+		expect(updateChatById).not.toHaveBeenCalled();
+	});
+
+	it('says so and puts the switch back when the switches could not be saved', async () => {
+		vi.mocked(updateChatById).mockRejectedValue(new Error('offline'));
+		showSwitching();
+		await open('c1');
+		const code = await codeSwitch();
+		fireEvent.click(code);
+		await waitFor(() =>
+			expect(toast.error).toHaveBeenCalledWith('The Tools switches could not be saved', expect.anything())
+		);
+		await waitFor(() => expect(code.getAttribute('aria-checked')).toBe('false'));
 	});
 });
 

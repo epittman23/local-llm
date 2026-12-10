@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { toastFailure } from '@/components/common/failureToast';
 import { isNotFound } from '@/components/common/Gone';
 import { chatAction, generateTags, getTaskIdsByChatId, stopTask, stopTasksByChatId } from '@/lib/apis';
 import { deleteChatMessageById, getChatById, updateChatById } from '@/lib/apis/chats';
@@ -51,6 +52,7 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { copyToClipboard } from '@/lib/utils';
 import { uuid } from '@/lib/utils/uuid';
+import { switchesRecord } from './chatSwitches';
 import { patchCachedChat } from './sidebar/useChatList';
 import { uploadCountLimit } from './useAttachments';
 import type { ChatModel } from './useModels';
@@ -538,11 +540,15 @@ export function useChatSession({
 				const ids: string[] = res.task_ids ?? (res.task_id ? [res.task_id] : []);
 				if (req.stopped) await cancelStopped(res.chat_id ?? chatId, ids);
 				else if (stillOpen(req)) setTaskIds(ids.length ? ids : null);
-				// This request created the chat: list it and save its params even when
-				// the user has gone elsewhere, but open it only if they are still in it.
+				// This request created the chat: list it and save its params and the Tools
+				// switches it was sent with (chatSwitches.ts) even when the user has gone
+				// elsewhere, but open it only if they are still in it.
 				if (res.chat_id && !chatId && !l.temporary) {
 					void refreshList();
-					if (Object.keys(l.params).length) void updateChatById(token, res.chat_id, { params: l.params });
+					void updateChatById(token, res.chat_id, {
+						...(Object.keys(l.params).length ? { params: l.params } : {}),
+						...switchesRecord(l.toggles, l.toolIds)
+					}).catch((e) => toastFailure('The new chat’s settings could not be saved', e));
 					if (!chatIdRef.current && stillOpen(req)) {
 						chatIdRef.current = adoptedRef.current = res.chat_id;
 						const canvas = new URLSearchParams(searchRef.current).get('canvas');

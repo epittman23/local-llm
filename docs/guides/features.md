@@ -98,7 +98,11 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Context.** Upload files, attach a knowledge base with `#`, insert a
   saved prompt with `/`, or open a chat with `?load-url=` or `?youtube=`.
 - **Tools.** Per-chat toggles for web search, image generation and the code
-  interpreter. With native function calling (the default) they are tools
+  interpreter, and the tools to offer. A saved chat keeps its own: a change
+  is saved in the chat's record (`features`, `tool_ids`), so reopening the
+  chat, after another chat, a reload or on another device, brings them back.
+  A new chat, or one saved before 2026-12-10, starts from its model's
+  defaults. With native function calling (the default) they are tools
   the model chooses to call; see
   [How a chat reaches a model](#how-a-chat-reaches-a-model).
 - **Documents.** A file the model leaves in the sandbox's outputs, a page of
