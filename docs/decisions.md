@@ -7,6 +7,41 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-10** (latest): **Test answers may use the whole served context
+  window, a run sets a time limit per item, and two outcomes say why an item
+  got no complete answer: `timeout` and `context_limit`.** The owner asked for
+  more granular failure reasons and for testing at the full context, as the
+  first phase of a rework of the Benchmarks section
+  (docs/plans/benchmarks-rework.md, approved the same day).
+  - **No answer budget.** No test request carries `max_tokens`, so an answer
+    stops only at the served window; results record the budget as `context`
+    ("full context") and stay apart from the 8,192- and 2,048-token ones in
+    Compare and Report. A run through the app refuses a model entry that
+    sets `max_tokens` or `max_completion_tokens`, since either would cap the
+    answer. `LLAMA_TEST_MAX_TOKENS` is no longer read. The owner chose this
+    over a per-run budget with full context as its default.
+  - **A time limit per item, set on the Tests form** (1 to 240 minutes, 15 by
+    default; `LLAMA_TEST_TIMEOUT` stays the default for a run that sends
+    none). An answer still coming when it runs out is `timeout` and the run
+    goes on, while the server still answers `/health`; before, a timeout
+    ended the whole run as if the server had gone. Closing the request frees
+    llama-server's single slot within about a second (checked on build
+    13085, 2026-12-10), so the next item does not queue behind it. Tune
+    sweeps take `LLAMA_TEST_TIMEOUT`'s 15 minutes too, so a slow candidate's
+    item is now `timeout` where it used to end the visit.
+  - **`context_limit`** is an answer cut off at the window
+    (`finish_reason: "length"`) or a request too long for it (llama-server's
+    HTTP 400 `exceed_context_size_error`); its reason says which. Before, a
+    cut-off answer was graded as it stood and an oversized prompt was
+    `fail_error`.
+  - **Both are failures in every rate**, like `no_answer`; the owner chose
+    that over leaving them out like `skipped`, which would let a slow or
+    rambling model look better than it is. What arrived is kept for Answers
+    on a run straight to llama-server.
+    `fail_timeout` (the grader's limit on an answer's tests) now reads
+    "tests timed out", so the model's time and the tests' time never share
+    a word. Migration `b3e9c4f17a26` widens the outcome constraint; no
+    `config_id` changes.
 - **2026-12-09** (latest): **Local serving runs under power caps: the GPU
   at about 100 W, held by a 1575 MHz SM clock ceiling, and CPU turbo off.**
   The owner asked for a global 100 W GPU limit and accepted the speed cost.

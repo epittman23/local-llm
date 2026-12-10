@@ -18,7 +18,7 @@ import time
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from local_llm.benchmarks.evaluation import grading, harness, livecodebench_data, runner
 from local_llm.benchmarks.evaluation.adapters import ADAPTERS_DIR, load_adapters
@@ -37,6 +37,11 @@ from local_llm.utils.auth import get_admin_user
 router = APIRouter()
 
 TERMINAL = ('done', 'error')
+
+#: The bounds of a run's time limit per item (`time_limit_s`): 1 minute to 4
+#: hours, the Tests form's 1 to 240 minutes.
+TIME_LIMIT_MIN_S = 60
+TIME_LIMIT_MAX_S = 4 * 60 * 60
 
 
 class _JobLog:
@@ -116,6 +121,7 @@ class ItemForm(BaseModel):
     # (benchmarks/evaluation/harness.py); None sends the item straight to
     # llama-server.
     harness_model: str | None = None
+    time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     model_config = ConfigDict(extra='forbid')
 
@@ -133,6 +139,9 @@ class TestsRunForm(BaseModel):
     # tier; window_max None means no upper bound.
     window_min: str | None = None
     window_max: str | None = None
+    # How long one item may take, in seconds; past it the item is recorded as
+    # `timeout` and the run goes on. None is LLAMA_TEST_TIMEOUT, else 15 min.
+    time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     model_config = ConfigDict(extra='forbid')
 
@@ -194,6 +203,7 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                 source_request=request,
                 user=user,
                 window=window,
+                time_limit_s=form.time_limit_s,
             )
             total = len(todo)
             await log.put(
@@ -516,6 +526,7 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
                     harness_entry=form_data.harness_model,
                     source_request=request,
                     user=user,
+                    time_limit_s=form_data.time_limit_s,
                 )
             await log.put({'type': 'result', **result})
             await log.put({'type': 'done', 'cancelled': False})

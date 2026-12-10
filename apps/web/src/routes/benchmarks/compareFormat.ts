@@ -212,11 +212,13 @@ export function rowsByBlock(rows: CompareRow[]): Map<string, CompareRow[]> {
 }
 
 /**
- * A block's answer budget (`max_tokens`) in words: "8,192 tokens", or "?" for
- * results that recorded none. Two budgets are two blocks, so the header has to
- * say which one this is.
+ * A block's answer budget (`max_tokens`) in words: "8,192 tokens", "full
+ * context" for answers that could use the whole served window (recorded as
+ * `context` since 2026-12-10), or "?" for results that recorded none. Two
+ * budgets are two blocks, so the header has to say which one this is.
  */
 export function answerBudget(maxTokens: string | null | undefined): string {
+	if (maxTokens === 'context') return 'full context';
 	const n = Number(maxTokens);
 	return maxTokens && Number.isInteger(n) ? `${thousands.format(n)} tokens` : '?';
 }

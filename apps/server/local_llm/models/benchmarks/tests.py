@@ -80,7 +80,18 @@ class BenchmarkRequestModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-OUTCOMES = ('pass', 'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer', 'skipped')
+OUTCOMES = (
+    'pass',
+    'fail_assert',
+    'fail_error',
+    'fail_timeout',
+    'fail_answer',
+    'no_code',
+    'no_answer',
+    'timeout',
+    'context_limit',
+    'skipped',
+)
 
 
 class BenchmarkResult(Base):

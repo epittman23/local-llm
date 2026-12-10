@@ -129,7 +129,12 @@ Start here for "how do I run/use this."
   CPU turbo off, with their calibration; built 2026-12-09),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
-  the 8,192-token answer budget, and Phase 2, MATH-500, built),
+  the 8,192-token answer budget, since replaced by the whole context window,
+  and Phase 2, MATH-500, built),
+  `benchmarks-rework.md` (the Benchmarks section reworked in seven phases:
+  full-context answers, a time limit per item and the `timeout` and
+  `context_limit` outcomes, Answers fixes, then a mockup-approved overview
+  plus Run, Tune and Results pages; approved 2026-12-10; Phase 1 built),
   `canvas.md` (the document viewer and text editor beside a chat: the viewer
   and the editor are built, the version comparison, the HTML editor with
   its preview, a cited knowledge file and the CSV table editor too; its interface is on `/ui` and in the

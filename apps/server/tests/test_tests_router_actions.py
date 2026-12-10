@@ -235,6 +235,15 @@ def test_unknown_benchmark_names_are_refused_before_anything_runs(data_dir, name
     assert tests_router._task is None
 
 
+@pytest.mark.parametrize('limit', [0, 59, 14401, 'soon'])
+def test_a_time_limit_outside_1_minute_to_4_hours_is_refused_before_anything_runs(data_dir, limit):
+    with _client() as client:
+        assert client.post('/tests/run', json={'suite': 'smoke', 'time_limit_s': limit}).status_code == 422
+        item = {'benchmark': 'sample', 'item_id': '1', 'time_limit_s': limit}
+        assert client.post('/tests/item', json=item).status_code == 422
+    assert tests_router._task is None
+
+
 # --- selfcheck ------------------------------------------------------------------------------
 
 

@@ -1223,7 +1223,7 @@ def test_the_runner_puts_the_suite_run_id_on_the_harness_request(monkeypatch):
     async def no_run(port):
         return None
 
-    async def prepare(source, user, entry, port):
+    async def prepare(source, user, entry, port, time_limit_s=None):
         return {'request': request}
 
     monkeypatch.setattr(runner.env_profile, 'profile', profile)

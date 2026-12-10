@@ -54,6 +54,13 @@ from . import ds1000, evalplus, livecodebench, mathanswer
 # (MATH-500): an answer was found and is not the dataset's, or none could be
 # found. `fail_assert` ("assert failed") and `no_code` ("no code") would put
 # false words on the page for them. Both count as failures.
+#
+# `timeout` and `context_limit` are not grades: the runner records them when
+# no complete answer arrived to grade (docs/plans/benchmarks-rework.md). The
+# model was still answering when the run's time limit ran out, or the answer
+# did not fit in the served context window (cut off, or the prompt alone was
+# too long). Both count as failures, like `no_answer`. `fail_timeout` is the
+# grader's own limit on running an answer's tests, a different thing.
 # ---------------------------------------------------------------------------
 PASS = 'pass'
 FAIL_ASSERT = 'fail_assert'
@@ -62,9 +69,11 @@ FAIL_TIMEOUT = 'fail_timeout'
 FAIL_ANSWER = 'fail_answer'
 NO_CODE = 'no_code'
 NO_ANSWER = 'no_answer'
+TIMEOUT = 'timeout'
+CONTEXT_LIMIT = 'context_limit'
 SKIPPED = 'skipped'
 
-FAILURES = {FAIL_ASSERT, FAIL_ERROR, FAIL_TIMEOUT, FAIL_ANSWER, NO_CODE, NO_ANSWER}
+FAILURES = {FAIL_ASSERT, FAIL_ERROR, FAIL_TIMEOUT, FAIL_ANSWER, NO_CODE, NO_ANSWER, TIMEOUT, CONTEXT_LIMIT}
 GRADED = FAILURES | {PASS}  # everything except skipped
 
 

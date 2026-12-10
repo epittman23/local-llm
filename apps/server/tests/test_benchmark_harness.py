@@ -154,12 +154,12 @@ def app_with(monkeypatch):
     monkeypatch.setattr(Config, 'get', get)
     monkeypatch.setattr(harness, '_request_for', lambda source, user: source)
 
-    def prepare(model='coder'):
+    def prepare(model='coder', time_limit_s=None):
         app_state = SimpleNamespace(MODELS=state['models'])
         if state['sandbox'] is not _NO_SANDBOX:
             app_state.sandbox = state['sandbox']
         source = SimpleNamespace(app=SimpleNamespace(state=app_state))
-        return asyncio.run(harness.prepare(source, SimpleNamespace(id='u1'), model, PORT))
+        return asyncio.run(harness.prepare(source, SimpleNamespace(id='u1'), model, PORT, time_limit_s))
 
     return state, prepare
 
@@ -171,21 +171,22 @@ def test_a_local_entry_is_accepted(app_with):
     assert (hctx['model_entry'], hctx['base_model'], hctx['port']) == ('coder', 'qwen25c', PORT)
 
 
-def test_the_default_answer_budget_is_8192_and_the_environment_overrides_it(app_with, monkeypatch):
-    # 2,048 cut reasoning models off mid-answer (docs/plans/math-stats-benchmarks.md).
+def test_the_time_limit_is_the_runs_else_the_environments_else_15_minutes(app_with, monkeypatch):
+    # The answer budget it replaced moved to the whole context window (docs/plans/benchmarks-rework.md).
     _, prepare = app_with
-    monkeypatch.delenv('LLAMA_TEST_MAX_TOKENS', raising=False)
-    assert harness.DEFAULT_MAX_TOKENS == 8192
-    assert prepare()['max_tokens'] == 8192
-    monkeypatch.setenv('LLAMA_TEST_MAX_TOKENS', '3000')
-    assert prepare()['max_tokens'] == 3000
+    monkeypatch.delenv('LLAMA_TEST_TIMEOUT', raising=False)
+    assert 'max_tokens' not in prepare()
+    assert prepare()['timeout'] == harness.DEFAULT_TIME_LIMIT_S == 900
+    monkeypatch.setenv('LLAMA_TEST_TIMEOUT', '300')
+    assert prepare()['timeout'] == 300
+    assert prepare(time_limit_s=1800)['timeout'] == 1800
 
 
-def test_the_bare_runner_shares_the_default_answer_budget(monkeypatch):
-    monkeypatch.delenv('LLAMA_TEST_MAX_TOKENS', raising=False)
-    assert runner.build_body('2+2', 'm', {}, False)['max_tokens'] == harness.DEFAULT_MAX_TOKENS == 8192
-    monkeypatch.setenv('LLAMA_TEST_MAX_TOKENS', '512')
-    assert runner.build_body('2+2', 'm', {}, False)['max_tokens'] == 512
+def test_the_bare_runner_sends_no_answer_budget_and_records_full_context(monkeypatch):
+    monkeypatch.setenv('LLAMA_TEST_MAX_TOKENS', '512')  # no longer read
+    body = runner.build_body('2+2', 'm', {}, False)
+    assert 'max_tokens' not in body
+    assert runner.params_of(body)['max_tokens'] == harness.FULL_CONTEXT == 'context'
 
 
 @pytest.mark.parametrize(
@@ -198,12 +199,14 @@ def test_the_bare_runner_shares_the_default_answer_budget(monkeypatch):
         ({'entry': _entry({'stream_response': False})}, 'streaming'),
         ({'entry': _entry({'function_calling': 'legacy'})}, 'legacy'),
         ({'entry': _entry({'max_completion_tokens': 100})}, 'max_completion_tokens'),
+        ({'entry': _entry({'max_tokens': 4096})}, 'sets max_tokens'),
         ({'engine': 'pyodide'}, 'sandbox engine'),
         ({'engine': 'jupyter'}, 'sandbox engine'),
         ({'enabled': False}, 'sandbox engine'),
         # The global defaults count too: the pipeline merges them under the entry's.
         ({'defaults': {'stream_response': False}}, 'streaming'),
         ({'defaults': {'max_completion_tokens': 64}}, 'max_completion_tokens'),
+        ({'defaults': {'max_tokens': 64}}, 'sets max_tokens'),
         ({'api_config': {'api_type': 'responses'}}, 'chat completions'),
     ],
 )
@@ -237,7 +240,6 @@ HCTX = {
     'base_model': 'qwen25c',
     'port': PORT,
     'timeout': 5,
-    'max_tokens': 2048,
     'engine': 'sandbox',
     'tools': ['bash', 'view', 'write_file', 'str_replace'],
     'sandbox': FakeSandbox(),
@@ -253,13 +255,15 @@ BODY = {
 }
 
 
-def _pipeline(monkeypatch, *, urls=(LOCAL,), assistant=None, errors=(), runs=(), raises=None, alive=True):
+def _pipeline(monkeypatch, *, urls=(LOCAL,), assistant=None, errors=(), runs=(), raises=None, alive=True, finish=()):
     async def run(hctx, prompt, errs):
         for url in urls:
             upstream_trace.note_request(url, json.dumps(BODY))
         for ms in runs:
             upstream_trace.note_code_run(ms)
         errs.extend(errors)
+        # What the pipeline's chat:completion events said about how each response ended.
+        hctx['finish'].extend(finish)
         if raises:
             raise raises
         return assistant
@@ -375,7 +379,76 @@ def test_an_exception_in_the_pipeline_is_recorded_as_the_error(monkeypatch):
     assert ans.error == 'ValueError: bad chunk' and not ans.gone
 
 
-def test_an_item_past_its_timeout_is_a_failure(monkeypatch):
+def test_an_answer_cut_off_at_the_context_window_is_a_context_limit_with_what_arrived(monkeypatch):
+    _pipeline(
+        monkeypatch,
+        assistant={'output': [_message('half an ans')], 'usage': {'output_tokens': 65_000}},
+        finish=('tool_calls', 'length'),
+    )
+    ans = asyncio.run(harness.ask(HCTX, 'item'))
+
+    assert (ans.outcome, ans.reason, ans.content, ans.error) == (
+        'context_limit',
+        'the answer was cut off at the context window after 65,000 tokens',
+        'half an ans',
+        '',
+    )
+
+
+def test_a_tool_call_cut_off_at_the_window_is_a_context_limit_not_an_error(monkeypatch):
+    # The pipeline runs no tool call from a cut-off reply and reports it as an error (utils/middleware.py).
+    _pipeline(
+        monkeypatch,
+        assistant=None,
+        errors=('The reply was cut off (reason: length), so its tool calls may be incomplete and were not run.',),
+        finish=('length',),
+    )
+    ans = asyncio.run(harness.ask(HCTX, 'item'))
+
+    assert (ans.outcome, ans.reason, ans.error) == ('context_limit', 'the answer was cut off at the context window', '')
+
+
+def test_a_cut_off_tool_call_keeps_what_the_model_wrote_before_it(monkeypatch):
+    _pipeline(
+        monkeypatch,
+        assistant={'output': [_message('let me run this')]},
+        errors=('The reply was cut off (reason: length), so its tool calls may be incomplete and were not run.',),
+        finish=('length',),
+    )
+    ans = asyncio.run(harness.ask(HCTX, 'item'))
+
+    assert (ans.outcome, ans.content) == ('context_limit', 'let me run this')
+
+
+def test_only_the_last_response_cut_off_makes_a_context_limit(monkeypatch):
+    _pipeline(monkeypatch, assistant={'output': [_message('done')]}, finish=('length', 'stop'))
+    assert asyncio.run(harness.ask(HCTX, 'item')).outcome == ''
+
+
+OVERFLOW_MESSAGE = 'request (70000 tokens) exceeds the available context size (65536 tokens), try increasing it'
+
+
+@pytest.mark.parametrize(
+    'error',
+    [
+        # The first request's refusal, passed on as the upstream body.
+        json.dumps({'error': {'code': 400, 'message': OVERFLOW_MESSAGE, 'type': 'exceed_context_size_error'}}),
+        # A later round's, as the message alone in an error event.
+        OVERFLOW_MESSAGE,
+    ],
+)
+def test_a_request_too_long_for_the_window_is_a_context_limit(monkeypatch, error):
+    _pipeline(monkeypatch, assistant=None, errors=(error,))
+    ans = asyncio.run(harness.ask(HCTX, 'item'))
+
+    assert (ans.outcome, ans.reason, ans.error) == (
+        'context_limit',
+        'the request (70,000 tokens) does not fit in the 65,536-token context window',
+        '',
+    )
+
+
+def test_an_item_past_its_time_limit_is_a_timeout(monkeypatch):
     async def run(hctx, prompt, errs):
         upstream_trace.note_request(LOCAL, json.dumps(BODY))
         await asyncio.sleep(1)
@@ -387,7 +460,12 @@ def test_an_item_past_its_timeout_is_a_failure(monkeypatch):
     monkeypatch.setattr(harness, '_server_alive', server_alive)
     ans = asyncio.run(harness.ask({**HCTX, 'timeout': 0.05}, 'item'))
 
-    assert 'no answer within' in ans.error
+    assert (ans.outcome, ans.reason, ans.error, ans.gone) == (
+        'timeout',
+        'no complete answer within the time limit of 0.05 s',
+        '',
+        False,
+    )
 
 
 def test_requests_from_tasks_started_inside_the_call_are_seen():
@@ -581,7 +659,8 @@ def test_a_harness_row_holds_the_harness_and_no_llama_timings(monkeypatch):
     assert rec['harness_sha'] == harness.spec_sha(_spec())
     assert rec['harness_stats']['rounds'] == 2
     assert rec['timings'] == {}
-    assert rec['params'] == _spec()['params']
+    # The request's own params, which here carry a budget, plus the run's time limit.
+    assert rec['params'] == {**_spec()['params'], 'time_limit_s': harness.time_limit(None)}
     assert (rec['system_name'], rec['system_sha']) == ('', '')
     assert rec['outcome'] == 'pass'
     assert stored['answer']['output'] == [_message('answer')]

@@ -129,6 +129,8 @@ describe('compareFormat', () => {
 		expect(answerBudget(undefined)).toBe('?');
 		expect(answerBudget('')).toBe('?');
 		expect(answerBudget('lots')).toBe('?');
+		// Since 2026-12-10 an answer may use the whole served window, recorded as 'context'.
+		expect(answerBudget('context')).toBe('full context');
 	});
 
 	it("formats generic cells in their column's one precision (#1041, DAT-2)", () => {

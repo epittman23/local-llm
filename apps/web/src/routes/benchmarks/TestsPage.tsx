@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { FormField } from '@/components/settings/formFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,6 +26,7 @@ import {
 	type TestRunForm
 } from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { useFieldErrors } from '@/lib/ui/useFieldErrors';
 import { OutcomeBadge } from './OutcomeBadge';
 import {
 	appendNote,
@@ -40,6 +42,8 @@ import {
 	passText,
 	runProgress,
 	TIER_SIZE,
+	TIME_LIMIT_DEFAULT_MIN,
+	timeLimitError,
 	windowError
 } from './testsFormat';
 
@@ -104,7 +108,7 @@ type JobEvent =
 type Job = 'run' | 'fetch' | 'selfcheck' | 'item';
 
 const ALL_OPTION = '__all__';
-const FAILURE = /^(fail_|no_code|no_answer)/;
+const FAILURE = /^(fail_.*|no_code|no_answer|timeout|context_limit)$/;
 
 /** " · profile qwen38": one labelled fact of the served target, the value in mono (DAT-4). */
 function Fact({ label, value }: { label: string; value?: string | number | null }) {
@@ -170,6 +174,14 @@ export function TestsPage() {
 
 	const [slice, setSlice] = useState('');
 	const [resume, setResume] = useState(false);
+	const [timeLimit, setTimeLimit] = useState(TIME_LIMIT_DEFAULT_MIN);
+	const timeLimitProblem = timeLimitError(timeLimit);
+	const {
+		errors: fieldErrors,
+		field: fieldEvents,
+		submit: submitFields
+	} = useFieldErrors({ timeLimit: timeLimitProblem || undefined }, ['timeLimit'] as const);
+	const timeLimitS = Number(timeLimit.trim()) * 60;
 	const [windowMin, setWindowMin] = useState('');
 	const [windowMax, setWindowMax] = useState('');
 	const [chosenIncrements, setChosenIncrements] = useState<string[]>([]);
@@ -343,10 +355,10 @@ export function TestsPage() {
 				});
 			if (next.job === 'selfcheck') return runSelfcheck(token);
 			if (next.job === 'item') {
-				const form = { benchmark: itemBenchmark || benchmarks[0], item_id: itemId.trim() };
+				const form = { benchmark: itemBenchmark || benchmarks[0], item_id: itemId.trim(), time_limit_s: timeLimitS };
 				return runOneItem(token, system !== ALL_OPTION ? { ...form, system } : form);
 			}
-			const form: TestRunForm = { suite };
+			const form: TestRunForm = { suite, time_limit_s: timeLimitS };
 			if (benchmark !== ALL_OPTION) form.benchmark = benchmark;
 			if (system !== ALL_OPTION) form.system = system;
 			if (slice.trim()) form.slice = slice.trim();
@@ -610,6 +622,23 @@ export function TestsPage() {
 								onChange={(e) => setSlice(e.target.value)}
 							/>
 						</div>
+						<FormField
+							id="tests-time-limit"
+							label="Time limit per item (minutes)"
+							error={fieldErrors.timeLimit}
+							help="An answer still coming after this is recorded as out of time."
+						>
+							{(props) => (
+								<Input
+									{...props}
+									{...fieldEvents('timeLimit')}
+									inputMode="numeric"
+									autoComplete="off"
+									value={timeLimit}
+									onChange={(e) => setTimeLimit(e.target.value)}
+								/>
+							)}
+						</FormField>
 					</div>
 
 					{windowApplies && (
@@ -666,7 +695,7 @@ export function TestsPage() {
 			<div className="flex flex-col gap-1.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<Button
-						onClick={() => jobMutation.mutate({ job: 'run' })}
+						onClick={() => submitFields() && jobMutation.mutate({ job: 'run' })}
 						disabled={busy || !suite || !!windowProblem || nothingServed}
 						aria-describedby={nothingServed ? 'tests-run-reason' : undefined}
 					>
@@ -728,7 +757,7 @@ export function TestsPage() {
 					<Button
 						variant="secondary"
 						disabled={busy || !itemId.trim() || !benchmarks.length || nothingServed}
-						onClick={() => jobMutation.mutate({ job: 'item' })}
+						onClick={() => submitFields() && jobMutation.mutate({ job: 'item' })}
 					>
 						Run item
 					</Button>

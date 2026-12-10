@@ -127,7 +127,11 @@ describe('TestsPage release-date window', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
 
 		await waitFor(() =>
-			expect(api.startTestRun).toHaveBeenCalledWith('test-token', { suite: 'smoke', window_min: '2025-01-05' })
+			expect(api.startTestRun).toHaveBeenCalledWith('test-token', {
+				suite: 'smoke',
+				window_min: '2025-01-05',
+				time_limit_s: 900
+			})
 		);
 		expect(await screen.findByText(/release-date window 2025-01-05\.\./)).toBeInTheDocument();
 		expect(screen.getByText(/holds 3 problems, fewer than 8/)).toBeInTheDocument();
@@ -300,7 +304,8 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 			expect(api.startTestRun).toHaveBeenCalledWith('test-token', {
 				suite: 'standard',
 				benchmark: 'mbppplus',
-				system: 'assistant'
+				system: 'assistant',
+				time_limit_s: 900
 			})
 		);
 	});
@@ -449,6 +454,84 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		expect(log.textContent).not.toContain('test/algebra/1.json');
 		expect(log.textContent).toContain('test/algebra/2.json');
 		expect(log.textContent).toContain('test/algebra/3.json');
+	});
+
+	it('treats out of time and out of context as failures in the failures-only view', async () => {
+		serving();
+		const item = (n: number, outcome: string, reason: string, i: number) => ({
+			type: 'item',
+			benchmark: 'humanevalplus',
+			item_id: `HumanEval/${n}`,
+			outcome,
+			reason,
+			i,
+			total: 3,
+			passed: 1,
+			attempted: i
+		});
+		nextStream(
+			stream([
+				{ type: 'start', suite_run_id: 'smoke-4', total: 3, skipped: 0 },
+				item(1, 'pass', '', 1),
+				item(2, 'timeout', 'no complete answer within the time limit of 15 min', 2),
+				item(3, 'context_limit', 'the answer was cut off at the context window after 65,000 tokens', 3),
+				{ type: 'done', passed: 1, attempted: 3, cancelled: false }
+			])
+		);
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
+		const log = await screen.findByRole('region', { name: 'Item log' });
+		await waitFor(() => expect(log.textContent).toContain('out of context'));
+		expect(log.textContent).toContain('out of time');
+		fireEvent.click(screen.getByLabelText('Show failures only'));
+		expect(log.textContent).not.toContain('HumanEval/1');
+		expect(log.textContent).toContain('HumanEval/2');
+		expect(log.textContent).toContain('HumanEval/3');
+	});
+
+	it('sends the time limit per item in seconds with a run', async () => {
+		serving();
+		renderPage();
+		const limit = await screen.findByRole('textbox', { name: 'Time limit per item (minutes)' });
+		expect(limit).toHaveValue('15');
+		fireEvent.change(limit, { target: { value: '60' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Run smoke' }));
+		await waitFor(() =>
+			expect(api.startTestRun).toHaveBeenCalledWith('test-token', { suite: 'smoke', time_limit_s: 3600 })
+		);
+	});
+
+	it('sends the time limit per item with one item too', async () => {
+		serving();
+		vi.mocked(api.runOneItem).mockResolvedValue({ started: true });
+		renderPage();
+		fireEvent.change(await screen.findByRole('textbox', { name: 'Time limit per item (minutes)' }), {
+			target: { value: '5' }
+		});
+		fireEvent.change(screen.getByRole('textbox', { name: 'Item id' }), { target: { value: 'HumanEval/0' } });
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Run item' })).toBeEnabled());
+		fireEvent.click(screen.getByRole('button', { name: 'Run item' }));
+		await waitFor(() =>
+			expect(api.runOneItem).toHaveBeenCalledWith('test-token', {
+				benchmark: 'humanevalplus',
+				item_id: 'HumanEval/0',
+				time_limit_s: 300
+			})
+		);
+	});
+
+	it('says what is wrong with a time limit under the field and starts nothing (FRM-2)', async () => {
+		serving();
+		renderPage();
+		const limit = await screen.findByRole('textbox', { name: 'Time limit per item (minutes)' });
+		fireEvent.change(limit, { target: { value: '0' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Run smoke' }));
+		expect(await screen.findByText('Enter a whole number of minutes from 1 to 240.')).toBeInTheDocument();
+		expect(limit).toHaveAttribute('aria-invalid', 'true');
+		expect(limit).toHaveFocus();
+		expect(api.startTestRun).not.toHaveBeenCalled();
+		fireEvent.change(limit, { target: { value: '30' } });
+		expect(screen.queryByText('Enter a whole number of minutes from 1 to 240.')).toBeNull();
 	});
 
 	it('counts a skipped item as done and numbers it in the log, but leaves it out of the pass rate', async () => {

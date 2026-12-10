@@ -80,7 +80,6 @@ from local_llm.benchmarks.evaluation.suites import (
 )
 from local_llm.benchmarks.paths import PROMPTS_DIR
 from local_llm.benchmarks.serving import env_profile
-from local_llm.env import float_env, int_env
 from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.tests import BenchmarkHarnesses, BenchmarkResults, BenchmarkSuiteExclusions
 
@@ -183,7 +182,10 @@ def build_body(prompt: str, model: str, prof: dict, stream: bool, system: dict |
     body = {
         'model': model,
         'messages': messages,
-        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', harness.DEFAULT_MAX_TOKENS),
+        # No max_tokens: an answer may use the whole served context window
+        # (owner decision 2026-12-10). llama-server's context shift is off by
+        # default, so an answer that fills the window stops with
+        # finish_reason 'length' (ask() records it as context_limit).
         'temperature': 0,
         'cache_prompt': os.environ.get('LLAMA_TEST_CACHE_PROMPT', '0') == '1',
     }
@@ -212,8 +214,14 @@ def system_of(body: dict) -> str:
 
 
 def params_of(body: dict) -> dict:
-    """What the log should record: read back out of the body, not re-derived."""
+    """What the log should record: read back out of the body, not re-derived.
+
+    The one addition is the answer budget: a body with no max_tokens records
+    harness.FULL_CONTEXT, so its results group apart from those that recorded
+    no budget at all (before budgets were recorded).
+    """
     params = {k: body[k] for k in PARAM_KEYS if body.get(k) is not None}
+    params.setdefault('max_tokens', harness.FULL_CONTEXT)
     text = system_of(body)
     if text:
         params['system_sha'] = hashlib.sha1(text.encode('utf-8')).hexdigest()[:12]
@@ -241,6 +249,21 @@ class Answer:
         # True when the request never produced a completion because the
         # connection failed, as opposed to the model answering badly.
         self.gone = False
+        # Why the response ended ('stop', 'length', ...), as the server said.
+        self.finish_reason = ''
+        # `timeout` or `context_limit` when no complete answer arrived to
+        # grade, with `reason` saying why (verdict() records it as it is).
+        self.outcome = ''
+        self.reason = ''
+
+
+async def _alive(session: aiohttp.ClientSession, port: int) -> bool:
+    """Whether llama-server still answers /health (it does while a slot is busy)."""
+    try:
+        async with session.get(f'http://127.0.0.1:{port}/health', timeout=aiohttp.ClientTimeout(total=5)) as resp:
+            return resp.status < 500
+    except (aiohttp.ClientError, TimeoutError):
+        return False
 
 
 async def ask(
@@ -252,10 +275,19 @@ async def ask(
     *,
     stream: bool = True,
     system: dict | None = None,
+    time_limit_s: float | None = None,
 ) -> Answer:
-    """One chat completion against the serving llama.cpp server. Streams by default."""
+    """One chat completion against the serving llama.cpp server. Streams by default.
+
+    An answer still coming when the time limit runs out is a `timeout` if
+    the server still answers /health, and the server gone if not. Closing
+    the request frees llama-server's slot within about a second, streamed or
+    not (checked on build 13085, 2026-12-10), so the next item is not queued
+    behind it.
+    """
     body = build_body(prompt, model, prof, stream, system)
-    timeout = aiohttp.ClientTimeout(total=float_env('LLAMA_TEST_TIMEOUT', 900.0))
+    limit = harness.time_limit(time_limit_s)
+    timeout = aiohttp.ClientTimeout(total=limit)
     url = f'http://127.0.0.1:{port}/v1/chat/completions'
 
     out = Answer()
@@ -263,20 +295,30 @@ async def ask(
     try:
         async with session.post(url, json=body, timeout=timeout) as resp:
             if resp.status >= 400:
-                text = (await resp.text())[:400]
-                out.error = f'HTTP {resp.status}: {text}'
+                text = await resp.text()
+                overflow = harness.context_overflow(text) if resp.status == 400 else ''
+                if overflow:
+                    out.outcome, out.reason = 'context_limit', overflow
+                else:
+                    out.error = f'HTTP {resp.status}: {text[:400]}'
             elif stream:
                 await _read_sse(resp, out)
             else:
                 payload = await resp.json(content_type=None)
-                message = (payload.get('choices') or [{}])[0].get('message', {})
+                choice = (payload.get('choices') or [{}])[0]
+                message = choice.get('message', {})
                 out.content = message.get('content') or ''
                 out.reasoning = message.get('reasoning_content') or ''
                 out.timings = payload.get('timings') or {}
+                out.finish_reason = choice.get('finish_reason') or ''
     except TimeoutError:
-        # No completion arrived within LLAMA_TEST_TIMEOUT.
-        out.gone = True
-        out.error = f'no response from port {port} (timed out); is llama-serve running?'
+        # No complete answer within the time limit. What streamed so far is
+        # kept, for Answers to show.
+        if await _alive(session, port):
+            out.outcome, out.reason = 'timeout', harness.out_of_time(limit)
+        else:
+            out.gone = True
+            out.error = f'no response from port {port} (timed out); is llama-serve running?'
     except aiohttp.ClientError as exc:
         # Connection refused, and also a stream that died mid-read: in both
         # cases no completion arrived. A non-2xx status is handled above and
@@ -288,7 +330,21 @@ async def ask(
     except (ValueError, TypeError) as exc:
         out.error = f'unparseable response: {exc}'
     out.wall_ms = (time.monotonic() - t0) * 1000
+    if not out.outcome and not out.error and out.finish_reason == 'length':
+        # No max_tokens is sent, so 'length' means the context window.
+        out.outcome, out.reason = 'context_limit', harness.cut_off(out.timings.get('predicted_n'))
     return out
+
+
+async def verdict(adapter: dict, item: dict, ans) -> tuple[str, str]:
+    """(outcome, reason) for an answer: recorded as it came when none arrived to grade, else graded."""
+    if ans.outcome:
+        return ans.outcome, ans.reason
+    if ans.error:
+        return 'fail_error', ans.error
+    # A grade runs a subprocess for up to the item's timeout; in a thread, so
+    # the event loop keeps serving every other request (#140).
+    return await asyncio.to_thread(grade, adapter, item, ans.content)
 
 
 async def _read_sse(resp: aiohttp.ClientResponse, out: Answer) -> None:
@@ -314,7 +370,10 @@ async def _read_sse(resp: aiohttp.ClientResponse, out: Answer) -> None:
 
         if isinstance(chunk.get('timings'), dict):
             out.timings = chunk['timings']
-        delta = (chunk.get('choices') or [{}])[0].get('delta') or {}
+        choice = (chunk.get('choices') or [{}])[0]
+        if choice.get('finish_reason'):
+            out.finish_reason = choice['finish_reason']
+        delta = choice.get('delta') or {}
 
         reasoning = delta.get('reasoning_content')
         if reasoning:
@@ -343,7 +402,14 @@ async def run_item(session: aiohttp.ClientSession, row: dict, ctx: dict) -> dict
         return await _run_harness_item(row, ctx, prompt)
 
     ans = await ask(
-        session, prompt, ctx['model'], ctx['profile'], ctx['port'], stream=ctx['stream'], system=ctx.get('system')
+        session,
+        prompt,
+        ctx['model'],
+        ctx['profile'],
+        ctx['port'],
+        stream=ctx['stream'],
+        system=ctx.get('system'),
+        time_limit_s=ctx.get('time_limit_s'),
     )
 
     # Before anything is written: a dead server is not a verdict about this
@@ -352,12 +418,7 @@ async def run_item(session: aiohttp.ClientSession, row: dict, ctx: dict) -> dict
     if ans.gone:
         raise ServerGone(ans.error)
 
-    if ans.error:
-        outcome, reason = 'fail_error', ans.error
-    else:
-        # A grade runs a subprocess for up to the item's timeout; in a thread,
-        # so the event loop keeps serving every other request (#140).
-        outcome, reason = await asyncio.to_thread(grade, adapter, item, ans.content)
+    outcome, reason = await verdict(adapter, item, ans)
 
     record = {
         'suite_run_id': ctx['suite_run_id'],
@@ -439,10 +500,7 @@ async def _run_harness_item(row: dict, ctx: dict, prompt: str) -> dict:
         raise ServerGone(ans.error)
     sha = await _harness_sha(ctx, ans.spec)
 
-    if ans.error:
-        outcome, reason = 'fail_error', ans.error
-    else:
-        outcome, reason = await asyncio.to_thread(grade, adapter, item, ans.content)
+    outcome, reason = await verdict(adapter, item, ans)
 
     record = {
         'suite_run_id': ctx['suite_run_id'],
@@ -463,8 +521,13 @@ async def _run_harness_item(row: dict, ctx: dict, prompt: str) -> dict:
         # only, and a speed read from them would mix one-call items with
         # five-round ones. The rounds and code time are in harness_stats.
         'timings': {},
-        # Read back from the request actually sent upstream.
-        'params': ans.spec.get('params', {}),
+        # Read back from the request actually sent upstream, plus the
+        # budget marker and time limit params_of() adds to a bare run's.
+        'params': {
+            'max_tokens': harness.FULL_CONTEXT,
+            **ans.spec.get('params', {}),
+            'time_limit_s': harness.time_limit(ctx.get('time_limit_s')),
+        },
         # The system prompt is the model entry's, named by the harness spec;
         # these columns name the benchmark's own prompt files.
         'system_name': '',
@@ -507,6 +570,7 @@ async def run_one(
     harness_entry: str | None = None,
     source_request=None,
     user=None,
+    time_limit_s: float | None = None,
 ) -> dict:
     """Ask and grade one item, as a suite run would, and record nothing.
 
@@ -527,6 +591,7 @@ async def run_one(
         harness_entry=harness_entry,
         source_request=source_request,
         user=user,
+        time_limit_s=time_limit_s,
     )
     prompt = render_prompt(adapter, row)
     extra = {}
@@ -535,14 +600,18 @@ async def run_one(
         extra = {'harness': ans.spec, 'harness_stats': ans.stats, 'output': ans.output}
     else:
         ans = await ask(
-            session, prompt, ctx['model'], ctx['profile'], ctx['port'], stream=ctx['stream'], system=ctx.get('system')
+            session,
+            prompt,
+            ctx['model'],
+            ctx['profile'],
+            ctx['port'],
+            stream=ctx['stream'],
+            system=ctx.get('system'),
+            time_limit_s=ctx.get('time_limit_s'),
         )
     if ans.gone:
         raise ServerGone(ans.error)
-    if ans.error:
-        outcome, reason = 'fail_error', ans.error
-    else:
-        outcome, reason = await asyncio.to_thread(grade, adapter, row, ans.content)
+    outcome, reason = await verdict(adapter, row, ans)
     return {
         'benchmark': benchmark,
         'item_id': item,
@@ -623,6 +692,7 @@ async def context(
     harness_entry: str | None = None,
     source_request=None,
     user=None,
+    time_limit_s: float | None = None,
 ) -> dict:
     """Everything a run of items is measured under, resolved once.
 
@@ -647,7 +717,7 @@ async def context(
             )
         if source_request is None or user is None:
             raise SuiteLoadError('a run through the app needs the request and user that started it')
-        hctx = await harness.prepare(source_request, user, harness_entry, port)
+        hctx = await harness.prepare(source_request, user, harness_entry, port, time_limit_s)
     system = load_system(system_name)
     body = build_body('', model, prof, stream, system)
 
@@ -677,7 +747,11 @@ async def context(
         'seed': seed,
         'revisions': revisions,
         'system': system,
-        'params': params_of(body),
+        # The time limit per item is recorded with the request's params but
+        # is not one of them: Compare and Report do not group by it, since a
+        # `timeout` outcome already says it was hit.
+        'time_limit_s': harness.time_limit(time_limit_s),
+        'params': {**params_of(body), 'time_limit_s': harness.time_limit(time_limit_s)},
         # None for a bare run. For a harness run, the spec and its sha are
         # fixed by the first item (_harness_sha).
         'harness': hctx,
@@ -752,6 +826,7 @@ async def prepare_suite(
     source_request=None,
     user=None,
     window: tuple | None = None,
+    time_limit_s: float | None = None,
 ) -> tuple[dict, list[dict], list[dict]]:
     """Resolve a suite into (ctx, todo, skipped). No items are run.
 
@@ -780,6 +855,7 @@ async def prepare_suite(
         harness_entry=harness_entry,
         source_request=source_request,
         user=user,
+        time_limit_s=time_limit_s,
     )
 
     if resume:

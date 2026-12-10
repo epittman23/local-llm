@@ -1,8 +1,9 @@
 # Benchmarks rework: clearer failures, full-context answers, and a section that reads as one tool
 
-> **Status: planned, not built.** Written 2026-12-10 from the owner's
-> answers of the same day (see "Decisions"). Each phase is one pull request.
-> This file lands with Phase 1.
+> **Status: approved 2026-12-10; Phase 1 built (the pull request this file
+> lands with). Phases 2-7 are planned, not built.** Written 2026-12-10 from
+> the owner's answers of the same day (see "Decisions"). Each phase is one
+> pull request.
 
 ## What the owner asked for
 
@@ -80,12 +81,17 @@ When the plan is done:
     `finish_reason: "length"`. That is the `context_limit` signal above.
   - The launcher already serves every profile at its own `--ctx-size`, so
     "full" means that profile's window.
-- `LLAMA_TEST_MAX_TOKENS` is removed, together with the harness's refusal of
-  entries that set `max_completion_tokens`, which existed to protect the
-  cap.
-- Each result records `params.max_tokens = null`. Compare and Report already
-  group by the budget, so full-context results stay apart from the 8,192 and
-  2,048 ones, labelled **full context**.
+- `LLAMA_TEST_MAX_TOKENS` is removed. The harness's refusal of entries that
+  set `max_completion_tokens` stays and widens to `max_tokens`: with no cap
+  of its own in the request, an entry's cap (or the global defaults') would
+  silently cut answers short (decided while building, 2026-12-10).
+- Each result records `params.max_tokens = "context"`, not null: a result
+  with no budget is one from before budgets were recorded, shown as "?", and
+  the two must not be grouped together (decided while building). Compare and
+  Report already group by the budget, so full-context results stay apart
+  from the 8,192 and 2,048 ones, labelled **full context**. Through the app
+  the marker is added to the result's params, not to the harness spec, which
+  stays a read-back of what was sent.
 - Through the app on an API model, "full" means whatever the provider
   allows. That is recorded the same way.
 
@@ -96,9 +102,11 @@ When the plan is done:
   each result's `params`.
 - `LLAMA_TEST_TIMEOUT` stays only as the default for runs started without
   the field (the CLI-era path and older clients).
-- The time limit is not part of the grouping key. A `timeout` outcome
-  already says the limit was hit, and Report notes the limit in each cell's
-  details.
+- The item form (Run item) sends the same limit.
+- The time limit is not part of the grouping key: a `timeout` outcome
+  already says the limit was hit. (Planned here was a note of the limit in
+  each Report cell's details; it is not built, and moves to the Results
+  page of Phase 6.)
 
 **Docs:**
 - `docs/guides/benchmarks.md`: the outcomes, the budget and the time limit;
@@ -218,9 +226,15 @@ Decided here from the code and the standard (not asked):
   `serving-change` skill) and is not done unless the default changes.
   Phase 1 adds a test that a capped stream ending in `length` becomes
   `context_limit`.
-- **The harness cannot always see `finish_reason`.** If the app's pipeline
-  drops it, `context_limit` through the app falls back to "no answer", and
-  Phase 1 says so in the guide rather than guessing.
+- **The harness cannot always see `finish_reason`.** Built: the pipeline's
+  `chat:completion` event carries the last response's `finish_reason`, which
+  the harness collects, and an oversized request in a later round of tool
+  calls arrives as an error event holding llama-server's message, which is
+  matched. Not verified against a real sandbox run in Phase 1.
+- **An abandoned request could hold llama-server's single slot.** Checked
+  before building (2026-12-10, CPU-only server, build 13085): closing the
+  request frees the slot within about 1.5 s, streamed or not, and `/health`
+  answers 200 while the slot is busy.
 - **The redesign can sprawl.** It is bounded by the mockup approval and by
   one page per PR.
 

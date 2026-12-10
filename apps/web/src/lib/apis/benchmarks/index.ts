@@ -391,6 +391,8 @@ export type TestRunForm = {
 	/** The release-date window a windowed benchmark (LiveCodeBench) draws from, YYYY-MM-DD. */
 	window_min?: string;
 	window_max?: string;
+	/** How long one item may take, in seconds; past it the item is recorded as out of time. */
+	time_limit_s?: number;
 };
 
 /** One release file of a windowed benchmark, as pinned in its adapter. */
@@ -486,7 +488,13 @@ export const fetchDatasets = (
 export const runSelfcheck = (token: string = '', form: { benchmarks?: string[] } = {}) =>
 	testsRequest(token, 'selfcheck', form);
 
-export type OneItemForm = { benchmark: string; item_id: string; profile?: string; system?: string };
+export type OneItemForm = {
+	benchmark: string;
+	item_id: string;
+	profile?: string;
+	system?: string;
+	time_limit_s?: number;
+};
 
 /** Ask and grade one item against what is being served; nothing is recorded. */
 export const runOneItem = (token: string = '', form: OneItemForm) => testsRequest(token, 'item', form);

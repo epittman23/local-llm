@@ -7,10 +7,12 @@ describe('OutcomeBadge (DAT-3, COL-3, #975)', () => {
 		['pass', 'passed', 'success'],
 		['fail_assert', 'assert failed', 'danger'],
 		['fail_error', 'error', 'danger'],
-		['fail_timeout', 'timed out', 'danger'],
+		['fail_timeout', 'tests timed out', 'danger'],
 		['fail_answer', 'wrong answer', 'danger'],
 		['no_code', 'no code', 'danger'],
 		['no_answer', 'no answer', 'danger'],
+		['timeout', 'out of time', 'danger'],
+		['context_limit', 'out of context', 'danger'],
 		['skipped', 'skipped', 'secondary']
 	])('shows %s as "%s" in the %s colour', (outcome, label, variant) => {
 		render(<OutcomeBadge outcome={outcome} />);
@@ -30,12 +32,25 @@ describe('OutcomeBadge (DAT-3, COL-3, #975)', () => {
 		render(<OutcomeBadge outcome="refused" />);
 		expect(screen.getByText('refused').getAttribute('data-variant')).toBe('secondary');
 		expect(outcomeLabel('refused')).toBe('refused');
-		expect(outcomeLabel('fail_timeout')).toBe('timed out');
+		expect(outcomeLabel('fail_timeout')).toBe('tests timed out');
+		// The model running out of time and its tests running out of time never share a word.
+		expect(outcomeLabel('timeout')).toBe('out of time');
 	});
 
-	it('covers the eight outcomes of the database check constraint', () => {
+	it('covers the ten outcomes of the database check constraint', () => {
 		expect(Object.keys(OUTCOMES).sort()).toEqual(
-			['fail_answer', 'fail_assert', 'fail_error', 'fail_timeout', 'no_answer', 'no_code', 'pass', 'skipped'].sort()
+			[
+				'context_limit',
+				'fail_answer',
+				'fail_assert',
+				'fail_error',
+				'fail_timeout',
+				'no_answer',
+				'no_code',
+				'pass',
+				'skipped',
+				'timeout'
+			].sort()
 		);
 	});
 });
