@@ -609,7 +609,9 @@ def test_selfcheck_says_livecodebench_cannot_be_calibrated(router):
     with _client() as client:
         client.post('/tests/selfcheck', json={})
         events = _events(client)
-    assert events[0] == {'type': 'progress', 'benchmark': 'livecodebench', 'message': grading.NOT_CALIBRATABLE}
+    # Nothing to check, so the selfcheck's total is 0.
+    assert events[0] == {'type': 'start', 'total': 0, 'skipped': 0}
+    assert events[1] == {'type': 'progress', 'benchmark': 'livecodebench', 'message': grading.NOT_CALIBRATABLE}
     assert events[-1] == {'type': 'done', 'cancelled': False}
 
 

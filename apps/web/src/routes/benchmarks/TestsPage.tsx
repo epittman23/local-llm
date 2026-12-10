@@ -81,7 +81,8 @@ type ItemResult = {
  */
 type JobEvent =
 	| { type: 'job'; job: Job; started_at: number }
-	| { type: 'start'; suite_run_id: string; total: number; skipped: number; window?: string | null; notes?: string[] }
+	/** What the job will grade: a run's suite and its items, or every reference solution a selfcheck checks. */
+	| { type: 'start'; suite_run_id?: string; total: number; skipped: number; window?: string | null; notes?: string[] }
 	| ItemEvent
 	| {
 			type: 'reference';
@@ -256,7 +257,7 @@ export function TestsPage() {
 					setStartedAt(data.started_at);
 					setRunning(true);
 				} else if (data.type === 'start') {
-					setSuiteRunId(data.suite_run_id);
+					setSuiteRunId(data.suite_run_id ?? null);
 					setTotal(data.total);
 					setSkipped(data.skipped);
 					setRunWindow(data.window ?? null);
@@ -265,8 +266,8 @@ export function TestsPage() {
 					if (data.total) setTotal(data.total);
 					setItems((prev) => [...prev, { ...data, n: prev.length + 1 }]);
 				} else if (data.type === 'reference') {
+					// Its `total` is this benchmark's alone; the selfcheck's own came with `start`.
 					const row: ItemEvent = { ...data, type: 'item', attempted: data.i };
-					if (data.total) setTotal(data.total);
 					setItems((prev) => [...prev, { ...row, n: prev.length + 1 }]);
 				} else if (data.type === 'progress') {
 					note(`${data.benchmark}: ${data.message}${data.total ? ` ${data.total} reference solutions` : ''}`);
