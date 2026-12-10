@@ -559,6 +559,7 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		vi.mocked(api.streamTestRun).mockResolvedValueOnce(
 			stream([
 				{ type: 'job', job: 'selfcheck', started_at: 1_000_000 },
+				{ type: 'start', total: 1, skipped: 0 },
 				{ type: 'progress', benchmark: 'humanevalplus', message: 'checking', total: 1 },
 				{
 					type: 'reference',
@@ -622,5 +623,58 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		await waitFor(() => expect(api.streamTestRun).toHaveBeenCalledTimes(1));
 		expect(screen.queryByRole('progressbar', { name: 'Run progress' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeDisabled();
+	});
+});
+
+describe('TestsPage selfcheck progress', () => {
+	beforeEach(() => {
+		useAuthStore.setState({ token: 'test-token' });
+		vi.mocked(api.streamTestRun)
+			.mockReset()
+			.mockImplementation(async () => noJob());
+		vi.mocked(api.getTestOptions).mockResolvedValue({
+			tiers: ['smoke'],
+			benchmarks: ['ds1000', 'mbppplus'],
+			systems: []
+		});
+		vi.mocked(api.getDatasets).mockResolvedValue([]);
+		serving();
+	});
+
+	afterEach(() => {
+		vi.clearAllMocks();
+		useAuthStore.setState({ token: null });
+	});
+
+	it('counts every benchmark it checks against the one total the server sends (1553 of 378 items before)', async () => {
+		const reference = (benchmark: string, n: number, i: number, total: number, passed: number) => ({
+			type: 'reference',
+			benchmark,
+			item_id: `${benchmark}/${n}`,
+			outcome: 'pass',
+			i,
+			total,
+			passed
+		});
+		vi.mocked(api.streamTestRun).mockResolvedValueOnce(
+			openStream([
+				{ type: 'job', job: 'selfcheck', started_at: Date.now() },
+				{ type: 'start', total: 5, skipped: 0 },
+				{ type: 'progress', benchmark: 'ds1000', message: 'checking', total: 3 },
+				reference('ds1000', 1, 1, 3, 1),
+				reference('ds1000', 2, 2, 3, 2),
+				reference('ds1000', 3, 3, 3, 3),
+				{ type: 'calibrated', benchmark: 'ds1000', n_checked: 3, n_ungradeable: 0 },
+				{ type: 'progress', benchmark: 'mbppplus', message: 'checking', total: 2 },
+				reference('mbppplus', 1, 1, 2, 1)
+			])
+		);
+		renderPage();
+		const bar = await screen.findByRole('progressbar', { name: 'Selfcheck progress' });
+		await waitFor(() => expect(bar.getAttribute('aria-valuetext')).toBe('4 of 5 items'));
+		expect(bar.getAttribute('aria-valuemax')).toBe('5');
+		expect(screen.getByText(/4 of 5 items · 4 of 4 reference solutions pass/)).toBeInTheDocument();
+		// A selfcheck records no suite run, so there is nothing to open in Answers.
+		expect(screen.queryByText(/Suite run/)).toBeNull();
 	});
 });

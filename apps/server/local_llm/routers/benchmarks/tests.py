@@ -432,6 +432,17 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
     async def job(log: _JobLog) -> None:
         loop = asyncio.get_running_loop()
         try:
+            # Every dataset's items first, so the page counts the whole selfcheck
+            # against one total, not each benchmark's in turn. One that cannot be
+            # read is left out here and fails below, where it always did.
+            planned: dict[str, list[dict]] = {}
+            for name in names:
+                if grading.calibratable(adapters[name]):
+                    try:
+                        planned[name], _ = filter_items(adapters[name], await asyncio.to_thread(read_items, name))
+                    except DatasetError:
+                        pass
+            await log.put({'type': 'start', 'total': sum(map(len, planned.values())), 'skipped': 0})
             for name in names:
                 if _cancel:
                     break
@@ -440,7 +451,10 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
                     message = grading.NOT_CALIBRATABLE
                     await log.put({'type': 'progress', 'benchmark': name, 'message': message})
                     continue
-                items, _ = filter_items(adapter, await asyncio.to_thread(read_items, name))
+                if name in planned:
+                    items = planned[name]
+                else:
+                    items, _ = filter_items(adapter, await asyncio.to_thread(read_items, name))
                 total = len(items)
                 await log.put({'type': 'progress', 'benchmark': name, 'message': 'checking', 'total': total})
                 counts = {'i': 0, 'passed': 0}
