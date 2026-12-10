@@ -433,10 +433,13 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
         loop = asyncio.get_running_loop()
         try:
             # Every dataset's items first, so the page counts the whole selfcheck
-            # against one total, not each benchmark's in turn. One that cannot be
-            # read is left out here and fails below, where it always did.
+            # against one total, not each benchmark's in turn. One not downloaded
+            # (DatasetError) is left out here and fails below, where it always did;
+            # any other read error ends the job here, before anything is written.
             planned: dict[str, list[dict]] = {}
             for name in names:
+                if _cancel:
+                    break
                 if grading.calibratable(adapters[name]):
                     try:
                         planned[name], _ = filter_items(adapters[name], await asyncio.to_thread(read_items, name))

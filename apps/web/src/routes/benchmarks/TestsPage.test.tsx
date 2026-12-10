@@ -605,6 +605,7 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		answerAttach(
 			stream([
 				{ type: 'job', job: 'selfcheck', started_at: 1_000_000 },
+				{ type: 'start', total: 1, skipped: 0 },
 				{ type: 'reference', benchmark: 'mbppplus', item_id: 'Mbpp/2', outcome: 'pass', i: 1, total: 1, passed: 1 },
 				{ type: 'done', cancelled: false, ended_at: 1_090_000 }
 			])
