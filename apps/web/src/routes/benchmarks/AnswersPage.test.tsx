@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -179,5 +179,82 @@ describe('AnswersPage', () => {
 			expect(document.activeElement?.getAttribute('data-row-open')).toBe('humanevalplus::HumanEval/2')
 		);
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('AnswersPage: prompt, thinking and a run being graded (Phase 2)', () => {
+	const OPEN = '/benchmarks/answers?run=smoke-1&benchmark=humanevalplus&item=HumanEval%2F1';
+
+	it('shows the prompt as a user message, and its exact text under Raw text', async () => {
+		vi.mocked(api.getAnswerOne).mockResolvedValue({
+			...answerFor('HumanEval/1'),
+			prompt: '## Task\nWrite `f`.'
+		} as never);
+		renderPage(OPEN);
+		const prompt = await screen.findByTestId('answer-prompt');
+		expect(within(prompt).getByRole('heading', { name: 'Task' })).toBeInTheDocument();
+		expect(screen.getByRole('radiogroup', { name: 'Show the prompt and answer as' })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('radio', { name: 'Raw text' }));
+		expect(screen.queryByTestId('answer-prompt')).not.toBeInTheDocument();
+		expect(screen.getByText(/## Task/)).toBeInTheDocument();
+	});
+
+	it('shows thinking unless the address turns it off, collapsed past 24 lines with Show all (NAV-1)', async () => {
+		const reasoning = Array.from({ length: 30 }, (_, i) => `step ${i + 1}`).join('\n');
+		vi.mocked(api.getAnswerOne).mockImplementation(
+			async (_t, q) =>
+				({
+					...answerFor(q.item_id),
+					reasoning: q.thinking ? reasoning : null,
+					reasoning_chars: reasoning.length
+				}) as never
+		);
+		renderPage(OPEN);
+		expect(await screen.findByText(/^Thinking \(/)).toBeInTheDocument();
+		expect(screen.getByRole('checkbox', { name: 'Show thinking' })).toBeChecked();
+		expect(api.getAnswerOne).toHaveBeenCalledWith('test-token', expect.objectContaining({ thinking: true }));
+		const all = screen.getByRole('button', { name: 'Show all' });
+		expect(all).toHaveAttribute('aria-expanded', 'false');
+		fireEvent.click(all);
+		expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Show thinking' }));
+		await waitFor(() => expect(location).toContain('thinking=0'));
+		await waitFor(() => expect(screen.queryByText(/^Thinking \(/)).not.toBeInTheDocument());
+	});
+
+	it('reads a run again while Tests grades it, and says the count is so far', async () => {
+		vi.mocked(api.getTestsStatus).mockResolvedValue({
+			active: true,
+			job: 'run',
+			suite_run_id: 'smoke-1',
+			started_at: 1
+		});
+		renderPage('/benchmarks/answers?run=smoke-1&filter=all');
+		expect(await screen.findByText(/3 answers\s*so far/)).toBeInTheDocument();
+		const before = vi.mocked(api.getAnswers).mock.calls.length;
+		await waitFor(() => expect(vi.mocked(api.getAnswers).mock.calls.length).toBeGreaterThan(before), {
+			timeout: 7000
+		});
+	}, 10_000);
+
+	it('says a run being graded has no answers yet, and a finished one has none', async () => {
+		vi.mocked(api.getAnswers).mockResolvedValue({ rows: [] } as never);
+		vi.mocked(api.getTestsStatus).mockResolvedValue({
+			active: true,
+			job: 'run',
+			suite_run_id: 'smoke-1',
+			started_at: 1
+		});
+		const { unmount } = renderPage('/benchmarks/answers?run=smoke-1&filter=all');
+		expect(await screen.findByText('No answers yet. They appear here as the run grades them.')).toBeInTheDocument();
+		unmount();
+		vi.mocked(api.getTestsStatus).mockResolvedValue({
+			active: false,
+			job: 'run',
+			suite_run_id: 'smoke-1',
+			started_at: 1
+		});
+		renderPage('/benchmarks/answers?run=smoke-1&filter=all');
+		expect(await screen.findByText('This run has no answers.')).toBeInTheDocument();
 	});
 });
