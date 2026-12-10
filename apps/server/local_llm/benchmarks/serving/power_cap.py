@@ -16,8 +16,9 @@ needs root and the app runs unprivileged:
   whoever set it.
 
 The app reads both to record and fingerprint them (fingerprint.py), so a run
-served under a cap is never compared with one served without it. The
-calibration is in docs/guides/llama-cpp.md, "Power caps".
+served under a cap never shares a config_id with one served without it.
+They are read afresh at every Serve start, preview, Tune prediction and
+pre-screen start. The calibration is in docs/guides/llama-cpp.md, "Power caps".
 """
 
 from __future__ import annotations

@@ -14,7 +14,7 @@ The measurements behind both values are in
 [docs/guides/llama-cpp.md](../../docs/guides/llama-cpp.md#power-caps).
 The app records and fingerprints both caps
 (`apps/server/local_llm/benchmarks/serving/power_cap.py`), so a run served
-under them is never compared with one served without them. Neither reaches
+under them never shares a `config_id` with one served without them. Neither reaches
 another OS on the machine: both live in the running Linux kernel and
 driver.
 
@@ -38,8 +38,10 @@ From the repository root, as one root step:
 pkexec sh -c "install -D -m 644 $PWD/infra/power-cap/power-cap.conf /etc/lllm/power-cap.conf && install -m 755 $PWD/infra/power-cap/lllm-power-cap /usr/local/sbin/lllm-power-cap && install -m 755 $PWD/infra/power-cap/lllm-power-cap.sleep /usr/lib/systemd/system-sleep/lllm-power-cap && install -m 644 $PWD/infra/power-cap/lllm-power-cap.service /etc/systemd/system/lllm-power-cap.service && systemctl daemon-reload && systemctl enable --now lllm-power-cap.service"
 ```
 
-Restart the backend afterwards: a running backend only fingerprints a cap
-that was in force when it served.
+The backend reads the caps afresh every time it starts a server, so it
+needs no restart. A `llama-server` already being served when the caps go in
+does: its run was recorded under the uncapped id. Stop it and Start again
+from Benchmarks > Serve.
 
 ## Check
 
@@ -51,7 +53,8 @@ cat /run/lllm/gpu-cap /sys/devices/system/cpu/intel_pstate/no_turbo
 These should print `active`, `max_sm_mhz=1575` and `1`. Benchmarks >
 Serve's preview ends its configuration lines with `gpu clock cap: 1575 MHz`
 and `cpu turbo: off`. After a suspend, check again: the sleep hook should
-have re-applied both.
+have re-applied both. That path has not been tested yet, so check the
+unit's journal (`journalctl -t lllm-power-cap`) after the first one.
 
 If someone runs `nvidia-smi -rgc` by hand, the GPU lock is gone but
 `/run/lllm/gpu-cap` still says it is there until the next boot or resume.

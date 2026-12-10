@@ -6,7 +6,7 @@ Create Date: 2026-12-09
 
 The host's power caps (infra/power-cap/, which replaced infra/gpu-cap/ the
 same day) now also turn CPU turbo off. A run served with turbo off carries
-the line `cpu turbo: off` after the GPU clock cap's, so its config_id
+the line `cpu turbo: off` last, after any GPU clock cap line, so its config_id
 differs from the same configuration served with turbo on; the schema note
 says so. Configurations with turbo on keep their ids.
 
@@ -31,8 +31,8 @@ COLUMN = 'cpu_turbo_off'
 
 SCHEMA_NOTE = (
     'config_id now also covers CPU turbo: a run served while turbo was off (part of the '
-    'host power caps, infra/power-cap/) carries the line "cpu turbo: off" after the GPU '
-    'clock cap line. The same configuration served with turbo on and off has two ids, and '
+    'host power caps, infra/power-cap/) carries the line "cpu turbo: off" last, after any '
+    'GPU clock cap line. The same configuration served with turbo on and off has two ids, and '
     'the two are not comparable. Configurations served with turbo on keep their ids.'
 )
 

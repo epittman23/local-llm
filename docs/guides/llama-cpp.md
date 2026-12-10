@@ -100,7 +100,8 @@ temperature 0:
 
 Each reply's generation speed was printed too, but one 400-token reply at
 an unrecorded power profile is not a measurement, so it is not quoted here.
-Nothing has been served from the Serve page or measured on Ubuntu yet.
+The first measurements on Ubuntu are the power-cap calibrations of
+2026-12-09 ("Power caps" below).
 
 The 2026-10-24 Fedora load checks, from Benchmarks > Serve, for the harness
 test run of [benchmarks-through-the-app](../plans/benchmarks-through-the-app.md):
@@ -419,9 +420,10 @@ Since 2026-12-09 the host caps the GPU at about 100 W and keeps CPU turbo
 off, for every model and every way of serving one (Serve, Tune, Pre-screen,
 a hand-started `llama-server`). A systemd unit applies both caps at boot and
 after every resume (`infra/power-cap/`, whose README has install, check,
-change and remove). The app records them with every run and fingerprints
-them (`serving/power_cap.py`; telemetry.md, "What identifies a
-configuration"), so capped and uncapped runs never share a `config_id`.
+change and remove; the resume path is untested so far). The app records
+them with every run and fingerprints them (`serving/power_cap.py`;
+telemetry.md, "What identifies a configuration"), so capped and uncapped
+runs never share a `config_id`.
 Every recorded number from before 2026-12-09 was taken uncapped.
 
 **The GPU cap is a clock ceiling, not a wattage limit.** This RTX 3060 Laptop
@@ -466,7 +468,10 @@ package ran at 85-97 °C.
 CPU measurements, 2026-12-09:
 - **Host:** same hardware, driver and build as above, GPU cap on.
 - **Serving:** each profile's own flags, hand-started on port 8095 with no
-  telemetry.
+  telemetry: `ling3` with `-ngl 99 -c 131072 -t 6 --cache-type-k q8_0
+  --cache-type-v q8_0 -b 512 --ubatch-size 512 -fa on`, `qwen4` with the
+  same plus `-c 65536 --n-cpu-moe 40`, both `--parallel 1 -fit off`, models
+  `Ling-3.0-tiny-Q4_K_M.gguf` and `Qwen4-35B-A3B-UD-Q4_K_XL` (split).
 - **Load:** continuous 400-token completions at temperature 0, 150 s per
   setting.
 - **Figures:** from each window's last 90 s. CPU power is RAPL package
@@ -497,8 +502,8 @@ the firmware rewrote the long-term limit by itself (103.5 W, later 115 W).
   2026-12-09 ("Power caps" above).
 - Host: 20 threads and 62 GiB RAM, on Ubuntu 26.04 since 2026-12-07 (native
   Fedora 44 from 2026-10-09, WSL2 before that). **Every measurement in these
-  guides predates Ubuntu**: the serving numbers were taken under WSL2, the
-  first pre-screen (2026-11-20) under Fedora. Same hardware, but a different
+  guides but "Power caps" (2026-12-09) predates Ubuntu**: the serving numbers
+  were taken under WSL2, the first pre-screen (2026-11-20) under Fedora. Same hardware, but a different
   kernel, driver stack and memory path (which matters most for the
   CPU-resident MoE experts). Treat the numbers as historical until they are
   re-measured.

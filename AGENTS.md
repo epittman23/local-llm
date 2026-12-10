@@ -59,16 +59,18 @@ Local models, all evaluation only, one serving profile each:
 
 Hardware: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM, compute capability 8.6,
 on Ubuntu 26.04 LTS since 2026-12-07 (native Fedora 44 from 2026-10-09,
-WSL2 before that). Every recorded measurement predates Ubuntu (the serving
-numbers under WSL2, the first pre-screen under Fedora), so all of them are
-historical until re-measured. Since 2026-12-08 the machine has Ubuntu's
+WSL2 before that). Every recorded measurement but the power-cap
+calibration of 2026-12-09 predates Ubuntu (the serving numbers under WSL2,
+the first pre-screen under Fedora), so those are historical until
+re-measured. Since 2026-12-08 the machine has Ubuntu's
 NVIDIA driver 620.73.04, the CUDA 13.5 toolkit from NVIDIA's repository
 (its driver packages pinned out), and llama.cpp build 13085 (`aa16847d7`,
 commit dated 2026-12-07). The Fedora builds, 11875 (`f0fb5984b`) and 10597
 (`95b8e33e1`, which the recorded serving runs used), did not survive the
 reinstall. On 2026-12-08 `qwen4` and `ling3` loaded at their profiles'
-contexts in a hand-started `llama-server` with the launcher's flags;
-nothing has been served from the Serve page or measured on Ubuntu yet.
+contexts in a hand-started `llama-server` with the launcher's flags. On
+2026-12-09 both were measured by hand for the power caps (below), and the
+owner served `ling3` from the Serve page and ran a Tune sweep on it.
 
 - **Profiles** are versioned rows in Postgres (`benchmark_profile`,
   `benchmark_profile_version`), resolved by
@@ -102,7 +104,9 @@ nothing has been served from the Serve page or measured on Ubuntu yet.
   off the CPU ran at 85-97 °C from CUDA's busy-wait. Turbo off costs about
   3% generation on `ling3` and 16% on `qwen4`. `serving/power_cap.py` reads
   both caps, and each one in force adds a line to the `config_id`
-  fingerprint, so capped and uncapped runs never compare. Calibration is in
+  fingerprint, so capped and uncapped runs never share an id (Compare lists
+  them as configurations that differ in `gpu-cap` and `cpu-turbo`).
+  Re-applying the caps after a resume is untested. Calibration is in
   llama-cpp.md, "Power caps".
 - **Text completion**: the Playground's Completions tab goes through the
   backend's `POST /openai/completions` to the connection's OpenAI-compatible

@@ -15,7 +15,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     Dynamic Boost owns the budget). `nvidia-smi -lgc` works, so the cap is
     a clock ceiling calibrated on `ling3` prompt processing, the heaviest
     load any profile produces: 1575 MHz peaked at 94.3 W against 136 W
-    uncapped, at about 9% prompt-processing speed. Turning Dynamic Boost
+    uncapped, with prompt processing about 9% slower. Turning Dynamic Boost
     off (a hard 80 W) and the laptop's platform power mode were the
     alternatives.
   - **CPU turbo goes off as well.** With the GPU cool, the CPU package
@@ -30,10 +30,11 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     both caps at boot, and a system-sleep hook after every resume. The app
     cannot set them, since it runs unprivileged. The owner chose always-on
     over caps that only hold while the app serves. It does not reach
-    Windows on the same machine.
+    Windows on the same machine. The resume path is untested so far.
   - **How runs are kept apart.** Each cap in force adds a line to the
     `config_id` fingerprint (`gpu clock cap: 1575 MHz`, `cpu turbo: off`),
-    with schema notes, so capped and uncapped runs never compare.
+    with schema notes, so capped and uncapped runs never share an id;
+    Compare lists them as configurations that differ in those flags.
     Uncapped ids are unchanged. Pre-screen and Tune sweeps record both caps,
     and a Tune sweep cannot resume under other caps. That refusal covers
     the `ling3` sweep interrupted for the calibration.

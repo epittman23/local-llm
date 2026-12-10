@@ -125,6 +125,8 @@ Start here for "how do I run/use this."
   microVM sandbox, the code interpreter: its Kata host setup, images,
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
+  `gpu-power-cap.md` (the host power caps, a ~100 W GPU clock ceiling and
+  CPU turbo off, with their calibration; built 2026-12-09),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
   the 8,192-token answer budget, and Phase 2, MATH-500, built),

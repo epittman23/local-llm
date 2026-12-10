@@ -123,7 +123,7 @@ timeline
       2026-12-09 (later) : Screenshots are 16:9 : 1440×810, and 390×693 (9:16) at phone width, viewport only, never full-page
       2026-12-09 (once more) : The desktop app is packaged as a .deb for Ubuntu : .rpm, Arch, Windows and macOS packages can be built, untested : stack management stays Linux-only
       2026-12-09 (still later) : Tune grids for ling3 and qwen4 : ling3 has no MTP block, so its grid tries n-gram speculation : qwen4's tries MTP draft depths 2 and 3
-      2026-12-09 (last) : Power caps for local serving : the GPU held to about 100 W by a 1575 MHz clock ceiling, since the laptop GPU refuses a wattage limit : CPU turbo off, after CUDA's busy-wait kept the CPU at 85-97 C : both fingerprinted, so capped and uncapped runs never compare
+      2026-12-09 (last) : Power caps for local serving : the GPU held to about 100 W by a 1575 MHz clock ceiling, since the laptop GPU refuses a wattage limit : CPU turbo off, after CUDA's busy-wait kept the CPU at 85-97 C : both fingerprinted, so capped and uncapped runs never share an id
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-4 weeks" : First measurements on native Linux : pre-screen each local profile, then confirm the leaders with Tests runs : statistics benchmarks, the last two PRs of docs/plans/math-stats-benchmarks.md

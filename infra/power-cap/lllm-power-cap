@@ -34,22 +34,32 @@ case "$MAX_SM_MHZ" in
     exit 1
     ;;
 esac
-
-# CPU turbo: intel_pstate's no_turbo, or acpi-cpufreq's boost.
-if [ -w "$CPU/intel_pstate/no_turbo" ]; then
-  if [ "$CPU_TURBO" = off ]; then echo 1; else echo 0; fi > "$CPU/intel_pstate/no_turbo"
-elif [ -w "$CPU/cpufreq/boost" ]; then
-  if [ "$CPU_TURBO" = off ]; then echo 0; else echo 1; fi > "$CPU/cpufreq/boost"
-elif [ "$CPU_TURBO" = off ]; then
-  echo "lllm-power-cap: no intel_pstate/no_turbo or cpufreq/boost to turn turbo off with" >&2
+# 210 MHz is the floor the lock is given; a ceiling below it is a typo.
+if [ "$MAX_SM_MHZ" -lt 210 ]; then
+  echo "lllm-power-cap: MAX_SM_MHZ in $CONF must be at least 210, got '$MAX_SM_MHZ'" >&2
+  exit 1
 fi
-echo "lllm-power-cap: CPU turbo $CPU_TURBO"
 
+# The GPU first: it is the cap that was asked for, and a CPU without a
+# turbo setting must not keep it from being applied.
 # Persistence keeps the driver initialised with no client attached, so the
 # lock is not lost before the desktop or a model first opens the GPU.
 "$NVIDIA_SMI" --persistence-mode=1
 "$NVIDIA_SMI" --lock-gpu-clocks="210,$MAX_SM_MHZ"
-
 mkdir -p "$(dirname "$STATE")"
 printf 'max_sm_mhz=%s\n' "$MAX_SM_MHZ" > "$STATE"
 echo "lllm-power-cap: SM clock locked to at most $MAX_SM_MHZ MHz"
+
+# CPU turbo: intel_pstate's no_turbo, or acpi-cpufreq's boost. A failure
+# here is reported, not fatal: the app reads the CPU's real setting, so a
+# turbo left on is recorded as on.
+if [ -w "$CPU/intel_pstate/no_turbo" ]; then
+  { if [ "$CPU_TURBO" = off ]; then echo 1; else echo 0; fi > "$CPU/intel_pstate/no_turbo"; } ||
+    echo "lllm-power-cap: could not set intel_pstate/no_turbo" >&2
+elif [ -w "$CPU/cpufreq/boost" ]; then
+  { if [ "$CPU_TURBO" = off ]; then echo 0; else echo 1; fi > "$CPU/cpufreq/boost"; } ||
+    echo "lllm-power-cap: could not set cpufreq/boost" >&2
+elif [ "$CPU_TURBO" = off ]; then
+  echo "lllm-power-cap: no intel_pstate/no_turbo or cpufreq/boost to turn turbo off with" >&2
+fi
+echo "lllm-power-cap: CPU turbo $CPU_TURBO"

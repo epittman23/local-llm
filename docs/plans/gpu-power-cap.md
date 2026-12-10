@@ -98,7 +98,9 @@ Linux driver's state, and booting Windows resets the GPU.
   Serve preview, and `tune_schedule.config_id_of`. Each reads
   `applied_cap()` once. A Tune sweep reads it once at start and keeps it.
   Resuming a sweep under a different cap from the one it started with is
-  refused, because its baseline would no longer be comparable.
+  refused, because its baseline would no longer be comparable. As built,
+  the caps are compared only when a sweep resumes, not between visits:
+  they change only at boot, at a resume or by hand.
 - Pre-screen: `host_info()` gains `gpu_clock_cap_mhz`, stored in a new
   nullable column of `benchmark_prescreen_sweep`.
 - One Alembic revision adds that column and a `benchmark_schema_note` row:
@@ -144,7 +146,8 @@ the cap.
 Tests: `power_cap.py` (absent, valid and malformed files); `config_lines`
 with and without a cap (unchanged lines and id when None, the goldens still
 pass); a Tune resume under a changed cap is refused; `host_info()` carries
-the cap; the migration applies.
+the cap; the served, predicted and previewed ids agree on a capped host. The
+migrations run in `test_schema_drift.py`.
 
 Predicted PR-gate findings: none. No Makefile, gate file, golden or applied
 migration changes.

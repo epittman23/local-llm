@@ -121,3 +121,103 @@ def test_prescreen_host_info_carries_the_caps(cap_file, cpu):
     info = host_info('/nonexistent/nvidia-smi')
     assert info['gpu_clock_cap_mhz'] == 1575
     assert info['cpu_turbo_off'] is True
+
+
+@pytest.fixture
+def capped_host(cap_file, cpu):
+    cap_file.write_text('max_sm_mhz=1575\n')
+    _write(cpu, 'intel_pstate/no_turbo', '1\n')
+
+
+def test_served_predicted_and_recorded_ids_agree_on_a_capped_host(capped_host, monkeypatch):
+    """The launcher's recorder argv and Tune's prediction both read the host's caps, so their ids agree."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from local_llm.benchmarks.serving import launcher
+    from local_llm.benchmarks.serving.power_cap import host_caps
+    from local_llm.benchmarks.tuning import tune_schedule
+    from local_llm.benchmarks.tuning.tune_schedule import Candidate
+
+    profile = ServingProfile(
+        name='t', arch='moe', model_path='{LLAMA_MODELS}/m.gguf', alias='m', ctx=8192, threads=6, ngl=99
+    )
+
+    async def get_by_name(name):
+        return SimpleNamespace(to_serving_profile=lambda: profile)
+
+    monkeypatch.setattr(tune_schedule.BenchmarkProfiles, 'get_by_name', staticmethod(get_by_name))
+    predicted = asyncio.run(tune_schedule.config_id_of(Candidate('t', {}, stage='explore')))
+
+    config = resolve(profile, Overrides())
+    argv = launcher.telemetry_argv(
+        config, resolved_model_path='/m/m.gguf', port=8090, llama_build='b', server_log='/tmp/x.log', caps=host_caps()
+    )
+    recorded = argv[argv.index('--config-id') + 1]
+    expected = config_id(config, config_lines(config, caps=HostCaps(gpu_max_sm_mhz=1575, cpu_turbo_off=True)))
+    assert predicted['config_id'] == recorded == expected
+    assert predicted['lines'][-2:] == ['gpu clock cap: 1575 MHz', 'cpu turbo: off']
+
+
+def _closed_sweep_row(**caps):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        sweep_id='s-old',
+        ended_at=1,
+        pid=None,
+        profile='ling3',
+        tier='smoke',
+        benchmark=None,
+        system_name=None,
+        grid_path='g.toml',
+        grid_sha='g1',
+        item_order_sha='o1',
+        budget_mode='interactive',
+        budget_seconds=None,
+        budget_visits=None,
+        eta=3,
+        round_items=8,
+        candidates=4,
+        stages='explore,refine',
+        alpha=0.05,
+        on_drift='pause',
+        seed=0,
+        **caps,
+    )
+
+
+@pytest.mark.parametrize(
+    ('row_caps', 'refused'),
+    [
+        ({'gpu_clock_cap_mhz': None, 'cpu_turbo_off': None}, True),
+        ({'gpu_clock_cap_mhz': 1575, 'cpu_turbo_off': False}, True),
+        ({'gpu_clock_cap_mhz': 1600, 'cpu_turbo_off': True}, True),
+        ({'gpu_clock_cap_mhz': 1575, 'cpu_turbo_off': True}, False),
+    ],
+)
+def test_resume_refuses_a_sweep_started_under_other_caps(capped_host, monkeypatch, row_caps, refused):
+    """A sweep started uncapped (NULL) or under other caps is refused; matching caps pass the check."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from local_llm.benchmarks.tuning import tune
+
+    async def nothing(*a, **k):
+        return 0
+
+    async def get_by_id(sweep_id):
+        return _closed_sweep_row(**row_caps)
+
+    async def create(opts, session):
+        # The grid matches, so the next check is the caps; the item order
+        # does not, so a sweep that passes the caps is refused there instead.
+        return SimpleNamespace(grid=SimpleNamespace(sha='g1'), order_sha='other')
+
+    monkeypatch.setattr(tune, 'reclaim_stale_sweeps', nothing)
+    monkeypatch.setattr(tune, 'reclaim_stale_runs', nothing)
+    monkeypatch.setattr(tune.BenchmarkTuneSweeps, 'get_by_id', staticmethod(get_by_id))
+    monkeypatch.setattr(tune.Sweep, 'create', staticmethod(create))
+    match = 'power caps have changed' if refused else 'no longer resolves to the same items'
+    with pytest.raises(tune.TuneRefused, match=match):
+        asyncio.run(tune.resume_sweep('s-old', tune.SweepOptions(), session=None))

@@ -8,11 +8,16 @@ Documentation=file:///etc/lllm/power-cap.conf
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# A oneshot has no start timeout by default, and multi-user.target waits for
+# it: a hung nvidia-smi must not hold up boot.
+TimeoutStartSec=60
 ExecStart=/usr/local/sbin/lllm-power-cap
 # Stopping the unit lifts both caps and removes the record of the GPU one.
-ExecStop=/usr/bin/nvidia-smi --reset-gpu-clocks
-ExecStop=/bin/rm -f /run/lllm/gpu-cap
-ExecStop=-/bin/sh -c 'echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo'
+# The record goes first and every step may fail, so a failed reset never
+# leaves a record of a cap that is gone.
+ExecStop=-/bin/rm -f /run/lllm/gpu-cap
+ExecStop=-/usr/bin/nvidia-smi --reset-gpu-clocks
+ExecStop=-/bin/sh -c 'if [ -w /sys/devices/system/cpu/intel_pstate/no_turbo ]; then echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo; elif [ -w /sys/devices/system/cpu/cpufreq/boost ]; then echo 1 > /sys/devices/system/cpu/cpufreq/boost; fi'
 
 [Install]
 WantedBy=multi-user.target
