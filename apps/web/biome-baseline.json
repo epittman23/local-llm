@@ -532,7 +532,7 @@
 		},
 		"apps/web/src/routes/chat/ChatPage.tsx": {
 			"lint/a11y/noStaticElementInteractions": 1,
-			"lint/correctness/useExhaustiveDependencies": 12,
+			"lint/correctness/useExhaustiveDependencies": 11,
 			"lint/style/noNonNullAssertion": 1
 		},
 		"apps/web/src/routes/chat/ChatPlaceholder.tsx": {
