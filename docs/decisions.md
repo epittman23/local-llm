@@ -42,6 +42,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     "tests timed out", so the model's time and the tests' time never share
     a word. Migration `b3e9c4f17a26` widens the outcome constraint; no
     `config_id` changes.
+- **2026-12-10** (latest): **A chat keeps its own Tools switches, saved
+  in its record.** The web search, image generation and code interpreter
+  switches and the chosen tools were page state, re-set to the model's
+  defaults whenever the model changed. Opening a chat with another model
+  and coming back therefore turned the code interpreter off and web search
+  on, and the next turn went out without the tools the owner had picked
+  (seen in the desktop app, while comparing models on one paper). The
+  owner chose to save them with the chat (`features` and `tool_ids` in the
+  chat's JSON, beside `models` and `params`, so no migration) over keeping
+  them only for the session: they survive a reload, a desktop restart and
+  another device. A change saves at once (only by the chat's owner), a new
+  chat saves the switches it was sent with once the server has created it,
+  and opening a chat writes nothing. A chat with nothing saved, including every chat from before
+  this change, starts from its model's defaults, as before.
 - **2026-12-09** (latest): **Local serving runs under power caps: the GPU
   at about 100 W, held by a 1575 MHz SM clock ceiling, and CPU turbo off.**
   The owner asked for a global 100 W GPU limit and accepted the speed cost.

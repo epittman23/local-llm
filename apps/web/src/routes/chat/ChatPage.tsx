@@ -31,17 +31,13 @@ import { codeRunner } from '@/lib/chat/codeRun';
 import { draftKeyFor } from '@/lib/chat/drafts';
 import { type ChatFile, type History, messagesList } from '@/lib/chat/history';
 import { cssUrl } from '@/lib/chat/prefs';
-import { needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
+import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
 import { useUIStore } from '@/lib/stores/uiStore';
-import { CanvasContext } from './canvas/CanvasContext';
-import { CanvasPanel } from './canvas/CanvasPanel';
-import { useCanvas } from './canvas/useCanvas';
-import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
 import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
 import { ChatControls } from './ChatControls';
@@ -51,6 +47,11 @@ import { ChatMessages, type MessageHandlers } from './ChatMessages';
 import { ChatPlaceholder } from './ChatPlaceholder';
 import { ChatTitle, RenameChatDialog } from './ChatTitle';
 import { CitationDialog } from './CitationDialog';
+import { CanvasContext } from './canvas/CanvasContext';
+import { CanvasPanel } from './canvas/CanvasPanel';
+import { useCanvas } from './canvas/useCanvas';
+import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
+import { savedSwitches, switchesRecord } from './chatSwitches';
 import { DropOverlay, useFileDrag } from './DropOverlay';
 import { FolderHome } from './FolderHome';
 import { AttachMenu, IntegrationsMenu, type Toggles } from './InputMenus';
@@ -90,6 +91,10 @@ export function ChatPage() {
 	const config = useConfigStore((s) => s.config);
 	const { settings } = useUserSettings();
 	const { models } = useModels();
+	// As useModelPick decides it: a user who may not pick several gets a saved chat's first model.
+	const multipleModels =
+		user?.role === 'admin' ||
+		((user?.permissions as { chat?: Record<string, boolean> } | undefined)?.chat?.multiple_models ?? true);
 
 	const folder = useQuery({
 		queryKey: ['folder', folderId],
@@ -178,11 +183,60 @@ export function ChatPage() {
 		setRenamed(null);
 	});
 
-	// One model selected: take its default tools and feature switches (Chat.svelte's setDefaults).
-	const defaultsFor = useRef<string | null>(null);
+	// The Tools switches belong to the chat on screen. A saved chat brings the
+	// switches it was left with (chat.features, chat.tool_ids); one without
+	// them, or a new chat, takes its one model's defaults (Chat.svelte's
+	// setDefaults), as does a new chat whose model changes. Keyed by the chat
+	// as well as the model: keyed by the model alone, opening a chat with
+	// another model reset the switches, and coming back did not bring them back.
+	const switchesFor = useRef<{ chat: string; models: string } | null>(null);
+	/** Whether the chat on screen has switches of its own (saved, or changed since it opened). */
+	const ownSwitches = useRef(false);
 	useEffect(() => {
-		if (selectedModels.length !== 1 || !tools.isSuccess || defaultsFor.current === selectedModels[0]) return;
-		defaultsFor.current = selectedModels[0];
+		if (!tools.isSuccess) return;
+		const chat = id ?? `new:${folderId ?? ''}`;
+		const adopted = Boolean(id) && id === session.adoptedChatId;
+		// A saved chat waits for its own record (the previous chat's lingers for a render or two).
+		if (id && !adopted && session.chat?.id !== id) return;
+		// One with nothing saved also waits for its own models: until useModelPick sets
+		// them they are the previous chat's, whose defaults would leak into this one.
+		if (id && !adopted && switchesFor.current?.chat !== id && !savedSwitches(session.chat?.chat)) {
+			const own = (session.chat?.chat as { models?: unknown } | undefined)?.models;
+			const picked = Array.isArray(own) ? (multipleModels ? own : own.slice(0, 1)) : [];
+			if (picked.length && picked.join(',') !== selectedModels.join(',')) return;
+		}
+		const key = { chat, models: selectedModels.join(',') };
+		const last = switchesFor.current;
+		if (last?.chat === key.chat && last.models === key.models) return;
+		switchesFor.current = key;
+		const sameChat = last?.chat === key.chat;
+		// A chat started here keeps the switches it was sent with (useChatSession saves them).
+		if (adopted && last?.chat.startsWith('new:')) {
+			ownSwitches.current = true;
+			return;
+		}
+		if (!sameChat) {
+			ownSwitches.current = false;
+			const saved = id ? savedSwitches(session.chat?.chat) : null;
+			if (saved) {
+				ownSwitches.current = true;
+				setToggles(saved.toggles);
+				setToolIds(saved.toolIds);
+				return;
+			}
+		} else if (ownSwitches.current) return;
+		// Where no one model gives defaults, or the model sets none for a switch, the
+		// switch stays as it is in this chat (the first chat shown starts from the
+		// URL's); another chat starts with it off and no tools.
+		const off = { webSearch: false, imageGeneration: false, codeInterpreter: false };
+		const fresh = !sameChat && last !== null;
+		if (selectedModels.length !== 1) {
+			if (fresh) {
+				setToggles(off);
+				setToolIds([]);
+			}
+			return;
+		}
 		const d = modelDefaults(
 			models.find((m) => m.id === selectedModels[0]),
 			(tools.data ?? []).map((t) => t.id),
@@ -190,14 +244,52 @@ export function ChatPage() {
 			buttons
 		);
 		if (!search.get('tools') && !search.get('tool-ids')) setToolIds(d.toolIds);
-		setToggles((t) => ({
-			webSearch: (!id && prefs.webSearchAlways && buttons.webSearch) || (d.webSearch ?? t.webSearch),
-			imageGeneration: d.imageGeneration ?? t.imageGeneration,
-			codeInterpreter: d.codeInterpreter ?? t.codeInterpreter
-		}));
-		// When the chosen model changes.
+		setToggles((current) => {
+			const t = fresh ? off : current;
+			return {
+				webSearch: (!id && prefs.webSearchAlways && buttons.webSearch) || (d.webSearch ?? t.webSearch),
+				imageGeneration: d.imageGeneration ?? t.imageGeneration,
+				codeInterpreter: d.codeInterpreter ?? t.codeInterpreter
+			};
+		});
+		// When the chat on screen, its record or its models change.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selectedModels, tools.isSuccess]);
+	}, [id, folderId, session.chat, session.adoptedChatId, selectedModels, tools.isSuccess, multipleModels]);
+
+	/**
+	 * Saves changed switches with the chat on screen (a new chat's are saved when
+	 * it is created). Only the chat's owner can save it, and only once its own
+	 * record is here: while the next chat loads, a change stays on this page.
+	 * The saves go one at a time, so two quick changes land in order; a failed
+	 * one says so and puts the switch back.
+	 */
+	const chatNow = useRef(id);
+	chatNow.current = id;
+	const switchSaves = useRef<Promise<unknown>>(Promise.resolve());
+	const saveSwitches = (t: Toggles, ids: string[], undo: () => void) => {
+		if (!id || isTemporaryChatId(id)) return;
+		const owned =
+			id === session.adoptedChatId || (session.chat?.id === id && Boolean(user) && session.chat.user_id === user?.id);
+		if (!owned) return;
+		ownSwitches.current = true;
+		const chatId = id;
+		switchSaves.current = switchSaves.current
+			.then(() => updateChatById(token, chatId, switchesRecord(t, ids)))
+			.catch((e) => {
+				toastFailure('The Tools switches could not be saved', e);
+				if (chatNow.current === chatId) undo();
+			});
+	};
+	const changeToggles = (t: Toggles) => {
+		const before = toggles;
+		setToggles(t);
+		saveSwitches(t, toolIds, () => setToggles(before));
+	};
+	const changeToolIds = (ids: string[]) => {
+		const before = toolIds;
+		setToolIds(ids);
+		saveSwitches(toggles, ids, () => setToolIds(before));
+	};
 
 	// "Web Search in Chat: Always" starts each new chat with search on (it stays
 	// off where a selected model can't search: `buttons` checks that).
@@ -763,10 +855,10 @@ export function ChatPage() {
 								<IntegrationsMenu
 									tools={tools.data ?? []}
 									toolIds={toolIds}
-									onToolIds={setToolIds}
+									onToolIds={changeToolIds}
 									buttons={buttons}
 									toggles={toggles}
-									onToggles={setToggles}
+									onToggles={changeToggles}
 								/>
 							</>
 						}

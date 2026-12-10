@@ -479,7 +479,11 @@ describe('useChatSession loadChat', () => {
 			await answer({ chat_id: 'X', task_ids: ['t1'] });
 
 			expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chats'] });
-			expect(chatsApi.updateChatById).toHaveBeenCalledWith('t', 'X', { params: { temperature: 0.2 } });
+			expect(chatsApi.updateChatById).toHaveBeenCalledWith('t', 'X', {
+				params: { temperature: 0.2 },
+				features: { web_search: false, image_generation: false, code_interpreter: false },
+				tool_ids: []
+			});
 		} finally {
 			invalidate.mockRestore();
 			probeModels = [];
