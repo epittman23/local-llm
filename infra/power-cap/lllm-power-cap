@@ -1,0 +1,55 @@
+#!/bin/sh
+# lllm-power-cap - apply the global power caps: an SM clock ceiling on the
+# GPU and, optionally, CPU turbo off.
+#
+# Run as root by lllm-power-cap.service at boot and by the system-sleep hook
+# after every resume. Writes /run/lllm/gpu-cap only once the GPU lock has
+# succeeded; the app reads that file, and the CPU's own turbo setting, to
+# record and fingerprint the caps
+# (apps/server/local_llm/benchmarks/serving/power_cap.py).
+set -eu
+
+CONF=${LLLM_POWER_CAP_CONF:-/etc/lllm/power-cap.conf}
+STATE=${LLLM_GPU_CAP_STATE:-/run/lllm/gpu-cap}
+NVIDIA_SMI=${NVIDIA_SMI:-nvidia-smi}
+CPU=${LLLM_CPU_SYSFS:-/sys/devices/system/cpu}
+
+rm -f "$STATE"
+
+MAX_SM_MHZ=
+CPU_TURBO=on
+# shellcheck source=/dev/null
+. "$CONF"
+
+case "$CPU_TURBO" in
+  on | off) ;;
+  *)
+    echo "lllm-power-cap: CPU_TURBO in $CONF must be on or off, got '$CPU_TURBO'" >&2
+    exit 1
+    ;;
+esac
+case "$MAX_SM_MHZ" in
+  '' | *[!0-9]*)
+    echo "lllm-power-cap: MAX_SM_MHZ in $CONF must be a whole number of MHz, got '$MAX_SM_MHZ'" >&2
+    exit 1
+    ;;
+esac
+
+# CPU turbo: intel_pstate's no_turbo, or acpi-cpufreq's boost.
+if [ -w "$CPU/intel_pstate/no_turbo" ]; then
+  if [ "$CPU_TURBO" = off ]; then echo 1; else echo 0; fi > "$CPU/intel_pstate/no_turbo"
+elif [ -w "$CPU/cpufreq/boost" ]; then
+  if [ "$CPU_TURBO" = off ]; then echo 0; else echo 1; fi > "$CPU/cpufreq/boost"
+elif [ "$CPU_TURBO" = off ]; then
+  echo "lllm-power-cap: no intel_pstate/no_turbo or cpufreq/boost to turn turbo off with" >&2
+fi
+echo "lllm-power-cap: CPU turbo $CPU_TURBO"
+
+# Persistence keeps the driver initialised with no client attached, so the
+# lock is not lost before the desktop or a model first opens the GPU.
+"$NVIDIA_SMI" --persistence-mode=1
+"$NVIDIA_SMI" --lock-gpu-clocks="210,$MAX_SM_MHZ"
+
+mkdir -p "$(dirname "$STATE")"
+printf 'max_sm_mhz=%s\n' "$MAX_SM_MHZ" > "$STATE"
+echo "lllm-power-cap: SM clock locked to at most $MAX_SM_MHZ MHz"

@@ -1,6 +1,0 @@
-#!/bin/sh
-# Installed as /usr/lib/systemd/system-sleep/lllm-gpu-cap: re-apply the GPU
-# clock cap after every resume, since a suspend can reset the lock.
-case "$1" in
-  post) exec /usr/local/sbin/lllm-gpu-cap ;;
-esac

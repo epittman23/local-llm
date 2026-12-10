@@ -39,13 +39,14 @@ load-bearing:
   detail the run's load-info row records) but they are not part of what makes
   a configuration a configuration.
 
-The GPU clock cap (gpu_cap.py, since 2026-12-09) is a host setting rather
-than a profile one, but it changes what a run measures, so it is
-fingerprinted: config_lines() appends a tenth line when a cap is applied and
-nothing when none is, so an uncapped configuration keeps the id it always had
-and the captures in docs/serving-baseline/ still hold. `gpu_cap` is a
-required keyword so that no caller can leave it out by accident and file a
-capped run under the uncapped id.
+The host's power caps (power_cap.py, since 2026-12-09: a GPU clock ceiling
+and CPU turbo off) are host settings rather than profile ones, but they
+change what a run measures, so they are fingerprinted: config_lines()
+appends a line for each cap in force and nothing for one that is not, so an
+uncapped configuration keeps the id it always had and the captures in
+docs/serving-baseline/ still hold. `caps` is a required keyword so that no
+caller can leave it out by accident and file a capped run under the
+uncapped id.
 
 What a test actually sent, and what the server's load log said, are likewise
 observations of a *run* rather than settings, so they are recorded against the
@@ -59,6 +60,7 @@ import hashlib
 import shlex
 from pathlib import PurePosixPath
 
+from local_llm.benchmarks.serving.power_cap import UNCAPPED, HostCaps
 from local_llm.benchmarks.serving.profiles import ResolvedConfig
 
 #: What an unset field renders as. A literal, not a formatting accident: the
@@ -100,14 +102,14 @@ def _format_samplers(samplers: tuple[str, ...]) -> str:
     return ' | '.join(parts)
 
 
-def config_lines(config: ResolvedConfig, *, gpu_cap: int | None) -> list[str]:
+def config_lines(config: ResolvedConfig, *, caps: HostCaps) -> list[str]:
     """The human-readable configuration lines that the id is hashed over.
 
     The first SHELL_LINES are the shell's, unchanged; the rest were appended,
     never inserted, so the parser and older text read the same way.
 
-    `gpu_cap` is the SM clock ceiling in MHz the host applied
-    (gpu_cap.applied_cap()), or None. Only a cap adds a line.
+    `caps` are the host's power caps (power_cap.host_caps()); only a cap in
+    force adds a line, the GPU's before the CPU's.
 
     These are stored verbatim in benchmark_config.config_text, because that
     text is what the hash covers.
@@ -131,8 +133,10 @@ def config_lines(config: ResolvedConfig, *, gpu_cap: int | None) -> list[str]:
         f'extra: {shlex.join(config.extra) if config.extra else UNSET}',
         f'fit: {FIT}',
     ]
-    if gpu_cap is not None:
-        lines.append(f'gpu clock cap: {gpu_cap} MHz')
+    if caps.gpu_max_sm_mhz is not None:
+        lines.append(f'gpu clock cap: {caps.gpu_max_sm_mhz} MHz')
+    if caps.cpu_turbo_off:
+        lines.append('cpu turbo: off')
     return lines
 
 
@@ -146,10 +150,10 @@ def config_id(config: ResolvedConfig, lines: list[str] | None = None) -> str:
     The alias is hashed but is not one of the lines: it identifies *what* is
     being served, while the lines describe how.
 
-    Without `lines`, this is the *uncapped* id (no GPU clock cap line).
+    Without `lines`, this is the *uncapped* id (no power cap lines).
     Anything that records or predicts a real run passes the lines it built
-    with the host's applied cap.
+    with the host's caps.
     """
-    lines = config_lines(config, gpu_cap=None) if lines is None else lines
+    lines = config_lines(config, caps=UNCAPPED) if lines is None else lines
     payload = ''.join(f'{value}\n' for value in [config.alias, *lines])
     return hashlib.sha1(payload.encode()).hexdigest()[:CONFIG_ID_LENGTH]

@@ -1,0 +1,18 @@
+[Unit]
+Description=local-llm global power caps (GPU SM clock ceiling, CPU turbo)
+Documentation=file:///etc/lllm/power-cap.conf
+# Boot only. After a resume, /usr/lib/systemd/system-sleep/lllm-power-cap
+# re-applies the caps: this unit stays active across a suspend, so systemd
+# would not run it again.
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lllm-power-cap
+# Stopping the unit lifts both caps and removes the record of the GPU one.
+ExecStop=/usr/bin/nvidia-smi --reset-gpu-clocks
+ExecStop=/bin/rm -f /run/lllm/gpu-cap
+ExecStop=-/bin/sh -c 'echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo'
+
+[Install]
+WantedBy=multi-user.target

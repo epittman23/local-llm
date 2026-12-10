@@ -59,7 +59,7 @@ by CPU and system RAM and draws far less, so it should lose less.
 
 ### Host side: a boot-time systemd unit
 
-New files under `infra/gpu-cap/`:
+New files under `infra/power-cap/`:
 
 - `gpu-cap.conf`, installed to `/etc/lllm/gpu-cap.conf`. It holds
   `MAX_SM_MHZ=1575`, the one number to change, with a comment saying it
@@ -83,7 +83,7 @@ Linux driver's state, and booting Windows resets the GPU.
 
 ### App side: record it, fingerprint it
 
-- New `serving/gpu_cap.py`: `applied_cap() -> int | None` reads
+- New `serving/power_cap.py`: `applied_cap() -> int | None` reads
   `/run/lllm/gpu-cap` (path overridable through `LLLM_GPU_CAP_FILE` for
   tests). None means no cap applied this boot.
 - `fingerprint.config_lines(config, *, gpu_cap)`, a required keyword so no
@@ -132,13 +132,13 @@ Linux driver's state, and booting Windows resets the GPU.
 
 ## PR
 
-One PR: the `infra/gpu-cap/` files, `gpu_cap.py`, the fingerprint change and
+One PR: the `infra/power-cap/` files, `power_cap.py`, the fingerprint change and
 its callers, the Tune resume refusal, the pre-screen column and migration,
 Compare's flag, tests, and docs. Then installing the unit on this machine
 (one pkexec prompt, owner present) and checking that a served run records
 the cap.
 
-Tests: `gpu_cap.py` (absent, valid and malformed files); `config_lines`
+Tests: `power_cap.py` (absent, valid and malformed files); `config_lines`
 with and without a cap (unchanged lines and id when None, the goldens still
 pass); a Tune resume under a changed cap is refused; `host_info()` carries
 the cap; the migration applies.
@@ -156,7 +156,7 @@ migration changes.
 - **Old numbers.** Every recorded measurement was already historical
   (pre-Ubuntu). Capped runs get new ids and do not mix with them.
 
-## Phase 2: a CPU cap (planned, not built)
+## Phase 2: a CPU cap (built 2026-12-09: CPU turbo off)
 
 Asked for by the owner on 2026-12-09, after the GPU cap went live: with the
 GPU at 68 W and 68 °C serving `ling3`, the CPU package sat at 91-97 °C with
@@ -212,7 +212,18 @@ few percent there are within noise.
 - **The 3.5 GHz ceiling** cools `ling3` (79 °C) at 1% cost, but not
   `qwen4` (86 °C), whose six expert threads are doing real work.
 
-### Steps
+### Decision (2026-12-09, owner)
+
+Turbo off, globally, over the 3.5 GHz ceiling, the llama.cpp no-spin
+patch, and no CPU cap. Built into the same host unit, renamed
+`lllm-power-cap` (`infra/power-cap/`, conf `/etc/lllm/power-cap.conf` with
+`CPU_TURBO=off`). The app reads turbo straight from the CPU's own setting
+(`intel_pstate/no_turbo`), so it records the real state, and a run with
+turbo off carries the line `cpu turbo: off` after the GPU line. Migration
+`e7eba052c49c` adds `cpu_turbo_off` to both sweep tables and a schema note.
+A Tune resume under different caps is refused.
+
+### Steps (as planned before the measurements)
 
 1. **Confirm why the main thread spins** (`perf top -p <pid>` on a served
    model). If it is the CUDA wait, look for a llama.cpp or CUDA setting
@@ -239,4 +250,4 @@ few percent there are within noise.
 configuration); `telemetry.md` (the new config line); `benchmarks.md` if
 Compare's flags are described there; `decisions.md` and
 `roadmap-timeline.mmd` + ROADMAP.md (a dated entry); `MAP.md`
-(`infra/gpu-cap/`); README.md "Running it" (the host step).
+(`infra/power-cap/`); README.md "Running it" (the host step).

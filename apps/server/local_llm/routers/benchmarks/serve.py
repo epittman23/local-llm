@@ -31,8 +31,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from local_llm.benchmarks.serving import env_profile, launcher
 from local_llm.benchmarks.serving.fingerprint import config_id, config_lines
-from local_llm.benchmarks.serving.gpu_cap import applied_cap
 from local_llm.benchmarks.serving.launcher import LauncherError, ServeProcess
+from local_llm.benchmarks.serving.power_cap import host_caps
 from local_llm.benchmarks.serving.profiles import (
     Overrides,
     ProfileError,
@@ -178,7 +178,7 @@ async def preview_serve(form_data: Annotated[ServeStartForm, Query()], user=Depe
     # __post_init__ has already filled both; the fallbacks only satisfy the Optional types.
     host = job.host or launcher.DEFAULT_HOST
     port = job.port or launcher.DEFAULT_PORT
-    lines = config_lines(resolved, gpu_cap=applied_cap())
+    lines = config_lines(resolved, caps=host_caps())
     return {
         'profile': entry.profile.name,
         'version': entry.version.version,

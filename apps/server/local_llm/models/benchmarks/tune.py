@@ -85,8 +85,10 @@ class BenchmarkTuneSweep(Base):
     verdict = Column(Text, nullable=True)
     verdict_reason = Column(Text, nullable=False, default='')
     #: The SM clock ceiling the host applied when the sweep started
-    #: (serving/gpu_cap.py); NULL = uncapped. A resume under another is refused.
+    #: (serving/power_cap.py); NULL = uncapped. A resume under other caps is refused.
     gpu_clock_cap_mhz = Column(Integer, nullable=True)
+    #: Whether CPU turbo was off (serving/power_cap.py); NULL = not recorded, i.e. on.
+    cpu_turbo_off = Column(Boolean, nullable=True)
 
 
 class BenchmarkTuneSweepModel(BaseModel):
@@ -120,6 +122,7 @@ class BenchmarkTuneSweepModel(BaseModel):
     verdict: str | None = None
     verdict_reason: str = ''
     gpu_clock_cap_mhz: int | None = None
+    cpu_turbo_off: bool | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
