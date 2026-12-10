@@ -271,9 +271,11 @@ applies it in the same change.
 - `make backend` pins `DATA_DIR` to `apps/server/data` (uploads, caches,
   benchmark datasets and reports), so the location never moves with the
   code; a hand-started backend defaults to the same place.
-- A served `llama-server`, a tune sweep and a Tests job outlive the backend
-  on purpose, so a `--reload` restart keeps the model up. A pre-screen does
-  not: its orchestrator runs in the backend, so every shutdown stops it
+- A served `llama-server` and a tune sweep outlive the backend on purpose,
+  so a `--reload` restart keeps the model up. A Tests job does not: it is a
+  task in the backend's process, so a restart ends it and its log, and the
+  Tests page opens empty until the next job (checked 2026-12-10). A
+  pre-screen does not either: its orchestrator runs in the backend, so every shutdown stops it
   (`stop_prescreen()`), once open responses close (the page's stream ends
   every 30 s). A sweep a dead backend left open is closed at the next
   startup. Its optuna-dashboard outlives the backend like the served
