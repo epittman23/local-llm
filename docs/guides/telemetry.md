@@ -124,6 +124,24 @@ alias are different configurations, while moving the weights directory is not.
 `--x 'a b'` and `--x a b` differ), which reach `llama-server` unchanged. `fit` is llama.cpp's automatic offload fitting, which the launcher
 turns off.
 
+Since 2026-12-09 the host's power caps (llama-cpp.md, "Power caps") add a
+line each, after `fit`, when they are in force:
+
+```
+gpu clock cap: 1575 MHz
+cpu turbo: off
+```
+
+A cap that is not in force adds nothing, so an uncapped configuration keeps
+the id it always had. The same profile served capped and uncapped has two
+ids, and Compare shows the difference as its `gpu-cap` and `cpu-turbo`
+flags. The GPU line comes from `/run/lllm/gpu-cap`, which the host's unit
+writes only after its clock lock succeeds. The CPU line comes from the CPU's
+own `intel_pstate/no_turbo`. Pre-screen and Tune sweeps also record both,
+in `gpu_clock_cap_mhz` and `cpu_turbo_off`. A Tune sweep started under
+other caps cannot be resumed. Two `benchmark_schema_note` rows record the
+change.
+
 Changing any of them makes a new `benchmark_config` row instead of mixing
 incomparable runs. Rebuilding llama.cpp does not: the build string is a
 column on `benchmark_run`, not part of the hash. `-lv` and `--metrics` are

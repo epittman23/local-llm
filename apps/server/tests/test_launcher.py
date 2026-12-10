@@ -40,6 +40,7 @@ from local_llm.benchmarks.serving.launcher import (
     telemetry_argv,
 )
 from local_llm.benchmarks.serving.model_name import split_model
+from local_llm.benchmarks.serving.power_cap import UNCAPPED
 from local_llm.benchmarks.serving.profiles import ARCH_DENSE, ARCH_MOE, Overrides, ServingProfile, resolve
 
 #: apps/server/tests/ -> apps/server/ -> apps/ -> repo root
@@ -193,7 +194,7 @@ def test_build_argv_turns_off_automatic_fitting(profiles):
     for name in profiles:
         argv = build_argv(resolve(profiles[name], Overrides()))
         assert argv[argv.index('-fit') + 1] == FIT == 'off'
-        assert config_lines(resolve(profiles[name], Overrides()))[-1] == 'fit: off'
+        assert config_lines(resolve(profiles[name], Overrides()), caps=UNCAPPED)[-1] == 'fit: off'
 
 
 def test_build_argv_moe_on_dense_never_emits_n_cpu_moe(profiles):
@@ -292,6 +293,7 @@ def test_telemetry_argv_carries_the_fingerprint_and_model_split(profiles):
         port=8090,
         llama_build=parse_build('version: 0.2.0-dev (build 10597, commit 95b8e33e1)'),
         server_log='/tmp/does-not-matter.log',
+        caps=UNCAPPED,
     )
 
     def value_after(flag):
@@ -302,7 +304,7 @@ def test_telemetry_argv_carries_the_fingerprint_and_model_split(profiles):
     # The configuration's own fingerprint (nine lines since #127, so not the
     # shell's captured id), with every line it was hashed over.
     assert value_after('--config-id') == config_id(config)
-    assert [argv[i + 1] for i, a in enumerate(argv) if a == '--config-line'] == config_lines(config)
+    assert [argv[i + 1] for i, a in enumerate(argv) if a == '--config-line'] == config_lines(config, caps=UNCAPPED)
     assert value_after('--alias') == config.alias
     name, quant = split_model('Qwen3.8-27B-UD-Q3_K_XL')
     assert value_after('--model') == name
@@ -440,7 +442,7 @@ async def test_serve_process_warning_set_for_dense_partial_offload(tmp_path, mon
 
 def test_telemetry_argv_carries_the_profile_version_id(profiles):
     config = _resolved(next(c for c in _cases() if c['case'] == 'base-qwen25c'), profiles)
-    kw = dict(resolved_model_path='/m/x.gguf', port=8090, llama_build='b', server_log='/tmp/x.log')
+    kw = dict(resolved_model_path='/m/x.gguf', port=8090, llama_build='b', server_log='/tmp/x.log', caps=UNCAPPED)
     assert '--profile-version-id' not in telemetry_argv(config, **kw)
     argv = telemetry_argv(config, **kw, profile_version_id=7)
     assert argv[argv.index('--profile-version-id') + 1] == '7'
@@ -449,7 +451,7 @@ def test_telemetry_argv_carries_the_profile_version_id(profiles):
 def test_telemetry_argv_carries_the_server_pid_only_when_given(profiles):
     """The recorder needs the pid to tell its server from another on the port (#156)."""
     config = _resolved(next(c for c in _cases() if c['case'] == 'base-qwen25c'), profiles)
-    kw = dict(resolved_model_path='/m/x.gguf', port=8090, llama_build='b', server_log='/tmp/x.log')
+    kw = dict(resolved_model_path='/m/x.gguf', port=8090, llama_build='b', server_log='/tmp/x.log', caps=UNCAPPED)
     without = telemetry_argv(config, **kw)
     assert '--server-pid' not in without
     argv = telemetry_argv(config, **kw, server_pid=4321)

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Installed as /usr/lib/systemd/system-sleep/lllm-power-cap: re-apply the
+# power caps after every resume, since a suspend can reset them.
+case "$1" in
+  post) exec /usr/local/sbin/lllm-power-cap ;;
+esac

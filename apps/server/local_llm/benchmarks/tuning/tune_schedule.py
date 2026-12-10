@@ -45,6 +45,7 @@ from pathlib import Path
 
 from local_llm.benchmarks.paths import GRID_DIR
 from local_llm.benchmarks.serving.fingerprint import config_id, config_lines
+from local_llm.benchmarks.serving.power_cap import host_caps
 from local_llm.benchmarks.serving.profiles import Overrides, ProfileError, resolve
 from local_llm.models.benchmarks.profiles import BenchmarkProfiles
 
@@ -415,7 +416,9 @@ async def config_id_of(candidate: Candidate) -> dict:
         resolved = resolve(entry.to_serving_profile(), Overrides.from_env(candidate.env()))
     except ProfileError as e:
         raise TuneRefused(f'llama-tune: {candidate.flags()}: {e}') from e
-    lines = config_lines(resolved)
+    # The host's power caps, read as the launcher reads them at serve time,
+    # so the prediction and the recorder's id agree.
+    lines = config_lines(resolved, caps=host_caps())
     return {'config_id': config_id(resolved, lines), 'alias': resolved.alias, 'lines': lines}
 
 

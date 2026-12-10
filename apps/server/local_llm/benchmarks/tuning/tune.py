@@ -178,6 +178,7 @@ from local_llm.benchmarks.evaluation.runner import SuiteLoadError
 from local_llm.benchmarks.evaluation.suites import build_suite, interleave, load_suite
 from local_llm.benchmarks.evaluation.suites import order_sha as order_sha_of
 from local_llm.benchmarks.serving import env_profile
+from local_llm.benchmarks.serving.power_cap import HostCaps, host_caps
 from local_llm.benchmarks.tuning.tune_probe import (
     CollapseWatch,
     GpuProbe,
@@ -904,6 +905,7 @@ class Sweep:
         )
 
     async def open(self) -> None:
+        caps = host_caps()
         await BenchmarkTuneSweeps.open_sweep(
             self.sweep_id,
             pid=os.getpid(),
@@ -927,6 +929,8 @@ class Sweep:
             alpha=self.o.alpha,
             on_drift=self.o.on_drift,
             seed=self.o.seed,
+            gpu_clock_cap_mhz=caps.gpu_max_sm_mhz,
+            cpu_turbo_off=caps.cpu_turbo_off,
         )
 
     async def guard_port(self) -> None:
@@ -1932,6 +1936,11 @@ async def start_sweep(opts: SweepOptions, session: aiohttp.ClientSession) -> dic
     return await sweep.execute()
 
 
+def _cap_words(caps: HostCaps) -> str:
+    gpu = f'{caps.gpu_max_sm_mhz} MHz' if caps.gpu_max_sm_mhz is not None else 'none'
+    return f'GPU clock cap {gpu}, CPU turbo {"off" if caps.cpu_turbo_off else "on"}'
+
+
 async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: aiohttp.ClientSession) -> dict:
     """Continue the last (or named) sweep. The async port of `cmd_resume`.
 
@@ -1992,6 +2001,18 @@ async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: ai
             f'llama-tune: {row.grid_path} has changed since this sweep started '
             f'({row.grid_sha} then, {sweep.grid.sha} now). The rounds already run measured the old '
             f'space. Restore the file, or start a new sweep.'
+        )
+    # A power cap (serving/power_cap.py) changes every candidate's speed
+    # and its config_id, so rounds run under one cap and rounds run under
+    # another (or none) are not one experiment. A row from before the caps
+    # were recorded (NULL) was uncapped.
+    caps = host_caps()
+    then = HostCaps(gpu_max_sm_mhz=row.gpu_clock_cap_mhz, cpu_turbo_off=bool(row.cpu_turbo_off))
+    if caps != then:
+        raise TuneRefused(
+            f'llama-tune: the power caps have changed since this sweep started '
+            f'({_cap_words(then)} then, {_cap_words(caps)} now). The rounds already run '
+            f'were measured under the old ones. Start a new sweep.'
         )
     if sweep.order_sha != row.item_order_sha:
         raise TuneRefused(

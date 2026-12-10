@@ -153,6 +153,12 @@ def flags_of(config_lines: list[str]) -> dict[str, str]:
         value = config_value(config_lines, key, rest=True)
         if value is not None:
             out[key] = value
+    # The host's power caps (serving/power_cap.py): only a capped run has
+    # their lines, so a capped and an uncapped block differ on them.
+    for key, flag in (('gpu clock cap', 'gpu-cap'), ('cpu turbo', 'cpu-turbo')):
+        value = config_value(config_lines, key)
+        if value is not None:
+            out[flag] = value
     return out
 
 

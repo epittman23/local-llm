@@ -57,6 +57,7 @@ from local_llm.benchmarks.serving.launcher import (
     ServeProcess,
     resolve_model_path,
 )
+from local_llm.benchmarks.serving.power_cap import UNCAPPED, HostCaps
 from local_llm.benchmarks.serving.profiles import (
     ARCH_DENSE,
     Overrides,
@@ -322,6 +323,9 @@ class Prescreen:
         self.version_id: int | None = None
         self.binary = bench.llama_bench_path(_llama_bin())
         self.nvidia_smi = _nvidia_smi()
+        #: The host's power caps (serving/power_cap.py), read once with the
+        #: host info so every point is fingerprinted under the same ones.
+        self.caps = UNCAPPED
         self.ooms: list[tuple[int, ResolvedConfig]] = []
         #: llama-bench argv -> the point that measured it, for a repeated proposal.
         self.measured: dict[tuple[str, ...], tuple[int, str, list[float]]] = {}
@@ -371,6 +375,7 @@ class Prescreen:
         opened = False
         try:
             host = await asyncio.to_thread(bench.host_info, self.nvidia_smi)
+            self.caps = HostCaps(gpu_max_sm_mhz=host['gpu_clock_cap_mhz'], cpu_turbo_off=host['cpu_turbo_off'])
             size = await asyncio.to_thread(os.path.getsize, model)
             name = f'prescreen-{self.sweep_id}'
             await BenchmarkPrescreenSweeps.open_sweep(
@@ -486,7 +491,7 @@ class Prescreen:
         except ProfileError as e:
             await self._record_skip(trial, overrides, 'invalid', str(e), fields)
             return
-        cid = config_id(resolved, config_lines(resolved))
+        cid = config_id(resolved, config_lines(resolved, caps=self.caps))
         broken = None if is_baseline else self.grid.violated(overrides, self.config)
         if broken:
             await self._record_skip(trial, overrides, 'invalid', f'constraint: {broken}', fields, config_id=cid)

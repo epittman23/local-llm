@@ -76,6 +76,14 @@ and Admin > Settings > Code Execution says why; without the wheelhouse,
 `pip install` in a sandbox finds nothing. See
 [docs/guides/sandbox.md](docs/guides/sandbox.md).
 
+**Power caps (local serving only).** On the owner's laptop a root systemd
+unit caps the GPU at about 100 W (a 1575 MHz SM clock ceiling) and turns CPU
+turbo off, at every boot and resume. The app records and fingerprints
+whatever caps are in force, and runs without them too. Install, check and
+remove steps are in [infra/power-cap/README.md](infra/power-cap/README.md);
+the calibration is in
+[docs/guides/llama-cpp.md](docs/guides/llama-cpp.md#power-caps).
+
 > **The database.** Postgres data (accounts, chats, settings, benchmark
 > history) lives in the `local-llm_postgres-data` Docker volume, role and
 > database `local_llm`. The first `make backend` creates it empty. A Docker

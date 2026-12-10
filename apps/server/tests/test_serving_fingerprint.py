@@ -24,6 +24,7 @@ import pytest
 
 from local_llm.benchmarks.analysis import compare, stats
 from local_llm.benchmarks.serving.fingerprint import SHELL_LINES, config_id, config_lines
+from local_llm.benchmarks.serving.power_cap import UNCAPPED
 from local_llm.benchmarks.serving.profiles import Overrides, ProfileError, ServingProfile, resolve, validate_definition
 
 #: apps/server/tests/ -> apps/server/ -> apps/ -> repo root
@@ -105,7 +106,7 @@ def test_baseline_is_present(baseline):
 
 def _shell_id(resolved) -> str:
     """The id over the shell's lines alone, as it hashed them."""
-    return config_id(resolved, lines=config_lines(resolved)[:SHELL_LINES])
+    return config_id(resolved, lines=config_lines(resolved, caps=UNCAPPED)[:SHELL_LINES])
 
 
 @pytest.mark.parametrize('case_name', [c['case'] for c in _load('fingerprints.json')['cases']])
@@ -120,7 +121,7 @@ def test_config_lines_match_shell(case_name, baseline, profiles):
     """The lines matter as much as the digest: stats.py parses them back."""
     case = _cases(baseline)[case_name]
     resolved = _resolved(case, profiles)
-    assert config_lines(resolved)[:SHELL_LINES] == case['lines'], case['note']
+    assert config_lines(resolved, caps=UNCAPPED)[:SHELL_LINES] == case['lines'], case['note']
 
 
 @pytest.mark.parametrize('case_name', [c['case'] for c in _load('fingerprints.json')['cases']])
@@ -172,7 +173,7 @@ def test_moe_override_on_dense_is_dropped_not_refused(profiles):
     """The other guard rail corrects quietly, because a dense profile should still serve."""
     resolved = resolve(profiles['qwen38'], Overrides(moe=30))
     assert resolved.moe is None
-    assert 'moe: n/a' in config_lines(resolved)[0]
+    assert 'moe: n/a' in config_lines(resolved, caps=UNCAPPED)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -199,7 +200,7 @@ def test_v2_covers_every_shell_case(baseline, v2):
 def test_config_id_and_lines_match_v2(case_name, v2, profiles):
     case = v2[1][case_name]
     resolved = _v2_resolved(case, profiles)
-    assert config_lines(resolved) == case['lines'], case['note']
+    assert config_lines(resolved, caps=UNCAPPED) == case['lines'], case['note']
     assert config_id(resolved) == case['config_id'], case['note']
 
 
@@ -216,13 +217,13 @@ def test_v2_distinct_cases_differ(pair, v2, profiles):
 
 
 def test_the_new_lines_parse_back_and_count_as_flags(v2, profiles):
-    lines = config_lines(_v2_resolved(v2[1]['extra-arg'], profiles))
+    lines = config_lines(_v2_resolved(v2[1]['extra-arg'], profiles), caps=UNCAPPED)
     fields = stats.parse_config_text('\n'.join(lines))
     assert (fields['model'], fields['extra'], fields['fit']) == ('Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf', '--no-mmap', 'off')
-    base = config_lines(_v2_resolved(v2[1]['base-qwen36'], profiles))
+    base = config_lines(_v2_resolved(v2[1]['base-qwen36'], profiles), caps=UNCAPPED)
     assert compare.differing(compare.flags_of(base), compare.flags_of(lines)) == ['extra']
-    quant = config_lines(_v2_resolved(v2[1]['model-other-quant'], profiles))
-    qwen38 = config_lines(_v2_resolved(v2[1]['base-qwen38'], profiles))
+    quant = config_lines(_v2_resolved(v2[1]['model-other-quant'], profiles), caps=UNCAPPED)
+    qwen38 = config_lines(_v2_resolved(v2[1]['base-qwen38'], profiles), caps=UNCAPPED)
     assert compare.differing(compare.flags_of(qwen38), compare.flags_of(quant)) == ['model']
 
 
@@ -234,6 +235,6 @@ def test_text_recorded_before_the_new_lines_still_parses(baseline):
 def test_extra_arguments_are_quoted_so_different_splits_differ(profiles):
     one = dataclasses.replace(profiles['qwen36'], extra=('--override-kv', 'a b'))
     two = dataclasses.replace(profiles['qwen36'], extra=('--override-kv', 'a', 'b'))
-    lines = config_lines(resolve(one, Overrides()))
+    lines = config_lines(resolve(one, Overrides()), caps=UNCAPPED)
     assert "extra: --override-kv 'a b'" in lines
     assert config_id(resolve(one, Overrides())) != config_id(resolve(two, Overrides()))
