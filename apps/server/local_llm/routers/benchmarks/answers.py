@@ -18,7 +18,16 @@ from local_llm.utils.auth import get_admin_user
 router = APIRouter()
 
 _FILTER_OUTCOMES = {
-    'failures': ['fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'],
+    'failures': [
+        'fail_assert',
+        'fail_error',
+        'fail_timeout',
+        'fail_answer',
+        'no_code',
+        'no_answer',
+        'timeout',
+        'context_limit',
+    ],
     'pass': ['pass'],
     'all': None,
 }

@@ -42,6 +42,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -53,17 +54,64 @@ from fastapi.security import HTTPAuthorizationCredentials
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
-from local_llm.env import float_env, int_env
+from local_llm.env import float_env
 from local_llm.utils.upstream_trace import tracing
 
 log = logging.getLogger(__name__)
 
-#: The answer budget a request carries unless LLAMA_TEST_MAX_TOKENS says
-#: otherwise; the bare runner reads it from here too. 2,048 cut reasoning
-#: models off mid-answer on math and statistics items, scoring the budget
-#: instead of the model; see docs/plans/math-stats-benchmarks.md ("The
-#: answer budget").
-DEFAULT_MAX_TOKENS = 8192
+#: What a result records as its answer budget (`params.max_tokens`) when the
+#: request carried none, so the served context window was the only limit
+#: (owner decision 2026-12-10, docs/plans/benchmarks-rework.md). Recorded
+#: rather than left out: a result without a budget is one from before budgets
+#: were recorded, and the two must not be grouped together. 8,192 until
+#: 2026-12-10, 2,048 until 2026-12-08.
+FULL_CONTEXT = 'context'
+
+#: How long one item may take, in seconds, when the run does not say: the
+#: Tests form sends its own limit (`time_limit_s`), and LLAMA_TEST_TIMEOUT
+#: changes this default. The bare runner reads it from here too.
+DEFAULT_TIME_LIMIT_S = 900.0
+
+
+def time_limit(seconds: float | None) -> float:
+    """The time limit per item a run uses: its own, else LLAMA_TEST_TIMEOUT, else 15 minutes."""
+    return float(seconds) if seconds else float_env('LLAMA_TEST_TIMEOUT', DEFAULT_TIME_LIMIT_S)
+
+
+def out_of_time(seconds: float) -> str:
+    """The reason recorded with a `timeout` outcome."""
+    minutes = seconds / 60
+    limit = f'{minutes:g} min' if seconds >= 60 else f'{seconds:g} s'
+    return f'no complete answer within the time limit of {limit}'
+
+
+#: llama-server's refusal of a prompt longer than its context window (build
+#: 13085, checked 2026-12-10): HTTP 400, error type
+#: `exceed_context_size_error`, and this message.
+_OVERFLOW = re.compile(r'request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)')
+
+
+def context_overflow(text: str) -> str:
+    """The `context_limit` reason when `text` is llama-server refusing an oversized prompt, else ''.
+
+    Matched on the message rather than parsed as JSON, because the chat
+    pipeline passes it on in more than one shape: the upstream body as it was
+    for a first request, the message alone in an error event for a later
+    round of tool calls.
+    """
+    found = _OVERFLOW.search(text or '')
+    if found:
+        return f'the request ({int(found[1]):,} tokens) does not fit in the {int(found[2]):,}-token context window'
+    if 'exceed_context_size_error' in (text or ''):
+        return 'the request does not fit in the context window'
+    return ''
+
+
+def cut_off(tokens: int | None) -> str:
+    """The `context_limit` reason for an answer that stopped at the context window."""
+    after = f' after {tokens:,} tokens' if tokens else ''
+    return f'the answer was cut off at the context window{after}'
+
 
 #: The only tools offered to the model (D3), per code interpreter engine: the
 #: ones utils/tools.py's _code_interpreter_tools offers on that engine, which
@@ -110,6 +158,10 @@ class HarnessAnswer:
     wall_ms: float = 0.0
     error: str = ''
     gone: bool = False
+    #: `timeout` or `context_limit` when no complete answer arrived to grade,
+    #: with `reason` saying why; the item is recorded with it instead of a grade.
+    outcome: str = ''
+    reason: str = ''
     spec: dict = field(default_factory=dict)
     stats: dict = field(default_factory=dict)
 
@@ -156,7 +208,7 @@ def is_local_target(url: str, port: int) -> bool:
     return parsed.scheme in ('http', 'https') and parsed.hostname in LOCAL_HOSTS and parsed.port == port
 
 
-async def prepare(source: Request, user, model_entry: str, port: int) -> dict:
+async def prepare(source: Request, user, model_entry: str, port: int, time_limit_s: float | None = None) -> dict:
     """Resolve a model entry for a harness run, or refuse it.
 
     Every check here is one the pipeline would otherwise get past silently:
@@ -210,8 +262,14 @@ async def prepare(source: Request, user, model_entry: str, port: int) -> dict:
         raise HarnessRefused(f"'{model_entry}' turns streaming off, and the code interpreter only runs streaming")
     if params.get('function_calling') == 'legacy':
         raise HarnessRefused(f"'{model_entry}' uses legacy function calling; the harness supports native only")
-    if params.get('max_completion_tokens') is not None:
-        raise HarnessRefused(f"'{model_entry}' sets max_completion_tokens, which would replace the item's token cap")
+    # A test answer may use the whole served context window, so a cap from
+    # the entry, or from the global defaults it inherits, would measure the
+    # cap instead (owner decision 2026-12-10).
+    for cap in ('max_tokens', 'max_completion_tokens'):
+        if params.get(cap) is not None:
+            raise HarnessRefused(
+                f"'{model_entry}' sets {cap}, which would cut answers off before the context window; clear it"
+            )
 
     ci = await Config.get_many('code_interpreter.enable', 'code_interpreter.engine')
     engine = ci.get('code_interpreter.engine', 'sandbox')
@@ -235,8 +293,7 @@ async def prepare(source: Request, user, model_entry: str, port: int) -> dict:
         'model': model,
         'model_info': model_info,
         'port': port,
-        'max_tokens': int_env('LLAMA_TEST_MAX_TOKENS', DEFAULT_MAX_TOKENS),
-        'timeout': float_env('LLAMA_TEST_TIMEOUT', 900.0),
+        'timeout': time_limit(time_limit_s),
         'engine': engine,
         'tools': ENGINE_TOOLS[engine],
         # The sandbox engine's manager.
@@ -382,7 +439,6 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
         'stream': True,
         # At the top level, where they win over the entry's own params.
         'temperature': 0,
-        'max_tokens': hctx['max_tokens'],
         'features': {'code_interpreter': True},
         'params': {'function_calling': 'native'},
     }
@@ -425,6 +481,10 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
         kind = event.get('type')
         data = event.get('data') or {}
         error = data.get('error') if kind in ('chat:message:error', 'chat:completion') else None
+        # Why the last upstream response ended, which ask() reads for an
+        # answer cut off at the context window ('length').
+        if kind == 'chat:completion' and data.get('finish_reason') and 'finish' in hctx:
+            hctx['finish'].append(data['finish_reason'])
         if error:
             errors.append(error.get('content', str(error)) if isinstance(error, dict) else str(error))
 
@@ -504,6 +564,8 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     """
     out = HarnessAnswer()
     errors: list[str] = []
+    finish: list[str] = []
+    timed_out = False
     t0 = time.monotonic()
     port = hctx['port']
     chat_id = _item_chat_id()
@@ -513,12 +575,13 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
         with tracing(allow=lambda url: is_local_target(url, port)) as trace:
             try:
                 assistant = await asyncio.wait_for(
-                    _run_pipeline({**hctx, 'chat_id': chat_id}, prompt, errors), hctx['timeout']
+                    _run_pipeline({**hctx, 'chat_id': chat_id, 'finish': finish}, prompt, errors), hctx['timeout']
                 )
             except HarnessRefused:
                 raise
             except TimeoutError:
                 assistant = None
+                timed_out = True
                 errors.append(f'no answer within {hctx["timeout"]:.0f} s')
             except Exception as exc:
                 # The pipeline's own failure, recorded as the item's error.
@@ -576,9 +639,24 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     }
 
     if errors or assistant is None:
+        overflow = next((why for why in map(context_overflow, errors) if why), '')
         if not await _server_alive(hctx['port']):
             out.gone = True
             out.error = f'no response from port {hctx["port"]} ({errors[0] if errors else "no answer"})'
+        elif timed_out:
+            # The server still answers, so the model was slow, not gone.
+            out.outcome, out.reason = 'timeout', out_of_time(hctx['timeout'])
+        elif overflow:
+            out.outcome, out.reason = 'context_limit', overflow
+        elif finish and finish[-1] == 'length':
+            # Cut off at the window while writing a tool call: the pipeline
+            # reports that as an error ("The reply was cut off (reason:
+            # length) ...") and runs nothing, but its last finish_reason says why.
+            out.outcome, out.reason = 'context_limit', cut_off(out.stats.get('output_tokens'))
+            if assistant:
+                out.output = assistant.get('output') or []
+                out.content = final_text(out.output)
+                out.reasoning = reasoning_text(out.output)
         else:
             out.error = errors[0] if errors else 'the pipeline returned no answer'
         return out
@@ -586,4 +664,7 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     out.output = assistant.get('output') or []
     out.content = final_text(out.output)
     out.reasoning = reasoning_text(out.output)
+    if finish and finish[-1] == 'length':
+        # No token cap is sent (FULL_CONTEXT), so 'length' is the window.
+        out.outcome, out.reason = 'context_limit', cut_off(out.stats.get('output_tokens'))
     return out

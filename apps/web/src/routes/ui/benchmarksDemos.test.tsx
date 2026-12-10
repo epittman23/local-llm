@@ -11,13 +11,16 @@ describe('the Benchmarks demos on /ui', () => {
 			'passed',
 			'assert failed',
 			'error',
-			'timed out',
+			'tests timed out',
 			'wrong answer',
 			'no code',
 			'no answer',
+			'out of time',
+			'out of context',
 			'skipped'
 		]);
 		expect(badges.map((b) => b.getAttribute('data-outcome'))).toContain('fail_timeout');
+		expect(badges.map((b) => b.getAttribute('data-outcome'))).toContain('context_limit');
 	});
 
 	it('keeps a long table’s headings and first column in view inside a named region', () => {

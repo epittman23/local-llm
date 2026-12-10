@@ -38,7 +38,17 @@ from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.proportion import proportion_confint
 
 PASS = 'pass'
-GRADED = {'pass', 'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'}
+GRADED = {
+    'pass',
+    'fail_assert',
+    'fail_error',
+    'fail_timeout',
+    'fail_answer',
+    'no_code',
+    'no_answer',
+    'timeout',
+    'context_limit',
+}
 
 ALPHA = 0.05
 POWER = 0.80

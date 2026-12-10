@@ -7,6 +7,7 @@ import {
 	formatBytes,
 	incrementLabel,
 	missingIncrements,
+	timeLimitError,
 	windowError
 } from './testsFormat';
 
@@ -73,6 +74,12 @@ describe('windows and increments', () => {
 		expect(incrementLabel(inc('test6.jsonl', '2025-01-04', '2025-04-06', true))).toBe(
 			'test6.jsonl: 175 problems, 2025-01-04 to 2025-04-06, 128 MiB (fetched)'
 		);
+	});
+
+	it('takes a time limit of 1 to 240 whole minutes', () => {
+		for (const ok of ['1', '15', ' 240 ']) expect(timeLimitError(ok)).toBe('');
+		for (const bad of ['', '0', '241', '1.5', 'ten', '-3'])
+			expect(timeLimitError(bad)).toBe('Enter a whole number of minutes from 1 to 240.');
 	});
 
 	it('refuses a window without a start or one that ends first', () => {

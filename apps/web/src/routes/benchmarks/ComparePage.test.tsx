@@ -335,7 +335,7 @@ describe('ComparePage', () => {
 		renderPage('/benchmarks/compare?by=failures');
 		const region = await screen.findByRole('region', { name: 'Failures' });
 		expect(within(region).getByRole('table')).toHaveAttribute('data-sticky-header');
-		expect(within(region).getByText('timed out').closest('[data-slot=badge]')).toHaveAttribute(
+		expect(within(region).getByText('tests timed out').closest('[data-slot=badge]')).toHaveAttribute(
 			'data-outcome',
 			'fail_timeout'
 		);

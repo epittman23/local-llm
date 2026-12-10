@@ -86,7 +86,16 @@ def _est():
 # ---------------------------------------------------------------------------
 PASS = 'pass'
 SKIPPED = 'skipped'
-FAILURES = {'fail_assert', 'fail_error', 'fail_timeout', 'fail_answer', 'no_code', 'no_answer'}
+FAILURES = {
+    'fail_assert',
+    'fail_error',
+    'fail_timeout',
+    'fail_answer',
+    'no_code',
+    'no_answer',
+    'timeout',
+    'context_limit',
+}
 GRADED = FAILURES | {PASS}
 
 

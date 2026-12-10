@@ -5,7 +5,11 @@
 > since 2026-12-09, when the owner paused the run after Phase 2; nothing of
 > either is built.** Written 2026-12-08 from the owner's answers of the same
 > day (see "Decisions"). Each phase is one pull request; this file landed
-> with Phase 1.
+> with Phase 1. Since 2026-12-10 the 8,192-token budget it describes is
+> gone: answers may use the whole served context window, under a time limit
+> per item, and `LLAMA_TEST_MAX_TOKENS` is no longer read
+> (`benchmarks-rework.md`, Phase 1). Phases 3 and 4 follow that when they
+> resume.
 
 ## What the owner asked for
 

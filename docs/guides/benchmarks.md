@@ -404,7 +404,9 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   busy evicts it once it has been idle 60 s (a slow local model often
   generates for longer than that between calls), and the idle reaper
   destroys it if `idle_minutes` is shorter than the gap (the default 30
-  minutes is longer than the 900 s item timeout). Either drops the chat's
+  minutes is longer than the Tests form's default 15-minute time limit per
+  item, but a limit above `idle_minutes` needs `idle_minutes` raised too, or
+  a long gap between two calls can stop the run here). Either drops the chat's
   sandbox, so the next call runs under a new sandbox key, which is what
   this check catches. It does not catch a replacement under the same key:
   an eviction whose destroy fails or outlives Kata's `DESTROY_TIMEOUT_S`
@@ -582,8 +584,8 @@ the only copy of it). The shape is:
 | `minimal` | answer directly, code in one fence: the floor |
 
 Three things the rewrite changes, because they matter on a 7B model with the
-2048-token cap these prompts were written under (the default has been 8192
-since 2026-12-08) and do not on a hosted 27B. The deployed prompt's "do not hesitate to
+2048-token cap these prompts were written under (8192 from 2026-12-08, and
+no cap but the context window since 2026-12-10) and do not on a hosted 27B. The deployed prompt's "do not hesitate to
 ask clarifying questions before providing a full response" is a scored failure
 on a single-turn item, since a model that asks instead of answering produces no
 code; the rewrite keeps the intent and puts the question *after* the answer. Its
@@ -600,15 +602,36 @@ across them.
 rewrite measures better it is adopted there, with `assistant.txt` updated to
 match in the same change. Winning a benchmark here changes nothing on its own.
 
+**An answer may use the whole served context window** (since 2026-12-10,
+owner decision; docs/plans/benchmarks-rework.md). No request carries
+`max_tokens`, bare or through the app, and a run through the app refuses a
+model entry, or global defaults, that set `max_tokens` or
+`max_completion_tokens`. llama-server's context shift is off by default
+(build 13085), so an answer that fills the window stops with
+`finish_reason: "length"`, recorded as `context_limit`. Each result records
+its budget as `params.max_tokens = "context"`, shown as "full context". The
+budget was 8,192 tokens from 2026-12-08 and 2,048 before, set by
+`LLAMA_TEST_MAX_TOKENS`, which is no longer read.
+
+**A run sets a time limit per item**, the Tests form's "Time limit per item
+(minutes)" (1 to 240, 15 by default), sent as `time_limit_s` and recorded in
+each result's `params`. An answer still coming when it runs out is recorded
+as `timeout` and the run goes on, as long as the server still answers
+`/health` (it does while a slot is busy). Closing the request frees
+llama-server's slot within about a second, streamed or not (checked on build
+13085 with a CPU-only server, 2026-12-10), so the next item does not queue
+behind it. Before 2026-12-10 a timeout ended the whole run as if the server
+had gone. Compare and Report do not group by the limit: a `timeout` already
+says it was hit. With no cap, a thinking model at 7-8 tokens/s can spend
+hours on one item, so a long tier on a slow profile takes much longer than
+it did, and the limit is what bounds it.
+
 Request knobs, unchanged from the shell version and read the same way, just
-now by the backend process rather than a CLI: `LLAMA_TEST_MAX_TOKENS`
-(8192 since 2026-12-08, 2048 before; reasoning counts against it, and it
-caps each upstream call, so in harness mode a later round carrying a long
-first answer and tool output can overflow a 16,384-token context; the
-prompt plus the budget must fit the profile's context, 16,384 at the
-smallest today), `LLAMA_TEST_TIMEOUT` (900 s, unchanged when the budget
-moved, so a slow profile can time out on a long answer, which counts as a
-failure; raise it for such a profile), `LLAMA_TEST_CACHE_PROMPT` (`0`;
+now by the backend process rather than a CLI: `LLAMA_TEST_TIMEOUT` (900 s,
+the time limit per item for a run that does not send its own: a Tune sweep,
+or an API caller that leaves `time_limit_s` out; the Tests page always sends
+one, so setting this does not change its runs),
+`LLAMA_TEST_CACHE_PROMPT` (`0`;
 prompt-cache reuse makes a prefill figure meaningless, so it is off unless
 asked for), `LLAMA_TEST_STREAM` (`1`), and `LLAMA_REASONING` for the effort
 level — set them for `make backend` the same way any other override is set
@@ -936,11 +959,29 @@ input, its limit and the reference's time (harness version 3 recognises
 it).
 
 Outcomes are `pass`, `fail_assert`, `fail_error`, `fail_timeout`, `no_code`,
-`fail_answer`, `no_answer` and `skipped`. The two answer outcomes (since
-2026-12-08, revision `7d2b9e4a1c58`) are for benchmarks whose answer is not
-code: `fail_answer` ("wrong answer") is an answer found and not equal to the
-dataset's, `no_answer` ("no answer") is none found. Both are failures in every
-rate. `reasoning_content` is never graded — it is chain of thought, not the
+`fail_answer`, `no_answer`, `timeout`, `context_limit` and `skipped`. The two
+answer outcomes (since 2026-12-08, revision `7d2b9e4a1c58`) are for benchmarks
+whose answer is not code: `fail_answer` ("wrong answer") is an answer found and
+not equal to the dataset's, `no_answer` ("no answer") is none found. Both are
+failures in every rate.
+
+`timeout` ("out of time") and `context_limit` ("out of context") (since
+2026-12-10, revision `b3e9c4f17a26`) are not grades: no complete answer
+arrived to grade. On a run straight to llama-server whatever did arrive is
+stored for Answers to show; through the app it is stored only for an answer
+cut off at the window (a tool call included), since a timeout or a refused
+request leaves the pipeline no message to keep.
+`timeout` is the run's time limit per item running out while the model was
+still answering. `context_limit` is the answer not fitting the served
+context window, and its reason says how: cut off at the window
+(`finish_reason: "length"`, with the tokens generated), or the request alone
+too long (llama-server's HTTP 400 `exceed_context_size_error`, with both
+sizes). Through the app, the cut-off is read from the pipeline's last
+`chat:completion` event, and an oversized request in any round of tool calls
+is matched on llama-server's message. Both count as failures in every rate,
+Tune's objective included. `fail_timeout` is the grader's own limit on an
+answer's tests, shown as "tests timed out" since the same date so that the two
+never share a word. `reasoning_content` is never graded — it is chain of thought, not the
 answer. **`skipped` is not a failure** and is excluded from every rate; counting
 it would make installing a library look like a quality improvement.
 
@@ -1136,7 +1177,8 @@ rather than left to whether the viewer happens to expand an element.
 Results are grouped into **blocks**: one tier, benchmark, adapter, system
 prompt, release-date window, dataset revision and answer budget
 (`max_tokens`, read from the result's recorded `params`; a result without
-one is its own block, labelled `?`, since 2026-12-08). Inside a block every
+one is its own block, labelled `?`, since 2026-12-08, and one answered with
+the whole context window is labelled "full context", since 2026-12-10). Inside a block every
 configuration was asked the same problems, so a difference is the
 configuration's; across blocks it is not, and rows are never ordered or
 compared across them. Each block is one table, headed by what defines it (the
@@ -1310,8 +1352,8 @@ Since 2026-12-08 the answer budget (`max_tokens` from each result's
 `params`) is one of the design's factors, beside the model, configuration,
 tier, benchmark, adapter and system prompt: a paired test never crosses two
 budgets, a repeat counts as one only at the same budget, and the audit names
-the budget when it varies in scope. Results from before the default moved
-(2048) and after it (8192) therefore stay apart.
+the budget when it varies in scope. Results at 2048, at 8192 and with the whole
+context window (`context`, since 2026-12-10) therefore stay apart.
 
 The design audit is the part that earns the report. It is mechanical, and
 against the current store it finds:

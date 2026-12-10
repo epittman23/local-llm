@@ -459,7 +459,8 @@ test('Tests runs one item and shows its answer without recording it', async ({ p
 	await expect(card).toContainText('A suite here leaves this item out: fail_assert: its own reference fails here');
 	await expect(card).toContainText('def neg(a):');
 	await expect(card).toContainText('2.3 s');
-	expect(seen.body).toEqual({ benchmark: 'mbppplus', item_id: '2' });
+	// The form's time limit per item, 15 minutes by default, goes with the item in seconds.
+	expect(seen.body).toEqual({ benchmark: 'mbppplus', item_id: '2', time_limit_s: 900 });
 });
 
 const compareOptions = { tiers: ['smoke'], benchmarks: ['ds1000'], systems: [] };

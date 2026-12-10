@@ -632,9 +632,11 @@ Off, Default, Pinned, Pipelines, OpenAPI, MCP); with one account the Pinned
 badge is hidden. A benchmark item's graded outcome is `OutcomeBadge`
 (`routes/benchmarks/OutcomeBadge.tsx`), one word per outcome on Tests,
 Answers and Compare: `pass` is a success "passed"; `fail_assert` "assert
-failed", `fail_error` "error", `fail_timeout` "timed out", `no_code` "no
-code", `fail_answer` "wrong answer" and `no_answer` "no answer" are danger;
-`skipped` is a secondary "skipped".
+failed", `fail_error` "error", `fail_timeout` "tests timed out", `no_code`
+"no code", `fail_answer` "wrong answer", `no_answer` "no answer", `timeout`
+"out of time" and `context_limit` "out of context" are danger; `skipped` is
+a secondary "skipped". The model running out of time and its tests running
+out of time never share a word.
 
 **DAT-4. An identifier is monospaced, can be copied, and links to the thing it
 identifies** when that thing has a page.

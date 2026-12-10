@@ -52,6 +52,18 @@ export const formatBytes = (bytes: number): string =>
 export const incrementLabel = (inc: WindowIncrement): string =>
 	`${inc.name}: ${inc.items} problems, ${inc.first} to ${inc.last}, ${formatBytes(inc.bytes)}${inc.fetched ? ' (fetched)' : ''}`;
 
+/** The time limit per item a run starts with, in minutes, and the range the server takes (1 minute to 4 hours). */
+export const TIME_LIMIT_DEFAULT_MIN = '15';
+export const TIME_LIMIT_MAX_MIN = 240;
+
+/** Why a time limit per item (whole minutes) cannot be sent, or '' when it can. */
+export const timeLimitError = (minutes: string): string => {
+	const n = Number(minutes.trim());
+	return minutes.trim() && Number.isInteger(n) && n >= 1 && n <= TIME_LIMIT_MAX_MIN
+		? ''
+		: `Enter a whole number of minutes from 1 to ${TIME_LIMIT_MAX_MIN}.`;
+};
+
 /** Why a release-date window cannot be sent, or '' when it can. Dates are YYYY-MM-DD, so they compare as text. */
 export const windowError = (min: string, max: string): string => {
 	if (!min && max) return 'A window needs its first date.';
