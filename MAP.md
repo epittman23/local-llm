@@ -36,7 +36,7 @@ local-llm/
 │   ├── server/                FastAPI backend (package local_llm)
 │   ├── web/                   Astro + React + shadcn/ui frontend
 │   └── desktop/               Electron desktop app (Linux), loading the backend's pages
-├── docs/                      decisions log, roadmap, guides, proposals, history
+├── docs/                      decisions log, roadmap, guides, proposals, experiments, history
 └── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps
 ```
 
@@ -158,6 +158,12 @@ Start here for "how do I run/use this."
   `sandbox-code-interpreter.md` here is only a notice pointing there, kept
   because the never-edited decisions entries and an applied migration link
   to this path.
+- **`experiments/`** — dated records of one-off experiments: what was tried,
+  under which configuration, what came out and what it suggests, kept so
+  results are not lost with the session that produced them. Not
+  updated afterwards. `2026-12-10-ling3-files-and-tools.md` covers `ling3`
+  on an attached paper: retrieval against full context, why it seldom
+  calls tools in the app, forced tool calls, and a router prototype.
 - **`history/`** — completed records, kept because code comments cite them
   and not updated any more: `migration-plan.md` (the monorepo /
   shell-removal / Astro-frontend migration, complete 2026-09-27),

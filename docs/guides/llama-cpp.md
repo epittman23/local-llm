@@ -234,6 +234,13 @@ load checks under "Building llama.cpp" are all there is.
   each, not a measurement. Its Tune grid (since 2026-12-09) tries
   `ngram-mod`, `ngram-simple` and off, with batch sizes, threads and cache
   types, at the full context.
+  Its tool calls (GLM-style `<tool_call>` markup from the GGUF's "Bailing
+  V3" template) parse into structured `tool_calls` on build 13085 (the
+  profile's flags; hardware and flags are in the record below), but
+  `tool_choice: "required"` does not force one: the reply runs to its
+  token limit as plain text. How it behaves with attached files and tools
+  in the app is in
+  [../experiments/2026-12-10-ling3-files-and-tools.md](../experiments/2026-12-10-ling3-files-and-tools.md).
 
 Neither sets samplers or a reasoning effort, so each GGUF's own chat
 template and llama-server's defaults apply.
