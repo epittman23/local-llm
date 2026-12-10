@@ -26,9 +26,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
     goes on, while the server still answers `/health`; before, a timeout
     ended the whole run as if the server had gone. Closing the request frees
     llama-server's single slot within about a second (checked on build
-    13085, 2026-12-10), so the next item does not queue behind it. Tune
-    sweeps take `LLAMA_TEST_TIMEOUT`'s 15 minutes too, so a slow candidate's
-    item is now `timeout` where it used to end the visit.
+    13085, 2026-12-10), so the next item does not queue behind it.
+  - **Tune follows Tests**, by the owner's choice the same day: its sweeps
+    also run at the full window, under `LLAMA_TEST_TIMEOUT`'s 15 minutes
+    per item, so a slow candidate's item is now `timeout` where it used to
+    end the visit. Sweeps get slower and don't compare on budget with
+    earlier ones; keeping 8,192 tokens for Tune, or a shorter limit of its
+    own, was the alternative.
   - **`context_limit`** is an answer cut off at the window
     (`finish_reason: "length"`) or a request too long for it (llama-server's
     HTTP 400 `exceed_context_size_error`); its reason says which. Before, a

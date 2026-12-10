@@ -203,6 +203,7 @@ All decisions were made by the owner on 2026-12-10.
 | `context_limit` scope | Both an answer cut off by the window and a prompt that does not fit. The reason says which. |
 | Approval of the redesign | A clickable mockup first. Nothing in Phases 4-7 is built before it is approved. |
 | Working mode | The owner is present. One PR at a time, steered between them. |
+| Tune's budget | Tune follows Tests: its sweeps also run at the full context window, under `LLAMA_TEST_TIMEOUT`'s 15 minutes per item. The owner chose this over keeping 8,192 tokens for Tune or giving Tune a shorter limit of its own, so Tune and Tests scores measure the same thing; sweeps get slower, and they don't compare on budget with the ones before. Asked while Phase 1's PR was open. |
 
 Decided here from the code and the standard (not asked):
 - the labels "out of time", "out of context" and "tests timed out";
