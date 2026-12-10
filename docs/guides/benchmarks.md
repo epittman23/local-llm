@@ -103,7 +103,13 @@ another process, such as a second backend on the same database):
   neither sees, keeps Run held too (an owner decision of 2026-11-16: start
   it from Serve). A running suite shows a progress bar, items done of the
   total, the pass rate, skips, elapsed time and an estimate of the time
-  left, and links its suite run to Answers.
+  left, and links its suite run to Answers. The server keeps each Tests
+  job's events (a run, fetch, selfcheck or one item) until the next job
+  starts, and `GET /tests/stream` replays them from the start to every
+  reader before following the job live. So leaving the page and coming
+  back, reloading it or opening a second tab picks the running job up
+  where it is, or shows the last one finished with the time it took. A
+  backend restart clears it, and the page opens empty until a job runs.
 - **Compare** (`/benchmarks/compare`) and **Answers** (`/benchmarks/answers`)
   read the same tables and the same stored responses the old `lllm-test
   compare`/`lllm-test answer` printed, through the same underlying query

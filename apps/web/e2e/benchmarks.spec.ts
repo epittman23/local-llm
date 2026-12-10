@@ -235,11 +235,17 @@ test('Tests runs a suite and streams per-item outcomes to completion', async ({ 
 			body: JSON.stringify({ tiers: ['smoke', 'standard'], benchmarks: ['humanevalplus'], systems: [] })
 		})
 	);
-	await page.route('**/api/v1/benchmarks/tests/run', (route) =>
-		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ started: true }) })
-	);
+	// The stream is a 404 until a job has started, as on a backend that has run none yet.
+	let started = false;
+	await page.route('**/api/v1/benchmarks/tests/run', (route) => {
+		started = true;
+		return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ started: true }) });
+	});
 	await page.route('**/api/v1/benchmarks/tests/stream', (route) => {
+		if (!started)
+			return route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Not found"}' });
 		const events = [
+			{ type: 'job', job: 'run', started_at: Date.now() },
 			{ type: 'start', suite_run_id: '20260101T000000Z-abc123', total: 2, skipped: 0 },
 			{
 				type: 'item',
@@ -318,12 +324,15 @@ async function mockTestsJob(page: Page, path: string, events: object[], { fetche
 		seen.body = route.request().postDataJSON();
 		return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ started: true }) });
 	});
+	// The stream is a 404 until the job has started, as on a backend that has run none yet.
 	await page.route('**/api/v1/benchmarks/tests/stream', (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: 'text/event-stream',
-			body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')
-		})
+		seen.body === undefined
+			? route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Not found"}' })
+			: route.fulfill({
+					status: 200,
+					contentType: 'text/event-stream',
+					body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')
+				})
 	);
 	return seen;
 }

@@ -3,14 +3,17 @@
 `prepare_suite()`/`run_items()` in benchmarks.runner already do the real
 work (interleaving, resume, grading, recording) and were already designed
 to be driven by a web UI's on_record/should_stop callbacks -- this router
-is the asyncio.Queue/SSE plumbing around them, replacing the original
+is the job log/SSE plumbing around them, replacing the original
 dashboard's in-process background-thread version with a background task.
+Each job's events are kept until the next job starts, so a page that
+leaves and comes back (or a second tab) replays the job from its start.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -33,8 +36,58 @@ from local_llm.utils.auth import get_admin_user
 
 router = APIRouter()
 
+TERMINAL = ('done', 'error')
+
+
+class _JobLog:
+    """One Tests job's events, in order, for every /stream reader to replay.
+
+    The first event names the job (`run`, `fetch`, `selfcheck` or `item`)
+    and when it started, and the terminal `done` or `error` carries when it
+    ended, so a reader that attaches late still knows what it is following
+    and how long it took. Replaying from the start, rather than handing each
+    event to one reader, is what lets the page leave and come back to a job
+    (or open it in a second tab) without losing what was already shown. The
+    log lives until the next job starts or the backend restarts.
+
+    Everything runs on the event loop: worker threads reach `put_nowait`
+    through `loop.call_soon_threadsafe`.
+    """
+
+    def __init__(self, kind: str) -> None:
+        self.events: list[dict] = [{'type': 'job', 'job': kind, 'started_at': _now_ms()}]
+        self._changed = asyncio.Event()
+
+    def put_nowait(self, event: dict) -> None:
+        if event['type'] in TERMINAL:
+            event = {**event, 'ended_at': _now_ms()}
+        self.events.append(event)
+        # Wake every waiting reader, and give later ones a fresh event to wait on.
+        changed, self._changed = self._changed, asyncio.Event()
+        changed.set()
+
+    async def put(self, event: dict) -> None:
+        self.put_nowait(event)
+
+    async def follow(self):
+        """Every event from the first, then each new one, until the job's `done` or `error`."""
+        i = 0
+        while True:
+            while i < len(self.events):
+                event = self.events[i]
+                i += 1
+                yield event
+                if event['type'] in TERMINAL:
+                    return
+            await self._changed.wait()
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
 _task: asyncio.Task | None = None
-_queue: asyncio.Queue | None = None
+_log: _JobLog | None = None
 _cancel = False
 
 
@@ -120,7 +173,7 @@ async def get_options(user=Depends(get_admin_user)):
     }
 
 
-async def _run_suite(form: TestsRunForm, queue: asyncio.Queue, request: Request | None = None, user=None) -> None:
+async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None = None, user=None) -> None:
     global _cancel
     passed = attempted = 0
     try:
@@ -143,7 +196,7 @@ async def _run_suite(form: TestsRunForm, queue: asyncio.Queue, request: Request 
                 window=window,
             )
             total = len(todo)
-            await queue.put(
+            await log.put(
                 {
                     'type': 'start',
                     'suite_run_id': ctx['suite_run_id'],
@@ -160,7 +213,7 @@ async def _run_suite(form: TestsRunForm, queue: asyncio.Queue, request: Request 
                     attempted += 1
                     if record['outcome'] == 'pass':
                         passed += 1
-                await queue.put(
+                await log.put(
                     {
                         'type': 'item',
                         'benchmark': record['benchmark'],
@@ -178,15 +231,15 @@ async def _run_suite(form: TestsRunForm, queue: asyncio.Queue, request: Request 
                 return _cancel
 
             await runner.run_items(session, todo, ctx, on_record=on_record, should_stop=should_stop)
-        await queue.put({'type': 'done', 'passed': passed, 'attempted': attempted, 'cancelled': _cancel})
+        await log.put({'type': 'done', 'passed': passed, 'attempted': attempted, 'cancelled': _cancel})
     except runner.SuiteLoadError as exc:
-        await queue.put({'type': 'error', 'message': str(exc)})
+        await log.put({'type': 'error', 'message': str(exc)})
     except runner.ServerGone as exc:
-        await queue.put({'type': 'error', 'message': f'server gone: {exc}'})
+        await log.put({'type': 'error', 'message': f'server gone: {exc}'})
     except harness.HarnessRefused as exc:
-        await queue.put({'type': 'error', 'message': f'not recorded: {exc}'})
+        await log.put({'type': 'error', 'message': f'not recorded: {exc}'})
     except Exception as exc:  # noqa: BLE001 - reported to the client, not swallowed silently
-        await queue.put({'type': 'error', 'message': str(exc)})
+        await log.put({'type': 'error', 'message': str(exc)})
 
 
 def active() -> bool:
@@ -194,14 +247,14 @@ def active() -> bool:
     return _task is not None and not _task.done()
 
 
-def _start(job) -> dict:
-    """Run `job(queue)` as the one Tests job, streamed by /stream.
+def _start(kind: str, job) -> dict:
+    """Run `job(log)` as the one Tests job, streamed by /stream.
 
     One at a time, and never alongside a tune sweep or a pre-screen: a fetch
     would change the datasets under a run, and any of them would compete
     with a sweep for the server, the GPU and the CPU it is measuring.
     """
-    global _task, _queue, _cancel
+    global _task, _log, _cancel
     from local_llm.routers.benchmarks import prescreen as prescreen_router
     from local_llm.routers.benchmarks import tune as tune_router
 
@@ -217,9 +270,18 @@ def _start(job) -> dict:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
         )
-    _queue = asyncio.Queue()
+    log = _log = _JobLog(kind)
     _cancel = False
-    _task = asyncio.create_task(job(_queue))
+
+    async def run() -> None:
+        try:
+            await job(log)
+        except asyncio.CancelledError:
+            # Stopped with the backend: end the log, so no reader waits on it forever.
+            log.put_nowait({'type': 'error', 'message': 'the backend stopped this job'})
+            raise
+
+    _task = asyncio.create_task(run())
     return {'started': True}
 
 
@@ -243,7 +305,7 @@ def _benchmarks(names: list[str] | None) -> list[str]:
 
 @router.post('/run')
 async def start_run(request: Request, form_data: TestsRunForm, user=Depends(get_admin_user)):
-    return _start(lambda queue: _run_suite(form_data, queue, request, user))
+    return _start('run', lambda log: _run_suite(form_data, log, request, user))
 
 
 def _short_revision(manifest: dict) -> str:
@@ -304,7 +366,7 @@ async def start_fetch(form_data: FetchForm, user=Depends(get_admin_user)):
     names = _benchmarks(form_data.benchmarks)
     adapters = load_adapters()
 
-    async def job(queue: asyncio.Queue) -> None:
+    async def job(log: _JobLog) -> None:
         loop = asyncio.get_running_loop()
         try:
             for name in names:
@@ -313,7 +375,7 @@ async def start_fetch(form_data: FetchForm, user=Depends(get_admin_user)):
                 adapter = adapters[name]
                 if (adapter.get('fetch') or {}).get('kind') == INCREMENTS_KIND:
                     if not form_data.increments:
-                        await queue.put(
+                        await log.put(
                             {'type': 'progress', 'benchmark': name, 'message': 'no increments chosen, so none fetched'}
                         )
                         continue
@@ -323,14 +385,14 @@ async def start_fetch(form_data: FetchForm, user=Depends(get_admin_user)):
                         adapter,
                         form_data.increments,
                         force=form_data.force,
-                        progress=_progress(loop, queue, name),
+                        progress=_progress(loop, log, name),
                         should_stop=lambda: _cancel,
                     )
                 else:
-                    await queue.put({'type': 'progress', 'benchmark': name, 'message': 'fetching'})
+                    await log.put({'type': 'progress', 'benchmark': name, 'message': 'fetching'})
                     before = dataset_identity(name)
                     manifest = await asyncio.to_thread(fetch_one, adapter, form_data.force)
-                await queue.put(
+                await log.put(
                     {
                         'type': 'dataset',
                         'benchmark': name,
@@ -340,20 +402,20 @@ async def start_fetch(form_data: FetchForm, user=Depends(get_admin_user)):
                         'vendored': bool(manifest.get('vendored')),
                     }
                 )
-            await queue.put({'type': 'done', 'cancelled': _cancel})
+            await log.put({'type': 'done', 'cancelled': _cancel})
         except livecodebench_data.Cancelled:
-            await queue.put({'type': 'done', 'cancelled': True})
+            await log.put({'type': 'done', 'cancelled': True})
         except Exception as exc:  # noqa: BLE001 - reported to the client
-            await queue.put({'type': 'error', 'message': str(exc)})
+            await log.put({'type': 'error', 'message': str(exc)})
 
-    return _start(job)
+    return _start('fetch', job)
 
 
-def _progress(loop: asyncio.AbstractEventLoop, queue: asyncio.Queue, name: str):
+def _progress(loop: asyncio.AbstractEventLoop, log: _JobLog, name: str):
     """A progress callback for a fetch running in a worker thread."""
 
     def report(message: str) -> None:
-        loop.call_soon_threadsafe(queue.put_nowait, {'type': 'progress', 'benchmark': name, 'message': message})
+        loop.call_soon_threadsafe(log.put_nowait, {'type': 'progress', 'benchmark': name, 'message': message})
 
     return report
 
@@ -367,7 +429,7 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
     names = _benchmarks(form_data.benchmarks)
     adapters = load_adapters()
 
-    async def job(queue: asyncio.Queue) -> None:
+    async def job(log: _JobLog) -> None:
         loop = asyncio.get_running_loop()
         try:
             for name in names:
@@ -376,11 +438,11 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
                 adapter = adapters[name]
                 if not grading.calibratable(adapter):
                     message = grading.NOT_CALIBRATABLE
-                    await queue.put({'type': 'progress', 'benchmark': name, 'message': message})
+                    await log.put({'type': 'progress', 'benchmark': name, 'message': message})
                     continue
                 items, _ = filter_items(adapter, await asyncio.to_thread(read_items, name))
                 total = len(items)
-                await queue.put({'type': 'progress', 'benchmark': name, 'message': 'checking', 'total': total})
+                await log.put({'type': 'progress', 'benchmark': name, 'message': 'checking', 'total': total})
                 counts = {'i': 0, 'passed': 0}
 
                 def on_item(iid: str, outcome: str, reason: str, name=name, total=total, counts=counts) -> None:
@@ -399,11 +461,11 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
                         'total': total,
                         'passed': counts['passed'],
                     }
-                    loop.call_soon_threadsafe(queue.put_nowait, event)
+                    loop.call_soon_threadsafe(log.put_nowait, event)
 
                 record = await asyncio.to_thread(grading.calibrate, name, adapter, items, on_item)
                 await asyncio.to_thread(grading.write_calibration, name, record)
-                await queue.put(
+                await log.put(
                     {
                         'type': 'calibrated',
                         'benchmark': name,
@@ -411,13 +473,13 @@ async def start_selfcheck(form_data: SelfcheckForm, user=Depends(get_admin_user)
                         'n_ungradeable': record['n_ungradeable'],
                     }
                 )
-            await queue.put({'type': 'done', 'cancelled': _cancel})
+            await log.put({'type': 'done', 'cancelled': _cancel})
         except _Cancelled:
-            await queue.put({'type': 'done', 'cancelled': True})
+            await log.put({'type': 'done', 'cancelled': True})
         except Exception as exc:  # noqa: BLE001 - reported to the client
-            await queue.put({'type': 'error', 'message': str(exc)})
+            await log.put({'type': 'error', 'message': str(exc)})
 
-    return _start(job)
+    return _start('selfcheck', job)
 
 
 @router.post('/item')
@@ -425,7 +487,7 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
     """Ask and grade one item against what is being served; nothing is recorded."""
     (name,) = _benchmarks([form_data.benchmark])
 
-    async def job(queue: asyncio.Queue) -> None:
+    async def job(log: _JobLog) -> None:
         try:
             async with aiohttp.ClientSession() as session:
                 result = await runner.run_one(
@@ -438,16 +500,16 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
                     source_request=request,
                     user=user,
                 )
-            await queue.put({'type': 'result', **result})
-            await queue.put({'type': 'done', 'cancelled': False})
+            await log.put({'type': 'result', **result})
+            await log.put({'type': 'done', 'cancelled': False})
         except runner.ServerGone as exc:
-            await queue.put({'type': 'error', 'message': f'server gone: {exc}'})
+            await log.put({'type': 'error', 'message': f'server gone: {exc}'})
         except harness.HarnessRefused as exc:
-            await queue.put({'type': 'error', 'message': f'not recorded: {exc}'})
+            await log.put({'type': 'error', 'message': f'not recorded: {exc}'})
         except Exception as exc:  # noqa: BLE001 - reported to the client
-            await queue.put({'type': 'error', 'message': str(exc)})
+            await log.put({'type': 'error', 'message': str(exc)})
 
-    return _start(job)
+    return _start('item', job)
 
 
 async def shutdown() -> None:
@@ -477,15 +539,13 @@ async def cancel_run(user=Depends(get_admin_user)):
 
 @router.get('/stream')
 async def stream_run(user=Depends(get_admin_user)):
-    queue = _queue
-    if queue is None:
+    """The current or last Tests job, replayed from its start and then followed live; 404 before any job."""
+    log = _log
+    if log is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     async def event_stream():
-        while True:
-            message = await queue.get()
+        async for message in log.follow():
             yield f'data: {json.dumps(message)}\n\n'
-            if message['type'] in ('done', 'error'):
-                break
 
     return StreamingResponse(event_stream(), media_type='text/event-stream')

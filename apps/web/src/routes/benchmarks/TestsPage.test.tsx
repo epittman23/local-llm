@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -35,6 +35,29 @@ const stream = (events: object[]) => {
 	];
 };
 
+const sse = (events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('');
+
+/** A job still running: its events so far, and the stream left open. */
+const openStream = (events: object[]) => {
+	const body = new ReadableStream({
+		start(controller) {
+			controller.enqueue(new TextEncoder().encode(sse(events)));
+		}
+	});
+	return [new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }), new AbortController()] as [
+		Response,
+		AbortController
+	];
+};
+
+/** What the stream answers before any Tests job has run since the backend started. */
+const noJob = () =>
+	[new Response('{"detail":"Not found"}', { status: 404 }), new AbortController()] as [Response, AbortController];
+
+/** Opening the page finds no job; the stream the next action opens sends `next`. */
+const nextStream = (next: [Response, AbortController]) =>
+	vi.mocked(api.streamTestRun).mockResolvedValueOnce(noJob()).mockResolvedValueOnce(next);
+
 const renderPage = (url = '/benchmarks/tests') =>
 	render(
 		<MemoryRouter initialEntries={[url]}>
@@ -52,6 +75,9 @@ const serving = () => {
 describe('TestsPage release-date window', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
+		vi.mocked(api.streamTestRun)
+			.mockReset()
+			.mockImplementation(async () => noJob());
 		vi.mocked(api.getTestOptions).mockResolvedValue({
 			tiers: ['smoke'],
 			benchmarks: ['ds1000', 'livecodebench'],
@@ -78,7 +104,7 @@ describe('TestsPage release-date window', () => {
 	});
 
 	it('sends the window with a run, and shows it and the notes on the stream', async () => {
-		vi.mocked(api.streamTestRun).mockResolvedValue(
+		nextStream(
 			stream([
 				{
 					type: 'start',
@@ -119,7 +145,7 @@ describe('TestsPage release-date window', () => {
 	});
 
 	it('fetches the increments ticked', async () => {
-		vi.mocked(api.streamTestRun).mockResolvedValue(stream([{ type: 'done', cancelled: false }]));
+		nextStream(stream([{ type: 'done', cancelled: false }]));
 		renderPage();
 		const box = await screen.findByLabelText(/test5\.jsonl: 167 problems, 2024-09-22 to 2025-01-04, 532 MiB/);
 		fireEvent.click(box);
@@ -134,6 +160,9 @@ describe('TestsPage release-date window', () => {
 describe('TestsPage datasets and item result', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
+		vi.mocked(api.streamTestRun)
+			.mockReset()
+			.mockImplementation(async () => noJob());
 		serving();
 		vi.mocked(api.getTestOptions).mockResolvedValue({
 			tiers: ['smoke'],
@@ -195,7 +224,7 @@ describe('TestsPage datasets and item result', () => {
 	it('shows a single item result with the suites that leave it out', async () => {
 		vi.mocked(api.getDatasets).mockResolvedValue([]);
 		vi.mocked(api.runOneItem).mockResolvedValue({ started: true });
-		vi.mocked(api.streamTestRun).mockResolvedValue(
+		nextStream(
 			stream([
 				{
 					type: 'result',
@@ -223,6 +252,9 @@ describe('TestsPage datasets and item result', () => {
 describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #1048)', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
+		vi.mocked(api.streamTestRun)
+			.mockReset()
+			.mockImplementation(async () => noJob());
 		vi.mocked(api.getTestOptions).mockResolvedValue({
 			tiers: ['full', 'smoke', 'standard'],
 			benchmarks: ['humanevalplus', 'mbppplus'],
@@ -317,7 +349,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 	it('marks a vendored dataset and offers selfcheck where the calibration is missing', async () => {
 		serving();
 		vi.mocked(api.runSelfcheck).mockResolvedValue({ started: true });
-		vi.mocked(api.streamTestRun).mockResolvedValue(stream([]));
+		nextStream(stream([]));
 		renderPage();
 		const table = await screen.findByRole('region', { name: 'Dataset status' });
 		expect(await within(table).findByText('In the repository')).toBeInTheDocument();
@@ -327,7 +359,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 
 	it('refetches only after a confirmation that names the action (ACT-2, ACT-3)', async () => {
 		serving();
-		vi.mocked(api.streamTestRun).mockResolvedValue(stream([]));
+		nextStream(stream([]));
 		renderPage();
 		fireEvent.click(await screen.findByRole('button', { name: 'Refetch datasets' }));
 		expect(await screen.findByText('Refetch every dataset?')).toBeInTheDocument();
@@ -339,7 +371,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 
 	it('follows a run with a progress bar, counts, a link to Answers and a failures-only view', async () => {
 		serving();
-		vi.mocked(api.streamTestRun).mockResolvedValue(
+		nextStream(
 			stream([
 				{ type: 'start', suite_run_id: 'smoke-1', total: 4, skipped: 0 },
 				{
@@ -399,7 +431,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 			passed,
 			attempted: i
 		});
-		vi.mocked(api.streamTestRun).mockResolvedValue(
+		nextStream(
 			stream([
 				{ type: 'start', suite_run_id: 'smoke-3', total: 3, skipped: 0 },
 				item(1, 'pass', '', 1, 1),
@@ -433,7 +465,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 			passed,
 			attempted: i
 		});
-		vi.mocked(api.streamTestRun).mockResolvedValue(
+		nextStream(
 			stream([
 				{ type: 'start', suite_run_id: 'smoke-2', total: 4, skipped: 0 },
 				item(0, 'pass', 1, 1),
@@ -457,5 +489,138 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		// Failures only keeps each failure's own number.
 		fireEvent.click(screen.getByLabelText('Show failures only'));
 		expect([...log.querySelectorAll('.tabular-nums')].map((el) => el.textContent)).toEqual(['3']);
+	});
+});
+
+describe('TestsPage picks the job back up when it is opened again', () => {
+	const job = { type: 'job', job: 'run', started_at: Date.now() - 65_000 };
+	const start = { type: 'start', suite_run_id: 'smoke-1', total: 4, skipped: 0 };
+	const item = {
+		type: 'item',
+		benchmark: 'humanevalplus',
+		item_id: 'HumanEval/0',
+		outcome: 'pass',
+		i: 1,
+		total: 4,
+		passed: 1,
+		attempted: 1
+	};
+
+	beforeEach(() => {
+		useAuthStore.setState({ token: 'test-token' });
+		vi.mocked(api.streamTestRun)
+			.mockReset()
+			.mockImplementation(async () => noJob());
+		vi.mocked(api.getTestOptions).mockResolvedValue({ tiers: ['smoke'], benchmarks: ['humanevalplus'], systems: [] });
+		vi.mocked(api.getDatasets).mockResolvedValue([]);
+		vi.mocked(api.startTestRun).mockResolvedValue({ started: true });
+		serving();
+	});
+
+	afterEach(() => {
+		vi.clearAllMocks();
+		useAuthStore.setState({ token: null });
+	});
+
+	it('shows the running job again after navigating away and back', async () => {
+		vi.mocked(api.streamTestRun)
+			.mockResolvedValueOnce(noJob())
+			.mockResolvedValueOnce(openStream([job, start, item]))
+			.mockResolvedValueOnce(openStream([job, start, item]));
+		render(
+			<MemoryRouter initialEntries={['/benchmarks/tests']}>
+				<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+					<Routes>
+						<Route path="/benchmarks/tests" element={<TestsPage />} />
+						<Route path="/benchmarks/serve" element={<Link to="/benchmarks/tests">Back to Tests</Link>} />
+					</Routes>
+				</QueryClientProvider>
+			</MemoryRouter>
+		);
+		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
+		await waitFor(() =>
+			expect(screen.getByRole('progressbar', { name: 'Run progress' }).getAttribute('aria-valuenow')).toBe('1')
+		);
+
+		fireEvent.click(screen.getByRole('link', { name: 'Open Serve' }));
+		fireEvent.click(await screen.findByRole('link', { name: 'Back to Tests' }));
+
+		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
+		expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 items');
+		expect(screen.getByRole('region', { name: 'Item log' }).textContent).toContain('HumanEval/0');
+		// Still running: Run waits, Cancel is on, and the elapsed time counts from the job's start, not from coming back.
+		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeEnabled();
+		expect(screen.getByText(/1 min \d+ s elapsed/)).toBeInTheDocument();
+		expect(api.streamTestRun).toHaveBeenCalledTimes(3);
+	});
+
+	it('shows the last finished job on opening, with the time it took', async () => {
+		vi.mocked(api.streamTestRun).mockResolvedValueOnce(
+			stream([
+				{ type: 'job', job: 'selfcheck', started_at: 1_000_000 },
+				{ type: 'progress', benchmark: 'humanevalplus', message: 'checking', total: 1 },
+				{
+					type: 'reference',
+					benchmark: 'humanevalplus',
+					item_id: 'HumanEval/0',
+					outcome: 'pass',
+					i: 1,
+					total: 1,
+					passed: 1
+				},
+				{ type: 'done', cancelled: false, ended_at: 1_090_000 }
+			])
+		);
+		renderPage();
+		// The job header says it was a selfcheck, so the page labels it as one.
+		const bar = await screen.findByRole('progressbar', { name: 'Selfcheck progress' });
+		expect(bar.getAttribute('aria-valuetext')).toBe('1 of 1 items');
+		expect(screen.getByRole('heading', { name: 'Done' })).toBeInTheDocument();
+		expect(screen.getByText(/1 of 1 reference solutions pass/)).toBeInTheDocument();
+		expect(screen.getByText(/1 min 30 s elapsed/)).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeEnabled();
+	});
+
+	it('keeps the job it opened on out of a run started before that replay arrived', async () => {
+		let answerAttach: (value: [Response, AbortController]) => void = () => {};
+		let answerRun: (value: { started: boolean }) => void = () => {};
+		vi.mocked(api.startTestRun).mockReturnValueOnce(
+			new Promise((resolve) => {
+				answerRun = resolve;
+			})
+		);
+		vi.mocked(api.streamTestRun)
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					answerAttach = resolve;
+				})
+			)
+			.mockResolvedValueOnce(stream([start, item]));
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
+		// While Run's request is out, the opening request answers with the selfcheck that ran before.
+		answerAttach(
+			stream([
+				{ type: 'job', job: 'selfcheck', started_at: 1_000_000 },
+				{ type: 'reference', benchmark: 'mbppplus', item_id: 'Mbpp/2', outcome: 'pass', i: 1, total: 1, passed: 1 },
+				{ type: 'done', cancelled: false, ended_at: 1_090_000 }
+			])
+		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByRole('progressbar', { name: 'Selfcheck progress' })).toBeNull();
+		answerRun({ started: true });
+		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
+		await waitFor(() => expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 items'));
+		expect(screen.getByRole('region', { name: 'Item log' }).textContent).not.toContain('Mbpp/2');
+	});
+
+	it('stays empty and idle when no job has run', async () => {
+		renderPage();
+		expect(await screen.findByRole('button', { name: 'Run smoke' })).toBeEnabled();
+		await waitFor(() => expect(api.streamTestRun).toHaveBeenCalledTimes(1));
+		expect(screen.queryByRole('progressbar', { name: 'Run progress' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeDisabled();
 	});
 });
