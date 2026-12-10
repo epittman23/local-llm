@@ -1,0 +1,5 @@
+chat	turn	model	msg_id	answer_words	answer_chars	reasoning_chars	tool_calls	tool_failures	tool_names	prompt_tokens	cached_tokens	completion_tokens	reasoning_tokens	gen_tok_s	prompt_tok_s	cost_usd	rag_chunks	citation_markers	distinct_citations	wall_s
+Explain Paper	1	ling-3.0-tiny	3af36eb7	317	2029	1222	0	0		9782	0	820		147.3	3236.9		3	5	4	
+Explain Paper	2	ling-3.0-tiny	e456b913	251	1601	3874	0	0		10907	8356	1138		151.2	2515.2		5	4	3	
+Explain Paper	1	ling-3.0-tiny	27d35198	505	3179	991	0	0		18105	8356	1025		141.1	2467.2		1	17	1	
+Explain Paper	2	ling-3.0-tiny	2514e865	186	1219	4128	0	0		18923	8356	1126		133.1	2418.0		1	4	2	

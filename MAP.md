@@ -36,7 +36,8 @@ local-llm/
 │   ├── server/                FastAPI backend (package local_llm)
 │   ├── web/                   Astro + React + shadcn/ui frontend
 │   └── desktop/               Electron desktop app (Linux), loading the backend's pages
-├── docs/                      decisions log, roadmap, guides, proposals, experiments, history
+├── docs/                      decisions log, roadmap, guides, proposals, history
+├── experiments/               one folder per experiment: report.md, scripts/, output/ (README beside them)
 └── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps
 ```
 
@@ -158,12 +159,6 @@ Start here for "how do I run/use this."
   `sandbox-code-interpreter.md` here is only a notice pointing there, kept
   because the never-edited decisions entries and an applied migration link
   to this path.
-- **`experiments/`** — dated records of one-off experiments: what was tried,
-  under which configuration, what came out and what it suggests, kept so
-  results are not lost with the session that produced them. Not
-  updated afterwards. `2026-12-10-ling3-files-and-tools.md` covers `ling3`
-  on an attached paper: retrieval against full context, why it seldom
-  calls tools in the app, forced tool calls, and a router prototype.
 - **`history/`** — completed records, kept because code comments cite them
   and not updated any more: `migration-plan.md` (the monorepo /
   shell-removal / Astro-frontend migration, complete 2026-09-27),
@@ -189,6 +184,18 @@ Start here for "how do I run/use this."
   Python, plus `fingerprints-v2.json` for the nine-line fingerprint of
   2026-10-19. Its own `README.md` explains what each file pins and why. It is
   also the record of what the shell layer meant.
+
+## `experiments/`
+
+One folder per experiment, with `report.md` (the record), `scripts/` (what
+produced the output) and `output/` (the results). Raw output that holds a
+chat or a third party's text goes in `output/raw/`, which is gitignored.
+`README.md` lists the experiments and the conventions; reports are not
+updated afterwards. Not linted or tested.
+
+- **`ling3-files-and-tools/`** — 2026-12-10: `ling3` on an attached paper,
+  retrieval against full context, why it seldom calls tools in the app,
+  forced tool calls, and a router prototype.
 
 ## `infra/`
 
@@ -688,6 +695,8 @@ Present on disk but gitignored — won't show up in `git ls-files`, but worth
 knowing about when navigating the filesystem directly:
 
 - **`.vscode/`** — editor config (currently empty).
+- **`experiments/*/output/raw/`** — each experiment's raw output (chat
+  exports, captured requests), kept on the machine that ran it only.
 - **`.claude/`**'s local state — `settings.local.json` (personal permission
   allowlists), `worktrees/` (agent
   checkouts), both gitignored, and scheduled task locks, which are not. `.claude/skills/`,

@@ -261,11 +261,10 @@ The sentence did not get ling3 to call tools in the app.
 
 ## Where the raw material is
 
-**Outside the repository**, in the owner's private scripts repository (`chat-transcript-comparison/`):
-- the chat exports, which hold the chats themselves;
-- the captured requests;
-- the per-turn metrics;
-- the scripts used: the logging proxy, the replay, router and prototype harnesses, and the metrics extractor;
-- the full answers.
+In this folder (moved here from the owner's private scripts repository on 2026-12-10):
+
+- **`scripts/`:** the metrics extractor (`metrics.py`, reads chat exports), the logging proxy (`logproxy.py`), the replay (`replay.py`), the offline prompt tests (`scenario.py`, `scenario2.py`), the router test (`router_test.py`) and the router prototype (`router_prototype.py`). They take their input files as arguments and talk to a `llama-server` on `127.0.0.1:8092`; `scenario2.py` also reads `builtin-specs.json` from the current directory.
+- **`output/`:** the per-turn metrics (`metrics-*.tsv`), the replay and router results, the retrieval templates tested, the built-in tool specs, and the working notes written as the tests ran (`notes/`, in the order they were written; their paths are those of the old location).
+- **`output/raw/`, not committed** (gitignored, on the owner's machine only): the chat exports, the captured requests, the prototype's full answers and the GGUF's chat template.
 
 **In the database:** the serving runs above are in `benchmark_run`: 71, 74, 75 and 76 for `ling3` (all `e87edd2d`, profile version row 9), and 72 and 73 for `qwen4` (`8e89a815`).

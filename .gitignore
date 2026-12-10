@@ -244,3 +244,6 @@ __marimo__/
 # oh-my-claudecode (Claude Code plugin) runtime state: .omc/ directories at
 # any depth
 *.omc
+
+# Raw experiment output: chats, captured requests, third-party text (experiments/README.md)
+/experiments/*/output/raw/

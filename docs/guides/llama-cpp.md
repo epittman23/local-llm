@@ -240,7 +240,7 @@ load checks under "Building llama.cpp" are all there is.
   `tool_choice: "required"` does not force one: the reply runs to its
   token limit as plain text. How it behaves with attached files and tools
   in the app is in
-  [../experiments/2026-12-10-ling3-files-and-tools.md](../experiments/2026-12-10-ling3-files-and-tools.md).
+  [../../experiments/ling3-files-and-tools/report.md](../../experiments/ling3-files-and-tools/report.md).
 
 Neither sets samplers or a reasoning effort, so each GGUF's own chat
 template and llama-server's defaults apply.

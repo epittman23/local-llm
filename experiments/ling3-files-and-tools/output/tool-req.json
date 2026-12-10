@@ -1,0 +1,3 @@
+{"model":"ling-3.0-tiny","stream":false,"max_tokens":2048,
+ "messages":[{"role":"user","content":"Use the bash tool to count the lines in /etc/hostname, then tell me the number."}],
+ "tools":[{"type":"function","function":{"name":"bash","description":"Run a shell command in a sandbox and return its output.","parameters":{"type":"object","properties":{"command":{"type":"string","description":"The command to run"}},"required":["command"]}}}]}

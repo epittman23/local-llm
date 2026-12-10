@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-10** (later still): **Experiments live in `experiments/<name>/`,
+  each with `report.md`, `scripts/` and `output/`.** The owner asked for
+  one folder per experiment in the repository, so a record, the scripts
+  that produced it and its results stay together; before, the record went
+  in `docs/experiments/` (added the same day, #1193) and the scripts and
+  results in the owner's private scripts repository.
+  - **Raw output is not committed.** The repository is public, so chat
+    exports, captured requests and anything holding a chat or a third
+    party's text go in `output/raw/`, gitignored
+    (`/experiments/*/output/raw/`); the owner chose committing derived
+    results only over ignoring all output or committing everything.
+  - **`docs/experiments/` is removed.** Its one record moved to
+    `experiments/ling3-files-and-tools/report.md` with its scripts and
+    results, and the links in AGENTS.md, MAP.md and llama-cpp.md follow.
 - **2026-12-10** (latest): **Test answers may use the whole served context
   window, a run sets a time limit per item, and two outcomes say why an item
   got no complete answer: `timeout` and `context_limit`.** The owner asked for
