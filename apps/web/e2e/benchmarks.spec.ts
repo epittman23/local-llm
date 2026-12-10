@@ -396,6 +396,7 @@ test('Tests selfcheck streams each reference solution and reports the calibratio
 		page,
 		'selfcheck',
 		[
+			{ type: 'start', total: 2, skipped: 0 },
 			{ type: 'progress', benchmark: 'humanevalplus', message: 'checking', total: 2 },
 			{
 				type: 'reference',
@@ -426,6 +427,7 @@ test('Tests selfcheck streams each reference solution and reports the calibratio
 	await expect(page.getByText('HumanEval/1')).toBeVisible();
 	await expect(page.getByText('ImportError')).toBeVisible();
 	await expect(page.getByText('humanevalplus: calibrated, 1/2 gradeable here')).toBeVisible();
+	await expect(page.getByText(/2 of 2 items · 1 of 2 reference solutions pass/)).toBeVisible();
 	expect(seen.body).toEqual({});
 });
 

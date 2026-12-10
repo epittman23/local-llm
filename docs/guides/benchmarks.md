@@ -196,7 +196,7 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 | Tests → system prompt | Send the selected system prompt with every item of that run — see below |
 | Tests → Datasets panel | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
 | Tests → Fetch / Force refetch | A vendored dataset (HumanEval+, MBPP+, DS-1000) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Force refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
-| Tests → Selfcheck | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict, and write the calibrations; cancelling writes none |
+| Tests → Selfcheck | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
 | Compare | Rank models and configurations — see below |
 | Compare → export answers | Write a whole suite run's stored answers back out as flat markdown files, for grepping/diffing/archiving outside the app |
 | Answers → view one | Render one stored answer as markdown directly in the browser |

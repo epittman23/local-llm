@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -254,19 +254,36 @@ def test_selfcheck_grades_the_references_and_writes_the_calibration(data_dir):
     assert list(grading.ungradeable('sample')) == ['2']
 
 
+def test_selfcheck_counts_every_benchmark_against_one_total_sent_first(data_dir):
+    with _client() as client:
+        client.post('/tests/fetch', json={'benchmarks': ['sample', 'other']})
+        _events(client)
+        client.post('/tests/selfcheck', json={'benchmarks': ['sample', 'other']})
+        events = _events(client)
+    # Both datasets' items, before any is graded; each reference still counts within its own benchmark.
+    assert events[0] == {'type': 'start', 'total': 4, 'skipped': 0}
+    refs = [(e['benchmark'], e['i'], e['total']) for e in events if e['type'] == 'reference']
+    assert refs == [('sample', 1, 2), ('sample', 2, 2), ('other', 1, 2), ('other', 2, 2)]
+
+
 def test_a_cancelled_selfcheck_writes_no_calibration(data_dir, monkeypatch):
     real_grade = grading.grade
+    grading_started, cancelled = threading.Event(), threading.Event()
 
-    def slow_grade(*a):
-        time.sleep(0.4)
+    def held_grade(*a):
+        # Hold the grade until the cancel is in, so the cancel lands mid-grading.
+        grading_started.set()
+        cancelled.wait(5)
         return real_grade(*a)
 
-    monkeypatch.setattr(grading, 'grade', slow_grade)
+    monkeypatch.setattr(grading, 'grade', held_grade)
     with _client() as client:
         client.post('/tests/fetch', json={'benchmarks': ['sample']})
         _events(client)
         client.post('/tests/selfcheck', json={'benchmarks': ['sample']})
+        assert grading_started.wait(5)
         assert client.post('/tests/cancel').status_code == 200
+        cancelled.set()
         events = _events(client)
     assert events[-1] == {'type': 'done', 'cancelled': True}
     assert not (data_dir / 'sample' / 'CALIBRATION.json').exists()
