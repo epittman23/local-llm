@@ -10499,6 +10499,44 @@
     }
    ],
    [
+    "save_response_stream",
+    [
+     "<redis>",
+     "a1",
+     "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+     "a1",
+     "",
+     [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": \"x\", \"extra\": 1}",
+       "status": "completed"
+      }
+     ]
+    ],
+    {}
+   ],
+   [
+    "chats.upsert_message",
+    "a1",
+    {
+     "output": [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": \"x\", \"extra\": 1}",
+       "status": "completed"
+      }
+     ]
+    },
+    false
+   ],
+   [
     "tool",
     "lookup",
     {
@@ -10534,6 +10572,68 @@
       ]
      }
     }
+   ],
+   [
+    "save_response_stream",
+    [
+     "<redis>",
+     "a1",
+     "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+     "a1",
+     "",
+     [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": \"x\", \"extra\": 1}",
+       "status": "completed"
+      },
+      {
+       "type": "function_call_output",
+       "id": "fco_000000000000000000000001",
+       "call_id": "call_1",
+       "output": [
+        {
+         "type": "input_text",
+         "text": "{\n  \"hits\": 1\n}"
+        }
+       ],
+       "status": "completed"
+      }
+     ]
+    ],
+    {}
+   ],
+   [
+    "chats.upsert_message",
+    "a1",
+    {
+     "output": [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": \"x\", \"extra\": 1}",
+       "status": "completed"
+      },
+      {
+       "type": "function_call_output",
+       "id": "fco_000000000000000000000001",
+       "call_id": "call_1",
+       "output": [
+        {
+         "type": "input_text",
+         "text": "{\n  \"hits\": 1\n}"
+        }
+       ],
+       "status": "completed"
+      }
+     ]
+    },
+    false
    ],
    [
     "generate_chat_completion",
@@ -21218,6 +21318,44 @@
     }
    ],
    [
+    "save_response_stream",
+    [
+     "<redis>",
+     "a1",
+     "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+     "a1",
+     "",
+     [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": 1}",
+       "status": "completed"
+      }
+     ]
+    ],
+    {}
+   ],
+   [
+    "chats.upsert_message",
+    "a1",
+    {
+     "output": [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": 1}",
+       "status": "completed"
+      }
+     ]
+    },
+    false
+   ],
+   [
     "tool",
     "lookup",
     {
@@ -21253,6 +21391,68 @@
       ]
      }
     }
+   ],
+   [
+    "save_response_stream",
+    [
+     "<redis>",
+     "a1",
+     "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+     "a1",
+     "",
+     [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": 1}",
+       "status": "completed"
+      },
+      {
+       "type": "function_call_output",
+       "id": "fco_000000000000000000000001",
+       "call_id": "call_1",
+       "output": [
+        {
+         "type": "input_text",
+         "text": "r"
+        }
+       ],
+       "status": "completed"
+      }
+     ]
+    ],
+    {}
+   ],
+   [
+    "chats.upsert_message",
+    "a1",
+    {
+     "output": [
+      {
+       "type": "function_call",
+       "id": "call_1",
+       "call_id": "call_1",
+       "name": "lookup",
+       "arguments": "{\"q\": 1}",
+       "status": "completed"
+      },
+      {
+       "type": "function_call_output",
+       "id": "fco_000000000000000000000001",
+       "call_id": "call_1",
+       "output": [
+        {
+         "type": "input_text",
+         "text": "r"
+        }
+       ],
+       "status": "completed"
+      }
+     ]
+    },
+    false
    ],
    [
     "generate_chat_completion",

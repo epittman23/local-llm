@@ -6238,11 +6238,13 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             results = await rounds.execute(response_tool_calls)
             rounds.record_results(results, response_tool_calls)
             await rounds.apply_sources()
             await self._emit_frontend_output()
+            await self._save_steps()
 
             if not await self._continue_after_tools():
                 break
@@ -6257,23 +6259,49 @@ class _StreamingReply:
             await self.emit_message_error(error_content)
         return True
 
-    async def _emit_frontend_output(self) -> None:
-        # Strip input_image parts (large base64 data URIs) from the
-        # output sent to the frontend — they're only for LLM consumption
-        # via convert_output_to_messages.
-        frontend_output = []
+    async def _save_steps(self) -> None:
+        """Store the reply's steps so far, still unfinished, at each round of tool calls and each code block.
+
+        The live snapshot (save_stream) is otherwise renewed only while the
+        model streams, and it lapses after REDIS_RESPONSE_STREAM_TTL: a reply
+        that then waited on its tools (six sub-agents for over an hour) opened
+        again from the stored chat with no steps at all. Stored here, they show
+        until the reply ends. Best-effort: a failed save never stops the reply.
+        Tool images are left out, as on the page while the reply runs; the
+        finished, stopped and failed saves store them.
+        """
+        try:
+            await self.save_stream()
+        except Exception:
+            log.exception('could not renew the reply snapshot')
+        if self.save_to_chat:
+            await Chats.upsert_message_to_chat_by_id_and_message_id(
+                self.metadata['chat_id'],
+                self.metadata['message_id'],
+                {'output': self._output_without_images()},
+                touch=False,
+            )
+
+    def _output_without_images(self) -> list:
+        """The output with tool results' input_image parts (large base64 data URIs) left out.
+
+        They are only for the model, through convert_output_to_messages.
+        """
+        output = []
         for item in self.full_output():
             if item.get('type') == 'function_call_output':
                 parts = item.get('output', [])
                 if any(p.get('type') == 'input_image' for p in parts):
                     item = {**item, 'output': [p for p in parts if p.get('type') != 'input_image']}
-            frontend_output.append(item)
+            output.append(item)
+        return output
 
+    async def _emit_frontend_output(self) -> None:
         await self.event_emitter(
             {
                 'type': 'chat:completion',
                 'data': {
-                    'output': frontend_output,
+                    'output': self._output_without_images(),
                 },
             }
         )
@@ -6374,6 +6402,7 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             retries += 1
             log.debug('Attempt count: %s', retries)
@@ -6399,6 +6428,7 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             if not await self._continue_after_code():
                 break
