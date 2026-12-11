@@ -118,7 +118,8 @@ async def ensure_agent_account() -> None:
 
 _SETTINGS_SEGMENT = re.compile(r'^(configs?|oauth|valves|embedding|connections|webhooks)$')
 # Exports carry the same settings (function and tool valves, the whole config).
-_REDACTED_SEGMENT = re.compile(r'^(configs?|oauth|valves|export|embedding|connections|webhooks)$')
+# A user's own `settings` carry personal connection keys (Direct Connections) and a notification webhook.
+_REDACTED_SEGMENT = re.compile(r'^(configs?|oauth|valves|export|embedding|connections|webhooks|users)$')
 # The agent's own per-user valves are its own settings, not the server's.
 _OWN_VALVES = re.compile(r'/valves/user/update/?$')
 _USER_WRITES = (
@@ -127,11 +128,15 @@ _USER_WRITES = (
     re.compile(r'^/api/v1/users/[^/]+/?$'),
 )
 _SECRET_FIELD = re.compile(
-    r'(^|_)(api_?keys?|keys?|secrets?|password|passwd|token|tokens|credentials?|api_?auth|authorization|headers)$',
+    r'(^|_)(api_?keys?|keys?|secrets?|password|passwd|token|tokens|credentials?|api_?auth|authorization|headers'
+    r'|sk|sid|webhook_?url)$',
     re.IGNORECASE,
 )
-# A webhook's URL is its credential (a Slack or Discord URL carries the token).
+# A webhook's URL is its credential (a Slack or Discord URL carries the token):
+# `url` is blanked under a `webhooks` key, wherever it appears (the config
+# export has `events.webhooks`), and on a `webhooks` path.
 _WEBHOOK_FIELD = re.compile(r'^(url|webhook_url)$', re.IGNORECASE)
+_WEBHOOKS_KEY = re.compile(r'(^|_)webhooks$', re.IGNORECASE)
 _READ_METHODS = {'GET', 'HEAD', 'OPTIONS'}
 
 
@@ -173,11 +178,15 @@ def _secret_field(name, webhook: bool = False) -> bool:
     return bool(_SECRET_FIELD.search(last) or (webhook and _WEBHOOK_FIELD.match(last)))
 
 
+def _webhooks_key(name) -> bool:
+    return isinstance(name, str) and bool(_WEBHOOKS_KEY.search(name.rsplit('.', 1)[-1]))
+
+
 def redact_secrets(value, webhook: bool = False):
     """`value` with every non-empty string under a secret-looking field name blanked."""
     if isinstance(value, dict):
         return {
-            key: _blank(item) if _secret_field(key, webhook) else redact_secrets(item, webhook)
+            key: _blank(item) if _secret_field(key, webhook) else redact_secrets(item, webhook or _webhooks_key(key))
             for key, item in value.items()
         }
     if isinstance(value, list):
