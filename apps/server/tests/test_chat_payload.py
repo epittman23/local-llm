@@ -770,7 +770,7 @@ def _install_tools(m, world, log, fake):
             raise RuntimeError('retrieval failed')
         return form_data, {'sources': copy.deepcopy(world.get('files_sources', []))}
 
-    def source_context(request, messages, sources, prompt):
+    def source_context(request, messages, sources, prompt, **_):
         return [*messages, {'role': 'system', 'content': f'[context for {prompt}: {len(sources)} sources]'}]
 
     patches = {

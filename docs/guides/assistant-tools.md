@@ -142,6 +142,26 @@ each.
 reranking engine "Default (SentenceTransformers)" with model
 `BAAI/bge-reranker-v2-m3`; top K 5, top K reranker 3.
 
+### Where retrieved text goes
+
+Retrieved excerpts, and the whole text of a file sent in full, reach the
+model wrapped in the retrieval prompt (`rag.template`). That block goes at
+the end of the system message or at the start of the latest user message.
+Since 2026-12-10 each Workspace model entry chooses, under Capabilities >
+"Retrieved text goes in" (`meta.ragPlacement`: `system` or `user`); an
+entry left at "Server default" follows `RAG_SYSTEM_CONTEXT` (default off:
+the user message). Both places where the context is added follow it: when
+a turn starts (`apply_source_context_to_messages`) and after tool calls
+(`_add_source_context`).
+
+The trade-off: some small models read context in the system message far
+more reliably (`ling3` called a tool on 3 of 3 replayed first turns there
+and 0 of 3 in the user message, in
+[experiments/ling3-files-and-tools](../../experiments/ling3-files-and-tools/report.md)),
+but a system message that changes each turn, as retrieved excerpts do,
+defeats the prompt cache on every retrieval turn. A file sent whole keeps
+the system message the same from turn to turn, so the cache holds.
+
 ## Memory background review
 
 With memories on, the app can also review a chat every 10th user turn

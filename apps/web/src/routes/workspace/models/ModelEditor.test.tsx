@@ -472,6 +472,36 @@ describe('ModelEditor attachments and capabilities', () => {
 		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.terminalId).toBe('t1');
 	});
 
+	it('puts retrieved text in the system message', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true }, ragPlacement: 'user' } }
+		});
+		const field = await screen.findByRole('combobox', { name: 'Retrieved text goes in' });
+		expect(field).toHaveTextContent('User message');
+		fireEvent.click(field);
+		fireEvent.click(await screen.findByRole('option', { name: 'System message' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.ragPlacement).toBe('system');
+	});
+
+	it('drops the placement when set back to the server default', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true }, ragPlacement: 'system' } }
+		});
+		fireEvent.click(await screen.findByRole('combobox', { name: 'Retrieved text goes in' }));
+		fireEvent.click(await screen.findByRole('option', { name: 'Server default' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta).not.toHaveProperty('ragPlacement');
+	});
+
+	it('hides where retrieved text goes while file context is off', async () => {
+		renderEditor({ model: { ...existing, meta: { capabilities: { file_upload: true, file_context: false } } } });
+		await screen.findByRole('heading', { name: 'Capabilities' });
+		expect(screen.queryByRole('combobox', { name: 'Retrieved text goes in' })).toBeNull();
+	});
+
 	it('turns a builtin tool off and a default feature on, and stores a voice', async () => {
 		const { onSubmit } = renderEditor();
 		fireEvent.click(await screen.findByRole('button', { name: 'Builtin tools, voice and parameters' }));
