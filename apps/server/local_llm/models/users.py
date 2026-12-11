@@ -600,9 +600,16 @@ class UsersTable:
             return result.scalar()
 
     async def get_first_user(self, db: AsyncSession | None = None) -> UserModel | None:
-        """Return the earliest-created user (bootstrap admin detection)."""
+        """Return the earliest-created user (bootstrap admin detection).
+
+        Never the test agents' account: created in the same second as an
+        admin from the environment, it could otherwise tie with the owner,
+        and the primary-admin guard would then protect the agent instead.
+        """
+        from local_llm.utils.agent_account import AGENT_USER_ID
+
         async with get_async_db_context(db) as session:
-            stmt = select(User).order_by(User.created_at).limit(1)
+            stmt = select(User).where(User.id != AGENT_USER_ID).order_by(User.created_at, User.id).limit(1)
             row = (await session.execute(stmt)).scalars().first()
             return UserModel.model_validate(row) if row else None
 

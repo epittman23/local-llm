@@ -11,8 +11,13 @@ for Redis. Pinned:
 - a revoked agent token is refused like any other;
 - the agent can neither use nor create an API key;
 - the account is created once, as an admin with the fixed id, never before
-  the owner's own account and never over another user's email, and a role an
-  admin changed is left as it is.
+  the owner's own account and never over another user's email, a role an
+  admin changed is left as it is, a failed insert never stops startup, and
+  the account is never the primary admin;
+- the agent may not write settings or users (no new admin, no password
+  reset, no longer session expiry, no connection change), and reads settings
+  with their secrets blanked; everyone else, and the agent elsewhere, is
+  untouched.
 
 Run from apps/server:
 
@@ -271,6 +276,160 @@ def test_a_failed_insert_is_logged_not_raised(monkeypatch, caplog):
         assert kwargs['user_id'] == AGENT_USER_ID and kwargs['role'] == 'admin'
         assert kwargs['password'].startswith('$')
         return None
+
+    monkeypatch.setattr(Users, 'has_users', has_users)
+    monkeypatch.setattr(Users, 'get_user_by_email', get_user_by_email)
+    monkeypatch.setattr(Auths, 'insert_new_auth', insert_new_auth)
+    with caplog.at_level('ERROR', logger=agent_account.log.name):
+        _run(ensure_agent_account())
+    assert 'Could not create the agent account' in caplog.text
+
+
+# --- what the admin agent may not do -------------------------------------------
+
+
+@pytest.fixture
+def guarded():
+    from fastapi.responses import PlainTextResponse
+
+    from local_llm.utils.agent_account import AgentGuardMiddleware
+
+    app = FastAPI()
+    app.add_middleware(AgentGuardMiddleware)
+    connection = {
+        'OPENAI_API_BASE_URLS': ['https://openrouter.ai/api/v1'],
+        'OPENAI_API_KEYS': ['sk-or-real'],
+        'OPENAI_API_CONFIGS': {'0': {'key': 'bearer-real', 'max_tokens': 5, 'enable': True}},
+        'oauth.google.client_secret': 'oauth-real',
+        'empty_password': '',
+    }
+
+    @app.get('/openai/config')
+    async def openai_config():
+        return connection
+
+    @app.get('/api/v1/functions/export')
+    async def export():
+        return [{'id': 'f1', 'valves': {'OPENAI_API_KEY': 'sk-valve', 'priority': 0}}]
+
+    @app.get('/api/v1/configs/plain')
+    async def plain():
+        return PlainTextResponse('api_key=sk-or-real')
+
+    @app.get('/api/v1/chats/')
+    async def chats():
+        return [{'title': 'mine', 'token': 'kept: not a settings path'}]
+
+    for path in ('/openai/config/update', '/api/v1/auths/add', '/api/v1/users/u1/update', '/api/v1/configs/import'):
+
+        @app.post(path)
+        async def write():
+            return {'written': True}
+
+    @app.delete('/api/v1/users/{user_id}')
+    async def delete_user(user_id: str):
+        return True
+
+    @app.post('/api/v1/chats/new')
+    async def new_chat():
+        return {'id': 'c1'}
+
+    return TestClient(app)
+
+
+def test_the_agent_reads_settings_with_their_secrets_blanked(guarded):
+    body = guarded.get('/openai/config', headers=_bearer(_agent_token())).json()
+    assert body['OPENAI_API_KEYS'] == ['']
+    assert body['OPENAI_API_CONFIGS']['0'] == {'key': '', 'max_tokens': 5, 'enable': True}
+    assert body['oauth.google.client_secret'] == ''
+    assert body['OPENAI_API_BASE_URLS'] == ['https://openrouter.ai/api/v1']
+
+
+def test_the_agent_gets_exports_with_their_secrets_blanked(guarded):
+    body = guarded.get('/api/v1/functions/export', headers=_bearer(_agent_token())).json()
+    assert body == [{'id': 'f1', 'valves': {'OPENAI_API_KEY': '', 'priority': 0}}]
+
+
+def test_the_owner_reads_settings_as_they_are(guarded, owner):
+    token = create_token({'id': owner.id}, dt.timedelta(minutes=5))
+    assert guarded.get('/openai/config', headers=_bearer(token)).json()['OPENAI_API_KEYS'] == ['sk-or-real']
+    assert guarded.get('/openai/config').json()['OPENAI_API_KEYS'] == ['sk-or-real']
+
+
+def test_an_agent_token_in_the_cookie_is_guarded_too(guarded):
+    guarded.cookies.set('token', _agent_token())
+    assert guarded.get('/openai/config').json()['OPENAI_API_KEYS'] == ['']
+    assert guarded.post('/api/v1/auths/add').status_code == 403
+
+
+@pytest.mark.parametrize(
+    ('method', 'path'),
+    [
+        ('post', '/openai/config/update'),
+        ('post', '/api/v1/auths/add'),
+        ('post', '/api/v1/users/u1/update'),
+        ('delete', '/api/v1/users/u1'),
+        ('post', '/api/v1/configs/import'),
+    ],
+)
+def test_the_agent_may_not_write_settings_or_users(guarded, owner, method, path):
+    r = guarded.request(method, path, headers=_bearer(_agent_token()))
+    assert r.status_code == 403 and 'may not change settings or users' in r.json()['detail']
+    owner_token = create_token({'id': owner.id}, dt.timedelta(minutes=5))
+    assert guarded.request(method, path, headers=_bearer(owner_token)).status_code == 200
+
+
+def test_the_agent_works_normally_everywhere_else(guarded):
+    headers = _bearer(_agent_token())
+    assert guarded.get('/api/v1/chats/', headers=headers).json()[0]['token'] == 'kept: not a settings path'
+    assert guarded.post('/api/v1/chats/new', headers=headers).json() == {'id': 'c1'}
+    assert guarded.get('/api/v1/configs/plain', headers=headers).text == 'api_key=sk-or-real'
+
+
+def test_a_settings_body_that_is_not_json_is_withheld(monkeypatch):
+    import json as json_module
+
+    from local_llm.utils import agent_account as guard
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    start = {'type': 'http.response.start', 'status': 200, 'headers': [(b'content-type', b'application/json')]}
+    _run(guard._send_redacted(send, start, b'{"api_key": "sk-'))
+    assert json_module.loads(sent[1]['body']) == {}
+    assert (b'content-length', b'2') in sent[0]['headers']
+
+
+def test_an_api_key_or_a_forged_token_is_not_taken_for_the_agent(guarded):
+    from local_llm.utils.agent_account import _is_agent_request
+
+    def scope(value):
+        return {'headers': [(b'authorization', f'Bearer {value}'.encode())]}
+
+    assert not _is_agent_request(scope('sk-anything'))
+    assert not _is_agent_request(scope('not.a.jwt'))
+    assert not _is_agent_request({'headers': []})
+    assert _is_agent_request(scope(_agent_token()))
+
+
+def test_the_agent_is_never_the_primary_admin(owner, agent):
+    first = _run(Users.get_first_user())
+    assert first is not None and first.id != AGENT_USER_ID
+
+
+def test_an_insert_that_raises_does_not_stop_startup(monkeypatch, caplog):
+    _no_agent_yet(monkeypatch)
+
+    async def has_users(db=None):
+        return True
+
+    async def get_user_by_email(email, db=None):
+        return None
+
+    async def insert_new_auth(**kwargs):
+        raise RuntimeError('duplicate key')
 
     monkeypatch.setattr(Users, 'has_users', has_users)
     monkeypatch.setattr(Users, 'get_user_by_email', get_user_by_email)

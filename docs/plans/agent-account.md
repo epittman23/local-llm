@@ -24,9 +24,19 @@ long-lived agent credential would matter a great deal.
 - **Token rule:** every token for that id must carry `exp` with `exp - iat` of at most 1 hour (plus 60 s of slack). The check runs wherever a JWT becomes a user (`get_current_user` and `get_verified_user_by_token`). So a 4-week token issued for the agent by any path is refused when it is used.
 - **No API keys:** the agent's `sk-` key is refused, and `POST /auths/api_key` gives 403 for the agent.
 
+- **The one-hour rule binds the agent's own account only.** The account is an admin, and an admin can make credentials for others: create a user with a password and a token at the global expiry, set another user's password, lengthen the session expiry, read the connection keys. So a guard (`AgentGuardMiddleware`, innermost of the HTTP middlewares) applies to every request carrying an agent token:
+  - **Refused:** writes to settings (any path with a `config`, `configs`, `oauth` or `valves` segment), and creating, updating or deleting users (`/auths/add`, `/users/{id}/update`, `DELETE /users/{id}`).
+  - **Blanked:** fields that look secret (api keys, keys, secrets, passwords, tokens) in what those settings paths return, and in exports (`.../export`, which carry function and tool valves and the whole config). A blanked key is never written back, because the writes are refused.
+  - **Not covered:** anything the account can reach in ways other than these routes, such as a tool or function it writes and runs. That is phase 3's to close, along with the rest of the admin role it does not need.
+- **Never the primary admin:** `Users.get_first_user` skips the account, so the primary-admin guard always protects the owner, even when an admin from the environment and the agent are created in the same second.
+- **Startup never fails on it:** a failed insert (another backend starting at the same moment, a stray row) is logged.
+
 ### 2. Sockets close when the token expires or is revoked (all users)
 - `connect` and `user-join` store the token's `exp`, `jti` and `iat` in the socket session.
 - `heartbeat`, `events:chat` and `events:channel` re-check them against the clock and the Redis revocation markers (`is_valid_token`), and disconnect a session that fails.
+- A sweep every 60 s does the same for each socket of the process, so a socket that only listens is closed too.
+- The page, when the server closes its socket, asks whether its session still holds. If not, it signs out and the sign-in page says the session expired. If it does (a role change), it connects again.
+- `/api/config` applies the same checks before it treats a token as signed in.
 - This also closes the gap for the owner's own sessions.
 
 ### 3. A token service that holds the key, so agents never do
@@ -42,7 +52,7 @@ long-lived agent credential would matter a great deal.
   - It reuses the session's token while it has 20 minutes or more left.
   - `revoke` deletes the session's directory.
   - Each mint, and each session start, deletes the directories of tokens that have expired. A session that ended without its hook therefore leaves nothing usable once its token expires.
-- Anything running as the owner's user can ask for an agent token; that is intended. Nothing can get a token for another account or with a longer life, because the server refuses those.
+- Anything running as the owner's user can ask for an agent token; that is intended. The server refuses any token for the agent account that lives longer than an hour, and the guard (section 1) refuses the agent the routes that would make credentials for other accounts.
 
 ### 4. Sessions, with no secrets
 - **The hooks** live in `.claude/settings.json` and run `agent-token hook …`.
@@ -74,6 +84,7 @@ What holds for every harness is the operating system, and that is phase 3. Until
 - Only the main agent starts or stops the backend, or mints or revokes tokens.
 - Tokens are per session, not one shared 12-hour token.
 - The boundary that holds for every harness is a separate Linux user for agents (phase 3). Claude-only guardrails are not enough, because other harnesses get around them.
+- The admin agent may not write settings or users, and reads settings with their secrets blanked (after the review of phase 1).
 - Phases 1 and 2 are built now. Phase 3 waits for the home server: this laptop will not be the main device by the time a vulnerability would have real consequences.
 
 ## Phases (one PR each)
@@ -95,7 +106,7 @@ What holds for every harness is the operating system, and that is phase 3. Until
    - no read access to `infra/.env`;
    - not in the `docker` group, with its own rootless Docker if the throwaway stack or sandbox images need one;
    - sessions run as that user, for example over SSH to localhost, which is to be tested with the desktop app;
-   - the agent account loses access to home-control tools, by a scoped role or by turning them off for it.
+   - the agent account becomes a scoped role instead of an admin held back by a guard: no user management, auth settings, connection keys, tool or function code, and no home-control tools.
 
 ## Tests and checks
 - **pytest:**

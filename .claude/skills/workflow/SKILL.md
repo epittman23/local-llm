@@ -135,8 +135,9 @@ sandbox, because Playwright mocks the backend. docs/guides/testing.md,
    brief, and read it and nothing else. They never mint, revoke, or start
    or stop the backend; a hook refuses it. Their briefs say so.
 3. **Act as the agent account only on its own data.**
-   - No changes to Admin > Settings, Connections, global Workspace models
-     or users unless the owner asks.
+   - The server refuses it every settings write and every change to a
+     user, and blanks keys in the settings it reads (section F).
+   - No changes to global Workspace models unless the owner asks.
    - Never read `infra/.env` or the owner's database directly.
    - Never use the owner's account or sessions.
 4. **Use `scripts/throwaway-stack` instead** (its README has the commands
@@ -150,11 +151,14 @@ sandbox, because Playwright mocks the backend. docs/guides/testing.md,
 
 ## F. Changing the owner's settings on the real stack
 
-Only when the owner explicitly asks, for example to update Workspace model
-entries or Connections. Use the agent account's token as in E; it is an
-admin. The backend is stopped by `agent-token backend down`, or by one
-SIGINT to a `make backend` the agent started itself, never two: the second
-skips the teardown that stops the served model.
+Only when the owner explicitly asks. The agent account can update Workspace
+model entries with its token as in E. It cannot write settings (Connections,
+Admin > Settings, valves) or users: the server refuses them, so the owner
+makes those changes in the app, with values the agent gives them. Settings
+the agent reads come back with their keys blanked. The backend is stopped by
+`agent-token backend down`, or by one SIGINT to a `make backend` the agent
+started itself, never two: the second skips the teardown that stops the
+served model.
 
 ## G. Unattended runs
 

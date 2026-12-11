@@ -507,10 +507,13 @@ scripts/agent-account/agent-token mint          # prints the token file's path, 
 nothing else. A `PreToolUse` hook refuses their `mint`, `revoke`, `backend`
 and direct starts or stops of the backend (docs/guides/agent-tooling.md).
 
-**What the account may do:** anything an admin can, so the rule is the
-agent's. It acts on its own chats, files and models. It does not change
-Admin > Settings, Connections, global Workspace models or other users
-unless the owner asks. The owner's account is the primary admin, and
+**What the account may do:** what an admin can, except that the server
+refuses it every write to settings (Connections, Admin > Settings, auth
+settings, valves) and every creation, update or deletion of a user, and
+blanks keys, secrets and passwords in the settings and exports it reads
+(`AgentGuardMiddleware`, `utils/agent_account.py`). The rest is the agent's
+rule: it acts on its own chats, files and models, and does not change
+global Workspace models unless the owner asks. The owner's account is the primary admin, and
 another admin cannot change it (`routers/users.py`). To switch the account
 off, set its role to `pending` in Admin > Users; the backend never changes
 it back.
