@@ -1,0 +1,126 @@
+# Agent test account: per-session tokens, no secrets in agents' reach
+
+Status: phase 1 **built** (2026-12-11); phases 2 and 3 **planned, not built**.
+
+## What the owner asked for
+
+Claude and other agents test against the real stack (`:4000`) as their own
+admin account, a second concurrent user beside the owner. The original idea
+was a token per agent session that dies with the session. The owner is
+concerned about security: once the app controls the home, a leaked or
+long-lived agent credential would matter a great deal.
+
+## What exists today
+
+- Agents check real-backend behaviour on `scripts/throwaway-stack`. The workflow skill's section E forbids the owner's stack; section F allows it only when the owner asks, using an ad-hoc `create_token` call that no tooling provides.
+- Every agent runs as the owner's Linux user. It can read `infra/.env` (`LLLM_SECRET_KEY`, the Postgres password) and can use Docker, which is equivalent to root. With the signing key, an agent can sign a token for any account, the owner's included.
+- Tokens issued by sign-in, `/auths/add` and OAuth use the global `auth.jwt_expiry` (4 weeks). Open chat sockets outlive their token, because only `connect`, `user-join` and the join handlers check it.
+
+## Design
+
+### 1. The account, with a short-token rule the server enforces
+- Fixed user id `lllm-test-agent` (`agent@local-llm.test`, "Test agent", admin). Nothing in the API can change a user id. The constants and the check live in `utils/agent_account.py`, which imports nothing from the app.
+- **Creating the account:** the backend creates it at startup when `LLLM_AGENT_ACCOUNT=true` is in `infra/.env`, which `make backend` exports. It has a random password nobody knows. Its role is set only at creation: if the owner later sets it to `pending` in Admin > Users, that switches the account off and nothing turns it back on.
+- **Token rule:** every token for that id must carry `exp` with `exp - iat` of at most 1 hour (plus 60 s of slack). The check runs wherever a JWT becomes a user (`get_current_user` and `get_verified_user_by_token`). So a 4-week token issued for the agent by any path is refused when it is used.
+- **No API keys:** the agent's `sk-` key is refused, and `POST /auths/api_key` gives 403 for the agent.
+
+### 2. Sockets close when the token expires or is revoked (all users)
+- `connect` and `user-join` store the token's `exp`, `jti` and `iat` in the socket session.
+- `heartbeat`, `events:chat` and `events:channel` re-check them against the clock and the Redis revocation markers (`is_valid_token`), and disconnect a session that fails.
+- This also closes the gap for the owner's own sessions.
+
+### 3. A token service that holds the key, so agents never do
+- **The service:** `lllm-agent-tokens`, a systemd user unit (`infra/agent-tokens/`).
+  - It runs a small standalone Python program with the backend venv's PyJWT and redis, and imports nothing from `local_llm`.
+  - It reads `LLLM_SECRET_KEY` from `infra/.env` through the unit's `EnvironmentFile`.
+  - It listens on a unix socket in `$XDG_RUNTIME_DIR/lllm-agent/`, a tmpfs that is cleared at reboot, with the directory at mode 0700.
+- **What it can do:** mint a token for the agent id only, revoke, and sweep expired files. Nothing else.
+- **Mint** (`agent-token mint`):
+  - takes the session id from `$LLLM_AGENT_SESSION`;
+  - writes a 1-hour token carrying claims `id`, `typ: agent`, `sid` and `jti` to `$XDG_RUNTIME_DIR/lllm-agent/sessions/<sid>/token` (mode 0600);
+  - reuses the session's token while it has more than 20 minutes left;
+  - records the jti against the session.
+- **Revoke** (`agent-token revoke`): writes a per-jti revocation marker in Redis for each of the session's tokens and deletes the session's directory.
+- **Sweep:** at each mint the service deletes session directories whose tokens have expired. A session that ended without running its hook therefore leaves nothing usable behind once its token expires.
+- **The client:** `scripts/agent-account/agent-token` prints the token file's path and its expiry, never the token.
+- Anything running as the owner's user can ask for an agent token; that is intended. Nothing can get a token for another account or with a longer life, because the server refuses those.
+
+### 4. Sessions, with no secrets
+- **SessionStart hook** (`.claude/hooks/agent-session.sh`): writes `export LLLM_AGENT_SESSION=<session_id>` to `$CLAUDE_ENV_FILE`. It mints nothing; minting happens on first use.
+- **SessionEnd hook:** runs `agent-token revoke`. The docs only promise that it fires on exit, `/clear` and `/resume`, not on app quit, archive or a crash. In those cases the 1-hour expiry and the sweep are the backstop.
+- **Only the main agent mints, starts or stops.** A PreToolUse hook blocks `agent-token mint|revoke` and `systemctl --user … lllm-backend` when the hook input carries an `agent_id`, which means a subagent. Subagents get the token file's path in their brief and only read it.
+- **The backend as a service:** `lllm-backend`, a systemd user unit that runs `make backend` (`KillSignal=SIGINT` once to the whole group, as Ctrl-C does, with a long `TimeoutStopSec` for the served-model teardown).
+  - If `:4000` is down, the main agent runs `systemctl --user start lllm-backend` once and stops it at the end of the session's work, only if it started it.
+  - The owner can keep using `make backend` in a terminal or the desktop app. Whichever answers on `:4000` is used.
+- **The token in use:**
+  - API: `Authorization: Bearer $(cat "$TOKEN_FILE")`.
+  - Browser: the `token` cookie, or `localStorage.token`, on `http://localhost:4000`.
+
+### 5. Agent rules
+The workflow skill and the testing guide tell agents to act only on the agent's own chats, files and models. Agents do not change Admin > Settings, Connections, global Workspace models or users unless the owner asks.
+
+### What this does not protect against yet
+Today every agent, whatever its harness, runs as the owner's Linux user. It can read `infra/.env` and use Docker, so a determined or prompt-injected agent can still sign any token or reach the database. Claude Code's own sandbox and deny rules would bind only Claude Code: any other harness, and the desktop app's planned coding-agent tools, would get around them. So they are not part of this plan.
+
+What holds for every harness is the operating system, and that is phase 3. Until then, phases 1 and 2 provide:
+- **Guardrails against accidents:** short tokens that die with the session, sockets that close, only the main agent minting.
+- **A design that won't need redoing:** nothing an agent does needs the secrets.
+
+## Decisions (owner, 2026-12-11)
+- The credential is a JWT session token, not an `sk-` key.
+- The real stack is the default for real-backend checks. Destructive, migration, fresh-database and sandbox-image work stays on the throwaway stack.
+- If `:4000` is down, the agent starts the backend itself, without churning starts and stops.
+- Only the main agent starts or stops the backend, or mints or revokes tokens.
+- Tokens are per session, not one shared 12-hour token.
+- The boundary that holds for every harness is a separate Linux user for agents (phase 3). Claude-only guardrails are not enough, because other harnesses get around them.
+- Phases 1 and 2 are built now. Phase 3 waits for the home server: this laptop will not be the main device by the time a vulnerability would have real consequences.
+
+## Phases (one PR each)
+1. **Server (now):**
+   - the account and its creation at startup;
+   - the 1-hour token rule;
+   - API-key refusal;
+   - socket expiry and revocation;
+   - tests.
+2. **Token service and sessions (now):**
+   - the `lllm-agent-tokens` unit and its client;
+   - the SessionStart, SessionEnd and PreToolUse hooks;
+   - the `lllm-backend` unit;
+   - the workflow skill E/F rewrite and the testing guide.
+
+   The service accepts socket peers only from an allowed uid (`SO_PEERCRED`). On this laptop that uid is the owner's own; in phase 3 it becomes the agent user's.
+3. **Agent OS user (later, on the home server; required before any home integration):**
+   - a `lllm-agent` Linux user (a root step) with its own clone and its own GitHub token, limited to this repository;
+   - no read access to `infra/.env`;
+   - not in the `docker` group, with its own rootless Docker if the throwaway stack or sandbox images need one;
+   - sessions run as that user, for example over SSH to localhost, which is to be tested with the desktop app;
+   - the agent account loses access to home-control tools, by a scoped role or by turning them off for it.
+
+## Tests and checks
+- **pytest:**
+  - 1-hour agent tokens are accepted; longer ones, ones without `exp`, and expired ones are refused for the agent but not for other users;
+  - per-jti revocation works;
+  - the agent's API key is refused;
+  - an expired or revoked socket session is disconnected on `heartbeat`;
+  - the startup creation is idempotent and leaves a changed role alone.
+- **Token service tests:**
+  - mint, reuse, revoke and sweep;
+  - the backend accepts its tokens (signed with the test key);
+  - the client never prints the token.
+- **Real run:**
+  - start the backend through the unit;
+  - mint;
+  - check the API with `role: admin`;
+  - use the UI in the built-in browser;
+  - confirm the owner's session is unaffected;
+  - revoke: the API returns 401 and the socket drops;
+  - a subagent's mint is blocked.
+- **Hooks on the desktop app:** SessionEnd's behaviour on archive and on quit is tested and recorded.
+
+## Docs that move with it
+- `docs/decisions.md`, a new entry, with the matching roadmap timeline line.
+- `MAP.md`: `infra/agent-tokens/`, `scripts/agent-account/` and `.claude/hooks/`.
+- README "Running it", for `LLLM_AGENT_ACCOUNT` and the units.
+- `docs/guides/testing.md` "Agent account", plus the `testing.md:278` contradiction.
+- The workflow skill E/F.
+- CLAUDE.md "Agent tooling".

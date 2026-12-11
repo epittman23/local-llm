@@ -45,6 +45,13 @@ LLLM_SECRET_KEY=<openssl rand -base64 24>
 SEARXNG_SECRET=
 ```
 
+`LLLM_AGENT_ACCOUNT=true` in the same file gives test agents their own
+admin account (`lllm-test-agent`), created at startup once your own
+account exists. Its tokens are refused unless they expire within an hour,
+and it has no password and no API key. To switch it off, set its role to
+`pending` in Admin > Users; the backend never changes it back. The design
+is in [docs/plans/agent-account.md](docs/plans/agent-account.md).
+
 An `infra/.env` written before the Jupyter code interpreter was removed
 also has a `JUPYTER_TOKEN=` line. Nothing reads it any more; it is
 harmless, and can be deleted. Such a machine may also still have the

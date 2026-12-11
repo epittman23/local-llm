@@ -30,6 +30,7 @@ from local_llm.models.auths import Auths
 from local_llm.models.config import Config
 from local_llm.models.users import Users
 from local_llm.utils.access_control import has_permission
+from local_llm.utils.agent_account import is_agent, token_allowed_for_user
 from local_llm.utils.background import run_in_background
 from local_llm.utils.misc import parse_duration
 
@@ -290,7 +291,9 @@ async def get_current_user(
             )
 
         if data is not None and 'id' in data:
-            if not await is_valid_token(data, getattr(request.app.state, 'redis', None)):
+            if not token_allowed_for_user(data) or not await is_valid_token(
+                data, getattr(request.app.state, 'redis', None)
+            ):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail='Invalid token',
@@ -353,7 +356,8 @@ async def get_current_user_by_api_key(request, api_key: str):
     # Each function call manages its own short-lived session internally
     user = await Users.get_user_by_api_key(api_key)
 
-    if user is None:
+    # The agent account's credentials expire within an hour; an API key never does.
+    if user is None or is_agent(user.id):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.INVALID_TOKEN,
@@ -422,7 +426,12 @@ def get_verified_user(user=Depends(get_current_user)):
 async def get_verified_user_by_token(token: str, redis=None):
     """Resolve a verified user from a raw token, for WebSocket handshakes that run outside the HTTP dependency chain."""
     decoded = decode_token(token)
-    if decoded is None or 'id' not in decoded or not await is_valid_token(decoded, redis):
+    if (
+        decoded is None
+        or 'id' not in decoded
+        or not token_allowed_for_user(decoded)
+        or not await is_valid_token(decoded, redis)
+    ):
         return None
 
     user = await Users.get_user_by_id(decoded['id'])

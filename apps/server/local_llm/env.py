@@ -761,6 +761,10 @@ LLLM_ADMIN_EMAIL = os.getenv('LLLM_ADMIN_EMAIL', '')
 LLLM_ADMIN_PASSWORD = os.getenv('LLLM_ADMIN_PASSWORD', '')
 LLLM_ADMIN_NAME = os.getenv('LLLM_ADMIN_NAME', 'Admin')
 
+# The test agents' admin account (utils/agent_account.py), created at startup
+# once the owner's account exists. Its tokens live an hour at most.
+LLLM_AGENT_ACCOUNT = os.getenv('LLLM_AGENT_ACCOUNT', 'False').lower() == 'true'
+
 LLLM_AUTH_TRUSTED_EMAIL_HEADER = os.getenv('LLLM_AUTH_TRUSTED_EMAIL_HEADER', None)
 LLLM_AUTH_TRUSTED_NAME_HEADER = os.getenv('LLLM_AUTH_TRUSTED_NAME_HEADER', None)
 LLLM_AUTH_TRUSTED_GROUPS_HEADER = os.getenv('LLLM_AUTH_TRUSTED_GROUPS_HEADER', None)

@@ -102,6 +102,7 @@ from local_llm.env import (
     LLLM_ADMIN_EMAIL,
     LLLM_ADMIN_NAME,
     LLLM_ADMIN_PASSWORD,
+    LLLM_AGENT_ACCOUNT,
     LLLM_AUTH_TRUSTED_EMAIL_HEADER,
     LLLM_BUILD_HASH,
     LLLM_NAME,
@@ -437,6 +438,11 @@ async def lifespan(app: FastAPI):
         if await create_admin_user(LLLM_ADMIN_EMAIL, LLLM_ADMIN_PASSWORD, LLLM_ADMIN_NAME):
             # Disable signup since we now have an admin
             await Config.upsert({'ui.enable_signup': False})
+
+    if LLLM_AGENT_ACCOUNT:
+        from local_llm.utils.agent_account import ensure_agent_account
+
+        await ensure_agent_account()
 
     # This should be blocking (sync) so functions are not deactivated on first /get_models calls
     # when the first user lands on the / route.

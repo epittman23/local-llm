@@ -7,6 +7,26 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-11**: **Agents get their own admin account on the real
+  stack, and its tokens live an hour at most.** Owner decision: agents
+  test against the owner's running stack as a second concurrent user,
+  instead of only on the throwaway stack. Phase 1 of
+  docs/plans/agent-account.md builds the server side. The account has the
+  fixed id `lllm-test-agent`. The backend creates it at startup when
+  `LLLM_AGENT_ACCOUNT=true`, never before the owner's own account, and
+  never changes its role after creating it. A token for it is refused
+  unless it expires within an hour of being issued (one minute of slack),
+  so a sign-in, `/auths/add` or OAuth token issued at the global expiry
+  does not work for it. It can neither create nor use an API key. Open
+  chat sockets now close at the next heartbeat or event once their token
+  has expired or been revoked, for every user: before, the token was
+  checked only when the socket connected. Phase 2, the token service that
+  mints per-session tokens and the session hooks, is next. Phase 3 is a
+  separate Linux user for agents, so that no harness can read the signing
+  key or use Docker. It waits for the home server and is required before
+  any home integration: until then an agent running as the owner can
+  still read `infra/.env`, so phases 1 and 2 are guardrails, not a
+  boundary.
 - **2026-12-10** (last, cont. 2): **A file a model entry would send whole
   is sent by retrieval instead when it would not fit the entry's context
   window.** Phase 3 of docs/plans/per-model-file-context.md. A Workspace

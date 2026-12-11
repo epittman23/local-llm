@@ -16,6 +16,9 @@ a recorder. Pinned:
 - an event call from the server reaches only a live session of the user who
   made the request;
 - disconnecting a user ends every session of theirs and nobody else's.
+- an identified session whose token has since expired or been revoked is
+  disconnected at its next heartbeat or event, and the event is dropped;
+  a session with a live token, and an anonymous one, are left alone.
 
 Run from apps/server:
 
@@ -27,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import datetime as dt
+import time
 import uuid
 from types import SimpleNamespace
 
@@ -428,3 +432,62 @@ def test_chat_events_from_the_server_go_to_the_chats_user_only(sio, people):
     _run(nobody({'type': 'status', 'data': {}}))
     assert len(sio.emitted) == 1
     assert _run(socket_main.get_event_emitter({'user_id': people.alice.id})) is None
+
+
+# --- a token that expires or is revoked after connecting ------------------------
+
+
+def _app_with(redis):
+    return {'asgi.scope': {'app': SimpleNamespace(state=SimpleNamespace(redis=redis))}}
+
+
+def test_a_live_token_keeps_its_session(sio, people):
+    _connect('s1', people.alice.token)
+    assert sio.sessions['s1']['token']['jti'] == decode_token(people.alice.token)['jti']
+    _run(socket_main.heartbeat('s1', {}))
+    assert sio.disconnected == []
+
+
+def test_an_expired_token_ends_the_session_at_the_next_heartbeat(sio, people):
+    token = create_token({'id': people.alice.id}, dt.timedelta(minutes=30))
+    _connect('s1', token)
+    sio.sessions['s1']['token']['exp'] = int(time.time()) - 1
+    socket_main.SESSION_POOL['s1']['last_seen_at'] = 0
+    _run(socket_main.heartbeat('s1', {}))
+    assert sio.disconnected == ['s1']
+    assert socket_main.SESSION_POOL['s1']['last_seen_at'] == 0
+
+
+def test_a_token_revoked_after_connecting_ends_the_session(sio, people):
+    token = create_token({'id': people.bob.id}, dt.timedelta(minutes=30))
+    store: dict = {}
+    sio.environ['s1'] = _app_with(_Redis(store))
+    _connect('s1', token, environ=sio.environ['s1'])
+    _run(socket_main.heartbeat('s1', {}))
+    assert sio.disconnected == []
+    store[f'{REDIS_KEY_PREFIX}:auth:token:{decode_token(token)["jti"]}:revoked'] = '1'
+    _run(socket_main.heartbeat('s1', {}))
+    assert sio.disconnected == ['s1']
+
+
+def test_events_on_an_expired_session_are_dropped(sio, people, read_marks):
+    _connect('s1', people.alice.token)
+    sio.sessions['s1']['token']['exp'] = int(time.time()) - 1
+    sio.rooms.setdefault('channel:c1', {})['s1'] = 's1'
+    _run(socket_main.channel_events('s1', {'channel_id': 'c1', 'data': {'type': 'typing'}}))
+    _run(socket_main.chat_events('s1', {'chat_id': 'x', 'data': {'type': 'last_read_at'}}))
+    assert sio.emitted == [] and read_marks == []
+    assert sio.disconnected == ['s1', 's1']
+
+
+def test_a_session_without_its_token_claims_is_ended(sio, people):
+    _connect('s1', people.alice.token)
+    del sio.sessions['s1']['token']
+    _run(socket_main.heartbeat('s1', {}))
+    assert sio.disconnected == ['s1']
+
+
+def test_an_anonymous_session_is_not_disconnected(sio):
+    sio.sessions['s-anon'] = {}
+    _run(socket_main.heartbeat('s-anon', {}))
+    assert sio.disconnected == []
