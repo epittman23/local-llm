@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { emptyChat, emptyCompletions, usePlaygroundStore } from '@/routes/playground/playgroundStore';
-import { clearExpiredSession, initAuth, sessionEndReason, signOut } from './session';
+import { clearExpiredSession, endSessionIfRefused, initAuth, sessionEndReason, signOut } from './session';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 
@@ -169,6 +169,26 @@ describe('a session that runs out (#1061)', () => {
 
 		expect(sessionEndReason()).toBe('expired');
 		expect(useAuthStore.getState().status).toBe('anonymous');
+	});
+});
+
+describe('a socket the server closed', () => {
+	it('ends the session when the server now refuses its token', async () => {
+		route(async () => json({ id: 'u', token: 'saved-token', role: 'user' }));
+		await initAuth();
+		fetch.mockImplementation(async () => json({ detail: 'Not authenticated' }, 401));
+
+		expect(await endSessionIfRefused()).toBe(true);
+		expect(sessionEndReason()).toBe('expired');
+		expect(useAuthStore.getState().status).toBe('anonymous');
+	});
+
+	it('keeps a session the server still accepts', async () => {
+		route(async () => json({ id: 'u', token: 'saved-token', role: 'user' }));
+		await initAuth();
+
+		expect(await endSessionIfRefused()).toBe(false);
+		expect(useAuthStore.getState().status).toBe('authenticated');
 	});
 });
 

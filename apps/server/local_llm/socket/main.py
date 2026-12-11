@@ -381,6 +381,31 @@ async def session_token_still_valid(sid: str) -> bool:
     return True
 
 
+TOKEN_SWEEP_INTERVAL = 60
+
+
+def _local_session_ids() -> set[str]:
+    """Every sid connected to this process (each is in at least its own room)."""
+    rooms = sio.manager.rooms.get('/', {}) or {}
+    return {sid for members in rooms.values() for sid in (members or {})}
+
+
+async def periodic_token_sweep(interval: float = TOKEN_SWEEP_INTERVAL) -> None:
+    """Disconnect this process's sockets whose token has expired or been revoked.
+
+    The heartbeat and event checks need the client to send something; a socket
+    that only listens (a script, a throttled background tab) would otherwise
+    keep receiving its user's room after its token stopped being valid.
+    """
+    while True:
+        await asyncio.sleep(interval)
+        for sid in _local_session_ids():
+            try:
+                await session_token_still_valid(sid)
+            except Exception:
+                log.exception('Token check of socket session %s failed', sid)
+
+
 def get_session_ids_from_room(room):
     """Get all session IDs from a specific room."""
     members = get_room_sid_map(sio.manager, '/', room)

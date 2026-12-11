@@ -17,8 +17,9 @@ a recorder. Pinned:
   made the request;
 - disconnecting a user ends every session of theirs and nobody else's.
 - an identified session whose token has since expired or been revoked is
-  disconnected at its next heartbeat or event, and the event is dropped;
-  a session with a live token, and an anonymous one, are left alone.
+  disconnected at its next heartbeat or event, and the event is dropped, or
+  by the periodic sweep when it sends nothing; a session with a live token,
+  and an anonymous one, are left alone.
 
 Run from apps/server:
 
@@ -491,3 +492,39 @@ def test_an_anonymous_session_is_not_disconnected(sio):
     sio.sessions['s-anon'] = {}
     _run(socket_main.heartbeat('s-anon', {}))
     assert sio.disconnected == []
+
+
+def test_the_sweep_ends_a_socket_that_only_listens(sio, people, monkeypatch):
+    _connect('s1', people.alice.token)
+    _connect('s2', people.bob.token)
+    sio.sessions['s1']['token']['exp'] = int(time.time()) - 1
+    ticks = []
+
+    async def one_tick(_seconds):
+        if ticks:
+            raise asyncio.CancelledError
+        ticks.append(1)
+
+    monkeypatch.setattr(socket_main.asyncio, 'sleep', one_tick)
+    with pytest.raises(asyncio.CancelledError):
+        _run(socket_main.periodic_token_sweep())
+    assert sio.disconnected == ['s1']
+
+
+def test_the_sweep_survives_a_failing_check(sio, people, monkeypatch, caplog):
+    _connect('s1', people.alice.token)
+    ticks = []
+
+    async def one_tick(_seconds):
+        if ticks:
+            raise asyncio.CancelledError
+        ticks.append(1)
+
+    async def broken(_sid):
+        raise RuntimeError('redis down')
+
+    monkeypatch.setattr(socket_main.asyncio, 'sleep', one_tick)
+    monkeypatch.setattr(socket_main, 'session_token_still_valid', broken)
+    with pytest.raises(asyncio.CancelledError):
+        _run(socket_main.periodic_token_sweep())
+    assert 'Token check of socket session s1 failed' in caplog.text

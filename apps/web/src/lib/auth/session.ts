@@ -109,6 +109,17 @@ export const clearExpiredSession = () => {
 	});
 };
 
+/**
+ * Ends the session if the server now refuses its token (expired, or revoked
+ * by a sign-out elsewhere); true when it did. Called when the server closes
+ * the socket, which it does for exactly those reasons and for a role change.
+ */
+export const endSessionIfRefused = async () => {
+	if (!localStorage.token || !(await isCurrentSessionUnauthorized(fetch))) return false;
+	clearExpiredSession();
+	return true;
+};
+
 /** A voluntary sign-out, as opposed to clearExpiredSession's involuntary one. */
 export const signOut = async () => {
 	stopTokenTimer();
