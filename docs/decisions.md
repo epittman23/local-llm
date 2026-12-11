@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-10** (last, cont.): **Each Workspace model entry chooses
+  whether attached files are sent whole or by retrieval, and it takes
+  precedence over the account's Default Upload Mode.** Phase 2 of
+  docs/plans/per-model-file-context.md. The mode is now resolved in the
+  backend when a message is sent, for the model it goes to, instead of in
+  the browser when the file is attached: a model switched after attaching
+  gets its own mode, and each model of a multi-model chat gets its own.
+  A file's own explicit mode (pasted long text, canvas files) still wins;
+  a file without one follows the model, then the account, whichever client
+  sent it, the API included.
+  Files in chats saved before the change that were attached whole stay
+  whole; the rest now follow the model's or the account's default. The
+  fall-back to retrieval for a file too large for the context
+  window remains planned.
 - **2026-12-10** (last): **Each Workspace model entry chooses where
   retrieved text goes, the system or the user message; the upload mode and
   a fall-back for files too large to send whole are planned per model too.**

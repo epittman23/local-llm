@@ -1906,6 +1906,41 @@ async def chat_image_generation_handler(request: Request, form_data: dict, extra
     return form_data
 
 
+UPLOAD_CONTEXTS = ('full', 'focused')
+
+
+def default_upload_context(model: dict | None, user) -> str:
+    """The upload mode for an attached file that carries none of its own.
+
+    A model entry's `defaultUploadContext` wins; otherwise the account's
+    Default Upload Mode (`settings.ui.defaultUploadContext`); otherwise focused
+    retrieval.
+    """
+    meta = ((model or {}).get('info') or {}).get('meta') or {}
+    if meta.get('defaultUploadContext') in UPLOAD_CONTEXTS:
+        return meta['defaultUploadContext']
+    settings = getattr(user, 'settings', None)
+    ui = (getattr(settings, 'ui', None) if settings is not None else None) or {}
+    if ui.get('defaultUploadContext') in UPLOAD_CONTEXTS:
+        return ui['defaultUploadContext']
+    return 'focused'
+
+
+def resolve_upload_contexts(files: list, model: dict | None, user) -> list:
+    """Give each uploaded file without an explicit `context` the default mode for this model and user.
+
+    An item's own `context` (pasted long text, canvas files, web pages, and
+    files in chats saved before the default was resolved here) is kept.
+    """
+    default = default_upload_context(model, user)
+    if default != 'full':
+        return files
+    return [
+        {**item, 'context': 'full'} if item.get('type') == 'file' and not item.get('context') else item
+        for item in files
+    ]
+
+
 async def chat_completion_files_handler(
     request: Request, body: dict, extra_params: dict, user: UserModel
 ) -> tuple[dict, dict[str, list]]:
@@ -1913,6 +1948,7 @@ async def chat_completion_files_handler(
     sources = []
 
     files = [item for item in (body.get('metadata', {}).get('files', None) or []) if item.get('type') != 'filesystem']
+    files = resolve_upload_contexts(files, extra_params.get('__model__'), user)
     if files:
         # Check if all files are in full context mode
         all_full_context = all(item.get('context') == 'full' for item in files)

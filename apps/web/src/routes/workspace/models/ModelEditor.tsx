@@ -67,6 +67,7 @@ const asArray = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T
 const PICTURE_TYPES = ['image/gif', 'image/jpeg', 'image/png', 'image/webp'];
 const NO_TERMINAL = 'none';
 const SERVER_DEFAULT = 'default';
+const ACCOUNT_DEFAULT = 'account';
 
 /** Resizes a picked image to a 250px square (cover-cropped) WebP data URL; animated formats are kept as they are. */
 function readProfileImage(file: File): Promise<string> {
@@ -761,6 +762,32 @@ function EditorForm({
 											))}
 										</SelectContent>
 									</Select>
+								</div>
+							)}
+							{state.capabilities.file_upload && state.capabilities.file_context && (
+								<div>
+									<FieldLabel id={fieldId('upload-context')}>Attached files</FieldLabel>
+									<Select
+										value={state.defaultUploadContext || ACCOUNT_DEFAULT}
+										onValueChange={(v) => patch({ defaultUploadContext: v === 'full' || v === 'focused' ? v : '' })}
+									>
+										<SelectTrigger
+											aria-labelledby={fieldId('upload-context')}
+											aria-describedby={fieldId('upload-context-note')}
+											className="w-full sm:w-80"
+										>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value={ACCOUNT_DEFAULT}>Account default</SelectItem>
+											<SelectItem value="focused">Focused retrieval</SelectItem>
+											<SelectItem value="full">Entire document</SelectItem>
+										</SelectContent>
+									</Select>
+									<FieldMessage
+										id={fieldId('upload-context-note')}
+										help="How a file attached in a chat with this model is sent: the parts that match the question, or all of it. Takes precedence over each person's Default Upload Mode."
+									/>
 								</div>
 							)}
 							{state.capabilities.file_upload && state.capabilities.file_context && (

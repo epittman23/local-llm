@@ -322,9 +322,11 @@ A new workspace model starts with memory, web search and the code
 interpreter on (and file upload, file context, citations, status updates,
 usage and builtin tools), and vision, image generation and the terminal off.
 Admin > Settings > Models defaults, once saved, apply on top of these.
-An entry also chooses where retrieved file text goes, the system or the
-user message (Capabilities > "Retrieved text goes in"; see
-[docs/guides/assistant-tools.md](docs/guides/assistant-tools.md#where-retrieved-text-goes)).
+An entry also chooses how attached files are sent, whole or by retrieval
+(Capabilities > "Attached files", which takes precedence over each
+person's Default Upload Mode), and where retrieved file text goes, the
+system or the user message (Capabilities > "Retrieved text goes in"); see
+[docs/guides/assistant-tools.md](docs/guides/assistant-tools.md#whole-files-or-retrieval).
 
 Both models are configured (per-model, in the System Prompt field) with the
 following instructions:
