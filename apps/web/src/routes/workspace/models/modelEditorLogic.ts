@@ -66,6 +66,8 @@ export type EditorState = {
 	ragPlacement: '' | 'system' | 'user';
 	/** How attached files are sent: whole or by retrieval; empty follows the account's Default Upload Mode. */
 	defaultUploadContext: '' | 'full' | 'focused';
+	/** The model's context window in tokens, as typed; empty when unknown. */
+	contextLength: string;
 	tts: { voice: string };
 	accessGrants: AccessGrant[];
 };
@@ -151,6 +153,7 @@ export function initialEditorState(
 		terminalId: '',
 		ragPlacement: '',
 		defaultUploadContext: '',
+		contextLength: '',
 		tts: { voice: '' },
 		accessGrants: []
 	};
@@ -187,6 +190,8 @@ export function initialEditorState(
 	state.ragPlacement = placement === 'system' || placement === 'user' ? placement : '';
 	const upload = model.meta?.defaultUploadContext;
 	state.defaultUploadContext = upload === 'full' || upload === 'focused' ? upload : '';
+	const contextWindow = model.meta?.contextLength;
+	state.contextLength = Number.isInteger(contextWindow) && (contextWindow as number) > 0 ? String(contextWindow) : '';
 	state.tts = { voice: model.meta?.tts?.voice ?? '' };
 	state.accessGrants = model.access_grants ?? [];
 	state.info = { ...state.info, ...copy } as ModelInfo;
@@ -194,7 +199,7 @@ export function initialEditorState(
 }
 
 /** The fields the editor checks, in the order they appear on the page. */
-export type EditorField = 'name' | 'id' | 'base' | 'knowledge';
+export type EditorField = 'name' | 'id' | 'base' | 'knowledge' | 'contextLength';
 export type EditorErrors = Partial<Record<EditorField, string>>;
 
 export type BuildResult = { ok: true; info: ModelInfo } | { ok: false; field: EditorField; error: string };
@@ -215,12 +220,24 @@ export function validateEditor(
 	if (preset && !state.info.base_model_id) errors.base = 'Choose the model this one is built on.';
 	if (state.knowledge.some((item) => item.status === 'uploading'))
 		errors.knowledge = 'Wait for the files to finish uploading, then save.';
+	// Judged only while the field is shown; a value it cannot read is not saved.
+	const contextShown = state.capabilities.file_upload && state.capabilities.file_context;
+	if (contextShown && state.contextLength.trim() !== '' && contextTokens(state.contextLength) === null)
+		errors.contextLength = 'Enter the context window as a whole number of tokens, or leave it empty.';
 	return errors;
 }
 
 /** The first field with an error, in page order. */
 export const firstError = (errors: EditorErrors): EditorField | undefined =>
-	(['name', 'id', 'base', 'knowledge'] as const).find((field) => errors[field]);
+	(['name', 'id', 'base', 'knowledge', 'contextLength'] as const).find((field) => errors[field]);
+
+/** A context window typed into the editor as a positive whole number of tokens, else null. */
+export function contextTokens(value: string): number | null {
+	const text = value.trim().replaceAll(/[,_\s]/g, '');
+	if (!/^\d+$/.test(text)) return null;
+	const tokens = Number(text);
+	return Number.isSafeInteger(tokens) && tokens > 0 ? tokens : null;
+}
 
 /** Sets `meta[key]` when there is something to store, deletes it when there is not. */
 const setOrDelete = (meta: Json, key: string, present: boolean, value: unknown) => {
@@ -263,6 +280,8 @@ export function buildModelInfo(
 	setOrDelete(info.meta, 'terminalId', Boolean(state.terminalId), state.terminalId);
 	setOrDelete(info.meta, 'ragPlacement', Boolean(state.ragPlacement), state.ragPlacement);
 	setOrDelete(info.meta, 'defaultUploadContext', Boolean(state.defaultUploadContext), state.defaultUploadContext);
+	const tokens = contextTokens(state.contextLength);
+	setOrDelete(info.meta, 'contextLength', tokens !== null, tokens);
 
 	if (state.tts.voice !== '') {
 		info.meta.tts = { ...(info.meta.tts ?? {}), voice: state.tts.voice };

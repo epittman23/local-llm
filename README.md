@@ -324,7 +324,8 @@ usage and builtin tools), and vision, image generation and the terminal off.
 Admin > Settings > Models defaults, once saved, apply on top of these.
 An entry also chooses how attached files are sent, whole or by retrieval
 (Capabilities > "Attached files", which takes precedence over each
-person's Default Upload Mode), and where retrieved file text goes, the
+person's Default Upload Mode; a whole file that would not fit the
+"Context window" is searched instead), and where retrieved file text goes, the
 system or the user message (Capabilities > "Retrieved text goes in"); see
 [docs/guides/assistant-tools.md](docs/guides/assistant-tools.md#whole-files-or-retrieval).
 

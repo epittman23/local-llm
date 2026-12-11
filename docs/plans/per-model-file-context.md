@@ -1,7 +1,8 @@
 # Plan: per-model file context
 
-> **Status: Phases 1 and 2 built (retrieval placement and upload mode per
-> model); Phase 3 (fall-back to retrieval) planned, not built.** Written 2026-12-10 from the owner's answers of the
+> **Status: Phases 1, 2 and 3 built (retrieval placement, upload mode and
+> the fall-back to retrieval, per model); setting `ling3` on the owner's
+> install remains.** Written 2026-12-10 from the owner's answers of the
 > same day (see "Decisions").
 
 ## What the owner asked for
@@ -162,6 +163,20 @@ takes precedence."
   setting is read somewhere in the frontend; Default Upload Mode is now
   read by the backend at send time (`default_upload_context`, with its own
   tests), so the test names it in a `readByBackend` list.
+- **2026-12-10, Phase 3: a character estimate where tiktoken cannot
+  load.** tiktoken fetches its encoding on first use, so an install
+  without it (offline) counts about three characters a token instead of
+  failing the request. The status line is a new `file_sent_by_retrieval`
+  action that carries its own description, so the chat shows it without a
+  frontend change. The context window is checked only while its field is
+  shown (file upload and file context on).
+- **2026-12-10, Phase 3 review: when a file stays whole.** A file whose
+  indexing failed or has not finished stays whole (falling back would send
+  nothing), and nothing falls back while the admin's bypass or full
+  context mode sends every file whole anyway. The reserve takes the chat's
+  own `max_tokens` before the entry's. tiktoken loads in a thread with a
+  10-second limit, caches under the data directory, and a failed load is
+  retried on the next request.
 - Decided from the code, not asked: resolution in the backend at send time
   (attach-time resolution goes stale on a model switch and cannot serve a
   multi-model chat); the token margin (1.15) and reserve (a quarter of the

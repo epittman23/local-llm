@@ -163,9 +163,38 @@ This holds for any client: a file sent through the API without a
 `context` follows the model, then the account, as one attached in the app
 does. Only uploaded files (`type: file`) take the default; knowledge bases,
 notes and web pages keep their own handling. When every attached item is
-sent whole, no search queries are generated. A file too large for the
-model's context window is not yet sent by retrieval instead; that is
-planned (docs/plans/per-model-file-context.md, Phase 3).
+sent whole, no search queries are generated.
+
+A file to be sent whole that would not fit the model's context window is
+sent by retrieval instead (`fall_back_oversized_files`, since 2026-12-10).
+This needs the entry's Capabilities > "Context window" (`meta.contextLength`,
+in tokens); an entry without it never falls back.
+
+- **Count:** the file's stored text and the request's messages, with the
+  configured tiktoken encoding (Admin > Settings > Documents,
+  `rag.tiktoken_encoding_name`, default `cl100k_base`), times 1.15, since
+  that encoding only approximates the Qwen and Ling tokenizers. tiktoken
+  fetches the encoding on first use (into `DATA_DIR/cache/tiktoken`), in a
+  thread with a 10-second limit; where it cannot, about three characters
+  count as a token for that request, and the next request tries again.
+- **Budget:** the window less a reserve for the answer, the system prompt
+  and the tool schemas (the chat's own `max_tokens`, then the entry's,
+  else a quarter of the window), less the messages.
+- **Order:** files in the order attached; each that still fits stays
+  whole, each that does not is searched instead, and the reply's status
+  says so ("paper.pdf is too large to send whole; using retrieval").
+- Only uploaded files with a file id are counted; their vector collection
+  is what retrieval searches. Knowledge bases and notes sent whole are not
+  counted, so they can still overflow the window.
+- A file stays whole when it has nothing to search: its indexing failed or
+  has not finished. So does a file the user cannot read (the sources step
+  refuses it as before) and one that a folder grant alone makes readable.
+- Nothing falls back while Admin > Settings > Documents sends every file
+  whole (bypass embedding and retrieval, or full context mode).
+
+The check is an estimate: a whole file plus a long chat can still exceed
+the window by the tool schemas or the answer, and then the server's error
+is the same as before.
 
 ### Where retrieved text goes
 

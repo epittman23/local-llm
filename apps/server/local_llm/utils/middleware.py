@@ -3,6 +3,7 @@ import asyncio
 import copy
 import json
 import logging
+import math
 import mimetypes
 import os
 import random
@@ -40,10 +41,11 @@ from local_llm.events import EVENTS, publish_event
 from local_llm.models.access_grants import AccessGrants
 from local_llm.models.chats import Chats
 from local_llm.models.config import Config
+from local_llm.models.files import Files
 from local_llm.models.folders import Folders
 from local_llm.models.notes import Notes
 from local_llm.models.users import UserModel
-from local_llm.retrieval.utils import get_sources_from_items
+from local_llm.retrieval.utils import file_readable, get_sources_from_items
 from local_llm.routers.images import (
     CreateImageForm,
     EditImageForm,
@@ -1941,6 +1943,150 @@ def resolve_upload_contexts(files: list, model: dict | None, user) -> list:
     ]
 
 
+# The configured tiktoken encoding only approximates the Qwen and Ling tokenizers.
+FULL_FILE_TOKEN_MARGIN = 1.15
+
+
+_TOKEN_COUNTERS: dict = {}
+# How long the first use of an encoding may wait for tiktoken to fetch it.
+TIKTOKEN_LOAD_TIMEOUT = 10
+
+
+def _characters_counter(text: str) -> int:
+    return math.ceil(len(text) / 3)
+
+
+async def _token_counter(encoding_name: str):
+    """A text-to-token-count function for the encoding, or about three characters a token without it.
+
+    tiktoken fetches an encoding the first time it is used, so the load runs
+    in a thread with a time limit. Only a loaded encoding is kept; a failed
+    load (offline, a network blip) gives the estimate for this request and is
+    tried again on the next.
+    """
+    if encoding_name in _TOKEN_COUNTERS:
+        return _TOKEN_COUNTERS[encoding_name]
+    try:
+        import tiktoken
+
+        encoding = await asyncio.wait_for(
+            asyncio.to_thread(tiktoken.get_encoding, encoding_name), timeout=TIKTOKEN_LOAD_TIMEOUT
+        )
+    except Exception:
+        log.warning('tiktoken encoding %r unavailable; estimating tokens from characters', encoding_name)
+        return _characters_counter
+
+    def count(text: str) -> int:
+        return len(encoding.encode(text, disallowed_special=()))
+
+    _TOKEN_COUNTERS[encoding_name] = count
+    return count
+
+
+def model_context_length(model: dict | None) -> int | None:
+    """The model entry's `contextLength` in tokens, or None when it has none."""
+    meta = ((model or {}).get('info') or {}).get('meta') or {}
+    value = meta.get('contextLength')
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return None
+    return value
+
+
+def _message_text(messages: list) -> str:
+    parts = []
+    for message in messages or []:
+        content = message.get('content')
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            parts.extend(p.get('text', '') for p in content if isinstance(p, dict) and p.get('type') == 'text')
+    return '\n'.join(parts)
+
+
+def _answer_reserve(model: dict | None, body: dict, context_length: int) -> int:
+    """Tokens kept for the answer, the system prompt and the tool schemas.
+
+    The request's own `max_tokens` (a chat's Advanced Params), then the
+    entry's, else a quarter of the window. Zero and the slider's negative
+    settings (no limit, fill the context) take the quarter.
+    """
+    params = ((model or {}).get('info') or {}).get('params') or {}
+    for value in (body.get('max_tokens'), body.get('max_completion_tokens'), params.get('max_tokens')):
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return context_length // 4
+
+
+async def _stored_file_text(item: dict, user) -> str | None:
+    """A whole file's text to count, or None to leave the item as it is.
+
+    None for a file the user cannot read (the sources step refuses it the
+    same way; a folder grant is not checked here, so such a file stays
+    whole), for one whose indexing failed or has not finished (it has no
+    collection to search), and when the file cannot be read at all.
+    """
+    data = (item.get('file') or {}).get('data') or {}
+    if data.get('status') not in (None, 'completed'):
+        return None
+    if data.get('content'):
+        return data['content']
+    try:
+        file_object = await Files.get_file_by_id(item['id'])
+        if not await file_readable(file_object, item['id'], user, set()):
+            return None
+    except Exception:
+        log.exception('could not read file %s to count it', item['id'])
+        return None
+    stored = file_object.data or {}
+    if stored.get('status') not in (None, 'completed'):
+        return None
+    return stored.get('content', '') or ''
+
+
+async def fall_back_oversized_files(files: list, model: dict | None, body: dict, user, count) -> tuple[list, list[str]]:
+    """Send by retrieval each whole file that would not fit the model's context window.
+
+    Only for a model entry with `contextLength`, and only for uploaded files
+    sent whole that have a file id (so they have a vector collection). The
+    budget is the window less a reserve for the answer, the system prompt and
+    the tool schemas (the model's `max_tokens`, else a quarter of the window)
+    and less the messages. Files are taken in the order attached: each that
+    still fits stays whole, each that does not loses its `context`. Returns
+    the items and the names of the files that fell back. Knowledge bases and
+    notes sent whole are not counted.
+    """
+    context_length = model_context_length(model)
+    if context_length is None or user is None:
+        return files, []
+    reserve = _answer_reserve(model, body, context_length)
+
+    async def estimate(text: str) -> int:
+        # Encoding a long text takes a few tenths of a second: off the event loop.
+        tokens = await asyncio.to_thread(count, text) if len(text) > 200_000 else count(text)
+        return math.ceil(tokens * FULL_FILE_TOKEN_MARGIN)
+
+    remaining = context_length - reserve - await estimate(_message_text(body.get('messages') or []))
+    if remaining <= 0:
+        log.info('no room for whole files in a %d-token window; every whole file is searched instead', context_length)
+    out, fell_back = [], []
+    for item in files:
+        if item.get('type') != 'file' or item.get('context') != 'full' or not item.get('id'):
+            out.append(item)
+            continue
+        content = await _stored_file_text(item, user)
+        if content is None:
+            out.append(item)
+            continue
+        tokens = await estimate(content)
+        if tokens <= remaining:
+            remaining -= tokens
+            out.append(item)
+            continue
+        out.append({key: value for key, value in item.items() if key != 'context'})
+        fell_back.append(item.get('name') or (item.get('file') or {}).get('filename') or 'A file')
+    return out, fell_back
+
+
 async def chat_completion_files_handler(
     request: Request, body: dict, extra_params: dict, user: UserModel
 ) -> tuple[dict, dict[str, list]]:
@@ -1949,6 +2095,34 @@ async def chat_completion_files_handler(
 
     files = [item for item in (body.get('metadata', {}).get('files', None) or []) if item.get('type') != 'filesystem']
     files = resolve_upload_contexts(files, extra_params.get('__model__'), user)
+    if files and model_context_length(extra_params.get('__model__')) is not None:
+        settings = await Config.get_many(
+            'rag.tiktoken_encoding_name', 'rag.bypass_embedding_and_retrieval', 'rag.full_context'
+        )
+        # Under either admin setting every file is sent whole whatever its mode, and
+        # with the bypass there is no collection to search: nothing can fall back.
+        if settings.get('rag.bypass_embedding_and_retrieval') or settings.get('rag.full_context'):
+            fell_back = []
+        else:
+            files, fell_back = await fall_back_oversized_files(
+                files,
+                extra_params.get('__model__'),
+                body,
+                user,
+                await _token_counter(str(settings.get('rag.tiktoken_encoding_name') or 'cl100k_base')),
+            )
+        for name in fell_back:
+            await __event_emitter__(
+                {
+                    'type': 'status',
+                    'data': {
+                        'action': 'file_sent_by_retrieval',
+                        'description': f'{name} is too large to send whole; using retrieval',
+                        'name': name,
+                        'done': False,
+                    },
+                }
+            )
     if files:
         # Check if all files are in full context mode
         all_full_context = all(item.get('context') == 'full' for item in files)
