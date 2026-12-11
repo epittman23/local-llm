@@ -16,12 +16,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   `LLLM_AGENT_ACCOUNT=true`, never before the owner's own account, and
   never changes its role after creating it. A token for it is refused
   unless it expires within an hour of being issued (one minute of slack),
-  so a sign-in, `/auths/add` or OAuth token issued at the global expiry
-  does not work for it. It can neither create nor use an API key. That rule
-  binds its own account only, and the account is an admin, so a guard
-  refuses it every write to settings and every creation, update or
-  deletion of a user. It also blanks secrets (keys, passwords, tokens) in
-  the settings it reads. Otherwise one call could create another admin
+  and every path that issues one (sign-in, the benchmark harness,
+  automations) gets an hour at most. It can neither create nor use an API
+  key. That rule
+  binds its own account only, and the account is an admin, so the server
+  refuses it every write to settings and connections and every creation,
+  update or deletion of a user, going by the user it resolved rather than
+  by the headers. It also blanks secrets (keys, passwords, tokens, webhook
+  URLs) in the settings it reads. Otherwise one call could create another admin
   with a 4-week token, reset a password or read the OpenRouter key. The
   account is never the primary admin. Open chat sockets now close once
   their token has expired or been revoked, for every user: at the next

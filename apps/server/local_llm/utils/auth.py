@@ -30,7 +30,7 @@ from local_llm.models.auths import Auths
 from local_llm.models.config import Config
 from local_llm.models.users import Users
 from local_llm.utils.access_control import has_permission
-from local_llm.utils.agent_account import is_agent, token_allowed_for_user
+from local_llm.utils.agent_account import AGENT_TOKEN_MAX, is_agent, refuse_agent_request, token_allowed_for_user
 from local_llm.utils.background import run_in_background
 from local_llm.utils.misc import parse_duration
 
@@ -120,6 +120,11 @@ async def verify_password(plain_password: str, hashed_password: str) -> bool:
 # the session has closed.
 def create_token(data: dict, expires_delta: dt.timedelta | None = None) -> str:
     payload = data.copy()
+
+    # Every path that issues a session token for the agent account (sign-in, the
+    # benchmark harness, automations) gets one it can use: at most an hour.
+    if is_agent(payload.get('id')) and (expires_delta is None or expires_delta > AGENT_TOKEN_MAX):
+        expires_delta = AGENT_TOKEN_MAX
 
     if expires_delta:
         expire = dt.datetime.now(UTC) + expires_delta
@@ -331,7 +336,6 @@ async def get_current_user(
 
             # Scope-backed, so outer middleware (audit) can reuse the resolved user
             request.state.user = user
-            return user
         else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -350,6 +354,10 @@ async def get_current_user(
             response.delete_cookie('oauth_session_id')
 
         raise e
+
+    # Outside the try: a refusal is a 403 for this route, not a reason to drop the session's cookies.
+    refuse_agent_request(request, user)
+    return user
 
 
 async def get_current_user_by_api_key(request, api_key: str):

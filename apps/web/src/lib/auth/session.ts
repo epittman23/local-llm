@@ -19,6 +19,7 @@ import { resetPlaygroundStore } from '@/routes/playground/playgroundStore';
 
 const TOKEN_EXPIRY_BUFFER = 60; // seconds
 const TOKEN_CHECK_INTERVAL_MS = 15000;
+const SESSION_CHECK_TIMEOUT_MS = 10000;
 
 let tokenTimer: ReturnType<typeof setInterval> | null = null;
 let fetchGuardInstalled = false;
@@ -70,7 +71,9 @@ const isCurrentSessionUnauthorized = async (originalFetch: typeof fetch) => {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${localStorage.token}`
 		},
-		credentials: 'include'
+		credentials: 'include',
+		// A server that hangs is not a refusal: give up and keep the session.
+		signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS)
 	})
 		.then((res) => res.status === 401)
 		.catch(() => false);

@@ -890,8 +890,9 @@ except ValueError as e:
     audit_level = AuditLevel.NONE
 
 # Innermost of the HTTP middlewares, so it reads response bodies before audit
-# and compression do: the test agent account may not write settings or users,
-# and the settings it reads come back with their secrets blanked.
+# and compression do: the settings the test agent account reads come back with
+# their secrets blanked. Its writes to settings and users are refused earlier,
+# in get_current_user (utils/agent_account.py).
 app.add_middleware(AgentGuardMiddleware)
 
 # Added before CompressMiddleware so audit sits inside compression and
