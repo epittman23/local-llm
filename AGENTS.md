@@ -257,7 +257,12 @@ dependency PRs, and again after a context compaction if the work is still
 in progress; it holds the order of work the others slot into. The
 `reviewer` subagent (`.claude/agents/`) reviews a branch before
 its PR. `.claude/settings.json` turns off Claude Code's attribution
-defaults, which the commit policy below forbids. `.mcp.json` registers `codebase-memory-mcp`, a local code-graph
+defaults, which the commit policy below forbids, and holds the hooks of
+the **agent account**. Agents test on the owner's real stack as their own
+admin user, `lllm-test-agent`, with one-hour tokens per session from a
+token service, and never read `infra/.env`. Only the main agent mints
+tokens and starts or stops the backend (docs/guides/testing.md, "Agent
+account"; docs/plans/agent-account.md). `.mcp.json` registers `codebase-memory-mcp`, a local code-graph
 index whose binary is installed separately. Install, first use and caveats
 are in [docs/guides/agent-tooling.md](docs/guides/agent-tooling.md). The
 skills point at this file; when a rule here changes, update the skill that

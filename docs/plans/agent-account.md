@@ -1,6 +1,6 @@
 # Agent test account: per-session tokens, no secrets in agents' reach
 
-Status: phase 1 **built** (2026-12-11); phases 2 and 3 **planned, not built**.
+Status: phases 1 and 2 **built** (2026-12-11); phase 3 **planned, not built**.
 
 ## What the owner asked for
 
@@ -30,30 +30,31 @@ long-lived agent credential would matter a great deal.
 - This also closes the gap for the owner's own sessions.
 
 ### 3. A token service that holds the key, so agents never do
-- **The service:** `lllm-agent-tokens`, a systemd user unit (`infra/agent-tokens/`).
-  - It runs a small standalone Python program with the backend venv's PyJWT and redis, and imports nothing from `local_llm`.
+- **The service:** `lllm-agent-tokens`, a systemd user unit (`infra/agent/`), running `python -m local_llm.utils.agent_tokens serve` with the backend venv.
+  - It imports only `utils/agent_account.py` from the app, so it starts without the database.
   - It reads `LLLM_SECRET_KEY` from `infra/.env` through the unit's `EnvironmentFile`.
-  - It listens on a unix socket in `$XDG_RUNTIME_DIR/lllm-agent/`, a tmpfs that is cleared at reboot, with the directory at mode 0700.
-- **What it can do:** mint a token for the agent id only, revoke, and sweep expired files. Nothing else.
-- **Mint** (`agent-token mint`):
-  - takes the session id from `$LLLM_AGENT_SESSION`;
-  - writes a 1-hour token carrying claims `id`, `typ: agent`, `sid` and `jti` to `$XDG_RUNTIME_DIR/lllm-agent/sessions/<sid>/token` (mode 0600);
-  - reuses the session's token while it has more than 20 minutes left;
-  - records the jti against the session.
-- **Revoke** (`agent-token revoke`): writes a per-jti revocation marker in Redis for each of the session's tokens and deletes the session's directory.
-- **Sweep:** at each mint the service deletes session directories whose tokens have expired. A session that ended without running its hook therefore leaves nothing usable behind once its token expires.
-- **The client:** `scripts/agent-account/agent-token` prints the token file's path and its expiry, never the token.
+  - It listens on a unix socket in `$XDG_RUNTIME_DIR/lllm-agent/`, a tmpfs cleared at reboot, with the directory at mode 0700. It answers only peers whose uid is allowed (`SO_PEERCRED`).
+- **What it can do:** mint a token for the agent id only, and revoke a session's tokens. Nothing else.
+  - **Mint:** a one-hour token with claims `id`, `typ: agent`, `sid`, `jti`, `iat` and `exp`. The service records the jti in Redis against the session.
+  - **Revoke:** a per-jti revocation marker in Redis for each of the session's tokens.
+- **The client:** `scripts/agent-account/agent-token`, standard library only, takes the session from `$LLLM_AGENT_SESSION`.
+  - It writes the token to `$XDG_RUNTIME_DIR/lllm-agent/sessions/<sid>/token` (mode 0600) and prints only the path and the expiry.
+  - It reuses the session's token while it has 20 minutes or more left.
+  - `revoke` deletes the session's directory.
+  - Each mint, and each session start, deletes the directories of tokens that have expired. A session that ended without its hook therefore leaves nothing usable once its token expires.
 - Anything running as the owner's user can ask for an agent token; that is intended. Nothing can get a token for another account or with a longer life, because the server refuses those.
 
 ### 4. Sessions, with no secrets
-- **SessionStart hook** (`.claude/hooks/agent-session.sh`): writes `export LLLM_AGENT_SESSION=<session_id>` to `$CLAUDE_ENV_FILE`. It mints nothing; minting happens on first use.
-- **SessionEnd hook:** runs `agent-token revoke`. The docs only promise that it fires on exit, `/clear` and `/resume`, not on app quit, archive or a crash. In those cases the 1-hour expiry and the sweep are the backstop.
-- **Only the main agent mints, starts or stops.** A PreToolUse hook blocks `agent-token mint|revoke` and `systemctl --user … lllm-backend` when the hook input carries an `agent_id`, which means a subagent. Subagents get the token file's path in their brief and only read it.
-- **The backend as a service:** `lllm-backend`, a systemd user unit that runs `make backend` (`KillSignal=SIGINT` once to the whole group, as Ctrl-C does, with a long `TimeoutStopSec` for the served-model teardown).
-  - If `:4000` is down, the main agent runs `systemctl --user start lllm-backend` once and stops it at the end of the session's work, only if it started it.
+- **The hooks** live in `.claude/settings.json` and run `agent-token hook …`.
+  - **SessionStart:** writes `export LLLM_AGENT_SESSION=<session_id>` to `$CLAUDE_ENV_FILE`. It mints nothing; minting happens on first use.
+  - **SessionEnd:** revokes the session's tokens and stops the backend if the session started it. The docs only promise that it fires on exit, `/clear` and `/resume`, not on app quit, archive or a crash. In those cases the one-hour expiry and the sweep are the backstop.
+- **Only the main agent mints, revokes, starts or stops.** A PreToolUse hook refuses those commands, and `make backend`, when the hook input carries an `agent_id`, which means a subagent. Subagents get the token file's path in their brief and only read it.
+- **The backend as a unit:** `lllm-backend`, a systemd user unit that runs `make backend`.
+  - Stopping sends one SIGINT to make's process group, as Ctrl-C does, and waits up to 300 s. `KillMode=process` leaves alone what the backend runs in its own session, such as a served llama-server.
+  - `agent-token backend up` starts it only if `:4000` is down and records the session that did. `backend down` stops it only for that session.
   - The owner can keep using `make backend` in a terminal or the desktop app. Whichever answers on `:4000` is used.
 - **The token in use:**
-  - API: `Authorization: Bearer $(cat "$TOKEN_FILE")`.
+  - API: `Authorization: Bearer $(cat "$(agent-token path)")`.
   - Browser: the `token` cookie, or `localStorage.token`, on `http://localhost:4000`.
 
 ### 5. Agent rules
@@ -103,7 +104,7 @@ What holds for every harness is the operating system, and that is phase 3. Until
   - the agent's API key is refused;
   - an expired or revoked socket session is disconnected on `heartbeat`;
   - the startup creation is idempotent and leaves a changed role alone.
-- **Token service tests:**
+- **Token service tests** (`tests/test_agent_tokens.py`):
   - mint, reuse, revoke and sweep;
   - the backend accepts its tokens (signed with the test key);
   - the client never prints the token.
@@ -119,7 +120,7 @@ What holds for every harness is the operating system, and that is phase 3. Until
 
 ## Docs that move with it
 - `docs/decisions.md`, a new entry, with the matching roadmap timeline line.
-- `MAP.md`: `infra/agent-tokens/`, `scripts/agent-account/` and `.claude/hooks/`.
+- `MAP.md`: `infra/agent/`, `scripts/agent-account/` and the hooks in `.claude/settings.json`.
 - README "Running it", for `LLLM_AGENT_ACCOUNT` and the units.
 - `docs/guides/testing.md` "Agent account", plus the `testing.md:278` contradiction.
 - The workflow skill E/F.

@@ -1,0 +1,19 @@
+# `make backend` as a systemd user unit, so an agent can start the stack
+# without reading infra/.env and stop it later from any shell. install.sh
+# fills in @REPO@ and @PATH@ (uv, bun and docker must be on it).
+#
+# Stopping sends one SIGINT to make's process group, as Ctrl-C does, and
+# waits: a second SIGINT would skip the teardown that stops the served model
+# (AGENTS.md, "Desktop"). KillMode=process leaves alone what the backend
+# deliberately runs in its own session (a served llama-server, a tune sweep).
+[Unit]
+Description=local-llm backend (make backend), started on demand
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+Environment=PATH=@PATH@
+ExecStart=/usr/bin/env make backend
+ExecStop=/bin/sh -c 'kill -INT -- -$$MAINPID; while kill -0 $$MAINPID 2>/dev/null; do sleep 0.5; done'
+KillMode=process
+TimeoutStopSec=300

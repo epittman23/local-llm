@@ -55,8 +55,9 @@ replace CI.
 
 ## Project settings (`.claude/settings.json`)
 
-The tracked project settings hold one thing, Claude Code's attribution
-setting, added 2026-11-03:
+The tracked project settings hold Claude Code's attribution setting, added
+2026-11-03, and, since 2026-12-11, the agent account's hooks (below). The
+attribution setting:
 
 ```json
 {"attribution": {"commit": "", "pr": "", "sessionUrl": false}}
@@ -87,6 +88,26 @@ the owner's identity in the checkout (`git config user.name` and
 `git config user.email`; the squash commits on `main` use the owner's
 GitHub noreply address) before the first commit, and check
 `git log origin/main.. --format='%an <%ae>'` before pushing.
+
+### The agent account's hooks
+
+Three hooks run `scripts/agent-account/agent-token`, the client of the
+agent token service (docs/guides/testing.md, "Agent account"):
+
+| Hook | What it does |
+|---|---|
+| `SessionStart` | Appends `export LLLM_AGENT_SESSION=<session id>` to `$CLAUDE_ENV_FILE`, so later Bash commands know which session's token is theirs, and deletes token files whose tokens have expired. |
+| `SessionEnd` | Revokes the session's agent tokens, deletes its token file, and stops the backend if this session started it (`--no-block`). |
+| `PreToolUse` (Bash) | Refuses (exit status 2) a subagent's `agent-token mint`, `revoke` or `backend`, `systemctl --user` start, stop, restart or kill of `lllm-backend`, and `make backend`. A subagent's hook input carries an `agent_id`, the main agent's does not. |
+
+The documentation promises `SessionEnd` only on exit, `/clear` and
+`/resume`. Whether it fires when the desktop app archives a session or
+quits is not documented, and it cannot fire after a crash. The one-hour
+token life, and the sweep at the next mint or session start, are the
+backstop. The hooks are Claude Code's alone: another harness has to run the
+same `agent-token` commands itself, and nothing makes it. The boundary that
+holds for every harness is phase 3 of docs/plans/agent-account.md, a
+separate Linux user for agents.
 
 Personal permission allowlists stay in the untracked `settings.local.json`
 (see "Not tracked" below).
