@@ -260,7 +260,8 @@ its PR. `.claude/settings.json` turns off Claude Code's attribution
 defaults, which the commit policy below forbids, and holds the hooks of
 the **agent account**. Agents test on the owner's real stack as their own
 admin user, `lllm-test-agent`, with one-hour tokens per session from a
-token service, and never read `infra/.env`. Only the main agent mints
+token service, so they need not read `infra/.env` (until phase 3 nothing
+stops one that tries). Only the main agent mints
 tokens and starts or stops the backend (docs/guides/testing.md, "Agent
 account"; docs/plans/agent-account.md). `.mcp.json` registers `codebase-memory-mcp`, a local code-graph
 index whose binary is installed separately. Install, first use and caveats

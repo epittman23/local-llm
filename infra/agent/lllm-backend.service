@@ -17,7 +17,7 @@ Type=simple
 WorkingDirectory=@REPO@
 Environment=PATH=@PATH@
 ExecStart=/usr/bin/env make backend
-ExecStop=/bin/sh -c 'kill -INT -$$MAINPID; while kill -0 -$$MAINPID 2>/dev/null; do sleep 0.5; done'
+ExecStop=/bin/sh -c '[ -n "$$MAINPID" ] || exit 0; kill -INT -$$MAINPID; while kill -0 -$$MAINPID 2>/dev/null; do sleep 0.5; done'
 SuccessExitStatus=2 130 SIGINT
 KillMode=process
 TimeoutStopSec=300

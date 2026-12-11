@@ -343,6 +343,17 @@ def test_commands_need_a_well_formed_session(runtime, monkeypatch, capsys):
         ('curl -H "Authorization: Bearer $(cat "$(agent-token path)")" localhost:4000/api/v1/auths/', False),
         ('make test-backend', False),
         ('systemctl --user status lllm-backend', False),
+        # What the first version's pattern let through.
+        ('scripts/agent-account/agent-token --session=x mint', True),
+        ('"agent-token" mint', True),
+        ('systemctl start --user lllm-backend', True),
+        ('systemctl --user stop lllm-agent-tokens', True),
+        ('gmake backend', True),
+        ('cd ~/local-llm && bash -c "agent-token backend down"', True),
+        # Words inside a quoted argument are not a command.
+        ('grep -n "make backend" Makefile', False),
+        ('git commit -m "agent-token mint: docs"', False),
+        ('echo "unbalanced', False),
     ],
 )
 def test_subagents_may_not_mint_revoke_or_drive_the_backend(command, blocked, capsys):
@@ -379,6 +390,7 @@ def test_backend_is_started_once_and_stopped_only_by_its_starter(runtime, monkey
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(client.subprocess, 'run', run)
+    monkeypatch.setattr(client, 'unit_state', lambda: 'active' if up.value else 'inactive')
 
     assert 'already up' in client.start_backend('sess-1')
     assert ran == [] and not client.backend_marker().exists()
@@ -414,3 +426,107 @@ def test_status_reports_the_token_and_the_backend(runtime, monkeypatch, redis):
     client.mint('sess-1')
     report = client.status('sess-1')
     assert 'valid until' in report and 'backend: down' in report
+
+
+def test_a_session_booting_the_backend_keeps_it_from_another(runtime, monkeypatch):
+    """Session A started the unit and it is still booting: B waits for it and claims nothing."""
+    ran = []
+    answers = iter([False, False, True])
+    monkeypatch.setattr(client, 'backend_up', lambda timeout=2.0: next(answers))
+    monkeypatch.setattr(client, 'unit_state', lambda: 'activating')
+    monkeypatch.setattr(client.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr(client.subprocess, 'run', lambda command, check: ran.append(command))
+    client.write_private(client.backend_marker(), 'sess-a')
+
+    assert 'started by another session' in client.start_backend('sess-b')
+    assert ran == [] and client.backend_marker().read_text() == 'sess-a'
+
+
+def test_a_unit_that_never_answers_is_reported(runtime, monkeypatch):
+    monkeypatch.setattr(client, 'backend_up', lambda timeout=2.0: False)
+    monkeypatch.setattr(client, 'unit_state', lambda: 'activating')
+    with pytest.raises(client.AgentTokenError, match='starting but not answering'):
+        client.start_backend('sess-b', wait=0)
+    ran = []
+    monkeypatch.setattr(client, 'unit_state', lambda: 'inactive')
+    monkeypatch.setattr(client.subprocess, 'run', lambda command, check: ran.append(command))
+    with pytest.raises(client.AgentTokenError, match='started but not answering'):
+        client.start_backend('sess-b', wait=0)
+    assert ran == [['systemctl', '--user', 'start', 'lllm-backend']]
+
+
+def test_unit_state_reads_systemctl(monkeypatch):
+    def run(command, check, capture_output, text):
+        assert command == ['systemctl', '--user', 'is-active', 'lllm-backend'] and check is False
+        return subprocess.CompletedProcess(command, 3, stdout='activating\n')
+
+    monkeypatch.setattr(client.subprocess, 'run', run)
+    assert client.unit_state() == 'activating'
+
+    def missing(*_a, **_k):
+        raise FileNotFoundError('systemctl')
+
+    monkeypatch.setattr(client.subprocess, 'run', missing)
+    assert client.unit_state() == ''
+
+
+@pytest.mark.parametrize('reason', ['clear', 'resume'])
+def test_clear_or_resume_hands_the_backend_to_the_next_session(runtime, monkeypatch, redis, reason):
+    """No stop and start again: the window goes on as a new session, which takes the backend over."""
+    _fake_service(monkeypatch, redis)
+    ran = []
+    monkeypatch.setattr(client.subprocess, 'run', lambda command, check: ran.append(command))
+    monkeypatch.setenv('CLAUDE_ENV_FILE', str(runtime / 'env'))
+    client.mint('sess-1')
+    client.write_private(client.backend_marker(), 'sess-1')
+
+    client.hook_session_end({'session_id': 'sess-1', 'reason': reason})
+    assert ran == [] and client.backend_marker().read_text() == client.HANDOFF
+    assert not client.session_dir('sess-1').exists()
+
+    client.hook_session_start({'session_id': 'sess-2', 'source': reason})
+    assert client.backend_marker().read_text() == 'sess-2'
+    client.hook_session_end({'session_id': 'sess-2', 'reason': 'prompt_input_exit'})
+    assert ran == [['systemctl', '--user', 'stop', 'lllm-backend', '--no-block']]
+
+
+def test_a_handoff_nobody_took_is_claimed_by_backend_up(runtime, monkeypatch):
+    monkeypatch.setattr(client, 'backend_up', lambda timeout=2.0: True)
+    monkeypatch.setattr(client, 'unit_state', lambda: 'active')
+    client.write_private(client.backend_marker(), client.HANDOFF)
+    assert 'already up' in client.start_backend('sess-3')
+    assert client.backend_marker().read_text() == 'sess-3'
+
+
+def test_a_fresh_session_does_not_take_a_handoff(runtime, monkeypatch):
+    monkeypatch.setenv('CLAUDE_ENV_FILE', str(runtime / 'env'))
+    client.write_private(client.backend_marker(), client.HANDOFF)
+    client.hook_session_start({'session_id': 'sess-9', 'source': 'startup'})
+    assert client.backend_marker().read_text() == client.HANDOFF
+
+
+def test_private_files_never_change_the_runtime_dirs_own_mode(runtime):
+    os.chmod(runtime, 0o755)
+    client.write_private(client.backend_marker(), 'sess-1')
+    client.write_private(client.token_path('sess-1'), 'x')
+    assert stat.S_IMODE(runtime.stat().st_mode) == 0o755
+    for directory in (client.runtime_dir(), client.session_dir('sess-1')):
+        assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+
+
+def test_a_peer_that_sends_nothing_is_answered_and_let_go(runtime, service, monkeypatch):
+    monkeypatch.setattr(agent_tokens, 'READ_TIMEOUT_SECONDS', 0.1)
+    path = agent_tokens.socket_path()
+
+    def stay_silent():
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(5)
+            sock.connect(str(path))
+            return json.loads(sock.makefile().readline())
+
+    assert _with_server(service, path, stay_silent) == {'ok': False, 'error': 'send one JSON object per line'}
+
+
+def test_service_and_client_honour_the_same_socket_override(runtime, monkeypatch):
+    monkeypatch.setenv('LLLM_AGENT_TOKEN_SOCKET', str(runtime / 'other.sock'))
+    assert agent_tokens.socket_path() == client.socket_path() == runtime / 'other.sock'

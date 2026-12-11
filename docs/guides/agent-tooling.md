@@ -97,14 +97,16 @@ agent token service (docs/guides/testing.md, "Agent account"):
 | Hook | What it does |
 |---|---|
 | `SessionStart` | Appends `export LLLM_AGENT_SESSION=<session id>` to `$CLAUDE_ENV_FILE`, so later Bash commands know which session's token is theirs, and deletes token files whose tokens have expired. |
-| `SessionEnd` | Revokes the session's agent tokens, deletes its token file, and stops the backend if this session started it (`--no-block`). |
-| `PreToolUse` (Bash) | Refuses (exit status 2) a subagent's `agent-token mint`, `revoke` or `backend`, `systemctl --user` start, stop, restart or kill of `lllm-backend`, and `make backend`. A subagent's hook input carries an `agent_id`, the main agent's does not. |
+| `SessionEnd` | Revokes the session's agent tokens, deletes its token file, and stops the backend if this session started it (`--no-block`). After `/clear` or `/resume` it hands the backend to the session that follows instead, which `SessionStart` (source `clear` or `resume`) takes over, so the window does not stop and start it again. |
+| `PreToolUse` (Bash) | Refuses (exit status 2) a subagent's `agent-token mint`, `revoke` or `backend`, a `systemctl --user` start, stop, restart, kill, enable or disable of an `lllm-` unit, and `make backend`, also inside `bash -c`. It matches the command's words (`shlex`), so the same words inside a quoted argument, such as a grep pattern or a commit message, pass. A subagent's hook input carries an `agent_id`, the main agent's does not; that is documented, and not yet seen in a live session. |
 
 The documentation promises `SessionEnd` only on exit, `/clear` and
 `/resume`. Whether it fires when the desktop app archives a session or
 quits is not documented, and it cannot fire after a crash. The one-hour
 token life, and the sweep at the next mint or session start, are the
-backstop. The hooks are Claude Code's alone: another harness has to run the
+backstop. The `PreToolUse` hook catches mistakes, not intent: a command
+built at run time (`t=agent-token; $t mint`), a shell tool other than Bash,
+or a direct write to the socket gets past it. The hooks are Claude Code's alone: another harness has to run the
 same `agent-token` commands itself, and nothing makes it. The boundary that
 holds for every harness is phase 3 of docs/plans/agent-account.md, a
 separate Linux user for agents.

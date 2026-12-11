@@ -8,7 +8,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
 - **2026-12-11** (later): **Agents get their tokens from a token
-  service, one per session, and never read the signing key.** Phase 2 of
+  service, one per session, and need not read the signing key.** Phase 2 of
   docs/plans/agent-account.md. `lllm-agent-tokens`, a systemd user unit
   (infra/agent/), is the one holder of `LLLM_SECRET_KEY` that agents ask.
   On a unix socket, for allowed uids only, it mints one-hour tokens for

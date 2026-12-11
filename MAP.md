@@ -133,7 +133,8 @@ Start here for "how do I run/use this."
 - **`plans/`** — implementation plans awaiting or under execution:
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
-  token service, and a separate Linux user later; phase 1 built 2026-12-11),
+  token service, and a separate Linux user later; phases 1 and 2 built
+  2026-12-11),
   `gpu-power-cap.md` (the host power caps, a ~100 W GPU clock ceiling and
   CPU turbo off, with their calibration; built 2026-12-09),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,

@@ -480,7 +480,8 @@ to the serving layer.
 
 Test agents use the owner's real stack (`:4000`) as their own admin
 account, `lllm-test-agent`: a second concurrent user, apart from the owner's
-account. Agents never read `infra/.env`. The token service holds the
+account. Agents need not read `infra/.env`, and are told not to; until
+phase 3 of the plan nothing stops one that tries. The token service holds the
 signing key and gives out one-hour tokens for that account, one session at
 a time, and the backend refuses any other token for it. The design and its
 limits are in docs/plans/agent-account.md.
@@ -505,7 +506,9 @@ scripts/agent-account/agent-token mint          # prints the token file's path, 
 
 **Subagents** read the token file whose path the main agent gives them and
 nothing else. A `PreToolUse` hook refuses their `mint`, `revoke`, `backend`
-and direct starts or stops of the backend (docs/guides/agent-tooling.md).
+and direct starts or stops of the backend and the token service
+(docs/guides/agent-tooling.md). It catches mistakes, not intent: a command
+built at run time or another shell tool gets past it.
 
 **What the account may do:** what an admin can, except that the server
 refuses it every write to settings (Connections, Admin > Settings, auth

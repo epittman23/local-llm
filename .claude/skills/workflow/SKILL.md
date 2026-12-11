@@ -133,7 +133,8 @@ sandbox, because Playwright mocks the backend. docs/guides/testing.md,
    per check.
 2. **Subagents** get the token file's path (`agent-token path`) in their
    brief, and read it and nothing else. They never mint, revoke, or start
-   or stop the backend; a hook refuses it. Their briefs say so.
+   or stop the backend; a hook refuses the plain forms of those commands,
+   as a guardrail against mistakes, not a boundary. Their briefs say so.
 3. **Act as the agent account only on its own data.**
    - The server refuses it every settings write and every change to a
      user, and blanks keys in the settings it reads (section F).

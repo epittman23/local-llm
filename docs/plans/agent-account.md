@@ -58,11 +58,11 @@ long-lived agent credential would matter a great deal.
 ### 4. Sessions, with no secrets
 - **The hooks** live in `.claude/settings.json` and run `agent-token hook …`.
   - **SessionStart:** writes `export LLLM_AGENT_SESSION=<session_id>` to `$CLAUDE_ENV_FILE`. It mints nothing; minting happens on first use.
-  - **SessionEnd:** revokes the session's tokens and stops the backend if the session started it. The docs only promise that it fires on exit, `/clear` and `/resume`, not on app quit, archive or a crash. In those cases the one-hour expiry and the sweep are the backstop.
-- **Only the main agent mints, revokes, starts or stops.** A PreToolUse hook refuses those commands, and `make backend`, when the hook input carries an `agent_id`, which means a subagent. Subagents get the token file's path in their brief and only read it.
+  - **SessionEnd:** revokes the session's tokens and stops the backend if the session started it. After `/clear` or `/resume` the window goes on as a new session, so it hands the backend over instead (a `handoff` marker that the next SessionStart, or `backend up`, takes), rather than stopping and starting it again. The docs only promise that it fires on exit, `/clear` and `/resume`, not on app quit, archive or a crash. In those cases the one-hour expiry and the sweep are the backstop.
+- **Only the main agent mints, revokes, starts or stops.** A PreToolUse hook refuses those commands, and `make backend`, when the hook input carries an `agent_id`, which means a subagent. It matches the command's words, so it catches mistakes, not intent: a command built at run time or a shell tool other than Bash gets past it. Subagents get the token file's path in their brief and only read it.
 - **The backend as a unit:** `lllm-backend`, a systemd user unit that runs `make backend`.
   - Stopping sends one SIGINT to make's process group, as Ctrl-C does, and waits up to 300 s. `KillMode=process` leaves alone what the backend runs in its own session, such as a served llama-server.
-  - `agent-token backend up` starts it only if `:4000` is down and records the session that did. `backend down` stops it only for that session.
+  - `agent-token backend up` starts it only if `:4000` is down and the unit is not already starting for another session, and records the session that did. `backend down` stops it only for that session.
   - The owner can keep using `make backend` in a terminal or the desktop app. Whichever answers on `:4000` is used.
 - **The token in use:**
   - API: `Authorization: Bearer $(cat "$(agent-token path)")`.

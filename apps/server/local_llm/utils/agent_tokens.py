@@ -1,6 +1,7 @@
 """The token service: the one holder of the signing key that agents ask for tokens.
 
-Agents never read `LLLM_SECRET_KEY`. This small service does, from the
+Agents need not read `LLLM_SECRET_KEY` (until phase 3 nothing stops one that
+tries). This small service does, from the
 systemd user unit `lllm-agent-tokens` (infra/agent/), and answers on a unix
 socket with a token for the agent account and nothing else: one per agent
 session, living `AGENT_TOKEN_MAX` (an hour), which is all the backend accepts
@@ -38,6 +39,8 @@ log = logging.getLogger(__name__)
 ALGORITHM = 'HS256'  # utils/auth.py's ALGORITHM
 SESSION_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 MAX_REQUEST_BYTES = 4096
+# A peer that connects and sends nothing does not hold a handler open.
+READ_TIMEOUT_SECONDS = 5.0
 # Redis keeps a session's token ids, and each revocation marker, as long as
 # any token of the session could still be accepted.
 MARKER_TTL = int((AGENT_TOKEN_MAX + AGENT_TOKEN_SLACK).total_seconds())
@@ -49,7 +52,8 @@ def runtime_dir() -> Path:
 
 
 def socket_path() -> Path:
-    return runtime_dir() / 'tokens.sock'
+    # The same override the client honours, so both always meet on one socket.
+    return Path(os.environ.get('LLLM_AGENT_TOKEN_SOCKET') or runtime_dir() / 'tokens.sock')
 
 
 class TokenService:
@@ -114,10 +118,11 @@ class TokenService:
                 log.warning('Refused an agent token request from uid %s', uid)
                 response = {'ok': False, 'error': f'uid {uid} may not ask for agent tokens'}
             else:
-                line = await reader.readline()
                 try:
+                    line = await asyncio.wait_for(reader.readline(), READ_TIMEOUT_SECONDS)
                     request = json.loads(line[:MAX_REQUEST_BYTES])
-                except ValueError:
+                except (TimeoutError, ValueError, asyncio.IncompleteReadError):
+                    # Nothing in time, a line past the reader's limit, or not JSON.
                     request = None
                 response = (
                     await self.answer(request)
