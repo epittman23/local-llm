@@ -40,7 +40,7 @@ long-lived agent credential would matter a great deal.
 - `/api/config` applies the same checks before it treats a token as signed in.
 - This also closes the gap for the owner's own sessions.
 
-### 3. A token service that holds the key, so agents never do
+### 3. A token service that holds the key, so agents need not
 - **The service:** `lllm-agent-tokens`, a systemd user unit (`infra/agent/`), running `python -m local_llm.utils.agent_tokens serve` with the backend venv.
   - It imports only `utils/agent_account.py` from the app, so it starts without the database.
   - It reads `LLLM_SECRET_KEY` from `infra/.env` through the unit's `EnvironmentFile`.

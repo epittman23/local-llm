@@ -354,6 +354,17 @@ def test_commands_need_a_well_formed_session(runtime, monkeypatch, capsys):
         ('grep -n "make backend" Makefile', False),
         ('git commit -m "agent-token mint: docs"', False),
         ('echo "unbalanced', False),
+        # Found in the second review.
+        ('[ $# -gt 0 ] && agent-token mint', True),
+        ('echo x#y; agent-token mint', True),
+        ('curl http://127.0.0.1:4000/#/a && make backend', True),
+        ('bash -lc "agent-token revoke"', True),
+        ('sh -ec "systemctl --user stop lllm-backend"', True),
+        ('echo \'{"session_id": "main"}\' | agent-token hook session-end', True),
+        ('agent-token path\necho mint', False),
+        ('agent-token status\nmake backend', True),
+        ("cat > notes.md <<'EOF'\nrun agent-token mint, then make backend\nEOF\nwc -l notes.md", False),
+        ('git commit -F - <<EOF\nfix: agent-token mint docs\nEOF\nagent-token mint', True),
     ],
 )
 def test_subagents_may_not_mint_revoke_or_drive_the_backend(command, blocked, capsys):
@@ -456,7 +467,7 @@ def test_a_unit_that_never_answers_is_reported(runtime, monkeypatch):
 
 
 def test_unit_state_reads_systemctl(monkeypatch):
-    def run(command, check, capture_output, text):
+    def run(command, check, capture_output, text, timeout):
         assert command == ['systemctl', '--user', 'is-active', 'lllm-backend'] and check is False
         return subprocess.CompletedProcess(command, 3, stdout='activating\n')
 
@@ -494,7 +505,7 @@ def test_a_handoff_nobody_took_is_claimed_by_backend_up(runtime, monkeypatch):
     monkeypatch.setattr(client, 'backend_up', lambda timeout=2.0: True)
     monkeypatch.setattr(client, 'unit_state', lambda: 'active')
     client.write_private(client.backend_marker(), client.HANDOFF)
-    assert 'already up' in client.start_backend('sess-3')
+    assert 'taken over' in client.start_backend('sess-3')
     assert client.backend_marker().read_text() == 'sess-3'
 
 
@@ -530,3 +541,37 @@ def test_a_peer_that_sends_nothing_is_answered_and_let_go(runtime, service, monk
 def test_service_and_client_honour_the_same_socket_override(runtime, monkeypatch):
     monkeypatch.setenv('LLLM_AGENT_TOKEN_SOCKET', str(runtime / 'other.sock'))
     assert agent_tokens.socket_path() == client.socket_path() == runtime / 'other.sock'
+
+
+def test_a_handoff_is_taken_without_an_env_file(runtime, monkeypatch):
+    monkeypatch.delenv('CLAUDE_ENV_FILE', raising=False)
+    client.write_private(client.backend_marker(), client.HANDOFF)
+    client.hook_session_start({'session_id': 'sess-4', 'source': 'clear'})
+    assert client.backend_marker().read_text() == 'sess-4'
+
+
+def test_backend_up_waits_out_a_stop_in_progress(runtime, monkeypatch):
+    """A session's `--no-block` stop is still tearing down: start afresh once it is done, not use the dying one."""
+    states = iter(['deactivating', 'deactivating', 'inactive', 'inactive'])
+    up = SimpleNamespace(value=False)
+    ran = []
+    monkeypatch.setattr(client, 'unit_state', lambda: next(states))
+    monkeypatch.setattr(client.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr(client, 'backend_up', lambda timeout=2.0: up.value)
+
+    def run(command, check):
+        ran.append(command)
+        up.value = True
+
+    monkeypatch.setattr(client.subprocess, 'run', run)
+    assert 'started' in client.start_backend('sess-5')
+    assert ran == [['systemctl', '--user', 'start', 'lllm-backend']]
+    assert client.backend_marker().read_text() == 'sess-5'
+
+
+def test_unit_state_gives_up_on_a_hung_systemctl(monkeypatch):
+    def hang(command, check, capture_output, text, timeout):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(client.subprocess, 'run', hang)
+    assert client.unit_state() == ''
