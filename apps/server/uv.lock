@@ -2250,7 +2250,7 @@ requires-dist = [
     { name = "sentencepiece", specifier = "==0.2.3" },
     { name = "soundfile", specifier = "==0.14.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
-    { name = "starlette-compress", specifier = "==2.0.0" },
+    { name = "starlette-compress", specifier = "==3.0.0" },
     { name = "starsessions", extras = ["redis"], specifier = "==2.2.1" },
     { name = "statsmodels", specifier = "==0.15.0" },
     { name = "tiktoken", specifier = "==0.14.0" },
@@ -4370,16 +4370,16 @@ wheels = [
 
 [[package]]
 name = "starlette-compress"
-version = "2.0.0"
+version = "3.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "brotli" },
     { name = "starlette" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/13/33/387f5e5f59899e7031755fdc8a415966a68176580c61650f03a05b634685/starlette_compress-2.0.0.tar.gz", hash = "sha256:1381d5a0e963a845ab6427e8444e62330eda6e7561f1804c6c8c8081564623e6", size = 26190, upload-time = "2026-10-27T05:20:02.572Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/a5/dc4186cdec950965cea935a1e2fb241e921644c7eb4b275af98a81b30c25/starlette_compress-3.0.0.tar.gz", hash = "sha256:0b1d9c2f9aaab68c217818cc2c07af2de47e34a27094f91fe2005663294eb7d1", size = 28288, upload-time = "2026-11-28T01:25:37.277Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/83/060f07243f1ec3a1061aeab577870e9e42abe94c5269945a7915749bc170/starlette_compress-2.0.0-py3-none-any.whl", hash = "sha256:7fcea21754ced44e4487870dcf7993348be6c4d697716fb7984ff5627827f529", size = 15537, upload-time = "2026-10-27T05:20:01.263Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/df/feffa3c6186b24ec071bcc6067325646666b2ebab22836a12d709a44124a/starlette_compress-3.0.0-py3-none-any.whl", hash = "sha256:5dae86a25746b45c0e6f6665cce945cd1f096f297d7fce2af81ea02a7704ab4a", size = 17874, upload-time = "2026-11-28T01:25:36.129Z" },
 ]
 
 [[package]]
