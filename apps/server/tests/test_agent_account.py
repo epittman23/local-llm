@@ -328,6 +328,14 @@ def guarded(redis):
     async def webhooks(user=Depends(get_admin_user)):
         return [{'id': 'w1', 'url': 'https://hooks.example/T0/secret', 'events': ['chat']}]
 
+    @app.get('/api/v1/users/')
+    async def users(user=Depends(get_admin_user)):
+        ui = {
+            'directConnections': {'OPENAI_API_BASE_URLS': ['https://api.example'], 'OPENAI_API_KEYS': ['sk-personal']},
+            'notifications': {'webhook_url': 'https://hooks.example/me'},
+        }
+        return [{'id': 'owner', 'settings': {'ui': ui}}]
+
     @app.get('/api/v1/functions/export')
     async def export(user=Depends(get_admin_user)):
         return [{'id': 'f1', 'valves': {'OPENAI_API_KEY': 'sk-valve', 'priority': 0}}]
@@ -402,6 +410,32 @@ def test_the_agent_gets_embedding_keys_webhook_urls_and_exports_blanked(guarded,
     assert guarded.get('/api/v1/functions/export', headers=headers).json() == [
         {'id': 'f1', 'valves': {'OPENAI_API_KEY': '', 'priority': 0}}
     ]
+
+
+def test_webhook_urls_and_search_keys_are_blanked_in_the_config_export():
+    """The export is keyed by dotted names: `events.webhooks` is a list of webhooks, each with its URL."""
+    export = {
+        'events.webhooks': [{'id': 'w1', 'url': 'https://hooks.example/T0/secret', 'events': ['chat']}],
+        'webhook_url': 'https://hooks.example/global',
+        'web.search.sougou_api_sid': 'sid-real',
+        'web.search.sougou_api_sk': 'sk-real',
+        'ui.default_url': 'https://kept.example',
+    }
+    assert agent_account.redact_secrets(export) == {
+        'events.webhooks': [{'id': 'w1', 'url': '', 'events': ['chat']}],
+        'webhook_url': '',
+        'web.search.sougou_api_sid': '',
+        'web.search.sougou_api_sk': '',
+        'ui.default_url': 'https://kept.example',
+    }
+
+
+def test_other_users_settings_come_back_without_their_keys(guarded, agent):
+    body = guarded.get('/api/v1/users/', headers=_bearer(_agent_token())).json()
+    settings = body[0]['settings']['ui']
+    assert settings['directConnections']['OPENAI_API_KEYS'] == ['']
+    assert settings['notifications']['webhook_url'] == ''
+    assert settings['directConnections']['OPENAI_API_BASE_URLS'] == ['https://api.example']
 
 
 def test_a_valves_spec_keeps_its_schema(guarded, agent):
