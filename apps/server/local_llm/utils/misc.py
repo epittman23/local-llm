@@ -439,6 +439,19 @@ def _code_interpreter_contents(item: dict) -> list[str]:
     return contents
 
 
+#: An output item standing for every item before it: a summary of a reply's earlier steps (in-reply compaction).
+STEPS_SUMMARY_TYPE = 'open_webui:steps_summary'
+STEPS_SUMMARY_LEAD = 'Summary of my earlier steps in this reply:'
+
+
+def steps_since_summary(output: list) -> list:
+    """The output from its last steps summary on, the summary standing for every item before it."""
+    for idx in range(len(output) - 1, -1, -1):
+        if isinstance(output[idx], dict) and output[idx].get('type') == STEPS_SUMMARY_TYPE:
+            return output[idx:]
+    return output
+
+
 class _OutputMessageBuilder:
     """Rebuilds Chat Completion messages from output items, one item at a time.
 
@@ -494,6 +507,9 @@ class _OutputMessageBuilder:
             self._add_reasoning(item)
         elif item_type == 'open_webui:code_interpreter':
             self.pending_content.extend(_code_interpreter_contents(item))
+        elif item_type == STEPS_SUMMARY_TYPE:
+            if isinstance(item.get('summary'), str) and item['summary'].strip():
+                self.pending_content.append(f'{STEPS_SUMMARY_LEAD}\n{item["summary"]}')
         elif item_type.startswith('open_webui:'):
             pass  # Other extension types are skipped (a non-string type still raises here, as it always has).
 
@@ -621,6 +637,8 @@ def convert_output_to_messages(
     """
     if not output or not isinstance(output, list):
         return []
+    # A steps summary stands for every item before it (compaction inside a reply).
+    output = steps_since_summary(output)
     builder = _OutputMessageBuilder(output, raw, reasoning_format, flatten_tool_images)
     for item in output:
         builder.add(item)

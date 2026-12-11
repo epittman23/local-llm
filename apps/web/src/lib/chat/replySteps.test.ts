@@ -196,6 +196,26 @@ describe('replySegments', () => {
 		expect(s.meta).toBe('exit 1');
 		expect(s.status).toBe('done');
 	});
+	it('shows a summary of earlier steps after the steps it stands for, which stay shown', () => {
+		const all = steps([
+			call('a', 'bash', { command: 'ls' }),
+			result('a', { returncode: 0, stdout: 'x', stderr: '' }),
+			{
+				type: 'open_webui:steps_summary',
+				id: 'ss_1',
+				summary: 'Listed the folder: one file, x.',
+				compacted_items: 2,
+				status: 'completed'
+			},
+			call('b', 'bash', { command: 'cat x' })
+		]);
+		expect(all.map((s) => s.kind)).toEqual(['command', 'summary', 'command']);
+		expect(all[1]).toMatchObject({
+			title: 'Earlier steps summarized',
+			status: 'done',
+			reasoning: 'Listed the folder: one file, x.'
+		});
+	});
 });
 
 describe('parseResult', () => {

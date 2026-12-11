@@ -130,6 +130,7 @@ timeline
       2026-12-10 (last) : Each model entry chooses where retrieved text goes : the system or the user message : a per-model upload mode and a fall-back for files too large to send whole planned next
       2026-12-10 (last, cont.) : Each model entry chooses whole files or retrieval : resolved when a message is sent, for the model it goes to : it takes precedence over the account's Default Upload Mode
       2026-12-10 (last, cont. 2) : A whole file that would not fit a model's context window is searched instead : the entry's new Context window field : per-model file context complete
+      2026-12-11 : A long reply summarizes its own older steps : compaction's threshold stays below the served context window, read from llama-server : a reply's steps stored at each tool round
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

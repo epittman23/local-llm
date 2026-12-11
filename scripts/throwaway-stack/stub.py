@@ -1,7 +1,9 @@
 """Stub OpenAI-compatible model for the throwaway stack. No real model, no data.
 
 Run through stub.sh. STUB_PORT (default 4190) is the port; STUB_LOG, when set,
-is a file that gets each chat request's messages as one JSON line.
+is a file that gets each chat request's messages as one JSON line. STUB_N_CTX,
+when set, is the context window `GET /props` reports, as llama-server does;
+unset, there is no /props, as on OpenRouter.
 
 The reply follows the last user message (matched case-insensitively):
 
@@ -12,6 +14,10 @@ The reply follows the last user message (matched case-insensitively):
                              then the tool's output echoed as `CAT: ...`
   "rewrite the page"         tool call that rewrites outputs/page.html
   "list files"               tool call `ls /workspace/outputs`
+  "long loop"                five rounds of tool calls that each print 3000
+                             lines (each call padded to ~7000 characters), then `Done after 5 rounds.` (with a small
+                             STUB_N_CTX, a reply that compacts its steps)
+  "summarize the earlier steps"  `STEPS SUMMARY: ...` (the steps-summary task)
   "make outputs"             tool call that writes page.html, data.csv and a
                              report.pdf into /workspace/outputs
   "quote the edit"           the tail of the messages it was sent, as `CTX: ...`
@@ -23,17 +29,22 @@ The reply follows the last user message (matched case-insensitively):
   "slowly" anywhere          the default reply streamed at 4 chunks a second
   anything else              a long Markdown reply (math, table, code, list)
 
-After a tool result the reply is `Done.`, except for "show the page". The
+After a tool result the reply is `Done.`, except for "show the page" and
+"long loop". The
 tool-call replies use the native `bash` tool, so the sandbox's code
 interpreter runs them for real.
 """
 
 import json
 import os
+import re
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODELS = ['qwen/qwen-2.5-coder-32b-instruct', 'qwen/qwen3.6-27b']
+N_CTX = int(os.environ.get('STUB_N_CTX') or 0)
+LONG_LOOP_ROUNDS = 5
 RICH = r'''Here is a worked answer.
 
 ## Sample mean and variance
@@ -115,8 +126,18 @@ def reply_for(req):
         return json.dumps({'tags': ['statistics', 'python']})
     if 'follow' in low and 'question' in low and 'json' in low:
         return json.dumps({'follow_ups': ['Why divide by n-1?', 'Show a bootstrap version', 'What about weighted data?']})
+    if 'summarize the earlier steps' in low:
+        rounds = sorted(set(re.findall(r'round-(\d+)', low)), key=int)
+        return f'STEPS SUMMARY: ran rounds {", ".join(rounds)} of the long loop; each printed 1 to 3000.'
     last_user = max([i for i, m in enumerate(msgs) if m.get('role') == 'user'] or [0])
     tools = [m for m in msgs[last_user + 1 :] if m.get('role') == 'tool']
+    if 'long loop' in low:
+        # Five rounds of big tool output, numbered so a compacted history still says where the loop is.
+        done = max(map(int, re.findall(r'ROUND-(\d+)', json.dumps(msgs[last_user + 1 :]))), default=0)
+        if done < LONG_LOOP_ROUNDS:
+            # The comment pads the call itself, so the steps grow even where the sandbox is not running.
+            return ('TOOL', f'echo ROUND-{done + 1}; seq 1 3000  # ' + 'filler ' * 1000)
+        return f'Done after {done} rounds.'
     if tools:
         return 'CAT: ' + str(tools[-1].get('content')) if 'show the page' in low else 'Done.'
     for phrase, command in (
@@ -175,7 +196,10 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_GET(self):
-        if self.path.rstrip('/').endswith('/models'):
+        if self.path.rstrip('/') == '/props' and N_CTX:
+            # llama-server's window, read by the backend's compaction (STUB_N_CTX; off by default).
+            self._json({'default_generation_settings': {'n_ctx': N_CTX}})
+        elif self.path.rstrip('/').endswith('/models'):
             self._json({'object': 'list', 'data': [{'id': m, 'object': 'model', 'owned_by': 'stub'} for m in MODELS]})
         else:
             self._json({'error': 'not found'}, 404)
@@ -197,7 +221,8 @@ class Handler(BaseHTTPRequestHandler):
             self._stream_start()
             self._chunk(model, {'role': 'assistant', 'content': ''})
             call = {'name': 'bash', 'arguments': json.dumps({'command': text[1]})}
-            self._chunk(model, {'tool_calls': [{'index': 0, 'id': 'call_1', 'type': 'function', 'function': call}]})
+            call_id = f'call_{zlib.crc32(text[1].encode())}'
+            self._chunk(model, {'tool_calls': [{'index': 0, 'id': call_id, 'type': 'function', 'function': call}]})
             self._chunk(model, {}, 'tool_calls')
             return self._stream_end()
         usage = {'prompt_tokens': 42, 'completion_tokens': len(text) // 4, 'total_tokens': 42 + len(text) // 4}

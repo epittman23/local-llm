@@ -7,6 +7,22 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-11**: **A reply that runs long on tools summarizes its own
+  older steps, and compaction's threshold stays below the model's served
+  context window.** docs/plans/in-reply-compaction.md, owner decisions of
+  2026-12-11. A `qwen4` sub-agent reached 65,482 of the 65,536 tokens
+  llama-server holds with compaction on, because compaction ran once per
+  request, cut only between user messages, and used a 100,000-token
+  threshold above the window. Now, before each continuation of a reply,
+  a request past the threshold has its older tool rounds replaced by a
+  summary from the compaction model (an `open_webui:steps_summary` output
+  item that stands for every item before it), and every step stays stored
+  and shown. The threshold is capped at the window less the answer's room,
+  with the window read from llama-server's `GET /props`, else the entry's
+  Context window. The same day, a reply's steps began to be stored before
+  and after each round of tool calls, so a reply that waits on sub-agents
+  past the Redis copy's hour still shows them when the chat is opened
+  again.
 - **2026-12-10** (last, cont. 2): **A file a model entry would send whole
   is sent by retrieval instead when it would not fit the entry's context
   window.** Phase 3 of docs/plans/per-model-file-context.md. A Workspace

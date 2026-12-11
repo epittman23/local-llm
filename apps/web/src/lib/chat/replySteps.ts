@@ -8,7 +8,7 @@ import { getMessageText, getReasoningText, getToolResultText, type OutputItem } 
  */
 
 export type StepStatus = 'running' | 'done' | 'failed' | 'waiting' | 'queued' | 'denied' | 'unanswered';
-export type StepKind = 'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool';
+export type StepKind = 'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool' | 'summary';
 
 /** What a tool call returned, parsed from the JSON the sandbox tools answer with. */
 export type StepResult =
@@ -305,6 +305,26 @@ function otherStep(item: OutputItem, isLast: boolean, replyDone: boolean): Step 
 	};
 }
 
+/**
+ * A summary the server wrote of the reply's earlier steps to keep it inside
+ * the model's context window (in-reply compaction). The steps it stands for
+ * stay shown above it; it opens to show what the model was given instead.
+ */
+function summaryStep(item: OutputItem): Step {
+	const summary = str(item.summary);
+	return {
+		id: item.id ?? '',
+		kind: 'summary',
+		name: 'steps_summary',
+		title: 'Earlier steps summarized',
+		status: 'done',
+		reasoning: summary || undefined,
+		result: { type: 'none' },
+		images: [],
+		approvable: false
+	};
+}
+
 /** The reply's output, in order: its texts, and the runs of steps between them. */
 export function replySegments(output: OutputItem[] = [], replyDone = true): ReplySegment[] {
 	const results: Record<string, OutputItem> = {};
@@ -326,6 +346,8 @@ export function replySegments(output: OutputItem[] = [], replyDone = true): Repl
 		const isLast = index === output.length - 1;
 		if (item.type === 'function_call') {
 			run.push(toolStep(item, results[item.call_id ?? item.id ?? ''], replyDone, index < lastTextOrThought));
+		} else if (item.type === 'open_webui:steps_summary') {
+			run.push(summaryStep(item));
 		} else if (STEP_TYPES.has(item.type ?? '')) {
 			run.push(otherStep(item, isLast, replyDone));
 		} else {

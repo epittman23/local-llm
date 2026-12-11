@@ -1,15 +1,24 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
+import aiohttp
 from fastapi.responses import JSONResponse
 
+from local_llm.env import AIOHTTP_CLIENT_SESSION_SSL
 from local_llm.models.chats import Chats
 from local_llm.models.config import Config
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.json_codec import JSONCodec
-from local_llm.utils.misc import get_content_from_message, get_last_user_message, get_message_list
+from local_llm.utils.misc import (
+    STEPS_SUMMARY_TYPE,
+    get_content_from_message,
+    get_last_user_message,
+    get_message_list,
+    get_output_text,
+)
 from local_llm.utils.payload import apply_params_to_form_data
 from local_llm.utils.task import fill_task_template
 
@@ -52,7 +61,15 @@ async def compact_messages_for_request(
     messages = messages[1:] if system_messages else messages
 
     messages, previous_summary = _apply_latest_summary_checkpoint(messages)
-    token_threshold = _resolve_token_threshold(config['token_threshold'], config['token_cap'], metadata)
+    model = (models or {}).get(model_id)
+    window = await context_window(request, model)
+    token_threshold = _resolve_token_threshold(
+        config['token_threshold'],
+        config['token_cap'],
+        metadata,
+        window=window,
+        reserve=answer_reserve(model, metadata, window) if window else None,
+    )
     if not _exceeds_token_threshold(messages, system_prompt, previous_summary, token_threshold) or len(messages) <= 3:
         return [*system_messages, *messages], previous_summary, False
 
@@ -225,9 +242,117 @@ def _clamp_retention_percentage(value: Any) -> int:
     return min(50, max(10, parsed))
 
 
-def _resolve_token_threshold(global_threshold: int, global_cap: int, metadata: dict) -> int:
+def _resolve_token_threshold(
+    global_threshold: int,
+    global_cap: int,
+    metadata: dict,
+    *,
+    window: int | None = None,
+    reserve: int | None = None,
+) -> int:
+    """The entry's or global threshold, capped, and below the model's window less the room kept for its answer."""
     configured_threshold = _parse_positive_int((metadata.get('params') or {}).get('compact_token_threshold'))
-    return min(configured_threshold or global_threshold, global_cap)
+    threshold = min(configured_threshold or global_threshold, global_cap)
+    if window:
+        threshold = min(threshold, max(1, window - (reserve if reserve is not None else window // 4)))
+    return threshold
+
+
+def answer_reserve(model: dict | None, metadata: dict, window: int) -> int:
+    """Tokens kept for the answer: the chat's or the entry's `max_tokens`, else a quarter of the window."""
+    entry_params = ((model or {}).get('info') or {}).get('params') or {}
+    for value in ((metadata.get('params') or {}).get('max_tokens'), entry_params.get('max_tokens')):
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return window // 4
+
+
+# --- the model's context window ------------------------------------------------
+
+#: How long a served window is trusted: serving another profile restarts llama-server with another window.
+SERVED_WINDOW_TTL = 60.0
+#: How long a connection that reports no window (OpenRouter has no /props, a timeout) is not asked again.
+NO_SERVED_WINDOW_TTL = 600.0
+_PROPS_TIMEOUT = aiohttp.ClientTimeout(total=2)
+_served_windows: dict[str, tuple[float, int | None]] = {}
+
+
+def _connection_index(model: dict | None, lookup) -> int | None:
+    """The OpenAI connection (`urlIdx`) serving a model, through its base model for a workspace preset."""
+    seen = set()
+    while isinstance(model, dict) and model.get('id') not in seen:
+        seen.add(model.get('id'))
+        idx = model.get('urlIdx')
+        if isinstance(idx, int) and not isinstance(idx, bool):
+            return idx
+        base_model_id = (model.get('info') or {}).get('base_model_id')
+        model = lookup(base_model_id) if base_model_id else None
+    return None
+
+
+def _props_url(base_url: str) -> str:
+    base = base_url.rstrip('/')
+    return f'{base[:-3] if base.endswith("/v1") else base}/props'
+
+
+def _window_from_props(props: Any) -> int | None:
+    if not isinstance(props, dict):
+        return None
+    settings = props.get('default_generation_settings')
+    for value in ((settings or {}).get('n_ctx') if isinstance(settings, dict) else None, props.get('n_ctx')):
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return None
+
+
+async def served_context_length(request, model: dict | None) -> int | None:
+    """The window the model's connection serves, read from llama-server's `GET /props`; None when it reports none.
+
+    Cached per connection URL, a window for SERVED_WINDOW_TTL and no window for NO_SERVED_WINDOW_TTL, so a cloud
+    connection is asked at most once per ten minutes.
+    """
+    state = getattr(getattr(request, 'app', None), 'state', None)
+    tables = [getattr(state, 'MODELS', None) or {}, getattr(state, 'OPENAI_MODELS', None) or {}]
+    idx = _connection_index(model, lambda model_id: next((t[model_id] for t in tables if model_id in t), None))
+    if idx is None:
+        return None
+
+    from local_llm.routers.openai import get_openai_connection
+
+    try:
+        url, key, _ = await get_openai_connection(idx)
+    except Exception:
+        return None
+    props_url = _props_url(url)
+    now = time.monotonic()
+    cached = _served_windows.get(props_url)
+    if cached and cached[0] > now:
+        return cached[1]
+
+    window = None
+    try:
+        async with aiohttp.ClientSession(timeout=_PROPS_TIMEOUT, trust_env=True) as session:
+            async with session.get(
+                props_url,
+                headers={'Authorization': f'Bearer {key}'} if key else {},
+                ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            ) as response:
+                if response.status == 200:
+                    window = _window_from_props(await response.json(content_type=None, loads=JSONCodec.loads))
+    except Exception as e:
+        log.debug('No served context window at %s: %s', props_url, e)
+    _served_windows[props_url] = (now + (SERVED_WINDOW_TTL if window else NO_SERVED_WINDOW_TTL), window)
+    return window
+
+
+def _entry_context_length(model: dict | None) -> int | None:
+    value = (((model or {}).get('info') or {}).get('meta') or {}).get('contextLength')
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+async def context_window(request, model: dict | None) -> int | None:
+    """The model's context window: what its connection serves, else its entry's `contextLength`, else None."""
+    return await served_context_length(request, model) or _entry_context_length(model)
 
 
 def _usage_token_count(usage: dict) -> int:
@@ -339,6 +464,35 @@ async def _generate_summary(
     previous_summary: str | None,
     summary_prompt_template: str,
 ) -> str:
+    summary_prompt_template = summary_prompt_template.strip() or DEFAULT_CONTEXT_COMPACTION_PROMPT
+    all_messages = [*compacted_messages, *recent_messages]
+    prompt = await fill_task_template(
+        summary_prompt_template,
+        user,
+        get_last_user_message(all_messages),
+        all_messages,
+        literals={'{{PREVIOUS_SUMMARY}}': previous_summary or ''},
+        message_variables={'COMPACTED_MESSAGES': compacted_messages, 'RECENT_MESSAGES': recent_messages},
+    )
+    summary = await _summary_completion(request, user, model_id, models, prompt)
+    if summary:
+        return summary
+
+    parts = [previous_summary] if previous_summary else []
+    for message in compacted_messages:
+        content = get_content_from_message(message)
+        if content:
+            parts.append(f'- {message.get("role", "unknown")}: {content[:500]}')
+    return '\n'.join(parts)[:4000]
+
+
+async def _summary_completion(
+    request, user, model_id: str, models: dict, prompt: str, default_max_tokens: int | None = None
+) -> str:
+    """One non-streamed request to the compaction model (else the chat's), returning its text ('' when empty).
+
+    The task model's params apply when set; otherwise `default_max_tokens`, else the entry's `max_tokens` or 1000.
+    """
     from local_llm.utils.chat import generate_chat_completion
 
     task_config = await Config.get_many(
@@ -350,23 +504,13 @@ async def _generate_summary(
     if task_model_id not in models:
         raise ValueError('No available model for context compaction')
 
-    summary_prompt_template = summary_prompt_template.strip() or DEFAULT_CONTEXT_COMPACTION_PROMPT
-    all_messages = [*compacted_messages, *recent_messages]
-    prompt = await fill_task_template(
-        summary_prompt_template,
-        user,
-        get_last_user_message(all_messages),
-        all_messages,
-        literals={'{{PREVIOUS_SUMMARY}}': previous_summary or ''},
-        message_variables={'COMPACTED_MESSAGES': compacted_messages, 'RECENT_MESSAGES': recent_messages},
-    )
-
     task_model_params = task_config.get('task.model.params') or {}
     if not isinstance(task_model_params, dict):
         task_model_params = {}
     task_model_params = {key: value for key, value in task_model_params.items() if value is not None and value != ''}
     task_model_params = task_model_params or {
-        'max_tokens': models[task_model_id].get('info', {}).get('params', {}).get('max_tokens', 1000)
+        'max_tokens': default_max_tokens
+        or models[task_model_id].get('info', {}).get('params', {}).get('max_tokens', 1000)
     }
 
     payload = {
@@ -381,16 +525,7 @@ async def _generate_summary(
 
     payload = apply_params_to_form_data(payload, models[task_model_id], task_model_params)
     response = await generate_chat_completion(request, form_data=payload, user=user)
-    summary = _response_text(response).strip()
-    if summary:
-        return summary
-
-    parts = [previous_summary] if previous_summary else []
-    for message in compacted_messages:
-        content = get_content_from_message(message)
-        if content:
-            parts.append(f'- {message.get("role", "unknown")}: {content[:500]}')
-    return '\n'.join(parts)[:4000]
+    return _response_text(response).strip()
 
 
 def _response_text(response: Any) -> str:
@@ -455,3 +590,135 @@ def _estimate_tokens(value: Any) -> int:
         return 0
 
     return max(1, len(value) // 4)
+
+
+# --- compaction inside one reply (docs/plans/in-reply-compaction.md) -------------
+
+#: The answer room for a steps summary when the task model sets none.
+STEPS_SUMMARY_MAX_TOKENS = 4096
+#: Item types after which a reply's step round is complete: a cut there never parts a call from its result.
+_ROUND_END_TYPES = {'function_call_output', 'open_webui:code_interpreter'}
+
+DEFAULT_STEPS_COMPACTION_PROMPT = """### Task:
+Summarize the earlier steps of an assistant's reply that is still in progress, so the assistant can go on without them.
+
+### Instructions:
+- Keep what the work still needs: files read and written (with their paths), facts, figures and results
+  found, decisions taken, errors met, and what is left to do.
+- Quote exact values, names and paths. Do not invent anything.
+- Write it as the assistant's own working notes: concise, but complete enough to continue.
+
+### The request being worked on:
+{{TASK}}
+
+### Previous summary of earlier steps:
+{{PREVIOUS_SUMMARY}}
+
+### Steps being summarized:
+{{STEPS}}"""
+
+
+async def steps_compaction_threshold(request, model: dict | None, metadata: dict) -> tuple[int, int] | None:
+    """(threshold, retention percentage) for compaction inside a reply; None when compaction is off."""
+    config = await _load_config()
+    if not config['enable']:
+        return None
+    window = await context_window(request, model)
+    threshold = _resolve_token_threshold(
+        config['token_threshold'],
+        config['token_cap'],
+        metadata,
+        window=window,
+        reserve=answer_reserve(model, metadata, window) if window else None,
+    )
+    return threshold, config['retention_percentage']
+
+
+def estimate_request_tokens(form_data: dict) -> int:
+    """A request's size in tokens, estimated: its messages and its tool schemas."""
+    return _estimate_messages_tokens(form_data.get('messages') or []) + _estimate_tokens(form_data.get('tools'))
+
+
+def find_steps_cut(output: list[dict], retention_percentage: int) -> tuple[int | None, int] | None:
+    """Where to summarize a reply's steps: (index of the last steps summary or None, index to cut at), or None.
+
+    Cuts only where a round of tool calls or a code block has ended, keeps
+    the newest steps (at least the latest round, and about the retention
+    percentage of the steps' size), and needs two finished rounds to
+    summarize, or one more beside an earlier summary.
+    """
+    summary_idx = next(
+        (idx for idx in range(len(output) - 1, -1, -1) if output[idx].get('type') == STEPS_SUMMARY_TYPE), None
+    )
+    start = 0 if summary_idx is None else summary_idx + 1
+    ends = [
+        idx
+        for idx in range(start + 1, len(output) + 1)
+        if output[idx - 1].get('type') in _ROUND_END_TYPES
+        and (idx == len(output) or output[idx].get('type') != 'function_call_output')
+    ]
+    sizes = [_estimate_tokens(item) for item in output]
+    keep = sum(sizes[start:]) * _clamp_retention_percentage(retention_percentage) // 100
+    eligible = [end for end in ends[:-1] if sum(sizes[end:]) >= keep]
+    if not eligible:
+        return None
+    cut = eligible[-1]
+    rounds = len([end for end in ends if end <= cut])
+    if rounds < (2 if summary_idx is None else 1):
+        return None
+    return summary_idx, cut
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else f'{text[:limit]} [... {len(text) - limit} more characters]'
+
+
+def _steps_text(items: list[dict], char_budget: int) -> str:
+    """The steps as plain lines for the summary prompt, each result cut so the whole fits the budget."""
+    weighty = [item for item in items if item.get('type') in _ROUND_END_TYPES] or items
+    per_item = max(400, char_budget // max(1, len(weighty)))
+    lines = []
+    for item in items:
+        item_type = item.get('type')
+        if item_type == 'message':
+            text = get_output_text([item])
+            if text.strip():
+                lines.append(f'Assistant wrote: {_clip(text, per_item)}')
+        elif item_type == 'function_call':
+            lines.append(f'Called {item.get("name", "?")} with {_clip(str(item.get("arguments", "")), 2000)}')
+        elif item_type == 'function_call_output':
+            text = ''.join(
+                part.get('text', '')
+                for part in item.get('output') or []
+                if isinstance(part, dict) and part.get('type') == 'input_text'
+            )
+            lines.append(f'Result ({item.get("status", "completed")}): {_clip(text, per_item)}')
+        elif item_type == 'open_webui:code_interpreter':
+            result = item.get('output')
+            stdout = result.get('stdout', '') if isinstance(result, dict) else str(result or '')
+            lines.append(f'Ran code: {_clip(str(item.get("code", "")), 2000)}\nIts output: {_clip(stdout, per_item)}')
+    return '\n\n'.join(lines)
+
+
+async def summarize_steps(
+    request,
+    user,
+    model_id: str,
+    models: dict,
+    task: str,
+    steps: list[dict],
+    previous_summary: str | None,
+    char_budget: int,
+) -> str:
+    """A summary of a reply's earlier steps, written by the compaction model; raises when it writes none."""
+    prompt = (
+        DEFAULT_STEPS_COMPACTION_PROMPT.replace('{{TASK}}', task or '')
+        .replace('{{PREVIOUS_SUMMARY}}', previous_summary or '(none)')
+        .replace('{{STEPS}}', _steps_text(steps, char_budget))
+    )
+    summary = await _summary_completion(
+        request, user, model_id, models, prompt, default_max_tokens=STEPS_SUMMARY_MAX_TOKENS
+    )
+    if not summary:
+        raise ValueError('The compaction model wrote no summary')
+    return summary
