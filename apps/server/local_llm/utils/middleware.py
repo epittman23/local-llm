@@ -2032,7 +2032,7 @@ async def _stored_file_text(item: dict, user) -> str | None:
         return data['content']
     try:
         file_object = await Files.get_file_by_id(item['id'])
-        if not await file_readable(file_object, item['id'], user, set()):
+        if file_object is None or not await file_readable(file_object, item['id'], user, set()):
             return None
     except Exception:
         log.exception('could not read file %s to count it', item['id'])

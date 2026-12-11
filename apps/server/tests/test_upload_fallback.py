@@ -247,3 +247,14 @@ def test_nothing_falls_back_while_the_admin_sends_every_file_whole(monkeypatch, 
     seen, events = _handle(monkeypatch, [_file('big', 'x' * 5000)], _model(1000), {setting: True})
     assert 'file_sent_by_retrieval' not in [e.get('action') for e in events]
     assert seen['items'][0]['context'] == 'full'
+
+
+def test_a_reserve_as_large_as_the_window_searches_every_whole_file():
+    a = _file('a', 'x')
+    assert _run([a], _model(1000, max_tokens=1000))[1] == ['a.txt']
+
+
+def test_a_long_text_is_counted_off_the_event_loop():
+    big = _file('big', 'x' * 250_000)
+    assert _run([big], _model(1_000_000))[1] == []
+    assert _run([big], _model(100_000))[1] == ['big.txt']
