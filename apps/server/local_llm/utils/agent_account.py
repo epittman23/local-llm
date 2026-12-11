@@ -100,52 +100,88 @@ async def ensure_agent_account() -> None:
 # The one-hour rule binds the agent's own account only, and the agent is an
 # admin. Without this guard one call would let it create another admin (with
 # a token at the global expiry), set another user's password, lengthen the
-# session expiry, or read the connection keys. So, for a request carrying an
-# agent token, it refuses:
-# - writes to settings (any `config`, `configs`, `oauth` or `valves` path);
-# - creating, updating or deleting users;
-# and it blanks secret-looking fields (api keys, secrets, passwords, tokens)
-# in what those settings paths, and the exports, return. A blanked key is never written back,
-# because the writes are refused.
+# session expiry, repoint a connection, or read the connection keys.
+#
+# Both halves go by the user the backend resolved, never by headers read a
+# second time: the backend takes a token from a Bearer header, the cookie, or
+# `x-api-key` and any other scheme (AppHTTPMiddleware), so a second parser
+# would miss some of them.
+# - `refuse_agent_request`, called by `get_current_user` once the user is
+#   known, refuses with 403 before the route runs: writes to settings and
+#   connections (any `config`, `configs`, `oauth`, `valves`, `embedding`,
+#   `connections` or `webhooks` path, except the agent's own user valves),
+#   and creating, updating or deleting users.
+# - `AgentGuardMiddleware` reads the resolved user when the response starts
+#   and blanks secret-looking fields in what those paths and the exports
+#   return. A blanked key is never written back, because the writes are
+#   refused.
 
-_SETTINGS_SEGMENT = re.compile(r'^(configs?|oauth|valves)$')
+_SETTINGS_SEGMENT = re.compile(r'^(configs?|oauth|valves|embedding|connections|webhooks)$')
 # Exports carry the same settings (function and tool valves, the whole config).
-_REDACTED_SEGMENT = re.compile(r'^(configs?|oauth|valves|export)$')
+_REDACTED_SEGMENT = re.compile(r'^(configs?|oauth|valves|export|embedding|connections|webhooks)$')
+# The agent's own per-user valves are its own settings, not the server's.
+_OWN_VALVES = re.compile(r'/valves/user/update/?$')
 _USER_WRITES = (
     re.compile(r'^/api/v1/auths/add/?$'),
     re.compile(r'^/api/v1/users/[^/]+/update/?$'),
     re.compile(r'^/api/v1/users/[^/]+/?$'),
 )
 _SECRET_FIELD = re.compile(
-    r'(^|_)(api_?keys?|keys?|secrets?|password|passwd|token|tokens|credentials?)$', re.IGNORECASE
+    r'(^|_)(api_?keys?|keys?|secrets?|password|passwd|token|tokens|credentials?|api_?auth|authorization|headers)$',
+    re.IGNORECASE,
 )
+# A webhook's URL is its credential (a Slack or Discord URL carries the token).
+_WEBHOOK_FIELD = re.compile(r'^(url|webhook_url)$', re.IGNORECASE)
 _READ_METHODS = {'GET', 'HEAD', 'OPTIONS'}
 
 
+def _segments(path: str) -> list[str]:
+    return path.lower().split('/')
+
+
 def _settings_path(path: str) -> bool:
-    return any(_SETTINGS_SEGMENT.match(segment) for segment in path.lower().split('/'))
+    return any(_SETTINGS_SEGMENT.match(segment) for segment in _segments(path))
 
 
 def _redacted_path(path: str) -> bool:
-    return any(_REDACTED_SEGMENT.match(segment) for segment in path.lower().split('/'))
+    """A path whose answer may carry secrets. A valves `spec` is a JSON schema, never a value."""
+    segments = _segments(path.rstrip('/'))
+    return segments[-1] != 'spec' and any(_REDACTED_SEGMENT.match(segment) for segment in segments)
 
 
 def refused_for_agent(method: str, path: str) -> bool:
-    if method.upper() in _READ_METHODS:
+    if method.upper() in _READ_METHODS or _OWN_VALVES.search(path.lower()):
         return False
     return _settings_path(path) or any(pattern.match(path) for pattern in _USER_WRITES)
 
 
-def _secret_field(name) -> bool:
-    return isinstance(name, str) and bool(_SECRET_FIELD.search(name.rsplit('.', 1)[-1]))
+def refuse_agent_request(request, user) -> None:
+    """403 for the agent account on a route it may not use (see above); nothing for anyone else."""
+    if user is not None and is_agent(getattr(user, 'id', None)) and refused_for_agent(request.method, request.url.path):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=403, detail=AGENT_REFUSAL)
 
 
-def redact_secrets(value):
+AGENT_REFUSAL = 'The test agent account may not change settings, connections or users.'
+
+
+def _secret_field(name, webhook: bool = False) -> bool:
+    if not isinstance(name, str):
+        return False
+    last = name.rsplit('.', 1)[-1]
+    return bool(_SECRET_FIELD.search(last) or (webhook and _WEBHOOK_FIELD.match(last)))
+
+
+def redact_secrets(value, webhook: bool = False):
     """`value` with every non-empty string under a secret-looking field name blanked."""
     if isinstance(value, dict):
-        return {key: _blank(item) if _secret_field(key) else redact_secrets(item) for key, item in value.items()}
+        return {
+            key: _blank(item) if _secret_field(key, webhook) else redact_secrets(item, webhook)
+            for key, item in value.items()
+        }
     if isinstance(value, list):
-        return [redact_secrets(item) for item in value]
+        return [redact_secrets(item, webhook) for item in value]
     return value
 
 
@@ -159,90 +195,54 @@ def _blank(value):
     return value
 
 
-def _request_token(scope) -> str | None:
-    headers = {key.decode('latin-1').lower(): value.decode('latin-1') for key, value in scope.get('headers') or []}
-    auth = headers.get('authorization', '')
-    if auth[:7].lower() == 'bearer ':
-        return auth[7:].strip()
-    for part in headers.get('cookie', '').split(';'):
-        name, _, value = part.strip().partition('=')
-        if name == 'token' and value:
-            return value
-    return None
-
-
-def _is_agent_request(scope) -> bool:
-    from local_llm.utils.auth import decode_token
-
-    token = _request_token(scope)
-    if not token or token.startswith('sk-'):
-        return False
-    decoded = decode_token(token)
-    return bool(decoded) and is_agent(decoded.get('id'))
-
-
 class AgentGuardMiddleware:
-    """Refuses the agent's credential and settings writes, and blanks secrets in the settings it reads."""
+    """Blanks secrets in the settings the agent account reads; `refuse_agent_request` refuses its writes."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope['type'] != 'http' or not _is_agent_request(scope):
+        path = scope.get('path', '')
+        if scope['type'] != 'http' or not _redacted_path(path):
             await self.app(scope, receive, send)
             return
 
-        method, path = scope.get('method', 'GET'), scope.get('path', '')
-        if refused_for_agent(method, path):
-            await _send_json(send, 403, {'detail': 'The test agent account may not change settings or users.'})
-            return
-        if not _redacted_path(path):
-            await self.app(scope, receive, send)
-            return
-
+        # Shared with every copy of the scope below, so the user that
+        # get_current_user resolves (request.state.user) is visible here.
+        state = scope.setdefault('state', {})
+        webhook = 'webhooks' in _segments(path)
         start: dict = {}
         body = bytearray()
+        agent = False
 
-        async def capture(message):
+        async def guarded(message):
+            nonlocal agent
             if message['type'] == 'http.response.start':
-                start.update(message)
-                return
-            if message['type'] == 'http.response.body':
-                body.extend(message.get('body', b''))
-                if message.get('more_body'):
+                agent = is_agent(getattr(state.get('user'), 'id', None))
+                if agent:
+                    start.update(message)
                     return
-                await _send_redacted(send, start, bytes(body))
+            elif agent and message['type'] == 'http.response.body':
+                body.extend(message.get('body', b''))
+                if not message.get('more_body'):
+                    await _send_redacted(send, start, bytes(body), webhook)
                 return
             await send(message)
 
-        await self.app(scope, receive, capture)
+        await self.app(scope, receive, guarded)
 
 
-async def _send_redacted(send, start: dict, body: bytes) -> None:
+async def _send_redacted(send, start: dict, body: bytes, webhook: bool = False) -> None:
     import json
 
     headers = list(start.get('headers') or [])
     content_type = next((v for k, v in headers if k.lower() == b'content-type'), b'')
     if b'json' in content_type and body:
         try:
-            body = json.dumps(redact_secrets(json.loads(body))).encode()
+            body = json.dumps(redact_secrets(json.loads(body), webhook)).encode()
         except ValueError:
             body = b'{}'
     headers = [(k, v) for k, v in headers if k.lower() != b'content-length']
     headers.append((b'content-length', str(len(body)).encode()))
     await send({**start, 'headers': headers})
-    await send({'type': 'http.response.body', 'body': body})
-
-
-async def _send_json(send, status: int, payload: dict) -> None:
-    import json
-
-    body = json.dumps(payload).encode()
-    await send(
-        {
-            'type': 'http.response.start',
-            'status': status,
-            'headers': [(b'content-type', b'application/json'), (b'content-length', str(len(body)).encode())],
-        }
-    )
     await send({'type': 'http.response.body', 'body': body})

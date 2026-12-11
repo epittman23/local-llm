@@ -47,12 +47,12 @@ SEARXNG_SECRET=
 
 `LLLM_AGENT_ACCOUNT=true` in the same file gives test agents their own
 admin account (`lllm-test-agent`), created at startup once your own
-account exists. Its tokens are refused unless they expire within an hour.
-It may not change settings or users, sees settings with their keys
-blanked, and cannot use an API key. Its password is random and known to
-nobody, and a token from a sign-in is refused anyway. To switch it off,
-set its role to `pending` in Admin > Users; the backend never changes it
-back. Deleting it is not enough while the setting is `true`: the next start
+account exists. Its tokens are refused unless they expire within an hour,
+and none is issued for longer. It may not change settings, connections or
+users, sees settings with their keys blanked, and cannot use an API key.
+Its password is random and known to nobody. To switch it off, set its
+role to `pending` in Admin > Users; the backend never changes it back.
+Deleting it is not enough while the setting is `true`: the next start
 creates it again. Agents get their tokens from a token service, installed
 with `infra/agent/install.sh` as systemd user units beside an on-demand
 `lllm-backend` unit ([infra/agent/README.md](infra/agent/README.md)). The

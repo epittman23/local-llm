@@ -167,7 +167,11 @@ def test_a_short_agent_token_is_an_admin(client, agent):
     ids=['two hours', 'the global four weeks of sign-in or add-user', 'no expiry', 'expired'],
 )
 def test_any_other_agent_token_is_refused(client, agent, lifetime):
-    token = create_token({'id': AGENT_USER_ID}, lifetime)
+    now = int(dt.datetime.now(dt.UTC).timestamp())
+    claims = {'id': AGENT_USER_ID, 'iat': now}
+    if lifetime is not None:
+        claims['exp'] = now + int(lifetime.total_seconds())
+    token = _raw_token(claims)
     assert client.get('/admin', headers=_bearer(token)).status_code == 401
     assert _run(get_verified_user_by_token(token)) is None
 
@@ -289,77 +293,205 @@ def test_a_failed_insert_is_logged_not_raised(monkeypatch, caplog):
 
 
 @pytest.fixture
-def guarded():
+def guarded(redis):
+    """The guard as main.py stacks it: AppHTTPMiddleware outside, routes that resolve the user."""
     from fastapi.responses import PlainTextResponse
 
     from local_llm.utils.agent_account import AgentGuardMiddleware
+    from local_llm.utils.asgi_middleware import AppHTTPMiddleware
+    from local_llm.utils.auth import get_verified_user
 
     app = FastAPI()
+    app.state.redis = redis
     app.add_middleware(AgentGuardMiddleware)
+    app.add_middleware(AppHTTPMiddleware)
     connection = {
         'OPENAI_API_BASE_URLS': ['https://openrouter.ai/api/v1'],
         'OPENAI_API_KEYS': ['sk-or-real'],
-        'OPENAI_API_CONFIGS': {'0': {'key': 'bearer-real', 'max_tokens': 5, 'enable': True}},
+        'OPENAI_API_CONFIGS': {
+            '0': {'key': 'bearer-real', 'max_tokens': 5, 'enable': True, 'headers': {'X-Api-Token': 'h-real'}}
+        },
         'oauth.google.client_secret': 'oauth-real',
+        'AUTOMATIC1111_API_AUTH': 'user:pass',
         'empty_password': '',
     }
 
     @app.get('/openai/config')
-    async def openai_config():
+    async def openai_config(user=Depends(get_admin_user)):
         return connection
 
+    @app.get('/api/v1/retrieval/embedding')
+    async def embedding(user=Depends(get_admin_user)):
+        return {'openai_config': {'url': 'https://api.example', 'key': 'emb-real'}}
+
+    @app.get('/api/events/webhooks')
+    async def webhooks(user=Depends(get_admin_user)):
+        return [{'id': 'w1', 'url': 'https://hooks.example/T0/secret', 'events': ['chat']}]
+
     @app.get('/api/v1/functions/export')
-    async def export():
+    async def export(user=Depends(get_admin_user)):
         return [{'id': 'f1', 'valves': {'OPENAI_API_KEY': 'sk-valve', 'priority': 0}}]
 
+    @app.get('/api/v1/functions/id/f1/valves/spec')
+    async def spec(user=Depends(get_admin_user)):
+        return {'properties': {'OPENAI_API_KEY': {'type': 'string', 'title': 'Key'}}}
+
     @app.get('/api/v1/configs/plain')
-    async def plain():
+    async def plain(user=Depends(get_admin_user)):
         return PlainTextResponse('api_key=sk-or-real')
 
     @app.get('/api/v1/chats/')
-    async def chats():
+    async def chats(user=Depends(get_verified_user)):
         return [{'title': 'mine', 'token': 'kept: not a settings path'}]
 
-    for path in ('/openai/config/update', '/api/v1/auths/add', '/api/v1/users/u1/update', '/api/v1/configs/import'):
+    for path in (
+        '/openai/config/update',
+        '/api/v1/auths/add',
+        '/api/v1/users/u1/update',
+        '/api/v1/configs/import',
+        '/api/v1/retrieval/embedding/update',
+        '/api/v1/knowledge/external/connections',
+        '/api/events/webhooks',
+        '/api/v1/functions/id/f1/valves/user/update',
+    ):
 
         @app.post(path)
-        async def write():
+        async def write(user=Depends(get_admin_user)):
             return {'written': True}
 
     @app.delete('/api/v1/users/{user_id}')
-    async def delete_user(user_id: str):
+    async def delete_user(user_id: str, user=Depends(get_admin_user)):
         return True
 
     @app.post('/api/v1/chats/new')
-    async def new_chat():
+    async def new_chat(user=Depends(get_verified_user)):
         return {'id': 'c1'}
 
     return TestClient(app)
 
 
-def test_the_agent_reads_settings_with_their_secrets_blanked(guarded):
+def _raw_token(claims: dict) -> str:
+    """A token signed as create_token signs, without its cap on the agent's lifetime."""
+    import jwt
+
+    from local_llm.utils.auth import ALGORITHM, SESSION_SECRET
+
+    return jwt.encode({'jti': uuid.uuid4().hex, **claims}, SESSION_SECRET, algorithm=ALGORITHM)
+
+
+def test_the_agent_reads_settings_with_their_secrets_blanked(guarded, agent):
     body = guarded.get('/openai/config', headers=_bearer(_agent_token())).json()
     assert body['OPENAI_API_KEYS'] == ['']
-    assert body['OPENAI_API_CONFIGS']['0'] == {'key': '', 'max_tokens': 5, 'enable': True}
+    assert body['OPENAI_API_CONFIGS']['0'] == {
+        'key': '',
+        'max_tokens': 5,
+        'enable': True,
+        'headers': {'X-Api-Token': ''},
+    }
     assert body['oauth.google.client_secret'] == ''
+    assert body['AUTOMATIC1111_API_AUTH'] == ''
     assert body['OPENAI_API_BASE_URLS'] == ['https://openrouter.ai/api/v1']
 
 
-def test_the_agent_gets_exports_with_their_secrets_blanked(guarded):
-    body = guarded.get('/api/v1/functions/export', headers=_bearer(_agent_token())).json()
-    assert body == [{'id': 'f1', 'valves': {'OPENAI_API_KEY': '', 'priority': 0}}]
+def test_the_agent_gets_embedding_keys_webhook_urls_and_exports_blanked(guarded, agent):
+    headers = _bearer(_agent_token())
+    assert guarded.get('/api/v1/retrieval/embedding', headers=headers).json() == {
+        'openai_config': {'url': 'https://api.example', 'key': ''}
+    }
+    assert guarded.get('/api/events/webhooks', headers=headers).json() == [{'id': 'w1', 'url': '', 'events': ['chat']}]
+    assert guarded.get('/api/v1/functions/export', headers=headers).json() == [
+        {'id': 'f1', 'valves': {'OPENAI_API_KEY': '', 'priority': 0}}
+    ]
+
+
+def test_a_valves_spec_keeps_its_schema(guarded, agent):
+    body = guarded.get('/api/v1/functions/id/f1/valves/spec', headers=_bearer(_agent_token())).json()
+    assert body == {'properties': {'OPENAI_API_KEY': {'type': 'string', 'title': 'Key'}}}
 
 
 def test_the_owner_reads_settings_as_they_are(guarded, owner):
     token = create_token({'id': owner.id}, dt.timedelta(minutes=5))
     assert guarded.get('/openai/config', headers=_bearer(token)).json()['OPENAI_API_KEYS'] == ['sk-or-real']
-    assert guarded.get('/openai/config').json()['OPENAI_API_KEYS'] == ['sk-or-real']
+    assert guarded.get('/api/events/webhooks', headers=_bearer(token)).json()[0]['url'].endswith('/secret')
 
 
-def test_an_agent_token_in_the_cookie_is_guarded_too(guarded):
-    guarded.cookies.set('token', _agent_token())
-    assert guarded.get('/openai/config').json()['OPENAI_API_KEYS'] == ['']
-    assert guarded.post('/api/v1/auths/add').status_code == 403
+# Every way the backend takes a token from a request: the guard goes by the
+# user it resolved, so none of them gets around it.
+_TOKEN_CARRIERS = {
+    'bearer header': lambda t: ({'Authorization': f'Bearer {t}'}, {}),
+    'x-api-key header': lambda t: ({'x-api-key': t}, {}),
+    'basic scheme': lambda t: ({'Authorization': f'Basic {t}'}, {}),
+    'token scheme': lambda t: ({'Authorization': f'Token {t}'}, {}),
+    'cookie': lambda t: ({}, {'token': t}),
+    'quoted cookie': lambda t: ({}, {'token': f'"{t}"'}),
+}
+
+
+@pytest.mark.parametrize('carrier', list(_TOKEN_CARRIERS))
+def test_the_guard_holds_however_the_token_is_sent(guarded, agent, carrier):
+    headers, cookies = _TOKEN_CARRIERS[carrier](_agent_token())
+    guarded.cookies.clear()
+    for name, value in cookies.items():
+        guarded.cookies.set(name, value)
+    r = guarded.get('/openai/config', headers=headers)
+    if r.status_code == 200:
+        assert r.json()['OPENAI_API_KEYS'] == ['']
+    else:
+        assert r.status_code == 401
+    assert guarded.post('/api/v1/auths/add', headers=headers).status_code in (401, 403)
+
+
+def _raw_request(client, method: str, path: str, header_pairs: list[tuple[bytes, bytes]]):
+    """A request with repeated headers, which TestClient's dict of headers cannot send."""
+    import anyio
+
+    sent: list[dict] = []
+
+    async def receive():
+        return {'type': 'http.request', 'body': b'', 'more_body': False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        'type': 'http',
+        'asgi': {'version': '3.0'},
+        'http_version': '1.1',
+        'method': method,
+        'scheme': 'http',
+        'path': path,
+        'raw_path': path.encode(),
+        'query_string': b'',
+        'root_path': '',
+        'headers': header_pairs,
+        'client': ('127.0.0.1', 1),
+        'server': ('testserver', 80),
+        'state': {},
+    }
+    anyio.run(client.app, scope, receive, send)
+    status = next(m['status'] for m in sent if m['type'] == 'http.response.start')
+    body = b''.join(m.get('body', b'') for m in sent if m['type'] == 'http.response.body')
+    return status, body
+
+
+@pytest.mark.parametrize(
+    'header_pairs',
+    [
+        lambda t: [(b'authorization', f'Bearer {t}'.encode()), (b'authorization', b'Bearer junk')],
+        lambda t: [(b'authorization', b'Bearer junk'), (b'authorization', f'Bearer {t}'.encode())],
+        lambda t: [(b'cookie', f'token=junk; token={t}'.encode())],
+        lambda t: [(b'cookie', f'token={t}; token=junk'.encode())],
+    ],
+    ids=['agent header first', 'agent header last', 'agent cookie last', 'agent cookie first'],
+)
+def test_repeated_headers_and_cookies_do_not_get_around_the_guard(guarded, agent, header_pairs):
+    import json as json_module
+
+    pairs = header_pairs(_agent_token())
+    status, body = _raw_request(guarded, 'GET', '/openai/config', pairs)
+    assert status == 401 or json_module.loads(body)['OPENAI_API_KEYS'] == ['']
+    status, _ = _raw_request(guarded, 'POST', '/api/v1/auths/add', pairs)
+    assert status in (401, 403)
 
 
 @pytest.mark.parametrize(
@@ -370,20 +502,31 @@ def test_an_agent_token_in_the_cookie_is_guarded_too(guarded):
         ('post', '/api/v1/users/u1/update'),
         ('delete', '/api/v1/users/u1'),
         ('post', '/api/v1/configs/import'),
+        ('post', '/api/v1/retrieval/embedding/update'),
+        ('post', '/api/v1/knowledge/external/connections'),
+        ('post', '/api/events/webhooks'),
     ],
 )
-def test_the_agent_may_not_write_settings_or_users(guarded, owner, method, path):
+def test_the_agent_may_not_write_settings_connections_or_users(guarded, owner, agent, method, path):
     r = guarded.request(method, path, headers=_bearer(_agent_token()))
-    assert r.status_code == 403 and 'may not change settings or users' in r.json()['detail']
+    assert r.status_code == 403 and r.json()['detail'] == agent_account.AGENT_REFUSAL
     owner_token = create_token({'id': owner.id}, dt.timedelta(minutes=5))
     assert guarded.request(method, path, headers=_bearer(owner_token)).status_code == 200
 
 
-def test_the_agent_works_normally_everywhere_else(guarded):
+def test_a_refusal_keeps_the_agents_session_cookie(guarded, agent):
+    guarded.cookies.set('token', _agent_token())
+    r = guarded.post('/api/v1/auths/add')
+    assert r.status_code == 403
+    assert 'token=' not in r.headers.get('set-cookie', '')
+
+
+def test_the_agent_works_normally_everywhere_else(guarded, agent):
     headers = _bearer(_agent_token())
     assert guarded.get('/api/v1/chats/', headers=headers).json()[0]['token'] == 'kept: not a settings path'
     assert guarded.post('/api/v1/chats/new', headers=headers).json() == {'id': 'c1'}
     assert guarded.get('/api/v1/configs/plain', headers=headers).text == 'api_key=sk-or-real'
+    assert guarded.post('/api/v1/functions/id/f1/valves/user/update', headers=headers).json() == {'written': True}
 
 
 def test_a_settings_body_that_is_not_json_is_withheld(monkeypatch):
@@ -402,16 +545,15 @@ def test_a_settings_body_that_is_not_json_is_withheld(monkeypatch):
     assert (b'content-length', b'2') in sent[0]['headers']
 
 
-def test_an_api_key_or_a_forged_token_is_not_taken_for_the_agent(guarded):
-    from local_llm.utils.agent_account import _is_agent_request
+@pytest.mark.parametrize('lifetime', [dt.timedelta(weeks=4), dt.timedelta(hours=12), None])
+def test_any_token_issued_for_the_agent_lives_an_hour_at_most(lifetime):
+    claims = decode_token(create_token({'id': AGENT_USER_ID}, lifetime))
+    assert claims['exp'] - claims['iat'] == AGENT_TOKEN_MAX.total_seconds()
 
-    def scope(value):
-        return {'headers': [(b'authorization', f'Bearer {value}'.encode())]}
 
-    assert not _is_agent_request(scope('sk-anything'))
-    assert not _is_agent_request(scope('not.a.jwt'))
-    assert not _is_agent_request({'headers': []})
-    assert _is_agent_request(scope(_agent_token()))
+def test_other_users_tokens_are_issued_as_asked(owner):
+    claims = decode_token(create_token({'id': owner.id}, dt.timedelta(weeks=4)))
+    assert claims['exp'] - claims['iat'] == dt.timedelta(weeks=4).total_seconds()
 
 
 def test_the_agent_is_never_the_primary_admin(owner, agent):
