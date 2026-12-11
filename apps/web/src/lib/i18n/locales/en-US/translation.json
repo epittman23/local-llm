@@ -299,7 +299,7 @@
 	"At time of event": "",
 	"Attach File From Knowledge": "",
 	"Attach Files": "",
-	"Attach files with full content or focused retrieval by default.": "",
+	"Attach files with full content or focused retrieval by default. A model's own setting, under Workspace > Models, takes precedence.": "",
 	"Attach Knowledge": "",
 	"Attach Notes": "",
 	"Attach Webpage": "",

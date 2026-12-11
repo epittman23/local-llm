@@ -102,7 +102,8 @@ describe('buildModelInfo: what is stored', () => {
 			'defaultFeatureIds',
 			'builtinTools',
 			'terminalId',
-			'ragPlacement'
+			'ragPlacement',
+			'defaultUploadContext'
 		]) {
 			expect(empty.meta).not.toHaveProperty(key);
 		}
@@ -115,7 +116,8 @@ describe('buildModelInfo: what is stored', () => {
 				defaultFeatureIds: ['web_search'],
 				builtinTools: { time: false },
 				terminalId: 'term',
-				ragPlacement: 'system'
+				ragPlacement: 'system',
+				defaultUploadContext: 'full'
 			})
 		);
 		expect(full.meta).toMatchObject({
@@ -126,7 +128,8 @@ describe('buildModelInfo: what is stored', () => {
 			defaultFeatureIds: ['web_search'],
 			builtinTools: { time: false },
 			terminalId: 'term',
-			ragPlacement: 'system'
+			ragPlacement: 'system',
+			defaultUploadContext: 'full'
 		});
 	});
 

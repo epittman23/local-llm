@@ -331,7 +331,7 @@ export const ROWS: Record<Section, RowDef[]> = {
 		cycle(
 			'defaultUploadContext',
 			'Default Upload Mode',
-			'Attach files with full content or focused retrieval by default.',
+			"Attach files with full content or focused retrieval by default. A model's own setting, under Workspace > Models, takes precedence.",
 			[
 				['focused', 'Using Focused Retrieval'],
 				['full', 'Using Entire Document']

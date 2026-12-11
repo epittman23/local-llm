@@ -496,10 +496,38 @@ describe('ModelEditor attachments and capabilities', () => {
 		expect(vi.mocked(onSubmit).mock.calls[0][0].meta).not.toHaveProperty('ragPlacement');
 	});
 
+	it('sends attached files whole for this model, and back to the account default', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true } } }
+		});
+		const field = await screen.findByRole('combobox', { name: 'Attached files' });
+		expect(field).toHaveTextContent('Account default');
+		fireEvent.click(field);
+		fireEvent.click(await screen.findByRole('option', { name: 'Entire document' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.defaultUploadContext).toBe('full');
+	});
+
+	it('drops the upload mode when set back to the account default', async () => {
+		const { onSubmit } = renderEditor({
+			model: {
+				...existing,
+				meta: { capabilities: { file_upload: true, file_context: true }, defaultUploadContext: 'focused' }
+			}
+		});
+		fireEvent.click(await screen.findByRole('combobox', { name: 'Attached files' }));
+		fireEvent.click(await screen.findByRole('option', { name: 'Account default' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta).not.toHaveProperty('defaultUploadContext');
+	});
+
 	it('hides where retrieved text goes while file context is off', async () => {
 		renderEditor({ model: { ...existing, meta: { capabilities: { file_upload: true, file_context: false } } } });
 		await screen.findByRole('heading', { name: 'Capabilities' });
 		expect(screen.queryByRole('combobox', { name: 'Retrieved text goes in' })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Attached files' })).toBeNull();
 	});
 
 	it('turns a builtin tool off and a default feature on, and stores a voice', async () => {

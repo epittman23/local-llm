@@ -142,6 +142,31 @@ each.
 reranking engine "Default (SentenceTransformers)" with model
 `BAAI/bge-reranker-v2-m3`; top K 5, top K reranker 3.
 
+### Whole files or retrieval
+
+A file attached in a chat reaches the model either whole (its full
+extracted text) or by retrieval (the chunks that best match the question).
+Since 2026-12-10 the choice is made when the message is sent, for the
+model it goes to, in `chat_completion_files_handler`
+(`resolve_upload_contexts`):
+
+1. A `context` already on the item wins: pasted long text, canvas files and
+   web pages are always sent whole, and so are files in chats saved before
+   this change whose account default was the entire document then.
+2. Otherwise the Workspace model entry's Capabilities > "Attached files"
+   (`meta.defaultUploadContext`: `full` or `focused`).
+3. Otherwise the person's Settings > Interface > Default Upload Mode
+   (`settings.ui.defaultUploadContext`).
+4. Otherwise focused retrieval.
+
+This holds for any client: a file sent through the API without a
+`context` follows the model, then the account, as one attached in the app
+does. Only uploaded files (`type: file`) take the default; knowledge bases,
+notes and web pages keep their own handling. When every attached item is
+sent whole, no search queries are generated. A file too large for the
+model's context window is not yet sent by retrieval instead; that is
+planned (docs/plans/per-model-file-context.md, Phase 3).
+
 ### Where retrieved text goes
 
 Retrieved excerpts, and the whole text of a file sent in full, reach the

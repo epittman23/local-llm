@@ -1,7 +1,7 @@
 # Plan: per-model file context
 
-> **Status: Phase 1 built (retrieval placement per model); Phases 2 and 3
-> planned, not built.** Written 2026-12-10 from the owner's answers of the
+> **Status: Phases 1 and 2 built (retrieval placement and upload mode per
+> model); Phase 3 (fall-back to retrieval) planned, not built.** Written 2026-12-10 from the owner's answers of the
 > same day (see "Decisions").
 
 ## What the owner asked for
@@ -157,6 +157,11 @@ takes precedence."
 - **2026-12-10, after merge, `ling3`'s entry on the owner's install is set
   to "Entire document"** (with a context window of 131072), by the agent,
   through the owner's real stack (workflow skill, section F).
+- **2026-12-10, Phase 2: the settings test lists the one setting the
+  backend reads.** `interfaceSettingDefs.test.ts` checks every offered
+  setting is read somewhere in the frontend; Default Upload Mode is now
+  read by the backend at send time (`default_upload_context`, with its own
+  tests), so the test names it in a `readByBackend` list.
 - Decided from the code, not asked: resolution in the backend at send time
   (attach-time resolution goes stale on a model switch and cannot serve a
   multi-model chat); the token margin (1.15) and reserve (a quarter of the
@@ -184,8 +189,10 @@ Each phase is one pull request, stacked on the last, one open at a time.
   the help text in Settings > Interface.
 - Tests: pytest for the precedence (explicit item, model, account, none)
   and that `all_full_context` sees the resolved modes; Vitest that an
-  attached file carries no `context` unless explicit; Playwright for the
-  editor field.
+  attached file carries no `context` unless explicit, and for the editor
+  field (the editor's tests are Vitest; built that way instead of the
+  Playwright first planned, since Playwright mocks the backend and the seam
+  is checked on the throwaway stack).
 - Real-backend check (crosses the seam): `scripts/throwaway-stack`, a chat
   with a model set to Entire document while the account says Focused, and
   the reverse; confirm from the request what was sent.

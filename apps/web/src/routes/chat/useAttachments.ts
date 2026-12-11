@@ -135,8 +135,10 @@ export function useAttachments({
 			// Listed at once, as uploading, before an image is read or scaled: Send
 			// waits for it, so a quick Enter can't leave it for the next message
 			// (docs/history/code-review.md L10).
-			const full =
-				opts.context === 'full' || (settings as Record<string, unknown> | null)?.defaultUploadContext === 'full';
+			// Only an explicit full-text attach is marked here; the backend gives every
+			// other file the default for the model it is sent to, then the account's
+			// Default Upload Mode.
+			const full = opts.context === 'full';
 			setFiles((fs) => [
 				...fs,
 				image && temporary

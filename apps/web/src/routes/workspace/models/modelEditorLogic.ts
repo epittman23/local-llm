@@ -64,6 +64,8 @@ export type EditorState = {
 	terminalId: string;
 	/** Where retrieved text goes: the system or user message; empty follows the server setting. */
 	ragPlacement: '' | 'system' | 'user';
+	/** How attached files are sent: whole or by retrieval; empty follows the account's Default Upload Mode. */
+	defaultUploadContext: '' | 'full' | 'focused';
 	tts: { voice: string };
 	accessGrants: AccessGrant[];
 };
@@ -148,6 +150,7 @@ export function initialEditorState(
 		builtinTools: defaults.builtinTools ?? {},
 		terminalId: '',
 		ragPlacement: '',
+		defaultUploadContext: '',
 		tts: { voice: '' },
 		accessGrants: []
 	};
@@ -182,6 +185,8 @@ export function initialEditorState(
 	state.terminalId = model.meta?.terminalId ?? '';
 	const placement = model.meta?.ragPlacement;
 	state.ragPlacement = placement === 'system' || placement === 'user' ? placement : '';
+	const upload = model.meta?.defaultUploadContext;
+	state.defaultUploadContext = upload === 'full' || upload === 'focused' ? upload : '';
 	state.tts = { voice: model.meta?.tts?.voice ?? '' };
 	state.accessGrants = model.access_grants ?? [];
 	state.info = { ...state.info, ...copy } as ModelInfo;
@@ -257,6 +262,7 @@ export function buildModelInfo(
 	setOrDelete(info.meta, 'builtinTools', Object.keys(state.builtinTools).length > 0, state.builtinTools);
 	setOrDelete(info.meta, 'terminalId', Boolean(state.terminalId), state.terminalId);
 	setOrDelete(info.meta, 'ragPlacement', Boolean(state.ragPlacement), state.ragPlacement);
+	setOrDelete(info.meta, 'defaultUploadContext', Boolean(state.defaultUploadContext), state.defaultUploadContext);
 
 	if (state.tts.voice !== '') {
 		info.meta.tts = { ...(info.meta.tts ?? {}), voice: state.tts.voice };
