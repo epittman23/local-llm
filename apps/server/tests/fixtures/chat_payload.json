@@ -31800,7 +31800,14 @@
      ],
      "What is 2+2?"
     ],
-    {}
+    {
+     "model": {
+      "id": "m1",
+      "info": {
+       "meta": {}
+      }
+     }
+    }
    ],
    [
     "process_filter_functions",
@@ -34991,7 +34998,14 @@
      ],
      "What is 2+2?"
     ],
-    {}
+    {
+     "model": {
+      "id": "m1",
+      "info": {
+       "meta": {}
+      }
+     }
+    }
    ],
    [
     "process_filter_functions",

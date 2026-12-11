@@ -887,12 +887,26 @@ def get_source_context(sources: list, source_ids: dict = None, include_content: 
     return context_string
 
 
+def rag_in_system_message(model: dict | None) -> bool:
+    """Whether retrieved context goes in the system message rather than the user message.
+
+    A model entry's own `ragPlacement` (`system` or `user`) decides; an entry
+    without one follows the RAG_SYSTEM_CONTEXT environment setting.
+    """
+    meta = ((model or {}).get('info') or {}).get('meta') or {}
+    placement = meta.get('ragPlacement')
+    if placement in ('system', 'user'):
+        return placement == 'system'
+    return RAG_SYSTEM_CONTEXT
+
+
 async def apply_source_context_to_messages(
     request: Request,
     messages: list,
     sources: list,
     user_message: str,
     include_content: bool = True,
+    model: dict | None = None,
 ) -> list:
     """
     Build source context from citation sources and apply to messages.
@@ -911,7 +925,7 @@ async def apply_source_context_to_messages(
     if not context:
         return messages
 
-    if RAG_SYSTEM_CONTEXT:
+    if rag_in_system_message(model):
         return add_or_update_system_message(
             await rag_template(await Config.get('rag.template'), context, user_message),
             messages,
@@ -3225,7 +3239,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
     # If context is not empty, insert it into the messages
     if sources and prompt:
-        form_data['messages'] = await apply_source_context_to_messages(request, form_data['messages'], sources, prompt)
+        form_data['messages'] = await apply_source_context_to_messages(
+            request, form_data['messages'], sources, prompt, model=model
+        )
 
     # Only sources with a name or id are shown as citations
     sources = [
@@ -3583,7 +3599,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
 
             # Keep the system message process_chat_payload built (the chat
             # prompt, memories, skills, attached knowledge, and retrieved
-            # context when RAG_SYSTEM_CONTEXT is on) and send the user's
+            # context when the model's placement puts it there) and send the user's
             # images again, resolved as the normal path resolves them: the
             # stored history alone has neither (#164). What the normal path
             # adds to the user message itself is lost on this path only.
@@ -6585,7 +6601,12 @@ class _ToolCallRounds:
             source_context,
             self.user_message,
         )
-        if RAG_SYSTEM_CONTEXT:
+        # An arena's reply carries the arena entry; the model it picked decides, as on the first turn.
+        model = self.reply.model
+        selected = self.reply.metadata.get('selected_model_id')
+        if selected:
+            model = self.reply.request.app.state.MODELS.get(selected) or model
+        if rag_in_system_message(model):
             form_data['messages'] = add_or_update_system_message(rag_content, form_data['messages'], append=True)
         else:
             form_data['messages'] = add_or_update_user_message(rag_content, form_data['messages'], append=False)

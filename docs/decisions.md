@@ -7,6 +7,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-10** (last): **Each Workspace model entry chooses where
+  retrieved text goes, the system or the user message; the upload mode and
+  a fall-back for files too large to send whole are planned per model too.**
+  The record in `experiments/ling3-files-and-tools/` showed `ling3` answers
+  an attached paper far better with the whole file in context, and reads
+  context more reliably in the system message, while `qwen4` and the
+  OpenRouter models answer well as they are. So the owner asked for both
+  settings per model rather than globally (docs/plans/per-model-file-context.md).
+  - **Placement** (`meta.ragPlacement`, Capabilities > "Retrieved text goes
+    in") is built. An entry left at "Server default" follows
+    `RAG_SYSTEM_CONTEXT` as before. The owner chose a per-model setting
+    over system placement for every model, which would cost the prompt
+    cache on every retrieval turn (about 3 s per turn on `ling3`, an
+    estimated ~40 s on `qwen4`).
+  - **Planned, not built:** a default upload mode per entry that takes
+    precedence over the account's, and a context-window field so a file
+    too large to send whole falls back to retrieval.
 - **2026-12-10** (later still): **Experiments live in `experiments/<name>/`,
   each with `report.md`, `scripts/` and `output/`.** The owner asked for
   one folder per experiment in the repository, so a record, the scripts

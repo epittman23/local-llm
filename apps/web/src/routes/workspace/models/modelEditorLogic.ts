@@ -62,6 +62,8 @@ export type EditorState = {
 	defaultFeatureIds: string[];
 	builtinTools: Record<string, boolean>;
 	terminalId: string;
+	/** Where retrieved text goes: the system or user message; empty follows the server setting. */
+	ragPlacement: '' | 'system' | 'user';
 	tts: { voice: string };
 	accessGrants: AccessGrant[];
 };
@@ -145,6 +147,7 @@ export function initialEditorState(
 		defaultFeatureIds: defaults.defaultFeatureIds ?? [],
 		builtinTools: defaults.builtinTools ?? {},
 		terminalId: '',
+		ragPlacement: '',
 		tts: { voice: '' },
 		accessGrants: []
 	};
@@ -177,6 +180,8 @@ export function initialEditorState(
 	state.defaultFeatureIds = model.meta?.defaultFeatureIds ?? state.defaultFeatureIds;
 	state.builtinTools = model.meta?.builtinTools ?? state.builtinTools;
 	state.terminalId = model.meta?.terminalId ?? '';
+	const placement = model.meta?.ragPlacement;
+	state.ragPlacement = placement === 'system' || placement === 'user' ? placement : '';
 	state.tts = { voice: model.meta?.tts?.voice ?? '' };
 	state.accessGrants = model.access_grants ?? [];
 	state.info = { ...state.info, ...copy } as ModelInfo;
@@ -251,6 +256,7 @@ export function buildModelInfo(
 	setOrDelete(info.meta, 'defaultFeatureIds', state.defaultFeatureIds.length > 0, state.defaultFeatureIds);
 	setOrDelete(info.meta, 'builtinTools', Object.keys(state.builtinTools).length > 0, state.builtinTools);
 	setOrDelete(info.meta, 'terminalId', Boolean(state.terminalId), state.terminalId);
+	setOrDelete(info.meta, 'ragPlacement', Boolean(state.ragPlacement), state.ragPlacement);
 
 	if (state.tts.voice !== '') {
 		info.meta.tts = { ...(info.meta.tts ?? {}), voice: state.tts.voice };

@@ -66,6 +66,7 @@ const asArray = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T
 
 const PICTURE_TYPES = ['image/gif', 'image/jpeg', 'image/png', 'image/webp'];
 const NO_TERMINAL = 'none';
+const SERVER_DEFAULT = 'default';
 
 /** Resizes a picked image to a 250px square (cover-cropped) WebP data URL; animated formats are kept as they are. */
 function readProfileImage(file: File): Promise<string> {
@@ -760,6 +761,32 @@ function EditorForm({
 											))}
 										</SelectContent>
 									</Select>
+								</div>
+							)}
+							{state.capabilities.file_upload && state.capabilities.file_context && (
+								<div>
+									<FieldLabel id={fieldId('rag-placement')}>Retrieved text goes in</FieldLabel>
+									<Select
+										value={state.ragPlacement || SERVER_DEFAULT}
+										onValueChange={(v) => patch({ ragPlacement: v === 'system' || v === 'user' ? v : '' })}
+									>
+										<SelectTrigger
+											aria-labelledby={fieldId('rag-placement')}
+											aria-describedby={fieldId('rag-placement-note')}
+											className="w-full sm:w-80"
+										>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value={SERVER_DEFAULT}>Server default</SelectItem>
+											<SelectItem value="system">System message</SelectItem>
+											<SelectItem value="user">User message</SelectItem>
+										</SelectContent>
+									</Select>
+									<FieldMessage
+										id={fieldId('rag-placement-note')}
+										help="Where text from attached files and knowledge goes. Some models read the system message more reliably; the user message keeps the prompt cache when excerpts change each turn."
+									/>
 								</div>
 							)}
 						</Section>
