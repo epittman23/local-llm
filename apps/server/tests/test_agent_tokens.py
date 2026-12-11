@@ -187,6 +187,20 @@ def test_a_peer_with_another_uid_gets_nothing(runtime, redis):
     assert redis.store == {}
 
 
+def test_a_refusal_sent_before_the_request_is_still_read(runtime, redis, monkeypatch):
+    """The service answers a refused peer without reading, and closes; the client's write may then fail."""
+
+    class LateSocket(socket.socket):
+        def sendall(self, data, flags=0):
+            time.sleep(0.2)
+            raise BrokenPipeError(32, 'Broken pipe')
+
+    monkeypatch.setattr(client.socket, 'socket', LateSocket)
+    service = agent_tokens.TokenService(SESSION_SECRET, redis, REDIS_KEY_PREFIX, {os.getuid() + 1})
+    with pytest.raises(client.AgentTokenError, match='may not ask'):
+        _with_server(service, agent_tokens.socket_path(), lambda: client.ask_service({'op': 'mint', 'session': 's'}))
+
+
 def test_garbage_on_the_socket_is_refused(runtime, service):
     path = agent_tokens.socket_path()
 

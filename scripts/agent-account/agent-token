@@ -100,7 +100,12 @@ def ask_service(request: dict, timeout: float = 5.0) -> dict:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
             sock.settimeout(timeout)
             sock.connect(str(path))
-            sock.sendall(json.dumps(request).encode() + b'\n')
+            try:
+                sock.sendall(json.dumps(request).encode() + b'\n')
+            except (BrokenPipeError, ConnectionResetError):
+                # The service answers a refused peer before reading, and closes:
+                # its answer is already here to read.
+                pass
             data = b''
             while not data.endswith(b'\n'):
                 chunk = sock.recv(65536)
