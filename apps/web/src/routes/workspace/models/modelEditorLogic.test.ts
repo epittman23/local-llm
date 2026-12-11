@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	buildModelInfo,
+	contextTokens,
 	type EditorState,
 	getBaseModelItems,
 	getChatVariablesPreview,
@@ -76,6 +77,36 @@ describe('buildModelInfo: validation', () => {
 	});
 });
 
+describe('the context window', () => {
+	const files = { ...NEW_MODEL_CAPABILITIES, file_upload: true, file_context: true };
+
+	it('reads a positive whole number of tokens, separators allowed', () => {
+		expect(contextTokens('131072')).toBe(131072);
+		expect(contextTokens(' 131,072 ')).toBe(131072);
+		expect(contextTokens('65_536')).toBe(65536);
+		for (const bad of ['', '0', '-5', '4.5', '1e5', '128k', 'abc']) expect(contextTokens(bad)).toBeNull();
+	});
+
+	it('refuses a value it cannot read while the field is shown, and ignores it while hidden', () => {
+		const shown = withBase(fresh({ capabilities: files, contextLength: '128k' }));
+		expect(validateEditor(shown, { preset: true })).toEqual({
+			contextLength: 'Enter the context window as a whole number of tokens, or leave it empty.'
+		});
+		const hidden = withBase(fresh({ capabilities: { ...files, file_context: false }, contextLength: '128k' }));
+		expect(validateEditor(hidden, { preset: true })).toEqual({});
+		expect(buildModelInfo(hidden, { preset: true })).toMatchObject({ ok: true });
+	});
+
+	it('loads a stored window as text and drops one that is not a positive integer', () => {
+		const load = (contextLength: unknown) =>
+			initialEditorState({ id: 'x', name: 'X', meta: { contextLength } } as never, {}, { edit: true, baseModels: [] })
+				.contextLength;
+		expect(load(131072)).toBe('131072');
+		expect(load(0)).toBe('');
+		expect(load('4096')).toBe('');
+	});
+});
+
 describe('buildModelInfo: what is stored', () => {
 	const build = (state: EditorState) => {
 		const r = buildModelInfo(withBase(state), { preset: true });
@@ -103,7 +134,8 @@ describe('buildModelInfo: what is stored', () => {
 			'builtinTools',
 			'terminalId',
 			'ragPlacement',
-			'defaultUploadContext'
+			'defaultUploadContext',
+			'contextLength'
 		]) {
 			expect(empty.meta).not.toHaveProperty(key);
 		}
@@ -117,7 +149,8 @@ describe('buildModelInfo: what is stored', () => {
 				builtinTools: { time: false },
 				terminalId: 'term',
 				ragPlacement: 'system',
-				defaultUploadContext: 'full'
+				defaultUploadContext: 'full',
+				contextLength: '131,072'
 			})
 		);
 		expect(full.meta).toMatchObject({
@@ -129,7 +162,8 @@ describe('buildModelInfo: what is stored', () => {
 			builtinTools: { time: false },
 			terminalId: 'term',
 			ragPlacement: 'system',
-			defaultUploadContext: 'full'
+			defaultUploadContext: 'full',
+			contextLength: 131072
 		});
 	});
 

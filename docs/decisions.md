@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-10** (last, cont. 2): **A file a model entry would send whole
+  is sent by retrieval instead when it would not fit the entry's context
+  window.** Phase 3 of docs/plans/per-model-file-context.md. A Workspace
+  model entry gains Capabilities > "Context window" (`meta.contextLength`,
+  in tokens). Before a reply, the backend counts the whole files (tiktoken,
+  times 1.15) and the messages against the window less a reserve (the
+  entry's `max_tokens`, else a quarter of the window), in attach order;
+  each file that does not fit is searched instead, and the reply's status
+  says so. An entry without a context window never falls back. This
+  completes the per-model file context plan; setting `ling3` to whole
+  files on the owner's install is what remains.
 - **2026-12-10** (last, cont.): **Each Workspace model entry chooses
   whether attached files are sent whole or by retrieval, and it takes
   precedence over the account's Default Upload Mode.** Phase 2 of

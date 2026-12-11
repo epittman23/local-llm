@@ -509,6 +509,26 @@ describe('ModelEditor attachments and capabilities', () => {
 		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.defaultUploadContext).toBe('full');
 	});
 
+	it('saves the context window in tokens, and refuses one it cannot read', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true } } }
+		});
+		const field = await screen.findByRole('textbox', { name: 'Context window' });
+		fireEvent.change(field, { target: { value: '128k' } });
+		fireEvent.blur(field);
+		expect(
+			await screen.findByText('Enter the context window as a whole number of tokens, or leave it empty.')
+		).toBeVisible();
+		expect(field).toHaveAttribute('aria-invalid', 'true');
+		save('Save changes');
+		await waitFor(() => expect(field).toHaveFocus());
+		expect(onSubmit).not.toHaveBeenCalled();
+		fireEvent.change(field, { target: { value: '131072' } });
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.contextLength).toBe(131072);
+	});
+
 	it('drops the upload mode when set back to the account default', async () => {
 		const { onSubmit } = renderEditor({
 			model: {
@@ -528,6 +548,7 @@ describe('ModelEditor attachments and capabilities', () => {
 		await screen.findByRole('heading', { name: 'Capabilities' });
 		expect(screen.queryByRole('combobox', { name: 'Retrieved text goes in' })).toBeNull();
 		expect(screen.queryByRole('combobox', { name: 'Attached files' })).toBeNull();
+		expect(screen.queryByRole('textbox', { name: 'Context window' })).toBeNull();
 	});
 
 	it('turns a builtin tool off and a default feature on, and stores a voice', async () => {
