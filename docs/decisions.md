@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (later): **A command's step is titled by the model's
+  own one-sentence description of it.** Asked by the owner on 2026-12-12
+  while Phase 1 of docs/plans/chat-visibility.md was built, to make a
+  long reply easier to follow. The sandbox's `bash` tool gains an optional
+  `description` argument ("one short sentence in plain words saying what
+  the command does"); the reply shows it in place of the command's first
+  line, and the command stays inside the step. It is optional so a model
+  that leaves it out still runs its command. The tool's schema changes
+  for every caller, benchmark harness runs through the chat pipeline
+  included, by one optional argument.
 - **2026-12-12**: **The model's plan is shown above the composer, and
   the model is told to keep one.** docs/plans/chat-visibility.md, Phase 1
   of four approved by the owner on 2026-12-12 after a `qwen4` chat ran six

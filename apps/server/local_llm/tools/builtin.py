@@ -1075,6 +1075,7 @@ async def _emit_output_files(event_emitter: Callable[[dict], Awaitable[None]] | 
 
 async def bash(
     command: str,
+    description: str | None = None,
     timeout_s: int | None = None,
     image: str | None = None,
     __request__: Request | None = None,
@@ -1093,6 +1094,8 @@ async def bash(
     write_file and run the file.
 
     :param command: The bash command or script to run
+    :param description: One short sentence in plain words saying what the command does, such as "Count the rows
+        in the survey file". The person following along sees it in place of the command
     :param timeout_s: Seconds before the command is stopped, 1 to 300 (default: the server's setting, normally
         60); a value outside that range is brought into it
     :param image: The machine to run it on, keeping /workspace: 'data' (Python with numpy, pandas, scipy,

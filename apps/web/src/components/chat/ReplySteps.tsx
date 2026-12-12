@@ -266,7 +266,7 @@ function StepChain({
 				onClick={() => setOpen((o) => !o)}
 			>
 				<StepIndicator step={current} />
-				<span className={cn('min-w-0 flex-1 truncate', current.kind === 'command' && 'font-mono text-dense')}>
+				<span className={cn('min-w-0 flex-1 truncate', current.codeTitle && 'font-mono text-dense')}>
 					{current.title}
 				</span>
 				{current.meta && <span className="shrink-0 text-caption tabular-nums">{current.meta}</span>}
@@ -342,9 +342,7 @@ function StepRow({
 	const summary = (
 		<>
 			<StepIndicator step={step} />
-			<span className={cn('min-w-0 flex-1 truncate', step.kind === 'command' && 'font-mono text-dense')}>
-				{step.title}
-			</span>
+			<span className={cn('min-w-0 flex-1 truncate', step.codeTitle && 'font-mono text-dense')}>{step.title}</span>
 			{step.meta && <span className="shrink-0 text-caption tabular-nums">{step.meta}</span>}
 			<StatusWord step={step} />
 		</>

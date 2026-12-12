@@ -360,3 +360,25 @@ describe('plan tool steps', () => {
 		expect(replyActivity([call('c1', 'create_tasks', { tasks: listed }, { status: 'in_progress' })])).toBe('plan');
 	});
 });
+
+describe('command descriptions', () => {
+	const stepsOf = (output: OutputItem[]) =>
+		replySegments(output, true).flatMap((s) => (s.type === 'steps' ? s.steps : []));
+
+	it("titles a command with the model's sentence and keeps the command as its input", () => {
+		const [step] = stepsOf([
+			call('b1', 'bash', { command: "awk -F, 'NR>1' survey.csv | wc -l", description: 'Count the rows in the survey' }),
+			result('b1', { returncode: 0, stdout: '412\n', stderr: '' })
+		]);
+		expect(step).toMatchObject({ kind: 'command', title: 'Count the rows in the survey', codeTitle: false });
+		expect(step.input).toContain("awk -F, 'NR>1' survey.csv | wc -l");
+	});
+	it('falls back to the command, set as code, without a sentence', () => {
+		const [step] = stepsOf([call('b1', 'bash', { command: 'ls -la\npwd', description: '  ' })]);
+		expect(step).toMatchObject({ title: 'ls -la', codeTitle: true });
+	});
+	it('uses only the first line of a long description', () => {
+		const [step] = stepsOf([call('b1', 'bash', { command: 'make', description: 'Build the report\nthen more' })]);
+		expect(step.title).toBe('Build the report');
+	});
+});

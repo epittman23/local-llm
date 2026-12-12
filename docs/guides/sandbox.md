@@ -1300,6 +1300,10 @@ caps as `bash` (Q25), so the next `bash` call never attaches them again.
   `bash`'s `timeout_s`, left out, is the admin's
   `code_interpreter.sandbox.timeout` (a cleared or invalid setting means
   60, `configured_timeout` in `tools/builtin.py`).
+  `bash` also takes an optional `description`, one short sentence saying
+  what the command does; it is never run or sent to the sandbox, and the
+  reply's step shows it as the step's title in place of the command
+  (2026-12-12).
 - **The tag path** (legacy function calling,
   `utils/middleware.py` `_execute_code_in_sandbox`). Each
   `<code_interpreter>` block is written to `/workspace/.runs/<n>.py` (`n`

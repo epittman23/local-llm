@@ -22,6 +22,8 @@ export type Step = {
 	kind: StepKind;
 	name: string;
 	title: string;
+	/** The title is the command itself (the model gave no description): it is set as code. */
+	codeTitle?: boolean;
 	/** A short fact after the title: "11 s", "exit 1". */
 	meta?: string;
 	status: StepStatus;
@@ -138,12 +140,22 @@ export function parseResult(text: string): StepResult {
 	return { type: 'text', text, language: 'text' };
 }
 
-function describeCall(name: string, args: Record<string, unknown>): Pick<Step, 'kind' | 'title' | 'input'> {
+function describeCall(
+	name: string,
+	args: Record<string, unknown>
+): Pick<Step, 'kind' | 'title' | 'input' | 'codeTitle'> {
 	const path = str(args.path);
 	switch (name) {
 		case 'bash': {
 			const command = str(args.command);
-			return { kind: 'command', title: clip(firstLine(command)) || 'Command', input: fence(command, 'bash') };
+			// The model's one-line account of the command reads better than its first line; the command stays in the input.
+			const description = firstLine(str(args.description));
+			return {
+				kind: 'command',
+				title: clip(description) || clip(firstLine(command)) || 'Command',
+				codeTitle: !description && Boolean(command.trim()),
+				input: fence(command, 'bash')
+			};
 		}
 		case 'write_file':
 			return {
@@ -244,7 +256,7 @@ function toolStep(item: OutputItem, result: OutputItem | undefined, replyDone: b
 	const resultText = getToolResultText(result);
 	const planned = PLAN_TOOLS.has(name);
 	let parsed = parseResult(resultText);
-	const { kind, title, input } = planned
+	const { kind, title, input, codeTitle } = planned
 		? {
 				kind: 'plan' as const,
 				// A call that failed changed nothing: no "Step 3 done" for a step it never marked.
@@ -292,6 +304,7 @@ function toolStep(item: OutputItem, result: OutputItem | undefined, replyDone: b
 		title: preparing
 			? `Preparing ${name === 'bash' ? 'a command' : planned ? 'the plan' : humanize(name).toLowerCase()}`
 			: title,
+		codeTitle: Boolean(codeTitle) && !preparing,
 		meta,
 		status,
 		input,

@@ -104,3 +104,10 @@ def test_the_planning_prompt_comes_with_the_plan_tools(monkeypatch):
 def test_no_planning_prompt_without_the_plan_tools(monkeypatch):
     form, _ = _add_tools(monkeypatch, ['search_web'])
     assert middleware.TASK_LIST_PROMPT not in form['messages'][0]['content']
+
+
+def test_bash_asks_for_a_one_sentence_description_it_may_leave_out():
+    schema = convert_function_to_pydantic_model(builtin.bash).model_json_schema()
+    assert 'description' in schema['properties']
+    assert 'description' not in schema.get('required', [])
+    assert 'One short sentence' in schema['properties']['description']['description']

@@ -133,6 +133,7 @@ timeline
       2026-12-11 : A long reply summarizes its own older steps : compaction's threshold stays below the served context window, read from llama-server : a reply's steps stored at each tool round
       2026-12-11 (later) : A resumed reply compacts its steps too : ask mode and answered questions included : a continued reply sends its stored steps once
       2026-12-12 : The model's plan is pinned above the composer : the model is told to plan work of three or more steps and mark each step : Phase 1 of the chat visibility plan
+      2026-12-12 (later) : A command's step is titled by the model's one-sentence description : the command stays inside the step
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

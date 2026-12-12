@@ -909,7 +909,8 @@ network (CNV-5).
 **CNT-5. A reply shows its steps where they happened.** Between the texts a
 model writes, each step it took (a thought, a command, a file written, a
 search, a question) is one line on a divider rule that says what it did: the
-command, "Wrote /path", "Thought" with how long. A fact follows the title
+model's one-sentence description of a command (the command itself, set as
+code, when it gave none), "Wrote /path", "Thought" with how long. A fact follows the title
 ("11 s", "exit 1"), and the step's state is a word where it is not plainly
 done (COL-3): Running, Queued, Failed, Waiting for approval, Waiting for
 your answer, No answer, No result, Denied. A line with nothing more to show

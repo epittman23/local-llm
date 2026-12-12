@@ -150,6 +150,11 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   the tools' descriptions and a short system-message note sent only when
   the tools are offered (saved chats; not temporary chats or benchmark
   runs). docs/plans/chat-visibility.md, Phase 1.
+- **Commands in a reply.** The sandbox's `bash` tool asks the model for a
+  one-sentence description of each command, and the reply's step shows that
+  sentence as its title ("Count the rows in the survey"), with the command
+  itself inside the step. A call without one is titled by the command's
+  first line, as code.
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
