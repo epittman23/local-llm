@@ -542,6 +542,15 @@ which forwards to the connection's OpenAI-compatible `/v1/completions`
 connections are refused with a 400, as is a model on no OpenAI-compatible
 connection; the tab lists only models on one.
 
+Chat compaction reads the served context window from llama-server's
+`GET /props` (`default_generation_settings.n_ctx`) on the model's connection,
+with the connection's key, and keeps its threshold below that window less
+the answer's room (docs/guides/features.md, "A long reply compacts its own
+steps"; since 2026-12-11). So the threshold follows whichever profile is
+served, at the context its launch gave it. A window is trusted for a
+minute; a llama-server that is down or still loading is asked again after
+15 s.
+
 ## Measurement: qwen38 with MTP speculative decoding
 
 > **Prompt source changed 2026-08-30; these numbers still stand.** The runs

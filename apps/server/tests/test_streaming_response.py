@@ -2165,3 +2165,555 @@ def test_a_cancel_after_a_continued_reply_finished_keeps_its_finish_reason(monke
     )
 
     assert (done_saves[-1]['stopped'], done_saves[-1]['finish_reason']) == (False, 'stop')
+
+
+# --- the steps are stored while the reply runs ---------------------------------
+# A reply that waits on its tools (sub-agents, for over an hour) had its steps
+# only in the live snapshot, which lapses: the reopened chat showed none.
+
+
+def _call_index(observed, name):
+    return next(i for i, c in enumerate(observed['calls']) if c[0] == name)
+
+
+def _step_saves(observed):
+    """Each stored mid-reply save with its place in the call log."""
+    return [
+        (i, c[2]) for i, c in enumerate(observed['calls']) if c[0] == 'chats.upsert_message' and set(c[2]) == {'output'}
+    ]
+
+
+def test_a_tool_round_stores_its_steps_before_and_after_the_tool_runs(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    tool_at = _call_index(observed, 'tool')
+    (before_at, before), (after_at, after) = saves
+    assert before_at < tool_at < after_at < _call_index(observed, 'generate_chat_completion')
+    assert [item['type'] for item in before['output']] == ['function_call']
+    assert [item['type'] for item in after['output']] == ['function_call', 'function_call_output']
+    # Still unfinished: only the final save marks the reply done.
+    assert [s for s in _saved(observed) if s.get('done') is True][-1]['output'][-1]['type'] == 'message'
+
+
+def test_each_step_save_renews_the_live_snapshot(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    assert len(saves) == 2
+    for at, _ in saves:
+        assert observed['calls'][at - 1][0] == 'save_response_stream'
+
+
+def test_an_unsaved_chat_stores_no_steps(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': 'local:abc', 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    # The live snapshot is still renewed before the tool runs; nothing is stored.
+    assert observed['calls'][_call_index(observed, 'tool') - 1][0] == 'save_response_stream'
+    assert not _step_saves(observed)
+
+
+def test_a_code_block_stores_its_steps_before_and_after_it_runs(monkeypatch):
+    observed = _run(
+        [[chunk(CI_CODE), DONE], [chunk('It printed 1'), DONE]],
+        {'chat_id': SAVED_CHAT, 'params': LEGACY_CI, 'features': CI_FEATURES},
+        {'admin': True, 'config': {'code_interpreter.enable': True, 'code_interpreter.engine': 'sandbox'}},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    run_at = _call_index(observed, 'run_code_in_sandbox')
+    (before_at, before), (after_at, after) = saves
+    assert before_at < run_at < after_at
+    assert before['output'][-1]['status'] != 'completed'
+    assert after['output'][-2]['status'] == 'completed'
+
+
+def test_a_step_save_leaves_out_tool_images(monkeypatch):
+    observed = _run(
+        [tool_call_stream('camera', '{"q": 1}'), [DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('camera', result='data:image/png;base64,QUJD')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    (_, after) = _step_saves(observed)[-1]
+    assert 'input_image' not in json.dumps(after)
+    # The finished reply keeps them for the model.
+    assert 'input_image' in json.dumps([s for s in _saved(observed) if s.get('done') is True][-1])
+
+
+def test_a_snapshot_that_fails_to_renew_still_stores_the_steps(monkeypatch):
+    stored = []
+
+    async def failing_snapshot():
+        raise RuntimeError('redis down')
+
+    async def upsert(chat_id, message_id, data, touch=True):
+        stored.append((chat_id, message_id, data, touch))
+
+    monkeypatch.setattr(middleware.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.save_stream = failing_snapshot
+    reply.save_to_chat = True
+    reply.metadata = {'chat_id': SAVED_CHAT, 'message_id': 'a1'}
+    reply.prior_output = []
+    reply.output = [{'type': 'function_call', 'call_id': 'c1', 'name': 'lookup', 'arguments': '{}'}]
+
+    asyncio.run(reply._save_steps())
+
+    assert stored == [(SAVED_CHAT, 'a1', {'output': reply.output}, False)]
+
+
+# --- compaction inside a reply (docs/plans/in-reply-compaction.md) --------------
+
+
+def _rounds(n):
+    """n tool rounds, each a call to lookup with its own id, then the answer."""
+    return [
+        *(tool_call_stream('lookup', f'{{"q": {i}}}', call_id=f'call_{i}') for i in range(n)),
+        [chunk('Done'), DONE],
+    ]
+
+
+def _compacting(monkeypatch, summarize=None, threshold=None):
+    """Compaction on with summaries recorded. Without a threshold, it sits just above the request without its steps."""
+    summaries = []
+
+    async def threshold_for(request, model, metadata, body=None):
+        if threshold is not None:
+            return threshold, 30
+        return middleware.estimate_request_tokens({**body, 'messages': body['messages'][:1]}) + 1, 30
+
+    async def summarize_steps(request, user, model_id, models, task, steps, previous_summary, char_budget):
+        summaries.append({'task': task, 'steps': copy.deepcopy(steps), 'previous': previous_summary})
+        if summarize:
+            return summarize(len(summaries))
+        return f'SUMMARY {len(summaries)}'
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', threshold_for)
+    monkeypatch.setattr(middleware, 'summarize_steps', summarize_steps)
+    return summaries
+
+
+def _continuations(observed):
+    return [c[1] for c in observed['calls'] if c[0] == 'generate_chat_completion']
+
+
+def test_a_long_reply_summarizes_its_older_steps_before_the_next_request(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='a long result')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    # Two finished rounds are needed before anything is summarized: the third request is the first compacted one.
+    first, second, third = _continuations(observed)
+    assert 'Summary of my earlier steps' not in json.dumps(first)
+    assert summaries[0]['task'] == 'q?'
+    assert [item['call_id'] for item in summaries[0]['steps'] if item['type'] == 'function_call'] == [
+        'call_0',
+        'call_1',
+    ]
+    sent = json.dumps(third['messages'])
+    assert 'Summary of my earlier steps in this reply:\\nSUMMARY 1' in sent
+    assert 'call_0' not in sent and 'call_1' not in sent
+    assert 'call_2' in sent
+    # The task stays first, ahead of the summary.
+    assert third['messages'][0] == {'role': 'user', 'content': 'q?'}
+
+
+def test_the_stored_reply_keeps_every_step_beside_the_summary(monkeypatch):
+    _compacting(monkeypatch)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    types = [item['type'] for item in final]
+    assert types.count('function_call') == 3
+    assert types.count('open_webui:steps_summary') == 1
+    summary = final[types.index('open_webui:steps_summary')]
+    assert summary['text'] == 'SUMMARY 1'
+    # It sits after the second round, before the third.
+    assert [item.get('call_id') for item in final[: types.index('open_webui:steps_summary')]].count('call_1') == 2
+    events = [
+        c[1]['data']['description']
+        for c in observed['calls']
+        if c[0] == 'emit' and c[1]['type'] == 'status' and c[1]['data'].get('action') == 'context_compaction'
+    ]
+    assert events == ['Summarizing earlier steps', 'Earlier steps summarized']
+
+
+def test_a_later_summary_takes_in_the_earlier_one(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    _run(
+        _rounds(5),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(summaries) >= 2
+    assert summaries[1]['previous'] == 'SUMMARY 1'
+    assert not [item for item in summaries[1]['steps'] if item['type'] == 'open_webui:steps_summary']
+
+
+def test_a_reply_under_the_threshold_is_not_summarized(monkeypatch):
+    summaries = _compacting(monkeypatch, threshold=10**9)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert not summaries
+    assert 'Summary of my earlier steps' not in json.dumps(_continuations(observed))
+
+
+def test_a_failed_summary_leaves_the_reply_uncompacted(monkeypatch):
+    def fail(_):
+        raise RuntimeError('summary model unreachable')
+
+    _compacting(monkeypatch, summarize=fail)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    third = _continuations(observed)[2]
+    assert 'call_0' in json.dumps(third['messages'])
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert not [item for item in final if item['type'] == 'open_webui:steps_summary']
+    assert final[-1]['type'] == 'message'
+    events = [
+        c[1]['data']
+        for c in observed['calls']
+        if c[0] == 'emit' and c[1]['type'] == 'status' and c[1]['data'].get('action') == 'context_compaction'
+    ]
+    assert events[-1]['error'] is True
+
+
+def test_compaction_turned_off_never_checks_the_size(monkeypatch):
+    async def off(request, model, metadata, body=None):
+        return None
+
+    def estimate(form_data):
+        raise AssertionError('estimated with compaction off')
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', off)
+    monkeypatch.setattr(middleware, 'estimate_request_tokens', estimate)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(_continuations(observed)) == 3
+
+
+def test_code_blocks_summarize_their_older_runs_too(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _run(
+        [[chunk(CI_CODE), DONE], [chunk(CI_CODE), DONE], [chunk(CI_CODE), DONE], [chunk('It printed 1'), DONE]],
+        {'chat_id': SAVED_CHAT, 'params': LEGACY_CI, 'features': CI_FEATURES},
+        {'admin': True, 'config': {'code_interpreter.enable': True, 'code_interpreter.engine': 'sandbox'}},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert summaries
+    assert [item['type'] for item in summaries[0]['steps']].count('open_webui:code_interpreter') == 2
+    last = _continuations(observed)[-1]
+    assert 'Summary of my earlier steps in this reply:\\nSUMMARY 1' in json.dumps(last['messages'])
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert [item['type'] for item in final].count('open_webui:code_interpreter') == 3
+
+
+def test_the_last_reported_usage_is_a_floor_for_the_size(monkeypatch):
+    # The estimate is small, but the provider said the last request already held this many tokens.
+    summaries = _compacting(monkeypatch, threshold=5000)
+    usage = {'prompt_tokens': 6000, 'completion_tokens': 10, 'total_tokens': 6010}
+    rounds = _rounds(3)
+    for stream in rounds[:-1]:
+        stream.insert(-1, 'data: ' + json.dumps({'choices': [], 'usage': usage}))
+    _run(
+        rounds,
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r' * 3000)]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert summaries
+
+
+def test_steps_too_small_to_matter_are_not_summarized(monkeypatch):
+    # The task alone is past the threshold; a few short rounds would cost a summary each and save nothing.
+    summaries = _compacting(monkeypatch, threshold=1000)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {'messages': [{'role': 'user', 'content': 'q? ' + 'a whole file ' * 100}]},
+        None,
+        monkeypatch,
+    )
+
+    assert not summaries
+    assert len(_continuations(observed)) == 3
+
+
+def test_the_stateful_responses_api_is_not_compacted(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.last_response_id = 'resp_1'
+    reply.prior_output = []
+    reply.steps_compaction_failed = False
+    monkeypatch.setattr(middleware, 'ENABLE_RESPONSES_API_STATEFUL', True)
+
+    assert asyncio.run(reply._compact_steps({'messages': []})) is False
+    assert not summaries
+
+
+def test_a_continued_reply_is_not_compacted_while_its_stored_steps_are_held_apart(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.last_response_id = None
+    reply.prior_output = [{'type': 'message', 'content': []}]
+    reply.steps_compaction_failed = False
+
+    assert asyncio.run(reply._compact_steps({'messages': []})) is False
+    assert not summaries
+
+
+def test_a_failed_check_leaves_the_reply_uncompacted(monkeypatch):
+    async def broken(request, model, metadata, body=None):
+        raise RuntimeError('config unreadable')
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', broken)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(_continuations(observed)) == 3
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert final[-1]['type'] == 'message'
+
+
+def test_a_failed_summary_is_not_tried_again_in_the_same_reply(monkeypatch):
+    def fail(_):
+        raise RuntimeError('the summary ran out of tokens')
+
+    summaries = _compacting(monkeypatch, summarize=fail)
+    _run(
+        _rounds(5),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(summaries) == 1
+
+
+# --- a continued reply's stored steps -------------------------------------------
+
+STORED_ROUNDS = [
+    {
+        'type': 'function_call',
+        'id': 'fc_old1',
+        'call_id': 'call_old1',
+        'name': 'lookup',
+        'arguments': '{"q": "old 1"}',
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call_output',
+        'id': 'fco_old1',
+        'call_id': 'call_old1',
+        'output': [{'type': 'input_text', 'text': 'OLD RESULT 1'}],
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call',
+        'id': 'fc_old2',
+        'call_id': 'call_old2',
+        'name': 'lookup',
+        'arguments': '{"q": "old 2"}',
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call_output',
+        'id': 'fco_old2',
+        'call_id': 'call_old2',
+        'output': [{'type': 'input_text', 'text': 'OLD RESULT 2'}],
+        'status': 'completed',
+    },
+]
+
+
+def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None, before=(), front=()):
+    """A reply continued from its stored rounds, its request built as the resume builds it (with the replay last)."""
+    form = {'messages': [*before, {'role': 'user', 'content': 'q?'}]}
+    metadata = {
+        'chat_id': SAVED_CHAT,
+        'assistant_message_id': 'a1',
+        'tools': [tool('lookup', result='r')],
+        **(extra or {}),
+    }
+    recorded = {}
+    middleware._append_resumed_output(form, {'role': 'assistant', 'output': STORED_ROUNDS}, {'id': 'm1'}, recorded)
+    form['messages'].extend(after)
+    form['messages'][:0] = front
+    if record:
+        metadata.update(recorded)
+    return _run(
+        _rounds(rounds),
+        metadata,
+        {'stored_message': {'content': '', 'output': copy.deepcopy(STORED_ROUNDS)}},
+        form,
+        None,
+        monkeypatch,
+    )
+
+
+@pytest.mark.parametrize('record', [True, False], ids=['replay recorded', 'replay unknown'])
+def test_a_continued_reply_sends_its_stored_steps_once(monkeypatch, record):
+    observed = _continue_stored(monkeypatch, 3, record=record)
+
+    requests = _continuations(observed)
+    assert len(requests) == 3
+    for request in requests:
+        sent = json.dumps(request['messages'])
+        assert sent.count('OLD RESULT 1') == 1
+        assert sent.count('OLD RESULT 2') == 1
+        tool_ids = [m['tool_call_id'] for m in request['messages'] if m['role'] == 'tool']
+        assert len(tool_ids) == len(set(tool_ids))
+    assert [m['tool_call_id'] for m in requests[-1]['messages'] if m['role'] == 'tool'] == [
+        'call_old1',
+        'call_old2',
+        'call_0',
+        'call_1',
+        'call_2',
+    ]
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert [item.get('call_id') for item in final if item['type'] == 'function_call'][:2] == ['call_old1', 'call_old2']
+
+
+def test_a_continued_reply_is_compacted_once_its_stored_steps_are_its_own(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3)
+
+    first, second, third = _continuations(observed)
+    # The first request still carries the stored steps as their own messages: nothing summarized yet.
+    assert 'OLD RESULT 1' in json.dumps(first['messages'])
+    assert summaries
+    assert summaries[0]['steps'][0]['call_id'] == 'call_old1'
+    later = json.dumps(third['messages'])
+    assert 'OLD RESULT 1' not in later
+    assert 'SUMMARY' in later
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert any(item['type'] == 'open_webui:steps_summary' for item in final)
+    assert sum(item['type'] == 'function_call' for item in final) == 5
+
+
+def test_a_continued_reply_whose_replay_is_unknown_is_not_compacted(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3, record=False)
+
+    assert len(_continuations(observed)) == 3
+    assert not summaries
+
+
+def test_messages_added_after_the_replay_stay_when_it_is_dropped(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    sources = {'role': 'user', 'content': 'SOURCES the tool found'}
+    observed = _continue_stored(monkeypatch, 3, after=[sources])
+
+    requests = _continuations(observed)
+    for request in requests:
+        sent = json.dumps(request['messages'])
+        assert sent.count('OLD RESULT 1') <= 1
+        assert sent.count('SOURCES the tool found') == 1
+    # The replay was dropped, not kept: the reply could compact its stored steps.
+    assert summaries
+    assert 'OLD RESULT 1' not in json.dumps(requests[-1]['messages'])
+
+
+def test_a_continued_reply_whose_resume_failed_to_summarize_does_not_try_again(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3, extra={'steps_compaction_failed': True})
+
+    assert len(_continuations(observed)) == 3
+    assert not summaries
+
+
+def test_a_message_put_in_front_after_the_replay_was_recorded_keeps_the_turn(monkeypatch):
+    # Two user messages in a row before the replay, then a system message
+    # inserted at the front: the recorded window would land one early.
+    observed = _continue_stored(
+        monkeypatch,
+        3,
+        before=[{'role': 'user', 'content': 'an earlier question'}],
+        front=[{'role': 'system', 'content': 'SOURCES in the system message'}],
+    )
+
+    for request in _continuations(observed):
+        sent = [m.get('content') for m in request['messages']]
+        assert sent.count('q?') == 1
+        assert json.dumps(request['messages']).count('OLD RESULT 1') == 1

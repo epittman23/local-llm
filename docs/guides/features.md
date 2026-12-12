@@ -308,6 +308,60 @@ flowchart TB
   (256 by default). Builtin tools are offered only to requests from the UI
   (they carry a socket session); a plain API caller gets only the tools it
   names.
+- **A running reply survives leaving the chat.** While the model streams,
+  the reply so far is kept in Redis (`save_response_stream`), and opening
+  the chat again lays it over the stored one. That copy lapses after
+  `REDIS_RESPONSE_STREAM_TTL` (an hour by default) unless it is renewed,
+  which happens as the model writes and at each step below. Since
+  2026-12-11 the reply's steps are also stored in the chat, still
+  unfinished, before and after every round of tool calls (the calls of one
+  round run one after another and are stored together when it ends) and
+  every code block, without the tools' images, which the finished reply
+  keeps. A reply that waits a long time on its tools, such as sub-agents,
+  still shows its steps when opened again.
+- **A long reply compacts its own steps** (since 2026-12-11; plan in
+  docs/plans/in-reply-compaction.md). With context compaction on (Admin >
+  Settings > Chats), before each request that continues a reply after its
+  tools or code, the backend sizes the request: the larger of an estimate
+  (characters over four) and the tokens the provider reported for the last
+  request. Past the threshold, it has the compaction model summarize the
+  reply's older steps and sends that summary in their place, keeping the
+  newest rounds (about the retention percentage, at least the latest
+  round). It needs two finished rounds to summarize, or one beside an
+  earlier summary, which the next summary takes in. The cut falls only
+  where a round has ended, so a call is never parted from its result.
+  Every step stays in the stored reply and on screen, with an "Earlier
+  steps summarized" row at the cut that opens to show the summary; while
+  it is written, the reply's status line says "Summarizing earlier steps".
+  A failed summary, or one cut off by its length, leaves the reply
+  uncompacted, and the reply does not try again. Steps worth less than an
+  eighth of the threshold are left until more pile up, so a request whose
+  fixed part (system prompt, task, attached files, tool schemas) is near
+  the threshold does not pay for a summary on every round. A sub-agent's
+  reply compacts the same way, since it runs through the same loop. So
+  does a reply resumed after an approval or an `ask_user` answer, or
+  continued with Continue (since 2026-12-11, later): the stored steps are
+  checked, and summarized if need be, before they go into the request
+  that resumes it, and the summary is stored with the reply. A continued
+  reply sends its stored steps once: before 2026-12-11 (later) they went
+  out twice from its second round of tools on. The threshold, here and for a
+  chat's history, is the configured one capped at the model's context
+  window less the room kept for the answer (the chat's or the entry's
+  `max_tokens`, else a quarter of the window, which also stands in for a
+  `max_tokens` over half the window). The window is what the connection
+  serves, read from llama-server's `GET /props` (cached for a minute; a
+  connection that answers without one, like OpenRouter, is asked again
+  after ten minutes, one that is down or loading after 15 s), else the
+  entry's Context window, else none. Not compacted: a continued reply's
+  first round of tools, between its resume and the next request (the
+  resume itself is), and later rounds on the legacy code interpreter; a
+  continued reply whose stored steps can no longer be told apart in its
+  request, as when a filter changed the number of messages (it still
+  sends them once); and the provider-held conversation of the
+  stateful Responses API. A resumed or continued request runs the
+  request filters once, after its stored output is in. A continued
+  reply's stored size still counts toward compacting the chat's history,
+  though its output joins the request after that.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

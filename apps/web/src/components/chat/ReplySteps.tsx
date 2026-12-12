@@ -7,6 +7,7 @@ import {
 	Code,
 	FileText,
 	Globe,
+	ListCollapse,
 	type LucideIcon,
 	SquareTerminal,
 	Wrench
@@ -46,7 +47,8 @@ const ICONS: Record<StepKind, LucideIcon> = {
 	search: Globe,
 	question: CircleHelp,
 	code: Code,
-	tool: Wrench
+	tool: Wrench,
+	summary: ListCollapse
 };
 
 type Props = {
@@ -167,7 +169,8 @@ const ACTIVITY: Record<ReplyActivity, { orb: OrbState; label: string }> = {
 	search: { orb: 'searching', label: 'Searching' },
 	question: { orb: 'listening', label: 'Asking you' },
 	code: { orb: 'working', label: 'Running code' },
-	tool: { orb: 'connecting', label: 'Using a tool' }
+	tool: { orb: 'connecting', label: 'Using a tool' },
+	summary: { orb: 'shaping', label: 'Summarizing earlier steps' }
 };
 
 /**
