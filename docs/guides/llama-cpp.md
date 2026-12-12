@@ -555,6 +555,17 @@ else `prompt_n` plus `cache_n`. Whether llama-server's `prompt_tokens`
 counts cached tokens is unchecked (docs/guides/features.md, "The context
 meter"; since 2026-12-12).
 
+The same `/props` answer says whether the server takes images
+(`modalities.vision`). The launcher passes no `--mmproj`, so a served
+model reports `vision: false` unless a profile's extra arguments add a
+projector. `qwen4` did on 2026-12-12 (Ubuntu 26.04, RTX 3060 Laptop,
+llama.cpp build 13085, its profile's flags at `-c 131072`), and a request
+holding an image was refused with "image input is not supported". Since
+2026-12-12 the backend replaces such images with a note before the request
+is sent (docs/guides/features.md, "A model that cannot take images gets a
+note instead"). The answer is cached with the window, so after a restart
+with a projector, images reach the model within a minute.
+
 ## Measurement: qwen38 with MTP speculative decoding
 
 > **Prompt source changed 2026-08-30; these numbers still stand.** The runs

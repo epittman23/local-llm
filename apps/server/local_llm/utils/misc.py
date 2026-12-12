@@ -385,6 +385,60 @@ def get_reasoning_details(payload: dict):
     return payload.get('reasoning_details') or provider_details
 
 
+#: The text before the images a Chat Completions replay moves out of tool results into one user message.
+TOOL_IMAGES_PREFACE = 'Here are the images from the tool results above. Please analyze them.'
+#: What stands in for an image sent to a model that cannot take images.
+IMAGE_LEFT_OUT = '[An image was left out here: the model serving this chat cannot take images.]'
+
+
+def _is_image_part(part: object) -> bool:
+    return isinstance(part, dict) and part.get('type') in ('image_url', 'input_image')
+
+
+def has_images(messages: list) -> bool:
+    """Whether any Chat Completions message holds an image part."""
+    return any(
+        isinstance(message, dict)
+        and isinstance(message.get('content'), list)
+        and any(_is_image_part(part) for part in message['content'])
+        for message in messages
+    )
+
+
+def without_images(messages: list) -> list:
+    """Chat Completions messages for a model without image input: each image becomes a note saying it was left out.
+
+    The user message a replay builds from tool results' images
+    (`TOOL_IMAGES_PREFACE`) becomes one note telling the model to check
+    those files another way, since its "Please analyze them" would ask for
+    what it cannot see. Messages without images are returned as they are;
+    none is changed in place.
+    """
+    result = []
+    for message in messages:
+        content = message.get('content') if isinstance(message, dict) else None
+        if not isinstance(content, list) or not any(_is_image_part(part) for part in content):
+            result.append(message)
+            continue
+        images = sum(1 for part in content if _is_image_part(part))
+        texts = [part.get('text') for part in content if not _is_image_part(part) and isinstance(part, dict)]
+        if texts == [TOOL_IMAGES_PREFACE]:
+            parts = [
+                {
+                    'type': 'text',
+                    'text': f'The tool results above held {images} image{"s" if images != 1 else ""}, left out '
+                    'because the model serving this chat cannot take images. If you need what they show, '
+                    'check those files another way, for example with text tools.',
+                }
+            ]
+        else:
+            # A `text` part either way: the Responses conversion turns it into `input_text`, and Chat Completions
+            # takes only `text` outside a tool message.
+            parts = [{'type': 'text', 'text': IMAGE_LEFT_OUT} if _is_image_part(part) else part for part in content]
+        result.append({**message, 'content': parts})
+    return result
+
+
 def _tool_output_content(output_item: dict) -> tuple[str, list[str]]:
     """A function_call_output's text and image URLs."""
     content = ''
@@ -575,7 +629,7 @@ class _OutputMessageBuilder:
             {
                 'role': 'user',
                 'content': [
-                    {'type': 'text', 'text': 'Here are the images from the tool results above. Please analyze them.'},
+                    {'type': 'text', 'text': TOOL_IMAGES_PREFACE},
                     *[{'type': 'image_url', 'image_url': {'url': url}} for url in self.pending_tool_image_urls],
                 ],
             }
