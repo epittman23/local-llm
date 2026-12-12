@@ -2565,11 +2565,16 @@ def _inline_message_images(messages: list[dict]) -> None:
         message.pop('files', None)
 
 
-async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str, user_message_id: str) -> None:
-    """Use the stored history when there is one: it keeps the structured 'output' items the frontend strips."""
+async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str, user_message_id: str) -> dict | None:
+    """Use the stored history when there is one: it keeps the structured 'output' items the frontend strips.
+
+    Returns the continued reply whose output was left for the drain to
+    append, so history compaction can still count it.
+    """
     db_messages = await load_messages_from_db(chat_id, user_message_id)
     if not db_messages:
-        return
+        return None
+    deferred = None
 
     # Continue: frontend sends assistant_message_id when continuing
     # an existing response. Load its content so the LLM sees prior output.
@@ -2584,15 +2589,23 @@ async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str,
             # and skill stripping below land on it, and the drain has a clean
             # point to splice at.
             metadata['resume_output_deferred'] = True
+            deferred = {k: v for k, v in assistant_message.items() if k in MESSAGE_REPLAY_KEYS}
         elif assistant_message and (assistant_message.get('content') or assistant_message.get('output')):
             db_messages.append({k: v for k, v in assistant_message.items() if k in MESSAGE_REPLAY_KEYS})
 
     system_message = get_system_message(form_data.get('messages', []))
     form_data['messages'] = [system_message, *db_messages] if system_message else db_messages
     _inline_message_images(form_data['messages'])
+    return deferred
 
 
-async def _compact_history(request, user, form_data: dict, metadata: dict) -> None:
+async def _compact_history(request, user, form_data: dict, metadata: dict, deferred: dict | None = None) -> None:
+    """Compact the chat's history before the request.
+
+    `deferred` is a continued reply the drain appends later: it is counted
+    (its stored usage covers the whole last request) but not kept, since it
+    is the newest message and compaction keeps the newest turn whole.
+    """
     if getattr(request.state, 'direct', False) and hasattr(request.state, 'model'):
         compaction_models = {
             **dict(request.app.state.MODELS.items()),
@@ -2605,15 +2618,18 @@ async def _compact_history(request, user, form_data: dict, metadata: dict) -> No
     system_prompt = get_content_from_message(system_message) if system_message else ''
 
     try:
-        form_data['messages'], context_summary, _ = await compact_messages_for_request(
+        messages, context_summary, _ = await compact_messages_for_request(
             request,
             user,
-            form_data.get('messages', []),
+            [*form_data.get('messages', []), *([deferred] if deferred else [])],
             metadata,
             form_data.get('model'),
             compaction_models,
             system_prompt,
         )
+        if deferred and messages and (messages[-1] is deferred or messages[-1].get('id') == deferred.get('id')):
+            messages = messages[:-1]
+        form_data['messages'] = messages
         if context_summary:
             form_data['messages'] = add_or_update_system_message(
                 f'[CONVERSATION SUMMARY]\n{context_summary}',
@@ -3281,14 +3297,15 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     chat_id = metadata.get('chat_id')
     user_message_id = metadata.get('user_message_id')
     has_stored_history = is_saved_chat_id(chat_id) and user_message_id
+    deferred_reply = None
     if has_stored_history:
-        await _replay_history_from_db(form_data, metadata, chat_id, user_message_id)
+        deferred_reply = await _replay_history_from_db(form_data, metadata, chat_id, user_message_id)
 
     if regeneration_prompt:
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
 
     if has_stored_history:
-        await _compact_history(request, user, form_data, metadata)
+        await _compact_history(request, user, form_data, metadata, deferred_reply)
 
     form_data['messages'] = _messages_for_model(form_data.get('messages', []), model)
 
@@ -3638,6 +3655,45 @@ def _append_resumed_output(form_data: dict, message: dict, model: dict, metadata
     )
     if metadata is not None:
         metadata['resumed_messages'] = len(form_data['messages']) - before
+        metadata['resumed_request_length'] = len(form_data['messages'])
+
+
+async def _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller) -> None:
+    """Run the request filters and normalization over a request the drain changed, as process_chat_payload did.
+
+    When a filter changes how many messages there are, the count of
+    appended messages the reply trims later no longer holds, so it is
+    dropped and the reply keeps the replay instead.
+    """
+    count = len(form_data.get('messages') or [])
+    if ENABLE_PLUGINS:
+        filter_functions = await get_filter_functions(request, model, metadata.get('filter_ids', []))
+        if filter_functions:
+            filtered_form_data, _ = await process_filter_functions(
+                request=request,
+                filter_context=get_filter_context(request),
+                filter_functions=filter_functions,
+                filter_type='request',
+                form_data=form_data,
+                extra_params={
+                    '__event_emitter__': event_emitter,
+                    '__event_call__': event_caller,
+                    '__user__': user.model_dump() if isinstance(user, UserModel) else {},
+                    '__metadata__': metadata,
+                    '__oauth_token__': await get_system_oauth_token(request, user),
+                    '__request__': request,
+                    '__model__': model,
+                    '__chat_id__': metadata.get('chat_id'),
+                    '__message_id__': metadata.get('message_id'),
+                },
+            )
+            if filtered_form_data is not form_data:
+                form_data.clear()
+                form_data.update(filtered_form_data)
+    normalize_messages_for_model(form_data)
+    if len(form_data.get('messages') or []) != count:
+        metadata.pop('resumed_messages', None)
+        metadata.pop('resumed_request_length', None)
 
 
 async def _compact_resumed_output(
@@ -3657,12 +3713,14 @@ async def _compact_resumed_output(
     output = message.get('output')
     chat_id = metadata.get('chat_id')
     message_id = metadata.get('message_id') or metadata.get('assistant_message_id')
-    if not isinstance(output, list) or not output or not is_saved_chat_id(chat_id) or not message_id:
+    if not isinstance(output, list) or not output or not isinstance(chat_id, str) or not message_id:
         return
-    probe = {**form_data, 'messages': list(form_data.get('messages', []))}
-    _append_resumed_output(probe, message, model)
-    event_emitter, _ = await get_event_emitter_and_caller(metadata)
+    if not is_saved_chat_id(chat_id):
+        return
     try:
+        probe = {**form_data, 'messages': list(form_data.get('messages', []))}
+        _append_resumed_output(probe, message, model)
+        event_emitter, _ = await get_event_emitter_and_caller(metadata)
         compacted = await compact_output_steps(
             request,
             user,
@@ -3671,10 +3729,15 @@ async def _compact_resumed_output(
             metadata,
             output,
             probe,
-            get_last_user_message(form_data.get('messages', [])) or '',
+            metadata.get('user_prompt') or get_last_user_message(form_data.get('messages', [])) or '',
             event_emitter,
         )
     except StepsSummaryFailed:
+        # The reply does not try again (_StreamingReply reads this).
+        metadata['steps_compaction_failed'] = True
+        return
+    except Exception:
+        log.exception('could not compact the resumed reply; sending it as it is')
         return
     if not compacted:
         return
@@ -3727,6 +3790,8 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             await _compact_resumed_output(request, user, form_data, message, model, metadata)
             _append_resumed_output(form_data, message, model, metadata)
             await convert_url_images_to_base64(form_data, user=user)
+            event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
+            await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
         return False
 
     event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
@@ -3882,33 +3947,8 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             # data URL (with the access check) as process_chat_payload does.
             await convert_url_images_to_base64(form_data, user=user)
 
-        if not paused and ENABLE_PLUGINS:
-            filter_functions = await get_filter_functions(request, model, metadata.get('filter_ids', []))
-            if filter_functions:
-                filtered_form_data, _ = await process_filter_functions(
-                    request=request,
-                    filter_context=get_filter_context(request),
-                    filter_functions=filter_functions,
-                    filter_type='request',
-                    form_data=form_data,
-                    extra_params={
-                        '__event_emitter__': event_emitter,
-                        '__event_call__': event_caller,
-                        '__user__': user.model_dump() if isinstance(user, UserModel) else {},
-                        '__metadata__': metadata,
-                        '__oauth_token__': await get_system_oauth_token(request, user),
-                        '__request__': request,
-                        '__model__': model,
-                        '__chat_id__': metadata.get('chat_id'),
-                        '__message_id__': metadata.get('message_id'),
-                    },
-                )
-                if filtered_form_data is not form_data:
-                    form_data.clear()
-                    form_data.update(filtered_form_data)
-
         if not paused:
-            normalize_messages_for_model(form_data)
+            await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
 
         return paused
 
@@ -5374,11 +5414,12 @@ class _StreamingReply:
         self.replayed_messages = 0
         self.replayed_items = 0
         self.stored_items = 0
+        self.replayed_end: int | None = None
         self.usage = None
         # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
         self.last_request_tokens: int | None = None
         # A steps summary failed: the reply is not compacted again (it would retry, slowly, every round).
-        self.steps_compaction_failed = False
+        self.steps_compaction_failed = bool(self.metadata.get('steps_compaction_failed'))
         # Why the provider ended the last streamed response ('stop', 'length', ...), saved with the reply (S3-D4).
         self.finish_reason: str | None = None
         # A continued reply that was stopped or cut off: how this run ends replaces those marks.
@@ -5435,6 +5476,7 @@ class _StreamingReply:
             self.prior_output = list(existing_output)
             self._trim_empty_trailing_message(self.prior_output)
             self.replayed_messages = self.metadata.get('resumed_messages') or 0
+            self.replayed_end = self.metadata.get('resumed_request_length')
             self.stored_items = len(self.prior_output)
             self.output = []
             self.content_parts = []
@@ -6523,8 +6565,8 @@ class _StreamingReply:
     def _drop_replayed_output(self) -> None:
         """Once a continued reply's stored output is part of self.output, stop sending its replay too.
 
-        form_data ends with the stored output as messages (_append_resumed_output
-        records how many); self.output now holds it, so those messages go,
+        form_data holds the stored output as messages (_append_resumed_output
+        records how many, and where they end); self.output now holds it, so those messages go,
         and every later request sends the whole output once. When the count
         is unknown or the end of the request is not what it recorded, the
         request keeps its replay and only the steps after it are added.
@@ -6534,8 +6576,11 @@ class _StreamingReply:
         count, self.replayed_messages = self.replayed_messages, 0
         stored, self.stored_items = self.stored_items, 0
         messages = self.form_data.get('messages') or []
-        if count and len(messages) > count and messages[-count - 1].get('role') == 'user':
-            self.form_data = {**self.form_data, 'messages': messages[:-count]}
+        # Where the replay ends: messages added after it (a tool's sources
+        # placed in a new user message) stay.
+        end = self.replayed_end if isinstance(self.replayed_end, int) else len(messages)
+        if count and count < end <= len(messages) and messages[end - count - 1].get('role') == 'user':
+            self.form_data = {**self.form_data, 'messages': [*messages[: end - count], *messages[end:]]}
         else:
             self.replayed_items = stored
 
@@ -6585,7 +6630,7 @@ class _StreamingReply:
                 self.metadata,
                 self.output,
                 next_form_data,
-                get_last_user_message(self.form_data['messages']) or '',
+                self.metadata.get('user_prompt') or get_last_user_message(self.form_data['messages']) or '',
                 self.event_emitter,
                 size_floor=self.last_request_tokens,
             )

@@ -355,9 +355,12 @@ flowchart TB
   entry's Context window, else none. Not compacted: a continued reply's
   first round of tools, between its resume and the next request (the
   resume itself is), and later rounds on the legacy code interpreter; a
-  continued reply whose stored steps could not be told apart in its
-  request; and the provider-held conversation of the stateful Responses
-  API.
+  continued reply whose request a filter gave a different number of
+  messages, since its stored steps can then no longer be told apart (it
+  still sends them once); and the provider-held conversation of the
+  stateful Responses API. A continued reply's stored size still counts
+  toward compacting the chat's history, though its output joins the
+  request after that.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

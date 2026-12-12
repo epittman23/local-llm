@@ -2607,14 +2607,20 @@ STORED_ROUNDS = [
 ]
 
 
-def _continue_stored(monkeypatch, rounds, *, record=True):
+def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None):
     """A reply continued from its stored rounds, its request built as the resume builds it (with the replay last)."""
     form = {'messages': [{'role': 'user', 'content': 'q?'}]}
-    metadata = {'chat_id': SAVED_CHAT, 'assistant_message_id': 'a1', 'tools': [tool('lookup', result='r')]}
+    metadata = {
+        'chat_id': SAVED_CHAT,
+        'assistant_message_id': 'a1',
+        'tools': [tool('lookup', result='r')],
+        **(extra or {}),
+    }
     recorded = {}
     middleware._append_resumed_output(form, {'role': 'assistant', 'output': STORED_ROUNDS}, {'id': 'm1'}, recorded)
+    form['messages'].extend(after)
     if record:
-        metadata['resumed_messages'] = recorded['resumed_messages']
+        metadata.update(recorded)
     return _run(
         _rounds(rounds),
         metadata,
@@ -2668,6 +2674,29 @@ def test_a_continued_reply_is_compacted_once_its_stored_steps_are_its_own(monkey
 def test_a_continued_reply_whose_replay_is_unknown_is_not_compacted(monkeypatch):
     summaries = _compacting(monkeypatch)
     observed = _continue_stored(monkeypatch, 3, record=False)
+
+    assert len(_continuations(observed)) == 3
+    assert not summaries
+
+
+def test_messages_added_after_the_replay_stay_when_it_is_dropped(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    sources = {'role': 'user', 'content': 'SOURCES the tool found'}
+    observed = _continue_stored(monkeypatch, 3, after=[sources])
+
+    requests = _continuations(observed)
+    for request in requests:
+        sent = json.dumps(request['messages'])
+        assert sent.count('OLD RESULT 1') <= 1
+        assert sent.count('SOURCES the tool found') == 1
+    # The replay was dropped, not kept: the reply could compact its stored steps.
+    assert summaries
+    assert 'OLD RESULT 1' not in json.dumps(requests[-1]['messages'])
+
+
+def test_a_continued_reply_whose_resume_failed_to_summarize_does_not_try_again(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3, extra={'steps_compaction_failed': True})
 
     assert len(_continuations(observed)) == 3
     assert not summaries
