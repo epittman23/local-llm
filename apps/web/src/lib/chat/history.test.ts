@@ -507,3 +507,14 @@ describe('replies that ended early (S3-D4)', () => {
 		expect(stopReplies(two, 'missing')).toBe(two);
 	});
 });
+
+describe('context readings', () => {
+	const ev = (message_id: string, type: string, data: unknown) => ({ chat_id: 'c', message_id, data: { type, data } });
+	it('keeps the latest reading on the reply, from its events and its final completion', () => {
+		let { h, replyId } = conversation();
+		h = applyChatEvent(h, ev(replyId, 'chat:context', { used: 10, window: 100 })).history;
+		expect(h.messages[replyId].context).toEqual({ used: 10, window: 100 });
+		h = applyChatEvent(h, ev(replyId, 'chat:completion', { done: true, context: { used: 12, window: 100 } })).history;
+		expect(h.messages[replyId].context).toEqual({ used: 12, window: 100 });
+	});
+});

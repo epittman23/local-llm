@@ -1,0 +1,135 @@
+import { Button } from '@/components/ui/button';
+import {
+	Popover,
+	PopoverContent,
+	PopoverDescription,
+	PopoverHeader,
+	PopoverTitle,
+	PopoverTrigger
+} from '@/components/ui/popover';
+import {
+	breakdownShares,
+	type ContextReading,
+	contextLevel,
+	contextShare,
+	percentText,
+	tokensText
+} from '@/lib/chat/contextMeter';
+import { cn } from '@/lib/utils';
+
+/** The ring's arc colour by how full it is (COL-3: warning near the threshold, danger past it). */
+const LEVEL_STROKE = { ok: 'text-foreground-muted', near: 'text-warning', over: 'text-danger' } as const;
+/** The breakdown bar's parts take the series colours in order (COL-8). */
+const SERIES = ['bg-series-1', 'bg-series-2', 'bg-series-3', 'bg-series-4', 'bg-series-5'];
+
+const R = 7;
+const C = 2 * Math.PI * R;
+
+/** A 20 px ring: the share used as an arc from the top, and the compaction threshold as a tick across the track. */
+function Ring({ share, threshold, level }: { share: number; threshold: number | null; level: 'ok' | 'near' | 'over' }) {
+	const filled = Math.min(1, share) * C;
+	const angle = threshold === null ? null : Math.min(1, threshold) * 2 * Math.PI - Math.PI / 2;
+	return (
+		<svg viewBox="0 0 20 20" className="size-5 shrink-0" aria-hidden data-testid="context-ring">
+			<circle cx="10" cy="10" r={R} fill="none" strokeWidth="2.5" className="stroke-current text-border-divider" />
+			<circle
+				cx="10"
+				cy="10"
+				r={R}
+				fill="none"
+				strokeWidth="2.5"
+				strokeDasharray={`${filled} ${C}`}
+				transform="rotate(-90 10 10)"
+				className={cn('stroke-current', LEVEL_STROKE[level])}
+			/>
+			{angle !== null && (
+				<line
+					x1={10 + (R - 2.5) * Math.cos(angle)}
+					y1={10 + (R - 2.5) * Math.sin(angle)}
+					x2={10 + (R + 2.5) * Math.cos(angle)}
+					y2={10 + (R + 2.5) * Math.sin(angle)}
+					strokeWidth="1.5"
+					className="stroke-current text-foreground-strong"
+					data-testid="context-threshold"
+				/>
+			)}
+		</svg>
+	);
+}
+
+/**
+ * How full the current agent's context window is, by the composer: a ring
+ * with the share used and the compaction threshold as a tick, and the
+ * percentage. Without a known window it shows the tokens used and no ring.
+ * It opens a popover with the numbers and the request's parts as a stacked
+ * bar, as Claude Code's `/context` does.
+ */
+export function ContextMeter({ reading }: { reading: ContextReading | null }) {
+	if (!reading) return null;
+	const share = contextShare(reading);
+	const level = contextLevel(reading);
+	const parts = breakdownShares(reading);
+	const label =
+		share === null ? `Context: ${tokensText(reading.used)} used` : `Context: ${percentText(share)} of the window used`;
+
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="text-foreground-muted max-md:h-11 max-md:min-w-11 tabular-nums"
+					aria-label={label}
+					data-testid="context-meter"
+					data-level={level}
+				>
+					{share !== null && (
+						<Ring
+							share={share}
+							threshold={reading.threshold && reading.window ? reading.threshold / reading.window : null}
+							level={level}
+						/>
+					)}
+					<span className="max-sm:sr-only">
+						{share === null ? reading.used.toLocaleString('en-US') : percentText(share)}
+					</span>
+				</Button>
+			</PopoverTrigger>
+			<PopoverContent align="end" className="w-80" data-testid="context-popover">
+				<PopoverHeader>
+					<PopoverTitle>Context window</PopoverTitle>
+					<PopoverDescription>
+						{reading.window
+							? `${reading.used.toLocaleString('en-US')} of ${tokensText(reading.window)} (${percentText(share ?? 0)})`
+							: `${tokensText(reading.used)}; the model's window is not known`}
+					</PopoverDescription>
+				</PopoverHeader>
+				<div
+					className="bg-surface-3 flex h-3 w-full overflow-hidden rounded"
+					role="img"
+					aria-label={parts.map((p) => `${p.label}: ${tokensText(p.tokens)}`).join(', ')}
+				>
+					{parts.map((p, i) => (
+						<div key={p.key} className={SERIES[i % SERIES.length]} style={{ width: `${p.share * 100}%` }} />
+					))}
+				</div>
+				<ul className="text-dense flex flex-col gap-1">
+					{parts.map((p, i) => (
+						<li key={p.key} className="flex items-center gap-2">
+							<span className={cn('size-2.5 shrink-0 rounded-sm', SERIES[i % SERIES.length])} aria-hidden />
+							<span className="min-w-0 flex-1">{p.label}</span>
+							<span className="text-foreground-muted tabular-nums">{p.tokens.toLocaleString('en-US')}</span>
+						</li>
+					))}
+				</ul>
+				<p className="text-caption text-foreground-muted">
+					{reading.threshold
+						? `Earlier steps are summarized from ${tokensText(reading.threshold)}. `
+						: 'Compaction is off. '}
+					{reading.measured ? 'Measured by the model server.' : 'Estimated before the request.'}
+				</p>
+			</PopoverContent>
+		</Popover>
+	);
+}
