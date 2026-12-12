@@ -3,6 +3,7 @@ import { Archive, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { PlanList } from '@/components/chat/PlanList';
 import { overriddenCount } from '@/components/common/advancedParamDefs';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { toastFailure } from '@/components/common/failureToast';
@@ -831,6 +832,9 @@ export function ChatPage() {
 						models={models}
 						atModel={atModel}
 						onAtModel={setAtModel}
+						above={
+							<PlanList chatId={session.chatId} plan={session.plan} generating={session.generating} phone={!isMd} />
+						}
 						toolbar={
 							<>
 								{!isMd && (

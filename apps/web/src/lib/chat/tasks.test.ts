@@ -88,3 +88,14 @@ describe('collapsing', () => {
 		expect(loadPlanCollapsed('c2')).toBe(false);
 	});
 });
+
+describe('repeated ids', () => {
+	it('gives each step its own id', () => {
+		expect(
+			parsePlan([
+				{ id: 'a', content: 'one' },
+				{ id: 'a', content: 'two' }
+			]).map((s) => s.id)
+		).toEqual(['a', 'a#2']);
+	});
+});

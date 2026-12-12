@@ -17,14 +17,19 @@ const STATUSES = new Set<PlanStatus>(['pending', 'in_progress', 'completed', 'ca
 export function parsePlan(raw: unknown): PlanStep[] {
 	if (!Array.isArray(raw)) return [];
 	const steps: PlanStep[] = [];
+	const seen = new Set<string>();
 	raw.forEach((item, i) => {
 		if (!item || typeof item !== 'object') return;
 		const r = item as Record<string, unknown>;
 		const content = typeof r.content === 'string' ? r.content.trim() : '';
 		if (!content) return;
 		const status = String(r.status ?? '').toLowerCase() as PlanStatus;
+		let id = r.id == null || r.id === '' ? String(i + 1) : String(r.id);
+		// Ids are the model's labels and may repeat; the list needs each once.
+		while (seen.has(id)) id = `${id}#${i + 1}`;
+		seen.add(id);
 		steps.push({
-			id: r.id == null || r.id === '' ? String(i + 1) : String(r.id),
+			id,
 			content,
 			status: STATUSES.has(status) ? status : 'pending'
 		});
