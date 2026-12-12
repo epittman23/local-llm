@@ -140,6 +140,10 @@ export const ChatInput = forwardRef<
 		onAtModel?: (m: ChatModel | null) => void;
 		/** Widescreen mode: the input spans the page, like the messages. */
 		wide?: boolean;
+		/** Shown above the queued messages, at the box's width (the chat's plan). */
+		above?: ReactNode;
+		/** Shown at the end of the toolbar, beside Send (the context meter). */
+		beforeSend?: ReactNode;
 		/** Set when "Paste Large Text as File" is on: long pasted text arrives here as a .txt file. */
 		onPasteText?: (file: File) => void;
 		/** Nothing can be typed or sent (the chat is still loading). */
@@ -173,6 +177,8 @@ export const ChatInput = forwardRef<
 		models = [],
 		atModel,
 		onAtModel,
+		above,
+		beforeSend,
 		wide = false,
 		onPasteText,
 		disabled = false,
@@ -456,6 +462,7 @@ export const ChatInput = forwardRef<
 
 	return (
 		<div className={cn('mx-auto w-full px-2.5 pb-3', wide ? 'max-w-none' : 'max-w-3xl')}>
+			{above}
 			{queued.length > 0 && (
 				<ul className="mb-1.5 flex flex-col gap-1" aria-label="Queued messages">
 					{queued.map((qd) => (
@@ -628,6 +635,7 @@ export const ChatInput = forwardRef<
 					/>
 					<div className="flex items-center gap-1">
 						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{toolbar}</div>
+						{beforeSend}
 						{generating && (
 							<Tip content="Stop">
 								<Button type="button" aria-label="Stop" onClick={onStop} size="icon-sm">

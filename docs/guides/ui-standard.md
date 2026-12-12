@@ -909,7 +909,8 @@ network (CNV-5).
 **CNT-5. A reply shows its steps where they happened.** Between the texts a
 model writes, each step it took (a thought, a command, a file written, a
 search, a question) is one line on a divider rule that says what it did: the
-command, "Wrote /path", "Thought" with how long. A fact follows the title
+model's one-sentence description of a command (the command itself, set as
+code, when it gave none), "Wrote /path", "Thought" with how long. A fact follows the title
 ("11 s", "exit 1"), and the step's state is a word where it is not plainly
 done (COL-3): Running, Queued, Failed, Waiting for approval, Waiting for
 your answer, No answer, No result, Denied. A line with nothing more to show
@@ -926,6 +927,33 @@ gone while the reply waits on the person. *Awaiting the owner's decision:*
 the orb is an exception to MOT-1 (as the reply's spinner) and to COL-1 (it
 draws its own monochrome ink for the theme, not a token); until that is
 settled, neither exception is part of the standard.
+
+**CNT-6. A model's plan is pinned above the message box, at its width.**
+One bordered `--surface-1` box: a header that is the whole toggle ("Plan",
+then "3 of 7 done" in tabular figures, and, collapsed, the step in
+progress) and, open, the steps in order, scrolling inside the box past 12
+rem (LAY-7). Each step has an icon for its state: done is `--success`
+(COL-3); to do, in progress and cancelled are not statuses and stay in the
+text colours, in progress set in `font-strong` with the word "In progress"
+after it, cancelled struck through and named. A screen reader hears the
+state as a word before each step, and the step in progress carries
+`aria-current="step"`. The header is at least 44 px tall on a phone
+(LAY-3). It starts collapsed at phone width and once the plan is finished,
+and keeps the person's choice per chat.
+
+**CNT-7. How full the context window is sits beside Send.** A ghost button
+at the end of the composer's toolbar: a 20 px ring whose arc is the latest
+request's share of the window, from the top, over a `--border-divider`
+track, with a `--foreground-strong` tick across it where compaction starts,
+then the percentage in tabular figures (hidden at phone width, where the
+button is 44 px square, LAY-3). From the tick on, the arc is `--warning`
+and a `CircleAlert` in the same colour joins it; at the window, `--danger`
+(COL-3). The state is also words, in the button's name and in the popover
+("Past where earlier steps are summarized", "The window is full"). With no
+known window there is no ring, only the tokens used. It opens a popover
+with the numbers, the request's parts as a stacked bar in the series
+colours in order (COL-8) with a list naming each, where compaction starts,
+and whether the size was measured or estimated (the parts are always estimates).
 
 ## Canvas
 

@@ -1,6 +1,7 @@
 import { processDetails } from '@/lib/markdown/content';
 import { uuid } from '@/lib/utils/uuid';
 import { applyResponseStreamEvent, getOutputText, type OutputItem } from './structuredOutput';
+import { type PlanStep, parsePlan } from './tasks';
 
 // A chat is a tree of messages (edits and regenerations are siblings), and
 // `currentId` is the leaf being shown. Everything here is pure: each function
@@ -43,6 +44,8 @@ export type Message = {
 	sources?: Source[];
 	statusHistory?: Status[];
 	usage?: Record<string, unknown>;
+	/** The context meter's latest reading for this reply (`chat:context`, lib/chat/contextMeter). */
+	context?: Record<string, unknown>;
 	followUps?: string[];
 	code_executions?: { id: string; [k: string]: unknown }[];
 	embeds?: unknown[];
@@ -285,6 +288,8 @@ export type ChatEffect =
 	/** `current`: the cancelled reply is the current one or a sibling of it, not one a later send replaced. */
 	| { kind: 'cancelled'; current: boolean }
 	| { kind: 'notification'; level: string; content: string }
+	/** The chat's plan (the `create_tasks` checklist) changed: the whole list as it now stands. */
+	| { kind: 'plan'; plan: PlanStep[] }
 	| { kind: 'dialog'; type: 'confirmation' | 'input' | 'execute' | 'ask_user'; data: any };
 
 /** Strips `<details>` blocks (reasoning, tool calls) from a finished reply: what is copied or spoken. */
@@ -418,6 +423,8 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 	const data = event.data?.data;
 	const effects: ChatEffect[] = [];
 	if (type === 'chat:reload') return { history, effects: [{ kind: 'reload' }] };
+	// The plan belongs to the chat, not to a message: it applies whichever reply sent it.
+	if (type === 'chat:message:tasks') return { history, effects: [{ kind: 'plan', plan: parsePlan(data?.tasks) }] };
 	const id = event.message_id ?? '';
 	const message = history.messages[id];
 	if (!message) return { history, effects };
@@ -431,7 +438,8 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 			if (!data?.active) effects.push({ kind: 'inactive', messageId: id });
 			break;
 		case 'chat:completion': {
-			const { done, choices, content, output, sources, selected_model_id, error, usage, finish_reason } = data ?? {};
+			const { done, choices, content, output, sources, selected_model_id, error, usage, context, finish_reason } =
+				data ?? {};
 			const m: Message = { ...message };
 			if (output) {
 				m.output = output;
@@ -455,6 +463,7 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 				m.arena = true;
 			}
 			if (usage) m.usage = usage;
+			if (context) m.context = context;
 			if (finish_reason) m.finish_reason = finish_reason;
 			if (done) {
 				m.done = true;
@@ -506,6 +515,9 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 			break;
 		case 'chat:message:follow_ups':
 			patch = { followUps: data?.follow_ups };
+			break;
+		case 'chat:context':
+			patch = { context: data };
 			break;
 		case 'chat:message:favorite':
 			patch = { favorite: data?.favorite };

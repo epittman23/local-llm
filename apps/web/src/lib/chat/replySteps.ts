@@ -8,7 +8,7 @@ import { getMessageText, getReasoningText, getToolResultText, type OutputItem } 
  */
 
 export type StepStatus = 'running' | 'done' | 'failed' | 'waiting' | 'queued' | 'denied' | 'unanswered';
-export type StepKind = 'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool' | 'summary';
+export type StepKind = 'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool' | 'summary' | 'plan';
 
 /** What a tool call returned, parsed from the JSON the sandbox tools answer with. */
 export type StepResult =
@@ -22,6 +22,8 @@ export type Step = {
 	kind: StepKind;
 	name: string;
 	title: string;
+	/** The title is the command itself (the model gave no description): it is set as code. */
+	codeTitle?: boolean;
 	/** A short fact after the title: "11 s", "exit 1". */
 	meta?: string;
 	status: StepStatus;
@@ -138,12 +140,22 @@ export function parseResult(text: string): StepResult {
 	return { type: 'text', text, language: 'text' };
 }
 
-function describeCall(name: string, args: Record<string, unknown>): Pick<Step, 'kind' | 'title' | 'input'> {
+function describeCall(
+	name: string,
+	args: Record<string, unknown>
+): Pick<Step, 'kind' | 'title' | 'input' | 'codeTitle'> {
 	const path = str(args.path);
 	switch (name) {
 		case 'bash': {
 			const command = str(args.command);
-			return { kind: 'command', title: clip(firstLine(command)) || 'Command', input: fence(command, 'bash') };
+			// The model's one-line account of the command reads better than its first line; the command stays in the input.
+			const description = firstLine(str(args.description));
+			return {
+				kind: 'command',
+				title: clip(description) || clip(firstLine(command)) || 'Command',
+				codeTitle: !description && Boolean(command.trim()),
+				input: fence(command, 'bash')
+			};
 		}
 		case 'write_file':
 			return {
@@ -183,11 +195,78 @@ function describeCall(name: string, args: Record<string, unknown>): Pick<Step, '
 	}
 }
 
+const PLAN_TOOLS = new Set(['create_tasks', 'update_task']);
+
+/** A list the model gave or the tool returned: `tasks` itself, or a JSON string of it. */
+function taskList(raw: unknown): Record<string, unknown>[] {
+	let value = raw;
+	if (typeof value === 'string') {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return [];
+		}
+	}
+	return Array.isArray(value)
+		? value.filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === 'object')
+		: [];
+}
+
+const UPDATE_TITLES: Record<string, (step: string) => string> = {
+	completed: (step) => `${step} done`,
+	in_progress: (step) => `Started ${step.toLowerCase()}`,
+	pending: (step) => `${step} reopened`,
+	cancelled: (step) => `Cancelled ${step.toLowerCase()}`
+};
+
+/**
+ * The plan tools as one line each ("Made a plan of 7 steps", "Step 3 done"),
+ * never their JSON. A step is named by its place in the list the tool
+ * returned, since its id is a label the model chose; by its id when the
+ * result has not come back.
+ */
+function describePlanCall(
+	name: string,
+	args: Record<string, unknown>,
+	resultText: string
+): Pick<Step, 'title' | 'input'> {
+	if (name === 'create_tasks') {
+		const steps = taskList(args.tasks)
+			.map((t) => str(t.content).trim())
+			.filter(Boolean);
+		const n = steps.length;
+		return {
+			title: n ? `Made a plan of ${n} step${n === 1 ? '' : 's'}` : 'Made a plan',
+			input: n ? steps.map((s, i) => `${i + 1}. ${s.replace(/\n+/g, ' ')}`).join('\n') : undefined
+		};
+	}
+	const id = String(args.id ?? '');
+	const status = str(args.status).toLowerCase() || 'completed';
+	const listed = taskList(parseArguments(resultText).tasks);
+	const index = listed.findIndex((t) => String(t.id ?? '') === id);
+	const step = index >= 0 ? `Step ${index + 1}` : id ? `Step ${clip(id, 40)}` : 'A step';
+	const content = index >= 0 ? str(listed[index].content).trim() : '';
+	const title = (UPDATE_TITLES[status] ?? UPDATE_TITLES.completed)(step);
+	return { title: content ? `${title}: ${clip(content, 80)}` : title };
+}
+
 function toolStep(item: OutputItem, result: OutputItem | undefined, replyDone: boolean, movedOn: boolean): Step {
 	const name = item.name ?? '';
 	const args = parseArguments(item.arguments);
-	const { kind, title, input } = describeCall(name, args);
-	const parsed = parseResult(getToolResultText(result));
+	const resultText = getToolResultText(result);
+	const planned = PLAN_TOOLS.has(name);
+	let parsed = parseResult(resultText);
+	const { kind, title, input, codeTitle } = planned
+		? {
+				kind: 'plan' as const,
+				// A call that failed changed nothing: no "Step 3 done" for a step it never marked.
+				...(parsed.type === 'error' && name === 'update_task'
+					? { title: 'Tried to update the plan' }
+					: describePlanCall(name, args, resultText))
+			}
+		: describeCall(name, args);
+	// The plan tools answer with the whole list, which the plan above the composer already shows.
+	if (planned && parsed.type !== 'error') parsed = { type: 'none' };
 	const images = (result?.output ?? [])
 		// Only inline images: a URL elsewhere (an imported chat) would be fetched from a third party.
 		.filter(
@@ -222,7 +301,10 @@ function toolStep(item: OutputItem, result: OutputItem | undefined, replyDone: b
 		id: item.id ?? item.call_id ?? '',
 		kind,
 		name,
-		title: preparing ? `Preparing ${name === 'bash' ? 'a command' : humanize(name).toLowerCase()}` : title,
+		title: preparing
+			? `Preparing ${name === 'bash' ? 'a command' : planned ? 'the plan' : humanize(name).toLowerCase()}`
+			: title,
+		codeTitle: Boolean(codeTitle) && !preparing,
 		meta,
 		status,
 		input,

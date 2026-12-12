@@ -560,6 +560,10 @@ def _run_chat_case(spec: dict, monkeypatch) -> dict:
     async def stream_wrapper(r):
         yield b''
 
+    async def takes_images(request, model):
+        # Asking a connection's /props is the served-model tests' business; here every model takes images.
+        return True
+
     monkeypatch.setattr(openai_router.Config, 'get', config_get)
     monkeypatch.setattr(openai_router.Models, 'get_model_by_id', get_model_by_id)
     monkeypatch.setattr(openai_router, 'check_model_access', check_model_access)
@@ -570,6 +574,7 @@ def _run_chat_case(spec: dict, monkeypatch) -> dict:
     monkeypatch.setattr(openai_router, 'publish_model_provider_request_failed', publish_failure)
     monkeypatch.setattr(openai_router, 'cleanup_response', cleanup_response)
     monkeypatch.setattr(openai_router, 'stream_wrapper', stream_wrapper)
+    monkeypatch.setattr(openai_router, 'model_takes_images', takes_images)
     monkeypatch.setattr(openai_router, 'get_client_timeout', lambda stream=False: f'timeout(stream={stream})')
     monkeypatch.setattr(openai_router, 'BYPASS_MODEL_ACCESS_CONTROL', spec['bypass_env'])
 

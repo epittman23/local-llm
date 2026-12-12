@@ -3,6 +3,8 @@ import { Archive, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { ContextMeter } from '@/components/chat/ContextMeter';
+import { PlanList } from '@/components/chat/PlanList';
 import { overriddenCount } from '@/components/common/advancedParamDefs';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { toastFailure } from '@/components/common/failureToast';
@@ -28,6 +30,7 @@ import {
 	warnModelsWithoutVision
 } from '@/lib/chat/attachments';
 import { codeRunner } from '@/lib/chat/codeRun';
+import { latestContext } from '@/lib/chat/contextMeter';
 import { draftKeyFor } from '@/lib/chat/drafts';
 import { type ChatFile, type History, messagesList } from '@/lib/chat/history';
 import { cssUrl } from '@/lib/chat/prefs';
@@ -164,6 +167,8 @@ export function ChatPage() {
 		},
 		toolIds
 	});
+	// The context meter shows the latest reading of the reply on screen (Phase 2 of docs/plans/chat-visibility.md).
+	const contextReading = useMemo(() => latestContext(session.history), [session.history]);
 	const attachments = useAttachments({ temporary: temporary && !id, selectedModels, models, chatId: session.chatId });
 	// A reply paused on an ask_user call (native function calling) asks from the stored reply.
 	const askUser = useSavedAskUser({
@@ -831,6 +836,9 @@ export function ChatPage() {
 						models={models}
 						atModel={atModel}
 						onAtModel={setAtModel}
+						above={
+							<PlanList chatId={session.chatId} plan={session.plan} generating={session.generating} phone={!isMd} />
+						}
 						toolbar={
 							<>
 								{!isMd && (
@@ -862,6 +870,7 @@ export function ChatPage() {
 								/>
 							</>
 						}
+						beforeSend={<ContextMeter reading={contextReading} />}
 						onSubmit={heldSend.send}
 						waiting={heldSend.waiting}
 						onCancelWaiting={heldSend.cancel}

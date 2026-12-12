@@ -293,6 +293,8 @@ NO_SERVED_WINDOW_TTL = 600.0
 UNREACHABLE_WINDOW_TTL = 15.0
 _PROPS_TIMEOUT = aiohttp.ClientTimeout(total=2)
 _served_windows: dict[str, tuple[float, int | None]] = {}
+#: Each `/props` URL's image-input answer, read with its window: True, False or None (not reported).
+_served_vision: dict[str, bool | None] = {}
 _props_locks: dict[str, asyncio.Lock] = {}
 
 
@@ -324,16 +326,8 @@ def _window_from_props(props: Any) -> int | None:
     return None
 
 
-async def served_context_length(request, model: dict | None) -> int | None:
-    """The window the model's connection serves, read from llama-server's `GET /props`; None when it reports none.
-
-    Cached per connection URL: a window for SERVED_WINDOW_TTL; a definite
-    answer without one (a 404, a 401) for NO_SERVED_WINDOW_TTL, so a cloud
-    connection is asked at most once per ten minutes; a connection error, a
-    timeout or a 5xx (a model still loading) for UNREACHABLE_WINDOW_TTL, so
-    a model served a moment later is seen. Concurrent requests for one URL
-    wait for one answer.
-    """
+async def _props_target(request, model: dict | None) -> tuple[str, str] | None:
+    """(`/props` URL, API key) of the OpenAI connection serving a model; None when no connection serves it."""
     state = getattr(getattr(request, 'app', None), 'state', None)
     tables = [getattr(state, 'MODELS', None) or {}, getattr(state, 'OPENAI_MODELS', None) or {}]
     idx = _connection_index(model, lambda model_id: next((t[model_id] for t in tables if model_id in t), None))
@@ -346,7 +340,45 @@ async def served_context_length(request, model: dict | None) -> int | None:
         url, key, _ = await get_openai_connection(idx)
     except Exception:
         return None
-    props_url = _props_url(url)
+    return _props_url(url), key
+
+
+async def served_context_length(request, model: dict | None) -> int | None:
+    """The window the model's connection serves, read from llama-server's `GET /props`; None when it reports none.
+
+    Cached per connection URL: a window for SERVED_WINDOW_TTL; a definite
+    answer without one (a 404, a 401) for NO_SERVED_WINDOW_TTL, so a cloud
+    connection is asked at most once per ten minutes; a connection error, a
+    timeout or a 5xx (a model still loading) for UNREACHABLE_WINDOW_TTL, so
+    a model served a moment later is seen. Concurrent requests for one URL
+    wait for one answer.
+    """
+    target = await _props_target(request, model)
+    return await _read_props(*target) if target else None
+
+
+async def served_vision(request, model: dict | None) -> bool | None:
+    """Whether the model's connection takes images, from `/props`' `modalities` (llama-server); None when unknown.
+
+    llama-server reports `vision: false` when it was started without a
+    multimodal projector (`--mmproj`), and then refuses any request that
+    holds an image. Read and cached with the window (`served_context_length`).
+    """
+    target = await _props_target(request, model)
+    if not target:
+        return None
+    await _read_props(*target)
+    return _served_vision.get(target[0])
+
+
+def _vision_from_props(props: Any) -> bool | None:
+    modalities = props.get('modalities') if isinstance(props, dict) else None
+    vision = modalities.get('vision') if isinstance(modalities, dict) else None
+    return vision if isinstance(vision, bool) else None
+
+
+async def _read_props(props_url: str, key: str) -> int | None:
+    """The window at `props_url`, from the cache or asked once per expiry; records the vision answer beside it."""
     cached = _served_windows.get(props_url)
     if cached and cached[0] > time.monotonic():
         return cached[1]
@@ -355,7 +387,7 @@ async def served_context_length(request, model: dict | None) -> int | None:
         cached = _served_windows.get(props_url)
         if cached and cached[0] > time.monotonic():
             return cached[1]
-        window, ttl = None, UNREACHABLE_WINDOW_TTL
+        window, vision, ttl = None, None, UNREACHABLE_WINDOW_TTL
         try:
             async with aiohttp.ClientSession(timeout=_PROPS_TIMEOUT, trust_env=True) as session:
                 async with session.get(
@@ -365,13 +397,27 @@ async def served_context_length(request, model: dict | None) -> int | None:
                     allow_redirects=False,
                 ) as response:
                     if response.status == 200:
-                        window = _window_from_props(await response.json(content_type=None, loads=JSONCodec.loads))
+                        props = await response.json(content_type=None, loads=JSONCodec.loads)
+                        window, vision = _window_from_props(props), _vision_from_props(props)
                     if response.status < 500:
                         ttl = SERVED_WINDOW_TTL if window else NO_SERVED_WINDOW_TTL
         except Exception as e:
             log.debug('No served context window at %s: %s', props_url, e)
         _served_windows[props_url] = (time.monotonic() + ttl, window)
+        _served_vision[props_url] = vision
         return window
+
+
+async def model_takes_images(request, model: dict | None) -> bool:
+    """False when the model's entry has Vision turned off, or its llama-server was started without image input.
+
+    Unknown counts as yes: a cloud connection has no `/props`, and its
+    entry's Vision setting is on unless turned off.
+    """
+    capabilities = (((model or {}).get('info') or {}).get('meta') or {}).get('capabilities')
+    if isinstance(capabilities, dict) and capabilities.get('vision') is False:
+        return False
+    return await served_vision(request, model) is not False
 
 
 def _entry_context_length(model: dict | None) -> int | None:
@@ -683,6 +729,60 @@ async def steps_compaction_threshold(
 def estimate_request_tokens(form_data: dict) -> int:
     """A request's size in tokens, estimated: its messages and its tool schemas."""
     return _estimate_messages_tokens(form_data.get('messages') or []) + _estimate_tokens(form_data.get('tools'))
+
+
+def request_breakdown(form_data: dict, reply_messages: int = 0, summary: str | None = None) -> dict[str, int]:
+    """A request's estimated tokens by part, for the chat's context meter (docs/plans/chat-visibility.md, Phase 2).
+
+    `system`: the system messages; `tools`: the tool schemas; `messages`: the
+    conversation before this reply; `steps`: the reply's own tool rounds, the
+    last `reply_messages` messages; `summary`: the summary of its older steps
+    (`summary`, its text), which sits among those. The parts add up to
+    estimate_request_tokens(form_data).
+    """
+    messages = form_data.get('messages') or []
+    split = max(0, len(messages) - max(0, reply_messages))
+    head, steps = messages[:split], messages[split:]
+    steps_tokens = _estimate_messages_tokens(steps)
+    summary_tokens = min(_estimate_tokens(summary), steps_tokens) if summary else 0
+    return {
+        'system': _estimate_messages_tokens([m for m in head if m.get('role') == 'system']),
+        'tools': _estimate_tokens(form_data.get('tools')),
+        'messages': _estimate_messages_tokens([m for m in head if m.get('role') != 'system']),
+        'steps': steps_tokens - summary_tokens,
+        'summary': summary_tokens,
+    }
+
+
+async def context_snapshot(
+    request,
+    model: dict | None,
+    metadata: dict,
+    form_data: dict,
+    *,
+    reply_messages: int = 0,
+    summary: str | None = None,
+    measured: int | None = None,
+) -> dict:
+    """What the context meter shows for one request: its size against the window and the compaction threshold.
+
+    `used` is `measured` (the size the provider reported for the request,
+    llama-server's prompt plus cache, or `prompt_tokens`) when given, else the
+    estimate. `window` is the served window, else the entry's Context window,
+    else None; `threshold` is where compaction starts, None when it is off.
+    """
+    breakdown = request_breakdown(form_data, reply_messages, summary)
+    estimated = sum(breakdown.values())
+    window = await context_window(request, model)
+    settings = await steps_compaction_threshold(request, model, metadata, form_data)
+    return {
+        'used': measured if measured else estimated,
+        'estimated': estimated,
+        'measured': bool(measured),
+        'window': window,
+        'threshold': settings[0] if settings else None,
+        'breakdown': breakdown,
+    }
 
 
 def estimate_steps_tokens(items: list[dict]) -> int:

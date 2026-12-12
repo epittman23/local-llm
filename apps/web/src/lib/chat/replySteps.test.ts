@@ -305,3 +305,80 @@ describe('replyActivity', () => {
 		expect(replyActivity([call('q', 'ask_user', { questions: [] }, { status: 'pending' })])).toBeNull();
 	});
 });
+
+describe('plan tool steps', () => {
+	const stepsOf = (output: OutputItem[], done = true) =>
+		replySegments(output, done).flatMap((s) => (s.type === 'steps' ? s.steps : []));
+	const listed = [
+		{ id: 'load', content: 'Load the data', status: 'completed' },
+		{ id: 'fit', content: 'Fit the model', status: 'in_progress' },
+		{ id: 'plot', content: 'Plot the residuals', status: 'pending' }
+	];
+
+	it('shows a new plan as one line with its steps as a list, not JSON', () => {
+		const [step] = stepsOf([
+			call('c1', 'create_tasks', { tasks: listed }),
+			result('c1', { tasks: listed, summary: { total: 3 } })
+		]);
+		expect(step).toMatchObject({ kind: 'plan', title: 'Made a plan of 3 steps', status: 'done' });
+		expect(step.input).toBe('1. Load the data\n2. Fit the model\n3. Plot the residuals');
+		expect(step.result).toEqual({ type: 'none' });
+	});
+	it('reads a task list the model sent as a JSON string', () => {
+		const [step] = stepsOf([call('c1', 'create_tasks', { tasks: JSON.stringify(listed.slice(0, 1)) })], false);
+		expect(step.title).toBe('Made a plan of 1 step');
+	});
+	it('names an updated step by its place in the returned list', () => {
+		const steps = stepsOf([
+			call('u1', 'update_task', { id: 'fit', status: 'completed' }),
+			result('u1', { tasks: listed }),
+			call('u2', 'update_task', { id: 'plot', status: 'in_progress' }),
+			result('u2', { tasks: listed }),
+			call('u3', 'update_task', { id: 'load', status: 'cancelled' }),
+			result('u3', { tasks: listed }),
+			call('u4', 'update_task', { id: 'load', status: 'pending' }),
+			result('u4', { tasks: listed })
+		]);
+		expect(steps.map((s) => s.title)).toEqual([
+			'Step 2 done: Fit the model',
+			'Started step 3: Plot the residuals',
+			'Cancelled step 1: Load the data',
+			'Step 1 reopened: Load the data'
+		]);
+		expect(steps.every((s) => s.kind === 'plan' && s.result.type === 'none')).toBe(true);
+	});
+	it('falls back to the id before the result arrives, and keeps an error', () => {
+		const [running] = stepsOf([call('u1', 'update_task', { id: 'fit' }, { status: 'in_progress' })], false);
+		expect(running.title).toBe('Step fit done');
+		const [failed] = stepsOf([
+			call('u1', 'update_task', { id: 'nope', status: 'completed' }),
+			result('u1', { error: 'Task with id "nope" not found' })
+		]);
+		expect(failed).toMatchObject({ status: 'failed', title: 'Tried to update the plan', result: { type: 'error' } });
+	});
+	it('says the reply is updating the plan while a plan call runs', () => {
+		expect(replyActivity([call('c1', 'create_tasks', { tasks: listed }, { status: 'in_progress' })])).toBe('plan');
+	});
+});
+
+describe('command descriptions', () => {
+	const stepsOf = (output: OutputItem[]) =>
+		replySegments(output, true).flatMap((s) => (s.type === 'steps' ? s.steps : []));
+
+	it("titles a command with the model's sentence and keeps the command as its input", () => {
+		const [step] = stepsOf([
+			call('b1', 'bash', { command: "awk -F, 'NR>1' survey.csv | wc -l", description: 'Count the rows in the survey' }),
+			result('b1', { returncode: 0, stdout: '412\n', stderr: '' })
+		]);
+		expect(step).toMatchObject({ kind: 'command', title: 'Count the rows in the survey', codeTitle: false });
+		expect(step.input).toContain("awk -F, 'NR>1' survey.csv | wc -l");
+	});
+	it('falls back to the command, set as code, without a sentence', () => {
+		const [step] = stepsOf([call('b1', 'bash', { command: 'ls -la\npwd', description: '  ' })]);
+		expect(step).toMatchObject({ title: 'ls -la', codeTitle: true });
+	});
+	it('uses only the first line of a long description', () => {
+		const [step] = stepsOf([call('b1', 'bash', { command: 'make', description: 'Build the report\nthen more' })]);
+		expect(step.title).toBe('Build the report');
+	});
+});

@@ -136,9 +136,43 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   knowledge file a reply cites opens from the citation dialog's Open in canvas
   (`?canvas=file:<id>`): read-only, with the passages cited from it above its
   view, HTML as source only, and one Note when you can no longer read it.
+- **The plan.** For work of three or more steps the model keeps a plan
+  with the `create_tasks` and `update_task` tools (the Task list tools, on
+  unless a model entry turns them off under Workspace > Models). It is
+  stored on the chat and pinned above the message box: each step with its
+  state, the step in progress marked, and "3 of 7 done". The header
+  collapses it to one line naming the step in progress; that choice is kept
+  per chat for the tab's session. It starts collapsed at phone width, and
+  once every step is finished with no reply running, so a finished plan
+  stays until the next one replaces it. In the reply the calls are one line
+  each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
+  plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
+  the tools' descriptions and a short system-message note sent only when
+  the tools are offered (saved chats; not temporary chats or benchmark
+  runs). docs/plans/chat-visibility.md, Phase 1.
+- **Commands in a reply.** The sandbox's `bash` tool asks the model for a
+  one-sentence description of each command, and the reply's step shows that
+  sentence as its title ("Count the rows in the survey"), with the command
+  itself inside the step. A call without one is titled by the command's
+  first line, as code.
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
+- **The context meter.** Beside Send, a ring shows how much of the model's
+  context window the reply's latest request used, with a tick where
+  compaction starts summarizing earlier steps, and the percentage. Before
+  each request (the first and every one after tools or code) the reply
+  sends its estimated size, and once the model server reports the measured
+  size (llama-server's prompt plus cache, or a provider's `prompt_tokens`)
+  that replaces it. The window is the served one (`GET /props`), else the
+  model entry's Context window; with neither, the meter shows the tokens
+  alone and no ring. From the tick on it turns the warning colour and says
+  so; at the window, the danger colour. Opening it shows the numbers and
+  the request's parts (system prompt, tool definitions, earlier messages,
+  this reply's steps, the summary of earlier steps). The latest reading is
+  stored on a reply that finishes, so a chat opened later shows it (a
+  stopped, failed or paused reply keeps none); a sub-agent's chat
+  shows its own.
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
   configured but has not yet been seen working end to end
@@ -362,6 +396,22 @@ flowchart TB
   request filters once, after its stored output is in. A continued
   reply's stored size still counts toward compacting the chat's history,
   though its output joins the request after that.
+- **A model that cannot take images gets a note instead** (since
+  2026-12-12). When a request holds an image (one attached to a message,
+  or one a tool returned, such as the `view` tool on a rendered page) and
+  the model cannot take images, each image is replaced by a short note
+  saying it was left out. The images a replay gathers from tool results
+  into one user message become one note that tells the model to check
+  those files another way. A model counts as unable when its entry has
+  Vision turned off, or its llama-server was started without a multimodal
+  projector (`/props` reports `modalities.vision: false`). Before, such a
+  request was refused ("image input is not supported"), which ended the
+  reply and every later request that sent the image again. Every chat and
+  task request through an OpenAI-compatible connection is checked (chats,
+  sub-agents, the task and summary models, the benchmark harness). Not
+  checked: Ollama models, pipe models, and the direct routes
+  `POST /openai/responses` and `POST /openai/completions`. The stored reply
+  keeps its images.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.
