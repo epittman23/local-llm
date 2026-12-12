@@ -495,6 +495,9 @@ def _code_interpreter_contents(item: dict) -> list[str]:
 
 #: An output item standing for every item before it: a summary of a reply's earlier steps (in-reply compaction).
 STEPS_SUMMARY_TYPE = 'open_webui:steps_summary'
+#: A message the owner sent a running sub-agent (docs/plans/chat-visibility.md, Phase 3): a user message mid-reply.
+OWNER_MESSAGE_TYPE = 'open_webui:owner_message'
+OWNER_MESSAGE_LEAD = 'A message from the person you are working for, sent while you work:'
 STEPS_SUMMARY_LEAD = 'Summary of my earlier steps in this reply:'
 
 
@@ -564,6 +567,10 @@ class _OutputMessageBuilder:
         elif item_type == STEPS_SUMMARY_TYPE:
             if isinstance(item.get('text'), str) and item['text'].strip():
                 self.pending_content.append(f'{STEPS_SUMMARY_LEAD}\n{item["text"]}')
+        elif item_type == OWNER_MESSAGE_TYPE:
+            if isinstance(item.get('text'), str) and item['text'].strip():
+                self.flush_pending()
+                self.messages.append({'role': 'user', 'content': f'{OWNER_MESSAGE_LEAD}\n\n{item["text"]}'})
         elif item_type.startswith('open_webui:'):
             pass  # Other extension types are skipped (a non-string type still raises here, as it always has).
 

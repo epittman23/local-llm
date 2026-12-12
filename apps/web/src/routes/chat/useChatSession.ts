@@ -57,6 +57,7 @@ import { switchesRecord } from './chatSwitches';
 import { patchCachedChat } from './sidebar/useChatList';
 import { uploadCountLimit } from './useAttachments';
 import type { ChatModel } from './useModels';
+import { applySubagentEvent } from './useSubagents';
 
 export const CHAT_LIST_KEY = ['chats'] as const;
 
@@ -311,6 +312,10 @@ export function useChatSession({
 						break;
 					case 'plan':
 						setPlan(e.plan);
+						break;
+					case 'subagents':
+						// The Agents tab's list (useSubagents) is the query this patches and refetches.
+						if (chatIdRef.current) applySubagentEvent(queryClient, chatIdRef.current, e.change);
 						break;
 					case 'title':
 						setTitle(e.title);

@@ -1,6 +1,7 @@
 import { processDetails } from '@/lib/markdown/content';
 import { uuid } from '@/lib/utils/uuid';
 import { applyResponseStreamEvent, getOutputText, type OutputItem } from './structuredOutput';
+import { parseSubagentChange, type SubagentChange } from './subagents';
 import { type PlanStep, parsePlan } from './tasks';
 
 // A chat is a tree of messages (edits and regenerations are siblings), and
@@ -290,6 +291,8 @@ export type ChatEffect =
 	| { kind: 'notification'; level: string; content: string }
 	/** The chat's plan (the `create_tasks` checklist) changed: the whole list as it now stands. */
 	| { kind: 'plan'; plan: PlanStep[] }
+	/** One of the chat's sub-agents started, changed state, finished or took a new context reading. */
+	| { kind: 'subagents'; change: SubagentChange }
 	| { kind: 'dialog'; type: 'confirmation' | 'input' | 'execute' | 'ask_user'; data: any };
 
 /** Strips `<details>` blocks (reasoning, tool calls) from a finished reply: what is copied or spoken. */
@@ -425,6 +428,11 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 	if (type === 'chat:reload') return { history, effects: [{ kind: 'reload' }] };
 	// The plan belongs to the chat, not to a message: it applies whichever reply sent it.
 	if (type === 'chat:message:tasks') return { history, effects: [{ kind: 'plan', plan: parsePlan(data?.tasks) }] };
+	// So do its sub-agents: the event names none of its messages.
+	if (type === 'chat:subagents') {
+		const change = parseSubagentChange(data);
+		return { history, effects: change ? [{ kind: 'subagents', change }] : [] };
+	}
 	const id = event.message_id ?? '';
 	const message = history.messages[id];
 	if (!message) return { history, effects };

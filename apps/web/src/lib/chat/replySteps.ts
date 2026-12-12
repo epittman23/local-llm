@@ -8,7 +8,17 @@ import { getMessageText, getReasoningText, getToolResultText, type OutputItem } 
  */
 
 export type StepStatus = 'running' | 'done' | 'failed' | 'waiting' | 'queued' | 'denied' | 'unanswered';
-export type StepKind = 'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool' | 'summary' | 'plan';
+export type StepKind =
+	| 'reasoning'
+	| 'command'
+	| 'file'
+	| 'search'
+	| 'question'
+	| 'code'
+	| 'tool'
+	| 'summary'
+	| 'plan'
+	| 'owner';
 
 /** What a tool call returned, parsed from the JSON the sandbox tools answer with. */
 export type StepResult =
@@ -407,6 +417,26 @@ function summaryStep(item: OutputItem): Step {
 	};
 }
 
+/**
+ * A message the owner sent a sub-agent while it ran (the Agents tab's steer):
+ * it read it before its next step. Titled with the message's first line; it
+ * opens to the whole message.
+ */
+function ownerStep(item: OutputItem): Step {
+	const text = str(item.text);
+	return {
+		id: item.id ?? '',
+		kind: 'owner',
+		name: 'owner_message',
+		title: `You: ${clip(firstLine(text), 100) || 'a message'}`,
+		status: 'done',
+		input: text || undefined,
+		result: { type: 'none' },
+		images: [],
+		approvable: false
+	};
+}
+
 /** The reply's output, in order: its texts, and the runs of steps between them. */
 export function replySegments(output: OutputItem[] = [], replyDone = true): ReplySegment[] {
 	const results: Record<string, OutputItem> = {};
@@ -430,6 +460,11 @@ export function replySegments(output: OutputItem[] = [], replyDone = true): Repl
 			run.push(toolStep(item, results[item.call_id ?? item.id ?? ''], replyDone, index < lastTextOrThought));
 		} else if (item.type === 'open_webui:steps_summary') {
 			run.push(summaryStep(item));
+		} else if (item.type === 'open_webui:owner_message') {
+			// On its own line, never folded into a chain of the model's steps.
+			flush();
+			run.push(ownerStep(item));
+			flush();
 		} else if (STEP_TYPES.has(item.type ?? '')) {
 			run.push(otherStep(item, isLast, replyDone));
 		} else {

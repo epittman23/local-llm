@@ -130,6 +130,7 @@ from local_llm.utils.misc import (
 from local_llm.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body, resolve_system_prompt
 from local_llm.utils.response import merge_usage, normalize_usage
 from local_llm.utils.sanitize import sanitize_code
+from local_llm.utils.subagent_inbox import close_inbox, drain_messages, notify_parent, shut_inbox, store_context
 from local_llm.utils.task import (
     get_task_model_id,
     rag_template,
@@ -6333,6 +6334,16 @@ class _StreamingReply:
                 return
             if self.detect_code_interpreter:
                 await self._run_code_interpreter()
+            # A sub-agent's owner may have written while its last round ran: answer that before ending.
+            while await self._owner_messages_waiting():
+                if not await self._continue_after_tools():
+                    # The request failed: the message is in the reply with the error; take no more.
+                    await self._shut_owner_inbox()
+                    break
+                if not await self._run_tool_calls():
+                    return
+                if self.detect_code_interpreter:
+                    await self._run_code_interpreter()
             await self._finish()
         except asyncio.CancelledError:
             log.warning('Task was cancelled!')
@@ -6635,6 +6646,64 @@ class _StreamingReply:
             ],
         }
 
+    # --- a sub-agent's owner writing to it while it runs (docs/plans/chat-visibility.md, Phase 3) ----------
+
+    def _subagent_inbox(self) -> str | None:
+        """This reply's chat id when it is a sub-agent's run, whose inbox the owner can write to; else None."""
+        chat_id = getattr(self.request.state, 'subagent_inbox', None)
+        return chat_id if isinstance(chat_id, str) and chat_id == self.metadata.get('chat_id') else None
+
+    async def _take_owner_messages(self) -> None:
+        """Before a continuation: the owner's queued messages join the reply's output, as user messages."""
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return
+        try:
+            items = await drain_messages(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not read the sub-agent inbox of %s', chat_id)
+            return
+        if not items:
+            return
+        for item in items:
+            item['id'] = f'owner_{uuid4().hex[:12]}'
+        self._trim_empty_trailing_message(self.output)
+        self.output.extend(items)
+        await self.event_emitter({'type': 'chat:completion', 'data': {'output': self.full_output()}})
+        await self._save_steps()
+
+    async def _owner_messages_waiting(self) -> bool:
+        """As the reply would end: close the inbox, and say whether messages arrived that still need an answer."""
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return False
+        try:
+            return await close_inbox(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not close the sub-agent inbox of %s', chat_id)
+            return False
+
+    async def _shut_owner_inbox(self) -> None:
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return
+        try:
+            await shut_inbox(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not shut the sub-agent inbox of %s', chat_id)
+
+    async def _share_context_with_parent(self) -> None:
+        """A sub-agent's latest reading, kept for its parent's Agents tab and sent to the parent's page."""
+        chat_id = self._subagent_inbox()
+        parent_chat_id = getattr(self.request.state, 'subagent_parent', None)
+        if not chat_id or not self.context or not isinstance(parent_chat_id, str):
+            return
+        try:
+            await store_context(self.request.app.state.redis, chat_id, self.context)
+            await notify_parent(self.user.id, parent_chat_id, chat_id, {'context': self.context})
+        except Exception:
+            log.exception('could not share the context reading of %s with its parent', chat_id)
+
     def _steps_summary_text(self) -> str | None:
         for item in reversed(self.full_output()):
             if item.get('type') == STEPS_SUMMARY_TYPE:
@@ -6663,6 +6732,8 @@ class _StreamingReply:
             await self.event_emitter({'type': 'chat:context', 'data': self.context})
         except Exception:
             log.exception('could not report the request size to the context meter')
+            return
+        await self._share_context_with_parent()
 
     async def _emit_measured_context(self, usage: dict) -> None:
         """After a response: the size the provider measured for the request replaces the estimate."""
@@ -6677,6 +6748,8 @@ class _StreamingReply:
             await self.event_emitter({'type': 'chat:context', 'data': self.context})
         except Exception:
             log.exception('could not report the measured request size to the context meter')
+            return
+        await self._share_context_with_parent()
 
     def _note_request_tokens(self, usage: dict) -> None:
         normalized = normalize_usage(usage or {})
@@ -6750,6 +6823,7 @@ class _StreamingReply:
     async def _continue_after_tools(self) -> bool:
         """Ask the model to carry on from the tool results. False when the reply ends here."""
         try:
+            await self._take_owner_messages()
             form_data = self._continuation_form_data()
             if await self._compact_steps(form_data):
                 form_data = self._continuation_form_data()
@@ -6873,6 +6947,7 @@ class _StreamingReply:
     async def _continue_after_code(self) -> bool:
         """Ask the model to carry on from the code's output. False when the reply ends here."""
         try:
+            await self._take_owner_messages()
             form_data = self._code_continuation_form_data()
             if await self._compact_steps(form_data):
                 form_data = self._code_continuation_form_data()

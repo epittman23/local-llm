@@ -11,6 +11,7 @@ import {
 	ListCollapse,
 	type LucideIcon,
 	SquareTerminal,
+	UserRound,
 	Wrench
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -41,7 +42,8 @@ import { cn } from '@/lib/utils';
 /** How much of a long result shows before "Show all". */
 const PREVIEW = 6000;
 
-const ICONS: Record<StepKind, LucideIcon> = {
+/** Each kind of step's icon, wherever a step is named (the Agents tab's last step too). */
+export const STEP_ICONS: Record<StepKind, LucideIcon> = {
 	reasoning: Brain,
 	command: SquareTerminal,
 	file: FileText,
@@ -50,7 +52,8 @@ const ICONS: Record<StepKind, LucideIcon> = {
 	code: Code,
 	tool: Wrench,
 	summary: ListCollapse,
-	plan: ListChecks
+	plan: ListChecks,
+	owner: UserRound
 };
 
 type Props = {
@@ -173,7 +176,8 @@ const ACTIVITY: Record<ReplyActivity, { orb: OrbState; label: string }> = {
 	code: { orb: 'working', label: 'Running code' },
 	tool: { orb: 'connecting', label: 'Using a tool' },
 	summary: { orb: 'shaping', label: 'Summarizing earlier steps' },
-	plan: { orb: 'shaping', label: 'Updating the plan' }
+	plan: { orb: 'shaping', label: 'Updating the plan' },
+	owner: { orb: 'listening', label: 'Reading your message' }
 };
 
 /**
@@ -193,7 +197,7 @@ export function ReplyOrb({ output }: { output?: OutputItem[] }) {
 }
 
 function StepIndicator({ step }: { step: Step }) {
-	const Icon = ICONS[step.kind];
+	const Icon = STEP_ICONS[step.kind];
 	return <Icon className="text-foreground-muted size-4 shrink-0" aria-hidden />;
 }
 

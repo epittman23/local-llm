@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { fakeSocketServer } from './fake-socket';
-import { mockWorkspaceBackend, type MockUserOptions } from './workspace-helpers';
+import { type MockUserOptions, mockWorkspaceBackend } from './workspace-helpers';
 
 type Rec = Record<string, any>;
 export const json = (route: any, d: unknown, status = 200) =>
@@ -57,11 +57,20 @@ export function savedChat(id: string, title: string, messages: Rec[], extra: Rec
  * The chat backend: models, chats (get/update/list), the completion POST and
  * task stop. Completions are answered like the real server (task id, and a
  * chat id for a new chat); the reply itself is streamed by the spec through
- * the fake socket with `stream()`.
+ * the fake socket with `stream()`. A chat's sub-agents are `subagents[chat id]`
+ * (none by default; the spec may change them), and a message to a running one
+ * is answered as `steer` says: 'queued' (202) or 'finished' (409).
  */
 export async function mockChat(
 	page: Page,
-	{ chats = [] as Rec[], user = {} as MockUserOptions, completion = {} as Rec, folders = [] as Rec[] } = {}
+	{
+		chats = [] as Rec[],
+		user = {} as MockUserOptions,
+		completion = {} as Rec,
+		folders = [] as Rec[],
+		subagents = {} as Record<string, Rec[]>,
+		steer = 'queued' as 'queued' | 'finished'
+	} = {}
 ) {
 	await mockWorkspaceBackend(page, { role: 'user', ...user });
 	const socket = await fakeSocketServer(page);
@@ -74,7 +83,9 @@ export async function mockChat(
 		searches: [] as string[],
 		folderCalls: [] as string[],
 		feedback: [] as Rec[],
-		deletedMessages: [] as string[]
+		deletedMessages: [] as string[],
+		subagentLists: [] as string[],
+		steers: [] as Rec[]
 	};
 	const grantsByChat = new Map<string, unknown[]>();
 	const byId = new Map(chats.map((c) => [c.id, c]));
@@ -149,6 +160,16 @@ export async function mockChat(
 		}
 		const [, id, action, mid] = path.split('/');
 		const cur = byId.get(id);
+		if (action === 'subagents') {
+			seen.subagentLists.push(id);
+			return json(route, subagents[id] ?? []);
+		}
+		if (action === 'subagent-messages') {
+			seen.steers.push({ id, ...req.postDataJSON() });
+			return steer === 'queued'
+				? json(route, { queued: true }, 202)
+				: json(route, { detail: 'The sub-agent has finished. Send your message in its chat as usual.' }, 409);
+		}
 		if (action === 'tags') return json(route, []);
 		if (action === 'messages' && req.method() === 'DELETE') {
 			seen.deletedMessages.push(mid);
@@ -255,5 +276,5 @@ export async function mockChat(
 		const body = seen.completions.at(-1)!;
 		socket.emit('events', { chat_id: body.chat_id ?? 'new1', message_id: messageId ?? body.id, data: { type, data } });
 	};
-	return { socket, seen, stream, event, byId };
+	return { socket, seen, stream, event, byId, subagents };
 }

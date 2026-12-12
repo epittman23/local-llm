@@ -7,6 +7,26 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
+  can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
+  The parent chat's Workspace panel (the side panel's third occupant) has
+  an Agents tab fed by `GET /api/v1/chats/{id}/subagents` and
+  `chat:subagents` events; Stop reuses the chat task-stop path, since a
+  sub-agent's task is registered under its chat id. Two choices the plan
+  did not settle in detail: (1) a message to a running sub-agent is kept
+  in its reply's output as an `open_webui:owner_message` item, turned
+  into a user message for the model, rather than as a user message in the
+  chat's message tree, which cannot take a new message in the middle of a
+  reply; (2) the inbox is a Redis list that the run opens as it starts
+  and a Lua step pushes to only while it is open, and the reply closes it
+  before its last look, so a message is either answered or refused (409,
+  after which the chat takes it as any chat does), never lost in between.
+  A message in a finished sub-agent's chat uses the parent's sandbox,
+  looked up at the request's first sandbox call rather than as it is
+  saved, so an ordinary chat makes no extra query. The
+  sub-agent delegation golden file was recorded again for the new event
+  and meta field, under the owner's pre-approval for fixture edits a new
+  event or field requires.
 - **2026-12-12** (Phase 2): **The chat shows how full the context window
   is.** docs/plans/chat-visibility.md, Phase 2. Before each model request
   the reply sends `chat:context` with the request's estimated size by part
