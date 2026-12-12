@@ -132,6 +132,9 @@ Start here for "how do I run/use this."
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
   the 8,192-token answer budget, since replaced by the whole context window,
   and Phase 2, MATH-500, built),
+  `chat-visibility.md` (the plan above the composer, a context meter, the
+  Agents and Files tabs of a Workspace panel, in four phases; approved
+  2026-12-12; Phase 1, the plan, built),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
@@ -578,6 +581,9 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   output as it happened: its texts and, between them, each step (thoughts,
   tool calls with their input and result), built by
   `src/lib/chat/replySteps.ts`.
+  `src/components/chat/PlanList.tsx` is the model's plan pinned above the
+  message box (the `create_tasks` checklist), its state in
+  `src/lib/chat/tasks.ts`.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.

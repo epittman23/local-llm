@@ -132,6 +132,7 @@ timeline
       2026-12-10 (last, cont. 2) : A whole file that would not fit a model's context window is searched instead : the entry's new Context window field : per-model file context complete
       2026-12-11 : A long reply summarizes its own older steps : compaction's threshold stays below the served context window, read from llama-server : a reply's steps stored at each tool round
       2026-12-11 (later) : A resumed reply compacts its steps too : ask mode and answered questions included : a continued reply sends its stored steps once
+      2026-12-12 : The model's plan is pinned above the composer : the model is told to plan work of three or more steps and mark each step : Phase 1 of the chat visibility plan
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

@@ -927,6 +927,19 @@ the orb is an exception to MOT-1 (as the reply's spinner) and to COL-1 (it
 draws its own monochrome ink for the theme, not a token); until that is
 settled, neither exception is part of the standard.
 
+**CNT-6. A model's plan is pinned above the message box, at its width.**
+One bordered `--surface-1` box: a header that is the whole toggle ("Plan",
+then "3 of 7 done" in tabular figures, and, collapsed, the step in
+progress) and, open, the steps in order, scrolling inside the box past 12
+rem (LAY-7). Each step has an icon for its state: done is `--success`
+(COL-3); to do, in progress and cancelled are not statuses and stay in the
+text colours, in progress set in `font-strong` with the word "In progress"
+after it, cancelled struck through and named. A screen reader hears the
+state as a word before each step, and the step in progress carries
+`aria-current="step"`. The header is at least 44 px tall on a phone
+(LAY-3). It starts collapsed at phone width and once the plan is finished,
+and keeps the person's choice per chat.
+
 ## Canvas
 
 The panel beside a chat that shows a document: a file the model produced, a
