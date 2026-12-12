@@ -130,7 +130,7 @@ from local_llm.utils.misc import (
 from local_llm.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body, resolve_system_prompt
 from local_llm.utils.response import merge_usage, normalize_usage
 from local_llm.utils.sanitize import sanitize_code
-from local_llm.utils.subagent_inbox import close_inbox, drain_messages, notify_parent, store_context
+from local_llm.utils.subagent_inbox import close_inbox, drain_messages, notify_parent, shut_inbox, store_context
 from local_llm.utils.task import (
     get_task_model_id,
     rag_template,
@@ -6337,9 +6337,13 @@ class _StreamingReply:
             # A sub-agent's owner may have written while its last round ran: answer that before ending.
             while await self._owner_messages_waiting():
                 if not await self._continue_after_tools():
+                    # The request failed: the message is in the reply with the error; take no more.
+                    await self._shut_owner_inbox()
                     break
                 if not await self._run_tool_calls():
                     return
+                if self.detect_code_interpreter:
+                    await self._run_code_interpreter()
             await self._finish()
         except asyncio.CancelledError:
             log.warning('Task was cancelled!')
@@ -6663,6 +6667,7 @@ class _StreamingReply:
             return
         for item in items:
             item['id'] = f'owner_{uuid4().hex[:12]}'
+        self._trim_empty_trailing_message(self.output)
         self.output.extend(items)
         await self.event_emitter({'type': 'chat:completion', 'data': {'output': self.full_output()}})
         await self._save_steps()
@@ -6677,6 +6682,15 @@ class _StreamingReply:
         except Exception:
             log.exception('could not close the sub-agent inbox of %s', chat_id)
             return False
+
+    async def _shut_owner_inbox(self) -> None:
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return
+        try:
+            await shut_inbox(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not shut the sub-agent inbox of %s', chat_id)
 
     async def _share_context_with_parent(self) -> None:
         """A sub-agent's latest reading, kept for its parent's Agents tab and sent to the parent's page."""

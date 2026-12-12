@@ -73,7 +73,11 @@ def test_closing_reports_a_message_that_arrived_and_reopens_to_take_it():
     run(subagent_inbox.push_message(redis, 'c1', 'one more thing', 'u1'))
     assert run(subagent_inbox.close_inbox(redis, 'c1')) is True
     assert run(subagent_inbox.push_message(redis, 'c1', 'and another', 'u1')) is True
+    run(subagent_inbox.shut_inbox(redis, 'c1'))
+    assert run(subagent_inbox.push_message(redis, 'c1', 'after a failed request', 'u1')) is False
+    run(subagent_inbox.mark_running(redis, 'c1'))
     run(subagent_inbox.discard_inbox(redis, 'c1'))
+    assert run(subagent_inbox.is_running(redis, 'c1')) is False
     assert run(subagent_inbox.push_message(redis, 'c1', 'after the end', 'u1')) is False
     assert run(redis.llen('subagent:inbox:c1')) == 0
 
@@ -119,6 +123,7 @@ class _Reply:
         self.saved += 1
 
     _subagent_inbox = middleware._StreamingReply._subagent_inbox
+    _trim_empty_trailing_message = staticmethod(middleware._StreamingReply._trim_empty_trailing_message)
     _take_owner_messages = middleware._StreamingReply._take_owner_messages
     _owner_messages_waiting = middleware._StreamingReply._owner_messages_waiting
     _continuation_form_data = middleware._StreamingReply._continuation_form_data
@@ -237,7 +242,7 @@ def test_the_list_shows_a_finished_sub_agent(chats):
 
 def test_a_running_sub_agent_shows_its_live_step_and_latest_reading(chats):
     redis = FakeRedis()
-    chats['running'].add('s1')
+    _running(redis, chats)
     chats['messages'][('s1', 'a1')] = {'done': False, 'output': []}
     chats['streams']['s1'] = [{'message_id': 'a1', 'output': [{'type': 'function_call', 'name': 'bash'}]}]
     run(subagent_inbox.store_context(redis, 's1', {'used': 3000, 'window': 8192}))
@@ -273,9 +278,15 @@ def _send(redis, user_id, content='Use the 2024 file', chat_id='s1'):
     return run(chats_router.send_subagent_message(chat_id, form, _request(redis), user=SimpleNamespace(id=user_id)))
 
 
+def _running(redis, chats, chat_id='s1'):
+    chats['running'].add(chat_id)
+    run(subagent_inbox.mark_running(redis, chat_id))
+    run(subagent_inbox.open_inbox(redis, chat_id))
+
+
 def test_the_owner_writes_to_a_running_sub_agent(chats):
     redis = FakeRedis()
-    run(subagent_inbox.open_inbox(redis, 's1'))
+    _running(redis, chats)
     assert _send(redis, 'owner') == {'queued': True}
     assert [i['text'] for i in run(subagent_inbox.drain_messages(redis, 's1'))] == ['Use the 2024 file']
 
@@ -284,6 +295,28 @@ def test_a_finished_sub_agent_refuses_the_queue(chats):
     with pytest.raises(HTTPException) as e:
         _send(FakeRedis(), 'owner')
     assert e.value.status_code == 409 and 'as usual' in e.value.detail
+
+
+def test_a_background_sub_agent_waking_its_parent_has_finished(chats):
+    # Its chat task goes on after its run (to wake the parent): the run's own marker says it has ended.
+    redis = FakeRedis()
+    chats['running'].add('s1')
+    chats['messages'][('s1', 'a1')] = {'done': True, 'output': []}
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(redis), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'done'
+    with pytest.raises(HTTPException) as e:
+        _send(redis, 'owner')
+    assert e.value.status_code == 409
+
+
+def test_an_inbox_left_open_by_a_run_that_died_takes_nothing(chats):
+    redis = FakeRedis()
+    run(subagent_inbox.mark_running(redis, 's1'))
+    run(subagent_inbox.open_inbox(redis, 's1'))
+    with pytest.raises(HTTPException) as e:
+        _send(redis, 'owner')
+    assert e.value.status_code == 409
+    assert run(redis.llen('subagent:inbox:s1')) == 0
 
 
 @pytest.mark.parametrize(
@@ -298,7 +331,7 @@ def test_a_finished_sub_agent_refuses_the_queue(chats):
 def test_nobody_else_and_no_other_chat_takes_a_steer_message(chats, user_id, chat):
     chats['chat'] = chat
     redis = FakeRedis()
-    run(subagent_inbox.open_inbox(redis, 's1'))
+    _running(redis, chats)
     with pytest.raises(HTTPException) as e:
         _send(redis, user_id)
     assert e.value.status_code == 404
@@ -307,7 +340,7 @@ def test_nobody_else_and_no_other_chat_takes_a_steer_message(chats, user_id, cha
 
 def test_an_empty_message_is_refused(chats):
     redis = FakeRedis()
-    run(subagent_inbox.open_inbox(redis, 's1'))
+    _running(redis, chats)
     with pytest.raises(HTTPException) as e:
         _send(redis, 'owner', content='   ')
     assert e.value.status_code == 422

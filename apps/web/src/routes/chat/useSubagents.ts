@@ -17,13 +17,16 @@ export const SUBAGENTS_POLL_MS = 10_000;
 export const subagentsKey = (chatId: string | null) => ['chat-subagents', chatId] as const;
 
 /**
- * A `chat:subagents` event for the chat on screen: the row changes at once,
- * then the list is fetched again for what the event does not carry (the last
- * step, a sub-agent that just started).
+ * A `chat:subagents` event for the chat on screen: the row changes at once.
+ * A new state, or a sub-agent the list does not have yet, also fetches the
+ * list again for what the event does not carry (the last step, the timing);
+ * a context reading alone does not, since every request of every running
+ * sub-agent sends one, and the 10 s poll brings the rest.
  */
 export function applySubagentEvent(client: QueryClient, chatId: string, change: SubagentChange) {
+	const known = client.getQueryData<Subagent[]>(subagentsKey(chatId))?.some((row) => row.id === change.id);
 	client.setQueryData<Subagent[]>(subagentsKey(chatId), (rows) => (rows ? applySubagentChange(rows, change) : rows));
-	void client.invalidateQueries({ queryKey: subagentsKey(chatId) });
+	if (change.state !== undefined || !known) void client.invalidateQueries({ queryKey: subagentsKey(chatId) });
 }
 
 /**

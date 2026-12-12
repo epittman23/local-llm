@@ -183,13 +183,15 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   any runs, refreshes every 10 s (`GET /api/v1/chats/{id}/subagents`,
   owner only). A row opens the sub-agent's chat, which says whose
   sub-agent it is and links back. A running row has Stop, the same stop a
-  chat's own reply has; the parent's delegation then returns as
-  cancelled.
+  chat's own reply has; a foreground delegation then returns to the
+  parent as cancelled, and a background one posts its result as
+  interrupted.
 - **Writing to a sub-agent.** While a sub-agent runs, its chat's message
   box sends to its inbox (`POST /api/v1/chats/{id}/subagent-messages`):
   it reads the message before its next request, as a message from you,
   and the message shows in its reply where it arrived. A message sent as
-  it finishes is still answered: its reply goes on once more. After it
+  it finishes is still answered: its reply goes on once more (unless
+  that request fails, when the reply ends with the error). After it
   ends, its chat takes messages as any chat does, working in the parent
   chat's sandbox where its files are; the parent is not told about that
   later conversation.

@@ -34,12 +34,29 @@ def _open_key(chat_id: str) -> str:
     return f'subagent:inbox:{chat_id}:open'
 
 
+def _running_key(chat_id: str) -> str:
+    return f'subagent:running:{chat_id}'
+
+
 def _context_key(chat_id: str) -> str:
     return f'subagent:context:{chat_id}'
 
 
 async def open_inbox(redis, chat_id: str) -> None:
     await redis.set(_open_key(chat_id), '1', ex=INBOX_TTL)
+
+
+async def mark_running(redis, chat_id: str) -> None:
+    """The sub-agent's own run started: until it ends, the Agents tab shows it running and it takes messages.
+
+    Its chat task can outlive the run (a background sub-agent's task goes on
+    to wake its parent), so the task alone does not say the run is going.
+    """
+    await redis.set(_running_key(chat_id), '1', ex=INBOX_TTL)
+
+
+async def is_running(redis, chat_id: str) -> bool:
+    return bool(await redis.get(_running_key(chat_id)))
 
 
 async def close_inbox(redis, chat_id: str) -> bool:
@@ -51,9 +68,14 @@ async def close_inbox(redis, chat_id: str) -> bool:
     return False
 
 
+async def shut_inbox(redis, chat_id: str) -> None:
+    """Take no more messages; any still queued are dropped when the run ends."""
+    await redis.delete(_open_key(chat_id))
+
+
 async def discard_inbox(redis, chat_id: str) -> None:
-    """At the end of a run, stopped or not: nothing more is taken, and nothing left is kept."""
-    await redis.delete(_open_key(chat_id), _queue_key(chat_id))
+    """At the end of a run, stopped or not: it no longer runs, nothing more is taken, and nothing left is kept."""
+    await redis.delete(_running_key(chat_id), _open_key(chat_id), _queue_key(chat_id))
 
 
 async def push_message(redis, chat_id: str, content: str, user_id: str) -> bool:

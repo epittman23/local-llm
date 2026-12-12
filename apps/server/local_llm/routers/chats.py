@@ -46,7 +46,7 @@ from local_llm.utils.chat_fork import build_fork_history
 from local_llm.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from local_llm.utils.misc import find_in_lowered, get_message_list
 from local_llm.utils.models import get_all_models
-from local_llm.utils.subagent_inbox import push_message, read_context
+from local_llm.utils.subagent_inbox import is_running, push_message, read_context
 
 log = logging.getLogger(__name__)
 
@@ -1147,7 +1147,8 @@ async def _subagent_row(redis, chat) -> dict:
     history = (chat.chat or {}).get('history') or {}
     message_id = meta.get('assistant_message_id') or history.get('currentId')
     message = await Chats.get_message_by_id_and_message_id(chat.id, message_id) if message_id else None
-    running = await has_active_tasks(redis, chat.id)
+    # The run's own marker, not the chat's task: a background sub-agent's task goes on to wake its parent.
+    running = await is_running(redis, chat.id) and await has_active_tasks(redis, chat.id)
     output = (message or {}).get('output') or []
     context = (message or {}).get('context')
     if running:
@@ -1201,7 +1202,10 @@ async def send_subagent_message(
     content = form_data.content.strip()
     if not content:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail='The message is empty.')
-    if not await push_message(request.app.state.redis, id, content, user.id):
+    redis = request.app.state.redis
+    # An inbox left open by a run that died with the process takes nothing: the run must still be going.
+    running = await is_running(redis, id) and await has_active_tasks(redis, id)
+    if not running or not await push_message(redis, id, content, user.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='The sub-agent has finished. Send your message in its chat as usual.',

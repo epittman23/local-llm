@@ -22,7 +22,7 @@ from local_llm.tasks import create_task, has_active_tasks
 from local_llm.utils.auth import create_token
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.misc import get_message_list
-from local_llm.utils.subagent_inbox import discard_inbox, notify_parent, open_inbox
+from local_llm.utils.subagent_inbox import discard_inbox, mark_running, notify_parent, open_inbox
 
 log = logging.getLogger(__name__)
 
@@ -602,6 +602,7 @@ class _SubagentRun:
             child_request.state.subagent_parent = self.parent_chat_id
             _share_parent_sandbox(child_request, self.request, self.parent_chat_id)
             try:
+                await mark_running(redis, self.chat_id)
                 await open_inbox(redis, self.chat_id)
             except Exception:
                 log.exception('could not open the inbox of sub-agent %s; it runs without one', self.chat_id)
@@ -632,8 +633,10 @@ class _SubagentRun:
             await self._mark_failed(str(exc))
             raise
         finally:
-            await self.release()
-            await asyncio.shield(self._end_run(redis, state))
+            try:
+                await self.release()
+            finally:
+                await asyncio.shield(self._end_run(redis, state))
 
     async def _end_run(self, redis, state: str) -> None:
         try:

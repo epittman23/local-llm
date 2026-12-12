@@ -87,6 +87,19 @@ describe('useSubagents', () => {
 		expect(result.current.rows[0].context?.used).toBe(30000);
 	});
 
+	it('patches a reading alone in place without refetching', async () => {
+		vi.mocked(getChatSubagents).mockResolvedValue([row('a', 'running')]);
+		const { result } = renderHook(() => useSubagents('c1'), { wrapper });
+		await waitFor(() => expect(result.current.rows).toHaveLength(1));
+		const context = parseContextReading(reading(12000)) ?? undefined;
+		act(() => applySubagentEvent(client, 'c1', { id: 'a', context }));
+		await waitFor(() => expect(result.current.rows[0].context?.used).toBe(12000));
+		expect(getChatSubagents).toHaveBeenCalledTimes(1);
+		// A sub-agent the list does not have yet is fetched.
+		act(() => applySubagentEvent(client, 'c1', { id: 'b', context }));
+		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledTimes(2));
+	});
+
 	it('refetches every 10 s while one runs, and stops once none does', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		vi.mocked(getChatSubagents).mockResolvedValue([row('a', 'running')]);
