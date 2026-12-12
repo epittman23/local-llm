@@ -586,6 +586,10 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/lib/chat/tasks.ts`.
   `src/components/chat/ContextMeter.tsx` is the context meter beside Send,
   its arithmetic in `src/lib/chat/contextMeter.ts`.
+  `src/routes/chat/WorkspacePanel.tsx` is the side panel's third occupant,
+  whose Agents tab (`AgentsList.tsx`, data from `useSubagents.ts`, helpers
+  in `src/lib/chat/subagents.ts`) lists a chat's sub-agents;
+  `SubagentBanner.tsx` heads a sub-agent's own chat.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.
