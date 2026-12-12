@@ -3,7 +3,10 @@
 Run through stub.sh. STUB_PORT (default 4190) is the port; STUB_LOG, when set,
 is a file that gets each chat request's messages as one JSON line. STUB_N_CTX,
 when set, is the context window `GET /props` reports, as llama-server does;
-unset, there is no /props, as on OpenRouter.
+unset, there is no /props, as on OpenRouter. STUB_NO_VISION, when set with
+STUB_N_CTX, makes /props report `modalities.vision: false` and refuses any chat
+request holding an image with llama-server's 400 ("image input is not
+supported"), as llama-server does without `--mmproj`.
 
 The reply follows the last user message (matched case-insensitively):
 
@@ -44,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODELS = ['qwen/qwen-2.5-coder-32b-instruct', 'qwen/qwen3.6-27b']
 N_CTX = int(os.environ.get('STUB_N_CTX') or 0)
+NO_VISION = bool(os.environ.get('STUB_NO_VISION'))
 LONG_LOOP_ROUNDS = 5
 RICH = r'''Here is a worked answer.
 
@@ -199,7 +203,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.rstrip('/') == '/props' and N_CTX:
             # llama-server's window, read by the backend's compaction (STUB_N_CTX; off by default).
-            self._json({'default_generation_settings': {'n_ctx': N_CTX}})
+            props = {'default_generation_settings': {'n_ctx': N_CTX}}
+            if NO_VISION:
+                props['modalities'] = {'vision': False, 'video': False, 'audio': False}
+            self._json(props)
         elif self.path.rstrip('/').endswith('/models'):
             self._json({'object': 'list', 'data': [{'id': m, 'object': 'model', 'owned_by': 'stub'} for m in MODELS]})
         else:
@@ -214,6 +221,13 @@ class Handler(BaseHTTPRequestHandler):
         if log:
             with open(log, 'a') as f:
                 f.write(json.dumps(req.get('messages')) + '\n')
+        if NO_VISION and any(
+            isinstance(m.get('content'), list)
+            and any(isinstance(p, dict) and p.get('type') in ('image_url', 'input_image') for p in m['content'])
+            for m in req.get('messages') or []
+        ):
+            hint = 'image input is not supported - hint: if this is unexpected, you may need to provide the mmproj'
+            return self._json({'error': {'code': 400, 'message': hint, 'type': 'invalid_request_error'}}, 400)
         text = reply_for(req)
         model = req.get('model', MODELS[0])
         if text is None:
