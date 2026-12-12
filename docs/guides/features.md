@@ -308,6 +308,17 @@ flowchart TB
   (256 by default). Builtin tools are offered only to requests from the UI
   (they carry a socket session); a plain API caller gets only the tools it
   names.
+- **A running reply survives leaving the chat.** While the model streams,
+  the reply so far is kept in Redis (`save_response_stream`), and opening
+  the chat again lays it over the stored one. That copy lapses after
+  `REDIS_RESPONSE_STREAM_TTL` (an hour by default) unless it is renewed,
+  which happens as the model writes and at each step below. Since
+  2026-12-11 the reply's steps are also stored in the chat, still
+  unfinished, before and after every round of tool calls (the calls of one
+  round run one after another and are stored together when it ends) and
+  every code block, without the tools' images, which the finished reply
+  keeps. A reply that waits a long time on its tools, such as sub-agents,
+  still shows its steps when opened again.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

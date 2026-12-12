@@ -2165,3 +2165,126 @@ def test_a_cancel_after_a_continued_reply_finished_keeps_its_finish_reason(monke
     )
 
     assert (done_saves[-1]['stopped'], done_saves[-1]['finish_reason']) == (False, 'stop')
+
+
+# --- the steps are stored while the reply runs ---------------------------------
+# A reply that waits on its tools (sub-agents, for over an hour) had its steps
+# only in the live snapshot, which lapses: the reopened chat showed none.
+
+
+def _call_index(observed, name):
+    return next(i for i, c in enumerate(observed['calls']) if c[0] == name)
+
+
+def _step_saves(observed):
+    """Each stored mid-reply save with its place in the call log."""
+    return [
+        (i, c[2]) for i, c in enumerate(observed['calls']) if c[0] == 'chats.upsert_message' and set(c[2]) == {'output'}
+    ]
+
+
+def test_a_tool_round_stores_its_steps_before_and_after_the_tool_runs(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    tool_at = _call_index(observed, 'tool')
+    (before_at, before), (after_at, after) = saves
+    assert before_at < tool_at < after_at < _call_index(observed, 'generate_chat_completion')
+    assert [item['type'] for item in before['output']] == ['function_call']
+    assert [item['type'] for item in after['output']] == ['function_call', 'function_call_output']
+    # Still unfinished: only the final save marks the reply done.
+    assert [s for s in _saved(observed) if s.get('done') is True][-1]['output'][-1]['type'] == 'message'
+
+
+def test_each_step_save_renews_the_live_snapshot(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    assert len(saves) == 2
+    for at, _ in saves:
+        assert observed['calls'][at - 1][0] == 'save_response_stream'
+
+
+def test_an_unsaved_chat_stores_no_steps(monkeypatch):
+    observed = _run(
+        [tool_call_stream('lookup', '{"q": 1}'), [chunk('Found it'), DONE]],
+        {'chat_id': 'local:abc', 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    # The live snapshot is still renewed before the tool runs; nothing is stored.
+    assert observed['calls'][_call_index(observed, 'tool') - 1][0] == 'save_response_stream'
+    assert not _step_saves(observed)
+
+
+def test_a_code_block_stores_its_steps_before_and_after_it_runs(monkeypatch):
+    observed = _run(
+        [[chunk(CI_CODE), DONE], [chunk('It printed 1'), DONE]],
+        {'chat_id': SAVED_CHAT, 'params': LEGACY_CI, 'features': CI_FEATURES},
+        {'admin': True, 'config': {'code_interpreter.enable': True, 'code_interpreter.engine': 'sandbox'}},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    saves = _step_saves(observed)
+    run_at = _call_index(observed, 'run_code_in_sandbox')
+    (before_at, before), (after_at, after) = saves
+    assert before_at < run_at < after_at
+    assert before['output'][-1]['status'] != 'completed'
+    assert after['output'][-2]['status'] == 'completed'
+
+
+def test_a_step_save_leaves_out_tool_images(monkeypatch):
+    observed = _run(
+        [tool_call_stream('camera', '{"q": 1}'), [DONE]],
+        {'chat_id': SAVED_CHAT, 'tools': [tool('camera', result='data:image/png;base64,QUJD')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    (_, after) = _step_saves(observed)[-1]
+    assert 'input_image' not in json.dumps(after)
+    # The finished reply keeps them for the model.
+    assert 'input_image' in json.dumps([s for s in _saved(observed) if s.get('done') is True][-1])
+
+
+def test_a_snapshot_that_fails_to_renew_still_stores_the_steps(monkeypatch):
+    stored = []
+
+    async def failing_snapshot():
+        raise RuntimeError('redis down')
+
+    async def upsert(chat_id, message_id, data, touch=True):
+        stored.append((chat_id, message_id, data, touch))
+
+    monkeypatch.setattr(middleware.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.save_stream = failing_snapshot
+    reply.save_to_chat = True
+    reply.metadata = {'chat_id': SAVED_CHAT, 'message_id': 'a1'}
+    reply.prior_output = []
+    reply.output = [{'type': 'function_call', 'call_id': 'c1', 'name': 'lookup', 'arguments': '{}'}]
+
+    asyncio.run(reply._save_steps())
+
+    assert stored == [(SAVED_CHAT, 'a1', {'output': reply.output}, False)]
