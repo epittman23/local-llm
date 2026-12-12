@@ -83,6 +83,7 @@ from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.context_compaction import (
     answer_reserve,
     compact_messages_for_request,
+    context_snapshot,
     estimate_request_tokens,
     estimate_steps_tokens,
     find_steps_cut,
@@ -5435,6 +5436,8 @@ class _StreamingReply:
         self.usage = None
         # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
         self.last_request_tokens: int | None = None
+        # The context meter's latest reading for this reply (chat:context), stored with the message.
+        self.context: dict | None = None
         # A steps summary failed: the reply is not compacted again (it would retry, slowly, every round).
         self.steps_compaction_failed = bool(self.metadata.get('steps_compaction_failed'))
         # Why the provider ended the last streamed response ('stop', 'length', ...), saved with the reply (S3-D4).
@@ -5723,6 +5726,7 @@ class _StreamingReply:
             if response_metadata.get('usage'):
                 self.usage = stream.add_usage(response_metadata['usage'])
                 self._note_request_tokens(stream.usage)
+                await self._emit_measured_context(stream.usage)
                 response_metadata['usage'] = self.usage
 
             if response_metadata.get('incomplete'):
@@ -5779,6 +5783,7 @@ class _StreamingReply:
         if raw_usage:
             self.usage = stream.add_usage(raw_usage)
             self._note_request_tokens(stream.usage)
+            await self._emit_measured_context(stream.usage)
             await self.event_emitter(
                 {
                     'type': 'chat:completion',
@@ -6304,6 +6309,8 @@ class _StreamingReply:
 
         try:
             await self._emit_events(events)
+            # The first request is already sent: its size is reported as the reply starts.
+            await self._emit_context(self.form_data)
 
             try:
                 await self.consume(response, self.form_data)
@@ -6370,6 +6377,7 @@ class _StreamingReply:
             'output': current_output,
             'title': title,
             **({'usage': self.usage} if self.usage else {}),
+            **({'context': self.context} if self.context else {}),
             **finish,
         }
 
@@ -6383,6 +6391,7 @@ class _StreamingReply:
                     'done': True,
                     'output': current_output,
                     **({'usage': self.usage} if self.usage else {}),
+                    **({'context': self.context} if self.context else {}),
                     **finish,
                 },
             )
@@ -6626,6 +6635,39 @@ class _StreamingReply:
             ],
         }
 
+    def _steps_summary_text(self) -> str | None:
+        for item in reversed(self.full_output()):
+            if item.get('type') == STEPS_SUMMARY_TYPE:
+                return str(item.get('text') or '') or None
+        return None
+
+    async def _emit_context(self, form_data: dict) -> None:
+        """Before a request: its estimated size against the window and threshold, for the context meter."""
+        try:
+            reply_messages = len(form_data.get('messages') or []) - len(self.form_data.get('messages') or [])
+            self.context = await context_snapshot(
+                self.request,
+                self.model,
+                self.metadata,
+                form_data,
+                reply_messages=max(0, reply_messages),
+                summary=self._steps_summary_text(),
+            )
+            await self.event_emitter({'type': 'chat:context', 'data': self.context})
+        except Exception:
+            log.exception('could not report the request size to the context meter')
+
+    async def _emit_measured_context(self, usage: dict) -> None:
+        """After a response: the size the provider measured for the request replaces the estimate."""
+        measured = normalize_usage(usage or {}).get('input_tokens') or 0
+        if not self.context or not measured:
+            return
+        try:
+            self.context = {**self.context, 'used': int(measured), 'measured': True}
+            await self.event_emitter({'type': 'chat:context', 'data': self.context})
+        except Exception:
+            log.exception('could not report the measured request size to the context meter')
+
     def _note_request_tokens(self, usage: dict) -> None:
         normalized = normalize_usage(usage or {})
         total = (normalized.get('input_tokens') or 0) + (normalized.get('output_tokens') or 0)
@@ -6685,6 +6727,7 @@ class _StreamingReply:
             )
 
         new_form_data = normalize_messages_for_model(new_form_data)
+        await self._emit_context(new_form_data)
 
         res = await generate_chat_completion(
             self.request,

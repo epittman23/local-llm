@@ -44,6 +44,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -124,7 +144,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -322,6 +356,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -356,6 +410,26 @@
      ]
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -406,6 +480,20 @@
       "input_tokens": 3,
       "output_tokens": 1,
       "total_tokens": 4
+     },
+     "context": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
      }
     },
     true
@@ -475,6 +563,20 @@
        "input_tokens": 3,
        "output_tokens": 1,
        "total_tokens": 4
+      },
+      "context": {
+       "used": 3,
+       "estimated": 5,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
       }
      }
     }
@@ -670,6 +772,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.upsert_message",
     "a1",
     {
@@ -755,7 +877,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -816,7 +952,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -975,6 +1125,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.upsert_message",
     "a1",
     {
@@ -1056,7 +1226,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -1117,7 +1301,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -1263,6 +1461,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.upsert_message",
     "a1",
     {
@@ -1297,7 +1515,21 @@
     "a1",
     {
      "done": true,
-     "output": []
+     "output": [],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -1332,7 +1564,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -1452,6 +1698,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.upsert_message",
     "a1",
     {
@@ -1486,7 +1752,21 @@
     "a1",
     {
      "done": true,
-     "output": []
+     "output": [],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -1521,7 +1801,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -1648,6 +1942,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -1715,7 +2029,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -1874,6 +2202,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.upsert_message",
     "a1",
     {
@@ -1962,7 +2310,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -2023,7 +2385,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -2176,6 +2552,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -2243,7 +2639,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -2404,6 +2814,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -2481,7 +2911,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -2542,7 +2986,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -2695,6 +3153,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -2784,7 +3262,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -2937,6 +3429,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "source",
      "data": {
       "source": {
@@ -3046,7 +3558,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -3219,6 +3745,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -3339,7 +3885,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -3532,6 +4092,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -3615,7 +4195,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -3774,6 +4368,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -3841,7 +4455,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -3979,6 +4607,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "clear_response_stream",
     [
      "<redis>",
@@ -4009,7 +4657,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -4134,6 +4796,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "convert_markdown_base64_images",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
@@ -4216,7 +4898,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -4375,6 +5071,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "get_image_urls",
     [
      [
@@ -4519,7 +5235,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -4580,7 +5310,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -4718,6 +5462,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "get_image_urls",
     [
      [
@@ -4800,7 +5564,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -4925,6 +5703,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "filter",
     "stream",
     {
@@ -5020,7 +5818,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -5193,6 +6005,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -5326,7 +6158,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -5539,6 +6385,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -5672,7 +6538,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -5892,6 +6772,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -6013,7 +6913,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -6220,6 +7134,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "choices": [
@@ -6304,7 +7238,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -6483,6 +7431,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -6615,7 +7583,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -6828,6 +7810,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -6927,7 +7929,21 @@
         "duration": 3
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -7104,6 +8120,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -7187,7 +8223,21 @@
         "duration": 3
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -7386,6 +8436,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -7552,7 +8622,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -7783,6 +8867,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -7886,7 +8990,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -8075,6 +9193,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -8142,7 +9280,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -8301,6 +9453,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -8380,7 +9552,21 @@
         "duration": 3
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -8565,6 +9751,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -8672,7 +9878,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -8865,6 +10085,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -8935,7 +10175,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -9112,6 +10366,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -9221,7 +10495,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -9440,6 +10728,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -9543,7 +10851,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -9737,6 +11059,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -9827,7 +11169,21 @@
         "started_at": 1000.0
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -9990,6 +11346,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -10083,7 +11459,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -10260,6 +11650,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -10636,6 +12046,26 @@
     false
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 44,
+      "estimated": 44,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 39,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -10791,7 +12221,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 44,
+      "estimated": 44,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 39,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -10907,7 +12351,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 44,
+       "estimated": 44,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 39,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -11166,6 +12624,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -11336,6 +12814,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 79,
+      "estimated": 79,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 74,
+       "summary": 0
+      }
      }
     }
    ],
@@ -11549,7 +13047,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 79,
+       "estimated": 79,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 74,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -11812,6 +13324,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -11933,6 +13465,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -12077,7 +13629,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -12352,6 +13918,26 @@
      []
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -12738,6 +14324,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 170,
+      "estimated": 170,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 165,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -13074,7 +14680,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 170,
+       "estimated": 170,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 165,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -13437,6 +15057,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -13558,6 +15198,26 @@
         "status": "failed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 41,
+      "estimated": 41,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 36,
+       "summary": 0
+      }
      }
     }
    ],
@@ -13739,7 +15399,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 41,
+       "estimated": 41,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 36,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -13970,6 +15644,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -14101,6 +15795,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -14255,7 +15969,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -14452,6 +16180,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -14795,6 +16543,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -14916,6 +16684,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -15066,7 +16854,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -15259,6 +17061,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -15575,6 +17397,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -15717,6 +17559,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -15843,6 +17705,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 56,
+      "estimated": 56,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 51,
+       "summary": 0
+      }
      }
     }
    ],
@@ -15987,7 +17869,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 56,
+       "estimated": 56,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 51,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -16214,6 +18110,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -16423,6 +18339,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 90,
+      "estimated": 90,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 85,
+       "summary": 0
+      }
      }
     }
    ],
@@ -16648,7 +18584,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 90,
+       "estimated": 90,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 85,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -16935,6 +18885,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 15,
+      "estimated": 15,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 7,
+       "tools": 0,
+       "messages": 8,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -17091,6 +19061,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 72,
+      "estimated": 72,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 7,
+       "tools": 0,
+       "messages": 16,
+       "steps": 49,
+       "summary": 0
+      }
      }
     }
    ],
@@ -17310,7 +19300,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 72,
+       "estimated": 72,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 7,
+        "tools": 0,
+        "messages": 16,
+        "steps": 49,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -17583,6 +19587,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -17743,6 +19767,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 63,
+      "estimated": 63,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 13,
+       "tools": 0,
+       "messages": 5,
+       "steps": 45,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -17889,7 +19933,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 63,
+       "estimated": 63,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 13,
+        "tools": 0,
+        "messages": 5,
+        "steps": 45,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -18106,6 +20164,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 10,
+      "estimated": 10,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 5,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -18266,6 +20344,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 57,
+      "estimated": 57,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 5,
+       "tools": 0,
+       "messages": 10,
+       "steps": 42,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -18410,7 +20508,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 57,
+       "estimated": 57,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 5,
+        "tools": 0,
+        "messages": 10,
+        "steps": 42,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -18629,6 +20741,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -18750,6 +20882,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 47,
+      "estimated": 47,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 42,
+       "summary": 0
+      }
      }
     }
    ],
@@ -18894,7 +21046,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 47,
+       "estimated": 47,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 42,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -19113,6 +21279,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -19234,6 +21420,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 1067,
+      "estimated": 1067,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 1062,
+       "summary": 0
+      }
      }
     }
    ],
@@ -19401,7 +21607,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 1067,
+       "estimated": 1067,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 1062,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -19622,6 +21842,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -19768,6 +22008,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -19924,7 +22184,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -20179,6 +22453,26 @@
      []
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -20486,6 +22780,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 102,
+      "estimated": 102,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 97,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -20760,7 +23074,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 102,
+       "estimated": 102,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 97,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -21083,6 +23411,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -21455,6 +23803,26 @@
     false
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -21561,7 +23929,21 @@
        ],
        "status": "completed"
       }
-     ]
+     ],
+     "context": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -21653,7 +24035,21 @@
         "status": "completed"
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -21860,6 +24256,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -21981,6 +24397,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -22136,7 +24572,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -22343,6 +24793,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -22464,6 +24934,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -22608,7 +25098,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -22823,6 +25327,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -22944,6 +25468,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -23187,7 +25731,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -23420,6 +25978,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "filter",
     "stream",
     {
@@ -23642,6 +26220,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -23833,7 +26431,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -24088,6 +26700,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -24232,6 +26864,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 36,
+      "estimated": 36,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 31,
+       "summary": 0
+      }
      }
     }
    ],
@@ -24437,7 +27089,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 36,
+       "estimated": 36,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 31,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -24716,6 +27382,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -24990,6 +27676,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.completed",
@@ -25110,6 +27816,20 @@
       "input_tokens": 3,
       "output_tokens": 2,
       "total_tokens": 5
+     },
+     "context": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
      }
     },
     true
@@ -25214,6 +27934,20 @@
        "input_tokens": 3,
        "output_tokens": 2,
        "total_tokens": 5
+      },
+      "context": {
+       "used": 3,
+       "estimated": 5,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
       }
      }
     }
@@ -25439,6 +28173,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -25578,6 +28332,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.completed",
@@ -25705,6 +28479,20 @@
        "input_tokens": 3,
        "output_tokens": 2,
        "total_tokens": 5
+      },
+      "context": {
+       "used": 3,
+       "estimated": 5,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
       }
      }
     }
@@ -25950,6 +28738,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -26081,6 +28889,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 40,
+      "estimated": 40,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 35,
+       "summary": 0
+      }
      }
     }
    ],
@@ -26279,6 +29107,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 3,
+      "estimated": 40,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 35,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.completed",
@@ -26461,6 +29309,20 @@
        "input_tokens": 3,
        "output_tokens": 2,
        "total_tokens": 5
+      },
+      "context": {
+       "used": 3,
+       "estimated": 40,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 35,
+        "summary": 0
+       }
       }
      }
     }
@@ -26740,6 +29602,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 10,
+      "estimated": 10,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 5,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -26871,6 +29753,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 5,
+       "tools": 0,
+       "messages": 28,
+       "steps": 5,
+       "summary": 0
+      }
      }
     }
    ],
@@ -27016,7 +29918,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 5,
+        "tools": 0,
+        "messages": 28,
+        "steps": 5,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -27231,6 +30147,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -27362,6 +30298,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 33,
+      "estimated": 33,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 28,
+       "steps": 5,
+       "summary": 0
+      }
      }
     }
    ],
@@ -27503,7 +30459,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 33,
+       "estimated": 33,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 28,
+        "steps": 5,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -27689,6 +30659,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "error": {
@@ -27742,7 +30732,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -27876,6 +30880,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -27941,6 +30965,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -28083,7 +31127,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -28299,6 +31357,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -28381,7 +31459,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -28465,7 +31557,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -28681,6 +31787,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -29014,6 +32140,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.completed",
@@ -29156,6 +32302,20 @@
       "input_tokens": 3,
       "output_tokens": 2,
       "total_tokens": 5
+     },
+     "context": {
+      "used": 3,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
      }
     },
     true
@@ -29283,6 +32443,20 @@
        "input_tokens": 3,
        "output_tokens": 2,
        "total_tokens": 5
+      },
+      "context": {
+       "used": 3,
+       "estimated": 5,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
       }
      }
     }
@@ -29515,6 +32689,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -29573,7 +32767,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -29632,7 +32840,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -29791,6 +33013,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -29851,7 +33093,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -29912,7 +33168,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -30065,6 +33335,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 10,
+      "estimated": 10,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 10,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -30132,7 +33422,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 10,
+       "estimated": 10,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 10,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -30293,6 +33597,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 0,
+      "estimated": 0,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 0,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -30360,7 +33684,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 0,
+       "estimated": 0,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 0,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -30544,6 +33882,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -30652,6 +34010,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 64,
+      "estimated": 64,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 59,
+       "summary": 0
+      }
      }
     }
    ],
@@ -30828,7 +34206,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 64,
+       "estimated": 64,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 59,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -31103,6 +34495,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -31174,6 +34586,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -31284,6 +34716,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -31421,7 +34873,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -31657,6 +35123,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -31728,6 +35214,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 45,
+      "estimated": 45,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 40,
+       "summary": 0
+      }
      }
     }
    ],
@@ -31876,7 +35382,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 45,
+       "estimated": 45,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 40,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -32091,6 +35611,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -32164,7 +35704,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -32337,6 +35891,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -32410,7 +35984,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -32604,6 +36192,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -32675,6 +36283,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 55,
+      "estimated": 55,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 50,
+       "summary": 0
+      }
      }
     }
    ],
@@ -32823,7 +36451,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 55,
+       "estimated": 55,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 50,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -33059,6 +36701,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -33126,6 +36788,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -33232,6 +36914,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -33369,7 +37071,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -33600,6 +37316,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -33658,6 +37394,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 19,
+      "estimated": 19,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 14,
+       "summary": 0
+      }
      }
     }
    ],
@@ -33751,6 +37507,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 19,
+      "estimated": 19,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 14,
+       "summary": 0
+      }
      }
     }
    ],
@@ -33878,7 +37654,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 19,
+       "estimated": 19,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 14,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -34092,6 +37882,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -34165,7 +37975,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -34338,6 +38162,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -34411,7 +38255,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -34700,6 +38558,26 @@
     "code_interpreter.engine"
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "filter",
     "stream",
     {
@@ -34815,6 +38693,26 @@
        "code_interpreter": true
       },
       "tools": {}
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -35006,6 +38904,26 @@
        "code_interpreter": true
       },
       "tools": {}
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 65,
+      "estimated": 65,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 60,
+       "summary": 0
+      }
      }
     }
    ],
@@ -35239,6 +39157,26 @@
        "code_interpreter": true
       },
       "tools": {}
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 93,
+      "estimated": 93,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 88,
+       "summary": 0
+      }
      }
     }
    ],
@@ -35514,6 +39452,26 @@
        "code_interpreter": true
       },
       "tools": {}
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 121,
+      "estimated": 121,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 116,
+       "summary": 0
+      }
      }
     }
    ],
@@ -35831,6 +39789,26 @@
        "code_interpreter": true
       },
       "tools": {}
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 150,
+      "estimated": 150,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 145,
+       "summary": 0
+      }
      }
     }
    ],
@@ -36160,7 +40138,21 @@
         "duration": 3
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 150,
+       "estimated": 150,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 145,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -36537,6 +40529,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -36644,6 +40656,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -37104,6 +41136,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -37188,7 +41240,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -37354,6 +41420,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "error": "local boom"
@@ -37450,7 +41536,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -37611,6 +41711,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -37693,6 +41813,20 @@
        }
       ],
       "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      },
       "finish_reason": "stop"
      }
     }
@@ -37866,6 +42000,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -38015,7 +42169,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -38232,6 +42400,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.reasoning_text.delta",
@@ -38361,7 +42549,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -38578,6 +42780,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -38673,6 +42895,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 36,
+      "estimated": 36,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 31,
+       "summary": 0
+      }
      }
     }
    ],
@@ -38781,6 +43023,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 36,
+      "estimated": 36,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 31,
+       "summary": 0
+      }
      }
     }
    ],
@@ -38916,7 +43178,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 36,
+       "estimated": 36,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 31,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -39150,6 +43426,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "chat:completion",
      "data": {
       "output": [
@@ -39221,6 +43517,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 57,
+      "estimated": 57,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 52,
+       "summary": 0
+      }
      }
     }
    ],
@@ -39331,6 +43647,26 @@
         ]
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
      }
     }
    ],
@@ -39468,7 +43804,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -39683,6 +44033,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "choices": [
@@ -39829,6 +44199,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 37,
+      "estimated": 37,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 32,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -39969,7 +44359,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 37,
+       "estimated": 37,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 32,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -40174,6 +44578,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "get_image_urls",
     [
      [
@@ -40314,7 +44738,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -40375,7 +44813,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -40513,6 +44965,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "get_image_urls",
     [
      [
@@ -40594,7 +45066,21 @@
      "data": {
       "done": true,
       "output": [],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -40747,6 +45233,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -40843,7 +45349,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -40940,7 +45460,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -41134,6 +45668,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.get_chat_title",
     [
      "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10"
@@ -41157,7 +45711,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -41216,7 +45784,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -41368,6 +45950,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.get_chat_title",
     [
      "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10"
@@ -41387,7 +45989,21 @@
        "content": [],
        "ended_at": 1000.0
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -41438,7 +46054,21 @@
         "ended_at": 1000.0
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -41582,6 +46212,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "chats.get_chat_title",
     [
      "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10"
@@ -41601,7 +46251,21 @@
        "started_at": 1,
        "ended_at": 2
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -41652,7 +46316,21 @@
         "ended_at": 2
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -41814,6 +46492,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -41896,7 +46594,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -41980,7 +46692,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -42165,6 +46891,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -42286,6 +47032,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -42441,7 +47207,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -42648,6 +47428,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -42769,6 +47569,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 38,
+      "estimated": 38,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 33,
+       "summary": 0
+      }
      }
     }
    ],
@@ -42924,7 +47744,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 38,
+       "estimated": 38,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 33,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -43115,6 +47949,46 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 1,
+      "estimated": 5,
+      "measured": true,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.completed",
@@ -43176,6 +48050,20 @@
        "input_tokens": 1,
        "output_tokens": 0,
        "total_tokens": 1
+      },
+      "context": {
+       "used": 1,
+       "estimated": 5,
+       "measured": true,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
       }
      }
     }
@@ -43339,6 +48227,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -43428,6 +48336,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 35,
+      "estimated": 35,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 30,
+       "summary": 0
+      }
      }
     }
    ],
@@ -43621,7 +48549,21 @@
         ]
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 35,
+       "estimated": 35,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 30,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -43864,6 +48806,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -43994,6 +48956,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 111,
+      "estimated": 111,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 106,
+       "summary": 0
+      }
      }
     }
    ],
@@ -44138,7 +49120,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 111,
+       "estimated": 111,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 106,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -44345,6 +49341,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -44466,6 +49482,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 51,
+      "estimated": 51,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 46,
+       "summary": 0
+      }
      }
     }
    ],
@@ -44610,7 +49646,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 51,
+       "estimated": 51,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 46,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -44815,6 +49865,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -44871,7 +49941,21 @@
         }
        ]
       }
-     ]
+     ],
+     "context": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
     },
     true
    ],
@@ -44928,7 +50012,21 @@
         ]
        }
       ],
-      "title": "Chat title"
+      "title": "Chat title",
+      "context": {
+       "used": 5,
+       "estimated": 5,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 0,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -45081,6 +50179,26 @@
      []
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -45245,6 +50363,26 @@
     }
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 55,
+      "estimated": 55,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 10,
+       "steps": 45,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "generate_chat_completion",
     {
      "model": "m1",
@@ -45385,7 +50523,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 55,
+       "estimated": 55,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 10,
+        "steps": 45,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -45592,6 +50744,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_item.added",
@@ -45726,6 +50898,26 @@
         "status": "completed"
        }
       ]
+     }
+    }
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 41,
+      "estimated": 41,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 36,
+       "summary": 0
+      }
      }
     }
    ],
@@ -45870,7 +51062,21 @@
         "status": "completed"
        }
       ],
-      "title": ""
+      "title": "",
+      "context": {
+       "used": 41,
+       "estimated": 41,
+       "measured": false,
+       "window": null,
+       "threshold": null,
+       "breakdown": {
+        "system": 0,
+        "tools": 0,
+        "messages": 5,
+        "steps": 36,
+        "summary": 0
+       }
+      }
      }
     }
    ],
@@ -46051,6 +51257,26 @@
     {}
    ],
    [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
     "filter",
     "stream",
     {
@@ -46134,6 +51360,26 @@
    [
     "emit",
     {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
+   ],
+   [
+    "emit",
+    {
      "type": "response:completion",
      "data": {
       "type": "response.output_text.delta",
@@ -46193,6 +51439,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
@@ -46304,6 +51570,26 @@
      "a1"
     ],
     {}
+   ],
+   [
+    "emit",
+    {
+     "type": "chat:context",
+     "data": {
+      "used": 5,
+      "estimated": 5,
+      "measured": false,
+      "window": null,
+      "threshold": null,
+      "breakdown": {
+       "system": 0,
+       "tools": 0,
+       "messages": 5,
+       "steps": 0,
+       "summary": 0
+      }
+     }
+    }
    ],
    [
     "emit",
