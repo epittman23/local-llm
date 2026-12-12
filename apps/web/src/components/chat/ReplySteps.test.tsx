@@ -94,6 +94,20 @@ describe('ReplySteps', () => {
 		expect(row.textContent).toContain('Listed the uploads: HW9.docx.');
 	});
 
+	it("shows the owner's message to a running sub-agent as its own row, which opens to the whole message", () => {
+		const steered: OutputItem[] = [
+			...output.slice(2, 4),
+			{ type: 'open_webui:owner_message', id: 'om1', text: 'Use the 2025 file\nThe 2024 one has gaps.' },
+			...output.slice(4)
+		];
+		render(<ReplySteps id="a1" output={steered} done />);
+		const toggle = screen.getByRole('button', { name: /You: Use the 2025 file/ });
+		const row = toggle.closest('[data-testid="reply-step"]') as HTMLElement;
+		expect(row.closest('[data-testid="step-chain"]')).toBeNull();
+		fireEvent.click(toggle);
+		expect(row.textContent).toContain('The 2024 one has gaps.');
+	});
+
 	it('shows the running step while the reply is written', () => {
 		const live: OutputItem[] = [
 			output[1],

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
+import { Archive, Bot, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -17,7 +17,7 @@ import { ShellBarPortal } from '@/components/layout/ShellBarSlot';
 import { SidePanel, useLgUp, useMdUp } from '@/components/layout/SidePanel';
 import { Button } from '@/components/ui/button';
 import { canUseFeature } from '@/lib/access/features';
-import { updateChatById } from '@/lib/apis/chats';
+import { getChatById, sendSubagentMessage, updateChatById } from '@/lib/apis/chats';
 import { getFolderById } from '@/lib/apis/folders';
 import { getNoteById } from '@/lib/apis/notes';
 import { PENDING_WORKSPACE_IDS_KEY } from '@/lib/apis/sandbox';
@@ -36,6 +36,7 @@ import { type ChatFile, type History, messagesList } from '@/lib/chat/history';
 import { cssUrl } from '@/lib/chat/prefs';
 import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
+import { agentsButtonText, subagentOf } from '@/lib/chat/subagents';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
@@ -63,6 +64,7 @@ import { useMessageActions } from './MessageActions';
 import { ModelSelector } from './ModelSelector';
 import { openModelPicker } from './modelPickerStore';
 import { ServerDialogs } from './ServerDialogs';
+import { SubagentBanner } from './SubagentBanner';
 import { TemporaryNotice, TemporaryToggle, useLeaveWarning } from './TemporaryNotice';
 import { uploadCountLimit, useAttachments } from './useAttachments';
 import { useChatPrefs } from './useChatPrefs';
@@ -73,6 +75,8 @@ import { type ChatModel, useModels } from './useModels';
 import { useOnChatSwitch } from './useOnChatSwitch';
 import { useParamsAutosave } from './useParamsAutosave';
 import { useSavedAskUser } from './useSavedAskUser';
+import { useSubagents } from './useSubagents';
+import { WorkspacePanel } from './WorkspacePanel';
 
 /** Below md on a short screen the app bar's buttons float over the top of the page (AppShell, A11Y-5). */
 const SHORT_PHONE_TOP = 'max-md:[@media(max-height:520px)]:pt-12';
@@ -178,6 +182,21 @@ export function ChatPage() {
 		onResolved: () => void session.reload()
 	});
 	const input = useRef<ChatInputHandle>(null);
+	/** The side panel's third occupant: the chat's sub-agents (docs/plans/chat-visibility.md, Phase 3). */
+	const [workspaceOpen, setWorkspaceOpen] = useState(false);
+	const agents = useSubagents(session.chatId);
+	// A sub-agent's own chat says whose it is, and while it runs the message box writes to it.
+	const subagent = id && session.chat?.id === id ? subagentOf(session.chat) : null;
+	const parentChat = useQuery({
+		queryKey: ['chat-title', subagent?.parentChatId],
+		enabled: Boolean(subagent),
+		retry: false,
+		staleTime: 60_000,
+		queryFn: async () => {
+			const parent = (await getChatById(token, subagent?.parentChatId ?? '')) as { title?: string } | null;
+			return parent?.title ?? null;
+		}
+	});
 	// Files attached and text typed in one chat are not carried into the next
 	// (#217). Declared before the effects below that fill them for the chat now
 	// opened (`?load-url=`, `?q=`), so it runs first.
@@ -186,6 +205,8 @@ export function ChatPage() {
 		input.current?.restoreDraft();
 		// A rename made here is in the title the next chat loads; one made since in the sidebar would be hidden.
 		setRenamed(null);
+		// The Workspace panel shows the chat it was opened for: on a phone it would cover the chat a row opened.
+		setWorkspaceOpen(false);
 	});
 
 	// The Tools switches belong to the chat on screen. A saved chat brings the
@@ -418,6 +439,32 @@ export function ChatPage() {
 		() => input.current?.submit()
 	);
 
+	// In a running sub-agent's chat a message goes to the sub-agent, which reads it before its next step (steer).
+	// One it can no longer take (it has finished: 409) is sent as a new turn in its chat instead; one with files
+	// is too, since the sub-agent takes only text. A failure puts the text back in the box.
+	const steering = Boolean(subagent) && session.generating;
+	const sendNow = useRef(heldSend.send);
+	sendNow.current = heldSend.send;
+	const submitMessage = (text: string, files: ChatFile[]) => {
+		if (!steering || !id || files.length || !text.trim()) return heldSend.send(text, files);
+		const chatId = id;
+		sendSubagentMessage(token, chatId, text.trim())
+			.then((result) => {
+				if (result === 'queued') return void toast.success('Sent. The sub-agent reads it before its next step.');
+				if (chatNow.current !== chatId) {
+					toast.error("The sub-agent had finished, so your message wasn't sent. Send it in its chat.");
+					return;
+				}
+				if (sendNow.current(text, [])) toast.info('The sub-agent had finished, so your message starts a new turn.');
+				else input.current?.setText(text);
+			})
+			.catch((error) => {
+				toastFailure("Couldn't send your message to the sub-agent", error);
+				if (chatNow.current === chatId) input.current?.setText(text);
+			});
+		return true;
+	};
+
 	// `?temporary-chat=true` (also the New Temporary Chat shortcut) switches a new chat to temporary.
 	useEffect(() => {
 		if (search.get('temporary-chat') !== 'true' || id) return;
@@ -523,6 +570,20 @@ export function ChatPage() {
 		if (controlsOpen && !controlsWas.current && canvasOpen) canvas.close();
 		controlsWas.current = controlsOpen;
 	}, [controlsOpen, canvasOpen, canvas.close]);
+	// The Workspace panel is the third occupant (docs/plans/chat-visibility.md, Phase 3): opening it closes the
+	// other two, and opening either of them closes it.
+	const sideWas = useRef({ canvasOpen, controlsOpen });
+	useEffect(() => {
+		const was = sideWas.current;
+		if ((canvasOpen && !was.canvasOpen) || (controlsOpen && !was.controlsOpen)) setWorkspaceOpen(false);
+		sideWas.current = { canvasOpen, controlsOpen };
+	}, [canvasOpen, controlsOpen]);
+	const toggleWorkspace = () => {
+		if (workspaceOpen) return setWorkspaceOpen(false);
+		setControlsOpen(false);
+		if (canvasOpen) canvas.close();
+		setWorkspaceOpen(true);
+	};
 	// A saved version of a document joins the next message (docs/plans/canvas.md, C16); a temporary chat has no
 	// server files to attach, and the file limit counts it as any other.
 	const inTemporary = temporary && !id;
@@ -649,8 +710,31 @@ export function ChatPage() {
 		<ModelSelector models={models} selected={selectedModels} onChange={changeModels} disabled={session.generating} />
 	);
 	const changedParams = overriddenCount(session.params);
+	const agentsText = agentsButtonText(agents.running);
+	// Shown when the chat has sub-agents, and when the list failed to load (not when it is not there for this
+	// account): the panel then says so, with Try again (STA-4).
+	const agentsButton = (agents.rows.length > 0 || (agents.failed && !isNotFound(agents.error))) && (
+		// The count running, in words, opens the Workspace panel on Agents. On a phone the app bar has room for the
+		// icon and the count only; the words are its name and tooltip (LAY-3, LAY-4).
+		<Tip content={agentsText}>
+			<Button
+				type="button"
+				aria-label={isMd ? undefined : agentsText}
+				aria-pressed={workspaceOpen}
+				onClick={toggleWorkspace}
+				variant={workspaceOpen ? 'secondary' : 'ghost'}
+				size={isMd ? 'sm' : 'default'}
+				className="tabular-nums max-md:min-w-11"
+				data-testid="agents-button"
+			>
+				<Bot aria-hidden className="size-4" />
+				{isMd ? agentsText : agents.running > 0 && <span aria-hidden>{agents.running}</span>}
+			</Button>
+		</Tip>
+	);
 	const headerActions = (
 		<>
+			{agentsButton}
 			{temporaryLive
 				? isMd && <TemporaryNotice />
 				: !id &&
@@ -753,6 +837,15 @@ export function ChatPage() {
 						/>
 					)}
 
+					{subagent && (
+						<div className={`mx-auto w-full max-w-3xl px-4 pt-2 ${SHORT_PHONE_TOP}`}>
+							<SubagentBanner
+								parentChatId={subagent.parentChatId}
+								parentTitle={parentChat.data ?? null}
+								running={session.generating}
+							/>
+						</div>
+					)}
 					{session.loading ? (
 						<div className="flex flex-1 items-center justify-center">
 							<Spinner className="size-5" />
@@ -871,11 +964,17 @@ export function ChatPage() {
 							</>
 						}
 						beforeSend={<ContextMeter reading={contextReading} />}
-						onSubmit={heldSend.send}
+						onSubmit={submitMessage}
 						waiting={heldSend.waiting}
 						onCancelWaiting={heldSend.cancel}
 						wide={prefs.widescreen}
-						placeholder={folderId && folder.data ? `New chat in ${folder.data.name}` : undefined}
+						placeholder={
+							steering
+								? 'Write to the sub-agent while it works'
+								: folderId && folder.data
+									? `New chat in ${folder.data.name}`
+									: undefined
+						}
 						// Until the chat on screen has loaded, a message would be built on the previous one (docs/history/code-review.md L11).
 						disabled={session.loading}
 						onPasteText={
@@ -915,7 +1014,7 @@ export function ChatPage() {
 						}
 					/>
 				</div>
-				{/* One side panel (CNV-2): the canvas while a document is open, else Controls. */}
+				{/* One side panel (CNV-2): the canvas while a document is open, else Controls or the Workspace panel. */}
 				<CanvasPanel canvas={canvas} focusOnOpen={canvas.openId !== autoOpened} editable={!inTemporary} />
 				<SidePanel
 					open={controlsOpen && !canvasOpen}
@@ -936,6 +1035,11 @@ export function ChatPage() {
 						defaults={(settings as { params?: Record<string, unknown> } | null)?.params}
 					/>
 				</SidePanel>
+				<WorkspacePanel
+					open={workspaceOpen && !canvasOpen && !controlsOpen}
+					onClose={() => setWorkspaceOpen(false)}
+					agents={agents}
+				/>
 			</div>
 		</CanvasContext.Provider>
 	);

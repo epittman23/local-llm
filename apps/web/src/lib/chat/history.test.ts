@@ -92,6 +92,41 @@ describe('streaming events', () => {
 			{ kind: 'plan', plan: [] }
 		]);
 	});
+	it("turns a sub-agent event into a subagents effect, though it names none of the chat's messages", () => {
+		const { h } = conversation();
+		const reading = { used: 1200, window: 8192, threshold: null, breakdown: { system: 200, messages: 1000 } };
+		const r = applyChatEvent(h, {
+			chat_id: 'c',
+			message_id: null as unknown as string,
+			data: { type: 'chat:subagents', data: { id: 'sub1', state: 'running', context: reading } }
+		});
+		expect(r.history).toBe(h);
+		expect(r.effects).toEqual([
+			{
+				kind: 'subagents',
+				change: {
+					id: 'sub1',
+					state: 'running',
+					context: {
+						used: 1200,
+						estimated: undefined,
+						measured: false,
+						window: 8192,
+						threshold: null,
+						breakdown: reading.breakdown
+					}
+				}
+			}
+		]);
+		// A state alone, or a reading alone; an unknown state is left out, and an event naming no sub-agent does nothing.
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { id: 'sub1', state: 'done' })).effects).toEqual([
+			{ kind: 'subagents', change: { id: 'sub1', state: 'done' } }
+		]);
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { id: 'sub1', state: 'paused' })).effects).toEqual([
+			{ kind: 'subagents', change: { id: 'sub1' } }
+		]);
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { state: 'done' })).effects).toEqual([]);
+	});
 	it('takes structured output as the content', () => {
 		const { h, replyId } = conversation();
 		const out = applyChatEvent(
