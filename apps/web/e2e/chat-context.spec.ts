@@ -94,4 +94,20 @@ test.describe('the context meter, phone', () => {
 		await expect(page.getByTestId('context-popover')).toContainText('20,000 of 65,536 tokens (30%)');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	});
+	test('without a known window it still shows the tokens used', async ({ page }) => {
+		const chat = await mockChat(page, {
+			chats: [
+				savedChat('c1', 'Analysis', [
+					messages[0],
+					{ ...messages[1], context: reading(12345, { window: null, threshold: null }) }
+				])
+			]
+		});
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		const meter = page.getByTestId('context-meter');
+		await expect(meter).toBeVisible();
+		await expect(meter).toHaveText('12,345');
+		expect((await meter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+	});
 });

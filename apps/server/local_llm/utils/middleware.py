@@ -6642,7 +6642,14 @@ class _StreamingReply:
         return None
 
     async def _emit_context(self, form_data: dict) -> None:
-        """Before a request: its estimated size against the window and threshold, for the context meter."""
+        """Before a request: its estimated size against the window and threshold, for the context meter.
+
+        The reply's own steps are the messages past the reply's starting ones.
+        On the stateful Responses path (the output re-sent on its own) or
+        when a request filter changes the count, that split is approximate:
+        the parts still add up to the request, but some steps may be counted
+        as earlier messages.
+        """
         try:
             reply_messages = len(form_data.get('messages') or []) - len(self.form_data.get('messages') or [])
             self.context = await context_snapshot(
@@ -6661,6 +6668,9 @@ class _StreamingReply:
         """After a response: the size the provider measured for the request replaces the estimate."""
         measured = normalize_usage(usage or {}).get('input_tokens') or 0
         if not self.context or not measured:
+            return
+        # llama.cpp reports running usage on many chunks of one stream: send each new size once.
+        if self.context.get('measured') and self.context.get('used') == int(measured):
             return
         try:
             self.context = {**self.context, 'used': int(measured), 'measured': True}

@@ -113,6 +113,10 @@ def test_the_reply_reports_each_request_then_the_measured_size(monkeypatch):
     # A provider's prompt_tokens.
     asyncio.run(reply._emit_measured_context({'prompt_tokens': 4321, 'completion_tokens': 9}))
     assert events[-1]['data']['used'] == 4321
+    # The same size again (llama.cpp's running usage on later chunks): nothing new is sent.
+    count = len(events)
+    asyncio.run(reply._emit_measured_context({'prompt_tokens': 4321, 'completion_tokens': 30}))
+    assert len(events) == count
     # No usage: nothing new is sent.
     count = len(events)
     asyncio.run(reply._emit_measured_context({}))

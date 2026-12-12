@@ -104,7 +104,7 @@ export function ContextMeter({ reading }: { reading: ContextReading | null }) {
 						/>
 					)}
 					{status && <CircleAlert className={cn('size-4', LEVEL_COLOUR[level])} aria-hidden />}
-					<span className="max-sm:sr-only">
+					<span className={cn(share !== null && 'max-sm:sr-only')}>
 						{share === null ? reading.used.toLocaleString('en-US') : percentText(share)}
 					</span>
 				</Button>
