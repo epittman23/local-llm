@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 import time
 from typing import Any
 
@@ -61,6 +63,8 @@ async def compact_messages_for_request(
     messages = messages[1:] if system_messages else messages
 
     messages, previous_summary = _apply_latest_summary_checkpoint(messages)
+    if len(messages) <= 3:
+        return [*system_messages, *messages], previous_summary, False
     model = (models or {}).get(model_id)
     window = await context_window(request, model)
     token_threshold = _resolve_token_threshold(
@@ -68,9 +72,9 @@ async def compact_messages_for_request(
         config['token_cap'],
         metadata,
         window=window,
-        reserve=answer_reserve(model, metadata, window) if window else None,
+        reserve=answer_reserve(model, metadata.get('params') or {}, window) if window else None,
     )
-    if not _exceeds_token_threshold(messages, system_prompt, previous_summary, token_threshold) or len(messages) <= 3:
+    if not _exceeds_token_threshold(messages, system_prompt, previous_summary, token_threshold):
         return [*system_messages, *messages], previous_summary, False
 
     boundary = _find_compaction_boundary(messages, config['retention_percentage'])
@@ -250,31 +254,46 @@ def _resolve_token_threshold(
     window: int | None = None,
     reserve: int | None = None,
 ) -> int:
-    """The entry's or global threshold, capped, and below the model's window less the room kept for its answer."""
+    """The entry's or global threshold, capped, and below the model's window less the room kept for its answer.
+
+    A reserve that leaves no room (a `max_tokens` as large as the window)
+    takes a quarter of the window instead, so the threshold never drops to
+    nothing and compacts every request.
+    """
     configured_threshold = _parse_positive_int((metadata.get('params') or {}).get('compact_token_threshold'))
     threshold = min(configured_threshold or global_threshold, global_cap)
     if window:
-        threshold = min(threshold, max(1, window - (reserve if reserve is not None else window // 4)))
+        if reserve is None or reserve >= window:
+            reserve = window // 4
+        threshold = min(threshold, window - reserve)
     return threshold
 
 
-def answer_reserve(model: dict | None, metadata: dict, window: int) -> int:
-    """Tokens kept for the answer: the chat's or the entry's `max_tokens`, else a quarter of the window."""
-    entry_params = ((model or {}).get('info') or {}).get('params') or {}
-    for value in ((metadata.get('params') or {}).get('max_tokens'), entry_params.get('max_tokens')):
+def answer_reserve(model: dict | None, body: dict, context_length: int) -> int:
+    """Tokens kept for the answer, the system prompt and the tool schemas.
+
+    The request's own `max_tokens` (a chat's Advanced Params), then the
+    entry's, else a quarter of the window. Zero and the slider's negative
+    settings (no limit, fill the context) take the quarter.
+    """
+    params = ((model or {}).get('info') or {}).get('params') or {}
+    for value in (body.get('max_tokens'), body.get('max_completion_tokens'), params.get('max_tokens')):
         if isinstance(value, int) and not isinstance(value, bool) and value > 0:
             return value
-    return window // 4
+    return context_length // 4
 
 
 # --- the model's context window ------------------------------------------------
 
 #: How long a served window is trusted: serving another profile restarts llama-server with another window.
 SERVED_WINDOW_TTL = 60.0
-#: How long a connection that reports no window (OpenRouter has no /props, a timeout) is not asked again.
+#: How long a connection that answers without a window (OpenRouter's 404 for /props) is not asked again.
 NO_SERVED_WINDOW_TTL = 600.0
+#: How long an unreachable or failing connection (llama-server down or loading) is not asked again.
+UNREACHABLE_WINDOW_TTL = 15.0
 _PROPS_TIMEOUT = aiohttp.ClientTimeout(total=2)
 _served_windows: dict[str, tuple[float, int | None]] = {}
+_props_locks: dict[str, asyncio.Lock] = {}
 
 
 def _connection_index(model: dict | None, lookup) -> int | None:
@@ -308,8 +327,12 @@ def _window_from_props(props: Any) -> int | None:
 async def served_context_length(request, model: dict | None) -> int | None:
     """The window the model's connection serves, read from llama-server's `GET /props`; None when it reports none.
 
-    Cached per connection URL, a window for SERVED_WINDOW_TTL and no window for NO_SERVED_WINDOW_TTL, so a cloud
-    connection is asked at most once per ten minutes.
+    Cached per connection URL: a window for SERVED_WINDOW_TTL; a definite
+    answer without one (a 404, a 401) for NO_SERVED_WINDOW_TTL, so a cloud
+    connection is asked at most once per ten minutes; a connection error, a
+    timeout or a 5xx (a model still loading) for UNREACHABLE_WINDOW_TTL, so
+    a model served a moment later is seen. Concurrent requests for one URL
+    wait for one answer.
     """
     state = getattr(getattr(request, 'app', None), 'state', None)
     tables = [getattr(state, 'MODELS', None) or {}, getattr(state, 'OPENAI_MODELS', None) or {}]
@@ -324,25 +347,31 @@ async def served_context_length(request, model: dict | None) -> int | None:
     except Exception:
         return None
     props_url = _props_url(url)
-    now = time.monotonic()
     cached = _served_windows.get(props_url)
-    if cached and cached[0] > now:
+    if cached and cached[0] > time.monotonic():
         return cached[1]
 
-    window = None
-    try:
-        async with aiohttp.ClientSession(timeout=_PROPS_TIMEOUT, trust_env=True) as session:
-            async with session.get(
-                props_url,
-                headers={'Authorization': f'Bearer {key}'} if key else {},
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-            ) as response:
-                if response.status == 200:
-                    window = _window_from_props(await response.json(content_type=None, loads=JSONCodec.loads))
-    except Exception as e:
-        log.debug('No served context window at %s: %s', props_url, e)
-    _served_windows[props_url] = (now + (SERVED_WINDOW_TTL if window else NO_SERVED_WINDOW_TTL), window)
-    return window
+    async with _props_locks.setdefault(props_url, asyncio.Lock()):
+        cached = _served_windows.get(props_url)
+        if cached and cached[0] > time.monotonic():
+            return cached[1]
+        window, ttl = None, UNREACHABLE_WINDOW_TTL
+        try:
+            async with aiohttp.ClientSession(timeout=_PROPS_TIMEOUT, trust_env=True) as session:
+                async with session.get(
+                    props_url,
+                    headers={'Authorization': f'Bearer {key}'} if key else {},
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    allow_redirects=False,
+                ) as response:
+                    if response.status == 200:
+                        window = _window_from_props(await response.json(content_type=None, loads=JSONCodec.loads))
+                    if response.status < 500:
+                        ttl = SERVED_WINDOW_TTL if window else NO_SERVED_WINDOW_TTL
+        except Exception as e:
+            log.debug('No served context window at %s: %s', props_url, e)
+        _served_windows[props_url] = (time.monotonic() + ttl, window)
+        return window
 
 
 def _entry_context_length(model: dict | None) -> int | None:
@@ -487,11 +516,20 @@ async def _generate_summary(
 
 
 async def _summary_completion(
-    request, user, model_id: str, models: dict, prompt: str, default_max_tokens: int | None = None
+    request,
+    user,
+    model_id: str,
+    models: dict,
+    prompt: str,
+    default_max_tokens: int | None = None,
+    *,
+    answer_only: bool = False,
 ) -> str:
     """One non-streamed request to the compaction model (else the chat's), returning its text ('' when empty).
 
     The task model's params apply when set; otherwise `default_max_tokens`, else the entry's `max_tokens` or 1000.
+    With `answer_only`, a thinking model's reasoning never stands in for the answer, and an answer cut off by
+    its length counts as none.
     """
     from local_llm.utils.chat import generate_chat_completion
 
@@ -525,10 +563,11 @@ async def _summary_completion(
 
     payload = apply_params_to_form_data(payload, models[task_model_id], task_model_params)
     response = await generate_chat_completion(request, form_data=payload, user=user)
-    return _response_text(response).strip()
+    return _response_text(response, answer_only=answer_only).strip()
 
 
-def _response_text(response: Any) -> str:
+def _response_text(response: Any, *, answer_only: bool = False) -> str:
+    """The text of a completion. `answer_only` ignores reasoning and refuses an answer cut off by its length."""
     if isinstance(response, list) and len(response) == 1:
         response = response[0]
 
@@ -544,6 +583,8 @@ def _response_text(response: Any) -> str:
     choices = response.get('choices') or []
     if choices:
         message = choices[0].get('message') or {}
+        if answer_only:
+            return '' if choices[0].get('finish_reason') == 'length' else message.get('content') or ''
         return message.get('content') or message.get('reasoning_content') or ''
 
     parts = []
@@ -618,8 +659,13 @@ Summarize the earlier steps of an assistant's reply that is still in progress, s
 {{STEPS}}"""
 
 
-async def steps_compaction_threshold(request, model: dict | None, metadata: dict) -> tuple[int, int] | None:
-    """(threshold, retention percentage) for compaction inside a reply; None when compaction is off."""
+async def steps_compaction_threshold(
+    request, model: dict | None, metadata: dict, body: dict | None = None
+) -> tuple[int, int] | None:
+    """(threshold, retention percentage) for compaction inside a reply; None when compaction is off.
+
+    `body` is the request about to be sent, for its `max_tokens`.
+    """
     config = await _load_config()
     if not config['enable']:
         return None
@@ -629,7 +675,7 @@ async def steps_compaction_threshold(request, model: dict | None, metadata: dict
         config['token_cap'],
         metadata,
         window=window,
-        reserve=answer_reserve(model, metadata, window) if window else None,
+        reserve=answer_reserve(model, body or {}, window) if window else None,
     )
     return threshold, config['retention_percentage']
 
@@ -637,6 +683,11 @@ async def steps_compaction_threshold(request, model: dict | None, metadata: dict
 def estimate_request_tokens(form_data: dict) -> int:
     """A request's size in tokens, estimated: its messages and its tool schemas."""
     return _estimate_messages_tokens(form_data.get('messages') or []) + _estimate_tokens(form_data.get('tools'))
+
+
+def estimate_steps_tokens(items: list[dict]) -> int:
+    """Output items' size in tokens, estimated from their JSON (calls, results and code count, not only text)."""
+    return sum(_estimate_tokens(item) for item in items)
 
 
 def find_steps_cut(output: list[dict], retention_percentage: int) -> tuple[int | None, int] | None:
@@ -673,31 +724,49 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else f'{text[:limit]} [... {len(text) - limit} more characters]'
 
 
+def _clip_middle(text: str, limit: int) -> str:
+    """Text cut to about `limit` characters, keeping its start and end."""
+    if len(text) <= limit:
+        return text
+    half = max(1, limit // 2)
+    return f'{text[:half]}\n[... {len(text) - 2 * half} characters left out ...]\n{text[-half:]}'
+
+
+def _step_line(item: dict, limit: int) -> str:
+    item_type = item.get('type')
+    if item_type == 'message':
+        text = get_output_text([item])
+        return f'Assistant wrote: {_clip(text, limit)}' if text.strip() else ''
+    if item_type == 'function_call':
+        return f'Called {item.get("name", "?")} with {_clip(str(item.get("arguments", "")), limit)}'
+    if item_type == 'function_call_output':
+        text = ''.join(
+            part.get('text', '')
+            for part in item.get('output') or []
+            if isinstance(part, dict) and part.get('type') == 'input_text'
+        )
+        return f'Result ({item.get("status", "completed")}): {_clip(text, limit)}'
+    if item_type == 'open_webui:code_interpreter':
+        result = item.get('output')
+        stdout = result.get('stdout', '') if isinstance(result, dict) else str(result or '')
+        return f'Ran code: {_clip(str(item.get("code", "")), limit)}\nIts output: {_clip(stdout, limit)}'
+    return ''
+
+
 def _steps_text(items: list[dict], char_budget: int) -> str:
-    """The steps as plain lines for the summary prompt, each result cut so the whole fits the budget."""
-    weighty = [item for item in items if item.get('type') in _ROUND_END_TYPES] or items
-    per_item = max(400, char_budget // max(1, len(weighty)))
-    lines = []
-    for item in items:
-        item_type = item.get('type')
-        if item_type == 'message':
-            text = get_output_text([item])
-            if text.strip():
-                lines.append(f'Assistant wrote: {_clip(text, per_item)}')
-        elif item_type == 'function_call':
-            lines.append(f'Called {item.get("name", "?")} with {_clip(str(item.get("arguments", "")), 2000)}')
-        elif item_type == 'function_call_output':
-            text = ''.join(
-                part.get('text', '')
-                for part in item.get('output') or []
-                if isinstance(part, dict) and part.get('type') == 'input_text'
-            )
-            lines.append(f'Result ({item.get("status", "completed")}): {_clip(text, per_item)}')
-        elif item_type == 'open_webui:code_interpreter':
-            result = item.get('output')
-            stdout = result.get('stdout', '') if isinstance(result, dict) else str(result or '')
-            lines.append(f'Ran code: {_clip(str(item.get("code", "")), 2000)}\nIts output: {_clip(stdout, per_item)}')
-    return '\n\n'.join(lines)
+    """The steps as plain lines for the summary prompt, within `char_budget` characters in all.
+
+    Each item gets an even share of the budget (at least 400 characters),
+    and the whole is cut in the middle if the shares still overrun it.
+    """
+    per_item = max(400, char_budget // max(1, len(items)))
+    lines = [line for line in (_step_line(item, per_item) for item in items) if line]
+    return _clip_middle('\n\n'.join(lines), char_budget)
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    """The template with each `{{NAME}}` replaced once, so a value holding a placeholder is left as it is."""
+    return re.sub(r'\{\{([A-Z_]+)\}\}', lambda m: values.get(m.group(1), m.group(0)), template)
 
 
 async def summarize_steps(
@@ -710,14 +779,23 @@ async def summarize_steps(
     previous_summary: str | None,
     char_budget: int,
 ) -> str:
-    """A summary of a reply's earlier steps, written by the compaction model; raises when it writes none."""
-    prompt = (
-        DEFAULT_STEPS_COMPACTION_PROMPT.replace('{{TASK}}', task or '')
-        .replace('{{PREVIOUS_SUMMARY}}', previous_summary or '(none)')
-        .replace('{{STEPS}}', _steps_text(steps, char_budget))
+    """A summary of a reply's earlier steps, written by the compaction model; raises when it writes none.
+
+    `char_budget` bounds the steps; the task (which may hold whole files) and
+    the previous summary get an eighth of it each, so the request stays well
+    inside the window it is meant to protect.
+    """
+    side_budget = max(2000, char_budget // 8)
+    prompt = _fill(
+        DEFAULT_STEPS_COMPACTION_PROMPT,
+        {
+            'TASK': _clip_middle(task or '', side_budget),
+            'PREVIOUS_SUMMARY': _clip_middle(previous_summary or '(none)', side_budget),
+            'STEPS': _steps_text(steps, char_budget),
+        },
     )
     summary = await _summary_completion(
-        request, user, model_id, models, prompt, default_max_tokens=STEPS_SUMMARY_MAX_TOKENS
+        request, user, model_id, models, prompt, default_max_tokens=STEPS_SUMMARY_MAX_TOKENS, answer_only=True
     )
     if not summary:
         raise ValueError('The compaction model wrote no summary')

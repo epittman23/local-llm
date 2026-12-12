@@ -80,8 +80,10 @@ from local_llm.utils.ask_user import stage_ask_user_tool_calls
 from local_llm.utils.chat import generate_chat_completion
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.context_compaction import (
+    answer_reserve,
     compact_messages_for_request,
     estimate_request_tokens,
+    estimate_steps_tokens,
     find_steps_cut,
     steps_compaction_threshold,
     summarize_steps,
@@ -2010,20 +2012,6 @@ def _message_text(messages: list) -> str:
     return '\n'.join(parts)
 
 
-def _answer_reserve(model: dict | None, body: dict, context_length: int) -> int:
-    """Tokens kept for the answer, the system prompt and the tool schemas.
-
-    The request's own `max_tokens` (a chat's Advanced Params), then the
-    entry's, else a quarter of the window. Zero and the slider's negative
-    settings (no limit, fill the context) take the quarter.
-    """
-    params = ((model or {}).get('info') or {}).get('params') or {}
-    for value in (body.get('max_tokens'), body.get('max_completion_tokens'), params.get('max_tokens')):
-        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-            return value
-    return context_length // 4
-
-
 async def _stored_file_text(item: dict, user) -> str | None:
     """A whole file's text to count, or None to leave the item as it is.
 
@@ -2065,7 +2053,7 @@ async def fall_back_oversized_files(files: list, model: dict | None, body: dict,
     context_length = model_context_length(model)
     if context_length is None or user is None:
         return files, []
-    reserve = _answer_reserve(model, body, context_length)
+    reserve = answer_reserve(model, body, context_length)
 
     async def estimate(text: str) -> int:
         # Encoding a long text takes a few tenths of a second: off the event loop.
@@ -5177,6 +5165,10 @@ def _merge_tool_call_delta(current_response_tool_call: dict, delta_tool_call: di
         current_response_tool_call['function']['arguments'] += delta_arguments
 
 
+#: In-reply compaction summarizes only steps worth at least this fraction (1/N) of the threshold.
+MIN_STEPS_SHARE = 8
+
+
 class _StreamingReply:
     """One streamed reply: its output items, the tool-call and code-interpreter rounds after it, and the save."""
 
@@ -5204,6 +5196,8 @@ class _StreamingReply:
         self.output = []
         self.prior_output = []
         self.usage = None
+        # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
+        self.last_request_tokens: int | None = None
         # Why the provider ended the last streamed response ('stop', 'length', ...), saved with the reply (S3-D4).
         self.finish_reason: str | None = None
         # A continued reply that was stopped or cut off: how this run ends replaces those marks.
@@ -5486,6 +5480,7 @@ class _StreamingReply:
             # Normalize and capture usage for DB persistence
             if response_metadata.get('usage'):
                 self.usage = stream.add_usage(response_metadata['usage'])
+                self._note_request_tokens(stream.usage)
                 response_metadata['usage'] = self.usage
 
             if response_metadata.get('incomplete'):
@@ -5541,6 +5536,7 @@ class _StreamingReply:
         raw_usage.update(data.get('timings', {}))  # llama.cpp
         if raw_usage:
             self.usage = stream.add_usage(raw_usage)
+            self._note_request_tokens(stream.usage)
             await self.event_emitter(
                 {
                     'type': 'chat:completion',
@@ -6358,36 +6354,54 @@ class _StreamingReply:
             ],
         }
 
+    def _note_request_tokens(self, usage: dict) -> None:
+        normalized = normalize_usage(usage or {})
+        total = (normalized.get('input_tokens') or 0) + (normalized.get('output_tokens') or 0)
+        if total:
+            self.last_request_tokens = total
+
     async def _compact_steps(self, next_form_data: dict) -> bool:
         """Summarize the reply's older steps when the next request would pass the compaction threshold.
 
         docs/plans/in-reply-compaction.md: a summary item goes into the output
         where the cut is, and stands for every item before it when the output
         is turned back into messages; every original step stays in the output.
-        Best-effort: on any failure the reply goes on uncompacted. True when it
-        compacted, so the request is built again.
+        The request's size is the larger of its estimate and the last
+        request's reported tokens, which it contains. Nothing is summarized
+        while a continued reply's stored output is held apart (a summary would
+        then stand for steps it never saw), or when the steps to summarize are
+        under 1/MIN_STEPS_SHARE of the threshold: a request whose fixed part
+        (system prompt, task, files, tool schemas) is near or past the
+        threshold then pays for a summary only once that much has piled up,
+        not on every round. Best-effort: on any failure the reply goes on uncompacted.
+        True when it compacted, so the request is built again.
         """
         if ENABLE_RESPONSES_API_STATEFUL and self.last_response_id:
             return False  # The provider holds the conversation.
+        if self.prior_output:
+            return False
         try:
-            settings = await steps_compaction_threshold(self.request, self.model, self.metadata)
+            settings = await steps_compaction_threshold(self.request, self.model, self.metadata, next_form_data)
             if settings is None:
                 return False
             threshold, retention_percentage = settings
-            if estimate_request_tokens(next_form_data) <= threshold:
+            size = max(estimate_request_tokens(next_form_data), self.last_request_tokens or 0)
+            if size <= threshold:
                 return False
             found = find_steps_cut(self.output, retention_percentage)
             if found is None:
+                return False
+            summary_idx, cut = found
+            start = 0 if summary_idx is None else summary_idx + 1
+            steps = self.output[start:cut]
+            if estimate_steps_tokens(steps) < threshold // MIN_STEPS_SHARE:
                 return False
         except Exception:
             log.exception('in-reply compaction check failed; continuing uncompacted')
             return False
 
-        summary_idx, cut = found
-        start = 0 if summary_idx is None else summary_idx + 1
-        steps = self.output[start:cut]
-        await self._compaction_status('Summarizing earlier steps', done=False)
         try:
+            await self._compaction_status('Summarizing earlier steps', done=False)
             models = {**dict(self.request.app.state.MODELS.items()), self.model_id: self.model}
             summary = await summarize_steps(
                 self.request,
@@ -6396,7 +6410,7 @@ class _StreamingReply:
                 models,
                 get_last_user_message(self.form_data['messages']) or '',
                 steps,
-                self.output[summary_idx].get('summary') if summary_idx is not None else None,
+                self.output[summary_idx].get('text') if summary_idx is not None else None,
                 char_budget=threshold * 2,
             )
         except Exception:
@@ -6409,7 +6423,7 @@ class _StreamingReply:
             {
                 'type': STEPS_SUMMARY_TYPE,
                 'id': output_id('ss'),
-                'summary': summary,
+                'text': summary,
                 'compacted_items': len(steps),
                 'status': 'completed',
             },
@@ -6421,23 +6435,30 @@ class _StreamingReply:
             len(steps),
             len(summary),
         )
-        await self._emit_frontend_output()
-        await self._save_steps()
+        try:
+            await self._emit_frontend_output()
+            await self._save_steps()
+        except Exception:
+            log.exception('could not store the reply after compacting its steps')
         await self._compaction_status('Earlier steps summarized', done=True)
         return True
 
     async def _compaction_status(self, description: str, *, done: bool, error: bool = False) -> None:
-        await self.event_emitter(
-            {
-                'type': 'context_compaction',
-                'data': {
-                    'action': 'context_compaction',
-                    'description': description,
-                    'done': done,
-                    **({'error': True} if error else {}),
-                },
-            }
-        )
+        """A line on the reply's status (the chat shows `status` events), best-effort."""
+        try:
+            await self.event_emitter(
+                {
+                    'type': 'status',
+                    'data': {
+                        'action': 'context_compaction',
+                        'description': description,
+                        'done': done,
+                        **({'error': True} if error else {}),
+                    },
+                }
+            )
+        except Exception:
+            log.exception('could not emit the compaction status')
 
     async def _request_continuation(self, new_form_data: dict):
         if self.filter_functions:

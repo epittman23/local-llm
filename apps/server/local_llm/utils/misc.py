@@ -508,8 +508,8 @@ class _OutputMessageBuilder:
         elif item_type == 'open_webui:code_interpreter':
             self.pending_content.extend(_code_interpreter_contents(item))
         elif item_type == STEPS_SUMMARY_TYPE:
-            if isinstance(item.get('summary'), str) and item['summary'].strip():
-                self.pending_content.append(f'{STEPS_SUMMARY_LEAD}\n{item["summary"]}')
+            if isinstance(item.get('text'), str) and item['text'].strip():
+                self.pending_content.append(f'{STEPS_SUMMARY_LEAD}\n{item["text"]}')
         elif item_type.startswith('open_webui:'):
             pass  # Other extension types are skipped (a non-string type still raises here, as it always has).
 

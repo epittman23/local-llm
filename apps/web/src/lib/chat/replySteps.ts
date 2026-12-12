@@ -311,7 +311,7 @@ function otherStep(item: OutputItem, isLast: boolean, replyDone: boolean): Step 
  * stay shown above it; it opens to show what the model was given instead.
  */
 function summaryStep(item: OutputItem): Step {
-	const summary = str(item.summary);
+	const summary = str(item.text);
 	return {
 		id: item.id ?? '',
 		kind: 'summary',

@@ -17,7 +17,7 @@ The reply follows the last user message (matched case-insensitively):
   "long loop"                five rounds of tool calls that each print 3000
                              lines (each call padded to ~7000 characters), then `Done after 5 rounds.` (with a small
                              STUB_N_CTX, a reply that compacts its steps)
-  "summarize the earlier steps"  `STEPS SUMMARY: ...` (the steps-summary task)
+  "summarize the earlier steps"  `STEPS SUMMARY: ...` after 3 s (the steps-summary task)
   "make outputs"             tool call that writes page.html, data.csv and a
                              report.pdf into /workspace/outputs
   "quote the edit"           the tail of the messages it was sent, as `CTX: ...`
@@ -127,6 +127,7 @@ def reply_for(req):
     if 'follow' in low and 'question' in low and 'json' in low:
         return json.dumps({'follow_ups': ['Why divide by n-1?', 'Show a bootstrap version', 'What about weighted data?']})
     if 'summarize the earlier steps' in low:
+        time.sleep(3)  # long enough to see the reply's status line say so
         rounds = sorted(set(re.findall(r'round-(\d+)', low)), key=int)
         return f'STEPS SUMMARY: ran rounds {", ".join(rounds)} of the long loop; each printed 1 to 3000.'
     last_user = max([i for i, m in enumerate(msgs) if m.get('role') == 'user'] or [0])

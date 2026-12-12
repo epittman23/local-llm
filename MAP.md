@@ -132,6 +132,9 @@ Start here for "how do I run/use this."
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
   the 8,192-token answer budget, since replaced by the whole context window,
   and Phase 2, MATH-500, built),
+  `in-reply-compaction.md` (a long reply summarizes its own older steps,
+  and compaction's threshold stays below the window llama-server serves;
+  built 2026-12-11),
   `benchmarks-rework.md` (the Benchmarks section reworked in seven phases:
   full-context answers, a time limit per item and the `timeout` and
   `context_limit` outcomes, Answers fixes, then a mockup-approved overview

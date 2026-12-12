@@ -322,24 +322,36 @@ flowchart TB
 - **A long reply compacts its own steps** (since 2026-12-11; plan in
   docs/plans/in-reply-compaction.md). With context compaction on (Admin >
   Settings > Chats), before each request that continues a reply after its
-  tools or code, the backend estimates the request's size. Past the
-  threshold, it has the compaction model summarize the reply's older steps
-  and sends that summary in their place, keeping the newest rounds (about
-  the retention percentage, at least the latest round). It needs two
-  finished rounds to summarize, or one beside an earlier summary, which the
-  next summary takes in. The cut falls only where a round has ended, so a
-  call is never parted from its result. Every step stays in the stored
-  reply and on screen, with an "Earlier steps summarized" row at the cut
-  that opens to show the summary. A failed summary leaves the reply
-  uncompacted. A sub-agent's reply compacts the same way, since it runs
-  through the same loop. The threshold, here and for a chat's history,
-  is the configured one capped at the model's context window less the room
-  kept for the answer (the entry's `max_tokens`, else a quarter of the
-  window). The window is what the connection serves, read from
-  llama-server's `GET /props` (cached for a minute; a connection without
-  one, like OpenRouter, is asked again after ten), else the entry's
-  Context window, else none. The provider-held conversation of the
-  stateful Responses API is not compacted.
+  tools or code, the backend sizes the request: the larger of an estimate
+  (characters over four) and the tokens the provider reported for the last
+  request. Past the threshold, it has the compaction model summarize the
+  reply's older steps and sends that summary in their place, keeping the
+  newest rounds (about the retention percentage, at least the latest
+  round). It needs two finished rounds to summarize, or one beside an
+  earlier summary, which the next summary takes in. The cut falls only
+  where a round has ended, so a call is never parted from its result.
+  Every step stays in the stored reply and on screen, with an "Earlier
+  steps summarized" row at the cut that opens to show the summary; while
+  it is written, the reply's status line says "Summarizing earlier steps".
+  A failed summary, or one cut off by its length, leaves the reply
+  uncompacted. Steps worth less than an eighth of the threshold are left
+  until more pile up, so a request whose fixed part (system prompt, task,
+  attached files, tool schemas) is near the threshold does not pay for a
+  summary on every round. A sub-agent's reply compacts the same way,
+  since it runs through the same loop. The threshold, here and for a
+  chat's history, is the configured one capped at the model's context
+  window less the room kept for the answer (the chat's or the entry's
+  `max_tokens`, else a quarter of the window, which also stands in for a
+  `max_tokens` as large as the window). The window is what the connection
+  serves, read from llama-server's `GET /props` (cached for a minute; a
+  connection that answers without one, like OpenRouter, is asked again
+  after ten minutes, one that is down or loading after 15 s), else the
+  entry's Context window, else none. Not compacted: the request that
+  resumes a paused reply (after an approval or an `ask_user` answer), so
+  a chat in ask mode never compacts its steps; a reply continued from a
+  stored one until its first round of tools has run (or ever, on the
+  legacy code interpreter); and the provider-held conversation of the
+  stateful Responses API.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

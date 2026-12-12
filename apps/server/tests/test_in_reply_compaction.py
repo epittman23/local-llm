@@ -36,7 +36,7 @@ def result(call_id, text='r'):
 
 
 def summary(text='S'):
-    return {'type': STEPS_SUMMARY_TYPE, 'id': 'ss_1', 'summary': text, 'compacted_items': 4, 'status': 'completed'}
+    return {'type': STEPS_SUMMARY_TYPE, 'id': 'ss_1', 'text': text, 'compacted_items': 4, 'status': 'completed'}
 
 
 def message(text):
@@ -166,7 +166,8 @@ def test_a_cached_window_expires(monkeypatch):
     model = {'id': 'm', 'urlIdx': 0}
 
     assert asyncio.run(cc.served_context_length(_request({}), model)) is None
-    assert cc._served_windows['http://h/props'] == (100.0 + cc.NO_SERVED_WINDOW_TTL, None)
+    # Unreachable (llama-server down or loading) is asked again soon.
+    assert cc._served_windows['http://h/props'] == (100.0 + cc.UNREACHABLE_WINDOW_TTL, None)
 
 
 def test_no_connection_no_request(monkeypatch):
@@ -204,9 +205,16 @@ def test_the_window_caps_the_threshold_less_the_answer_room():
 
 def test_the_answer_room_is_max_tokens_else_a_quarter():
     assert cc.answer_reserve(None, {}, 65536) == 16384
-    assert cc.answer_reserve(None, {'params': {'max_tokens': 8000}}, 65536) == 8000
+    assert cc.answer_reserve(None, {'max_tokens': 8000}, 65536) == 8000
+    assert cc.answer_reserve(None, {'max_completion_tokens': 7000}, 65536) == 7000
     assert cc.answer_reserve({'info': {'params': {'max_tokens': 2000}}}, {}, 65536) == 2000
-    assert cc.answer_reserve(None, {'params': {'max_tokens': -1}}, 65536) == 16384
+    assert cc.answer_reserve(None, {'max_tokens': -1}, 65536) == 16384
+
+
+def test_a_reserve_that_fills_the_window_takes_a_quarter():
+    # An entry with max_tokens equal to its window must not set the threshold to nothing.
+    assert cc._resolve_token_threshold(100_000, 250_000, {}, window=32768, reserve=32768) == 24576
+    assert cc._resolve_token_threshold(100_000, 250_000, {}, window=32768, reserve=None) == 24576
 
 
 def test_steps_compaction_uses_the_served_window(monkeypatch):
@@ -297,8 +305,9 @@ def test_the_steps_text_cuts_long_results_to_the_budget():
 def test_summarize_steps_fills_the_prompt(monkeypatch):
     prompts = []
 
-    async def completion(request, user, model_id, models, prompt, default_max_tokens=None):
+    async def completion(request, user, model_id, models, prompt, default_max_tokens=None, answer_only=False):
         prompts.append((prompt, default_max_tokens))
+        assert answer_only
         return 'the summary'
 
     monkeypatch.setattr(cc, '_summary_completion', completion)
@@ -339,3 +348,127 @@ def test_only_the_last_summary_counts():
 
     assert 'first' not in repr(messages)
     assert messages[0]['content'].startswith('Summary of my earlier steps in this reply:\nsecond')
+
+
+@pytest.mark.parametrize(('status', 'ttl'), [(404, 'NO_SERVED_WINDOW_TTL'), (503, 'UNREACHABLE_WINDOW_TTL')])
+def test_a_definite_answer_is_cached_long_and_a_failing_server_briefly(monkeypatch, status, ttl):
+    monkeypatch.setattr(cc, 'time', SimpleNamespace(monotonic=lambda: 1000.0))
+
+    async def handler(request):
+        return web.Response(status=status)
+
+    windows, _ = _window_twice(monkeypatch, handler)
+
+    assert windows == (None, None)
+    ((expires, window),) = cc._served_windows.values()
+    assert window is None
+    assert expires == 1000.0 + getattr(cc, ttl)
+
+
+def test_concurrent_lookups_ask_once(monkeypatch):
+    hits = []
+
+    async def handler(request):
+        hits.append(1)
+        await asyncio.sleep(0.05)
+        return web.json_response({'n_ctx': 4096})
+
+    start, _ = _serve(handler)
+    model = {'id': 'm', 'urlIdx': 0}
+    monkeypatch.setattr(cc, '_served_windows', {})
+    monkeypatch.setattr(cc, '_props_locks', {})
+
+    async def go():
+        url, runner = await start()
+
+        async def connection(idx):
+            return url, '', {}
+
+        monkeypatch.setattr(openai_router, 'get_openai_connection', connection)
+        try:
+            return await asyncio.gather(*(cc.served_context_length(_request({'m': model}), model) for _ in range(6)))
+        finally:
+            await runner.cleanup()
+
+    assert asyncio.run(go()) == [4096] * 6
+    assert len(hits) == 1
+
+
+def test_compaction_threshold_uses_the_request_max_tokens(monkeypatch):
+    async def config():
+        return {'enable': True, 'token_threshold': 100_000, 'token_cap': 250_000, 'retention_percentage': 30}
+
+    async def window(request, model):
+        return 65536
+
+    monkeypatch.setattr(cc, '_load_config', config)
+    monkeypatch.setattr(cc, 'context_window', window)
+
+    assert asyncio.run(cc.steps_compaction_threshold(None, {'id': 'm'}, {}, {'max_tokens': 8192})) == (57344, 30)
+
+
+def test_the_steps_text_stays_within_its_budget():
+    items = [call(f'c{i}') | {'arguments': 'x' * 5000} for i in range(20)] + rounds(20, 'y' * 5000)
+    text = cc._steps_text(items, 8000)
+
+    assert len(text) < 8200
+    assert 'characters left out' in text
+
+
+def test_code_and_text_steps_are_described():
+    text = cc._steps_text(
+        [
+            {'type': 'open_webui:code_interpreter', 'code': 'print(1)', 'output': {'stdout': '1'}},
+            {'type': 'open_webui:code_interpreter', 'code': 'x', 'output': 'plain'},
+            message('   '),
+            {'type': 'reasoning'},
+        ],
+        4000,
+    )
+
+    assert 'Ran code: print(1)\nIts output: 1' in text
+    assert 'Its output: plain' in text
+    assert 'Assistant wrote' not in text
+
+
+def _capture_prompts(monkeypatch):
+    prompts = []
+
+    async def completion(request, user, model_id, models, prompt, default_max_tokens=None, answer_only=False):
+        prompts.append(prompt)
+        return 'ok'
+
+    monkeypatch.setattr(cc, '_summary_completion', completion)
+    return prompts
+
+
+def test_a_placeholder_inside_the_task_is_left_as_written(monkeypatch):
+    prompts = _capture_prompts(monkeypatch)
+    asyncio.run(cc.summarize_steps(None, None, 'm', {}, 'quote {{STEPS}} please', rounds(1), None, 4000))
+
+    assert 'quote {{STEPS}} please' in prompts[0]
+
+
+def test_a_huge_task_is_cut_for_the_summary(monkeypatch):
+    prompts = _capture_prompts(monkeypatch)
+    asyncio.run(cc.summarize_steps(None, None, 'm', {}, 'f' * 100_000, rounds(1), None, 16_000))
+
+    assert len(prompts[0]) < 12_000
+
+
+@pytest.mark.parametrize(
+    ('choice', 'text'),
+    [
+        ({'message': {'content': 'the summary'}, 'finish_reason': 'stop'}, 'the summary'),
+        ({'message': {'content': '', 'reasoning_content': 'thinking...'}, 'finish_reason': 'stop'}, ''),
+        ({'message': {'content': 'half a summ'}, 'finish_reason': 'length'}, ''),
+    ],
+)
+def test_only_a_finished_answer_counts_as_a_summary(choice, text):
+    assert cc._response_text({'choices': [choice]}, answer_only=True) == text
+
+
+def test_chat_summaries_still_fall_back_to_reasoning():
+    response = {'choices': [{'message': {'content': '', 'reasoning_content': 'thinking'}}]}
+
+    assert cc._response_text(response) == 'thinking'

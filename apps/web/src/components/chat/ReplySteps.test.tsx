@@ -72,6 +72,28 @@ describe('ReplySteps', () => {
 		expect(row.textContent).toContain('HW9.docx');
 	});
 
+	it('shows a summary of earlier steps as a row that opens to the summary', () => {
+		const compacted: OutputItem[] = [
+			...output.slice(2, 4),
+			{
+				type: 'open_webui:steps_summary',
+				id: 'ss1',
+				text: 'Listed the uploads: HW9.docx.',
+				compacted_items: 2,
+				status: 'completed'
+			},
+			...output.slice(4)
+		];
+		render(<ReplySteps id="a1" output={compacted} done />);
+		fireEvent.click(screen.getByRole('button', { name: /2 steps/ }));
+		const row = screen.getAllByTestId('reply-step')[1];
+		const toggle = within(row).getByRole('button', { name: /Earlier steps summarized/ });
+		expect(row.textContent).not.toContain('HW9.docx.');
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(row.textContent).toContain('Listed the uploads: HW9.docx.');
+	});
+
 	it('shows the running step while the reply is written', () => {
 		const live: OutputItem[] = [
 			output[1],

@@ -203,7 +203,7 @@ describe('replySegments', () => {
 			{
 				type: 'open_webui:steps_summary',
 				id: 'ss_1',
-				summary: 'Listed the folder: one file, x.',
+				text: 'Listed the folder: one file, x.',
 				compacted_items: 2,
 				status: 'completed'
 			},
@@ -215,6 +215,9 @@ describe('replySegments', () => {
 			status: 'done',
 			reasoning: 'Listed the folder: one file, x.'
 		});
+		// One without an id or text still shows, with nothing to open.
+		const [bare] = steps([{ type: 'open_webui:steps_summary' }]);
+		expect(bare).toMatchObject({ id: '', kind: 'summary', reasoning: undefined });
 	});
 });
 

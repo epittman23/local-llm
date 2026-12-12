@@ -97,7 +97,7 @@ with the serving profile.
   the user's message, not into the system message, so the prefix
   llama-server has cached (system prompt and task) stays valid.
 - **What is stored**: a new output item, `{'type':
-  'open_webui:steps_summary', 'summary': ..., 'compacted_items': N}`,
+  'open_webui:steps_summary', 'text': ..., 'compacted_items': N}`,
   inserted where the cut is. The output keeps every original step, so the
   chat still shows them all. `convert_output_to_messages` treats the last
   summary item as standing for everything before it in the output, so a
@@ -107,9 +107,10 @@ with the serving profile.
 - **What the chat shows**: the step list gets a quiet row, "Earlier steps
   summarized" with the number of steps, that opens to the summary text
   (`replySteps.ts` and its renderer, checked against the interface
-  standard, dark first). While it runs, the existing `context_compaction`
-  status event says "Summarizing earlier steps", then "Earlier steps
-  summarized", or that it failed.
+  standard, dark first). While it runs, a `status` event (action
+  `context_compaction`, which the reply's status line shows) says
+  "Summarizing earlier steps", then "Earlier steps summarized", or that it
+  failed.
 - **On failure** the reply goes on uncompacted, as chat compaction does
   today, and the failure is logged.
 - **Sub-agents** need nothing of their own: their replies run through the
@@ -148,6 +149,30 @@ with the serving profile.
   - The row shows no count: the output items it stands for (calls and
     results) do not match the steps the list shows, so a number would
     mislead.
+  - From the pre-PR review: the size is the larger of the estimate and
+    the last request's reported tokens (the reply's usage is cumulative
+    across rounds, so the last request's own count is kept apart); steps
+    worth less than an eighth of the threshold are not summarized, so a
+    request whose fixed part is near or past the threshold pays for a
+    summary only once that much has piled up (skipping whenever the fixed
+    part alone is past the threshold was tried and dropped: on the
+    throwaway stack the tool schemas alone passed an 8,192-token window's
+    threshold, and the request then grew unchecked); nothing is summarized
+    while a continued reply's stored output is held apart from the new
+    steps (a summary would stand for steps it never saw); a
+    reserve as large as the window takes a quarter of it, and the reserve
+    is the one function the whole-file fit already used; an unreachable
+    or 5xx connection is asked again after 15 s, a definite answer without
+    a window after ten minutes; the summary prompt bounds the task and the
+    previous summary to an eighth of the steps' budget each, and a
+    thinking model's reasoning or an answer cut off by its length counts as
+    no summary.
+  - Left as limits, documented in features.md: the request that resumes a
+    paused reply (ask mode, `ask_user`) is not compacted, since it is
+    built by `process_chat_payload` from the stored output, outside the
+    reply's loop. Sub-agents always run in `full` mode, so the case this
+    plan was written for is covered. Compacting the resumed request is a
+    possible follow-up.
 
 ## Phase (one pull request)
 
