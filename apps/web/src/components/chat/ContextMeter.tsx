@@ -146,7 +146,9 @@ export function ContextMeter({ reading }: { reading: ContextReading | null }) {
 					{reading.threshold
 						? `Earlier steps are summarized from ${tokensText(reading.threshold)}. `
 						: 'Compaction is off. '}
-					{reading.measured ? 'Measured by the model server.' : 'Estimated before the request.'}
+					{reading.measured
+						? 'Measured by the model server; the parts are estimates.'
+						: 'Estimated before the request.'}
 				</p>
 			</PopoverContent>
 		</Popover>

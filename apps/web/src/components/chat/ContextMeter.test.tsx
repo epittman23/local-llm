@@ -36,7 +36,7 @@ describe('ContextMeter', () => {
 		const popover = screen.getByTestId('context-popover');
 		expect(popover).toHaveTextContent('40,000 of 65,536 tokens (61%)');
 		expect(popover).toHaveTextContent('Earlier steps are summarized from 52,000 tokens.');
-		expect(popover).toHaveTextContent('Measured by the model server.');
+		expect(popover).toHaveTextContent('Measured by the model server; the parts are estimates.');
 		expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
 			'System prompt2,000',
 			'Tool definitions6,000',

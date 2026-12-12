@@ -51,7 +51,7 @@ test.describe('the context meter, wide', () => {
 		const popover = page.getByTestId('context-popover');
 		await expect(popover).toContainText('53,500 of 65,536 tokens (81%)');
 		await expect(popover).toContainText('Earlier steps are summarized from 52,000 tokens.');
-		await expect(popover).toContainText('Measured by the model server.');
+		await expect(popover).toContainText('Measured by the model server; the parts are estimates.');
 		await expect(popover).toContainText('Past where earlier steps are summarized');
 		await page.keyboard.press('Escape');
 		await expect(popover).toHaveCount(0);

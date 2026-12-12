@@ -953,7 +953,7 @@ and a `CircleAlert` in the same colour joins it; at the window, `--danger`
 known window there is no ring, only the tokens used. It opens a popover
 with the numbers, the request's parts as a stacked bar in the series
 colours in order (COL-8) with a list naming each, where compaction starts,
-and whether the size was measured or estimated.
+and whether the size was measured or estimated (the parts are always estimates).
 
 ## Canvas
 
