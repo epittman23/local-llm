@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (Phase 2): **The chat shows how full the context window
+  is.** docs/plans/chat-visibility.md, Phase 2. Before each model request
+  the reply sends `chat:context` with the request's estimated size by part
+  (system prompt, tool schemas, earlier messages, the reply's steps, the
+  summary of earlier steps), the window (served, else the entry's) and the
+  compaction threshold, and again with the size the model server measured
+  once the response reports it; the latest reading is stored on the
+  message as `context`. A ring beside Send shows it (interface standard
+  CNT-7). The plan left its colours open; the run made a request past the
+  threshold the warning colour and only a full window the danger colour,
+  because COL-3 keeps danger for failure and passing the threshold only
+  means earlier steps are about to be summarized. The
+  streaming golden file was recorded again for the new event, as the
+  owner pre-approved for this phase.
 - **2026-12-12** (later): **A command's step is titled by the model's
   own one-sentence description of it.** Asked by the owner on 2026-12-12
   while Phase 1 of docs/plans/chat-visibility.md was built, to make a

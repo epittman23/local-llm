@@ -549,7 +549,9 @@ the answer's room (docs/guides/features.md, "A long reply compacts its own
 steps"; since 2026-12-11). So the threshold follows whichever profile is
 served, at the context its launch gave it. A window is trusted for a
 minute; a llama-server that is down or still loading is asked again after
-15 s.
+15 s. The chat's context meter reads the same window, and its measured
+size is the response's `prompt_n` plus `cache_n` (docs/guides/features.md,
+"The context meter"; since 2026-12-12).
 
 ## Measurement: qwen38 with MTP speculative decoding
 

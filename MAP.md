@@ -584,6 +584,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
   message box (the `create_tasks` checklist), its state in
   `src/lib/chat/tasks.ts`.
+  `src/components/chat/ContextMeter.tsx` is the context meter beside Send,
+  its arithmetic in `src/lib/chat/contextMeter.ts`.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.
