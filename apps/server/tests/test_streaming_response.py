@@ -2607,9 +2607,9 @@ STORED_ROUNDS = [
 ]
 
 
-def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None):
+def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None, before=(), front=()):
     """A reply continued from its stored rounds, its request built as the resume builds it (with the replay last)."""
-    form = {'messages': [{'role': 'user', 'content': 'q?'}]}
+    form = {'messages': [*before, {'role': 'user', 'content': 'q?'}]}
     metadata = {
         'chat_id': SAVED_CHAT,
         'assistant_message_id': 'a1',
@@ -2619,6 +2619,7 @@ def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None):
     recorded = {}
     middleware._append_resumed_output(form, {'role': 'assistant', 'output': STORED_ROUNDS}, {'id': 'm1'}, recorded)
     form['messages'].extend(after)
+    form['messages'][:0] = front
     if record:
         metadata.update(recorded)
     return _run(
@@ -2700,3 +2701,19 @@ def test_a_continued_reply_whose_resume_failed_to_summarize_does_not_try_again(m
 
     assert len(_continuations(observed)) == 3
     assert not summaries
+
+
+def test_a_message_put_in_front_after_the_replay_was_recorded_keeps_the_turn(monkeypatch):
+    # Two user messages in a row before the replay, then a system message
+    # inserted at the front: the recorded window would land one early.
+    observed = _continue_stored(
+        monkeypatch,
+        3,
+        before=[{'role': 'user', 'content': 'an earlier question'}],
+        front=[{'role': 'system', 'content': 'SOURCES in the system message'}],
+    )
+
+    for request in _continuations(observed):
+        sent = [m.get('content') for m in request['messages']]
+        assert sent.count('q?') == 1
+        assert json.dumps(request['messages']).count('OLD RESULT 1') == 1

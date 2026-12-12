@@ -610,3 +610,28 @@ def test_a_filter_that_changes_the_message_count_drops_the_recorded_replay(monke
 
     assert 'resumed_messages' not in metadata
     assert 'resumed_request_length' not in metadata
+
+
+def test_a_deferred_request_whose_reply_has_no_output_still_runs_the_filters(monkeypatch):
+    ran = []
+
+    async def record(request, user, model, metadata, form_data, event_emitter, event_caller):
+        ran.append(form_data['messages'])
+
+    async def no_output(chat_id, message_id):
+        return {'id': 'r', 'role': 'assistant', 'content': 'gone', 'output': None}
+
+    async def no_emitter(metadata):
+        return None, None
+
+    monkeypatch.setattr(middleware, 'is_saved_chat_id', lambda chat_id: True)
+    monkeypatch.setattr(middleware.Chats, 'get_message_by_id_and_message_id', no_output)
+    monkeypatch.setattr(middleware, 'get_event_emitter_and_caller', no_emitter)
+    monkeypatch.setattr(middleware, '_filter_resumed_request', record)
+    form_data = {'model': 'm', 'messages': [{'role': 'user', 'content': 'go on'}]}
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'resume_output_deferred': True}
+
+    paused = asyncio.run(middleware.drain_approved_tool_calls(SimpleNamespace(), form_data, None, MODEL, metadata))
+
+    assert paused is False
+    assert ran == [[{'role': 'user', 'content': 'go on'}]]

@@ -3489,7 +3489,10 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             }
         )
 
-    if ENABLE_PLUGINS:
+    # A request whose reply output was left out runs them in the drain, once
+    # the output is in (_filter_resumed_request); running them here too would
+    # apply a filter twice.
+    if ENABLE_PLUGINS and not metadata.get('resume_output_deferred'):
         try:
             form_data, _ = await process_filter_functions(
                 request=request,
@@ -3696,6 +3699,17 @@ async def _filter_resumed_request(request, user, model, metadata, form_data, eve
         metadata.pop('resumed_request_length', None)
 
 
+async def _finish_deferred_request(request, user, model, metadata: dict, form_data: dict) -> bool:
+    """A resumed request that goes out without running calls: the filters process_chat_payload left for the drain.
+
+    False, as the drain returns when the request is to be sent.
+    """
+    if metadata.get('resume_output_deferred'):
+        event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
+        await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
+    return False
+
+
 async def _compact_resumed_output(
     request, user, form_data: dict, message: dict, model: dict, metadata: dict, *, paused: bool = False
 ) -> None:
@@ -3763,7 +3777,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
     message = await Chats.get_message_by_id_and_message_id(chat_id, message_id)
     output = message.get('output') if message else None
     if not isinstance(output, list):
-        return False
+        return await _finish_deferred_request(request, user, model, metadata, form_data)
 
     result_call_ids = {
         item.get('call_id') for item in output if item.get('type') == 'function_call_output' and item.get('call_id')
@@ -3790,9 +3804,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             await _compact_resumed_output(request, user, form_data, message, model, metadata)
             _append_resumed_output(form_data, message, model, metadata)
             await convert_url_images_to_base64(form_data, user=user)
-            event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
-            await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
-        return False
+        return await _finish_deferred_request(request, user, model, metadata, form_data)
 
     event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
     changed = False
@@ -6579,7 +6591,15 @@ class _StreamingReply:
         # Where the replay ends: messages added after it (a tool's sources
         # placed in a new user message) stay.
         end = self.replayed_end if isinstance(self.replayed_end, int) else len(messages)
-        if count and count < end <= len(messages) and messages[end - count - 1].get('role') == 'user':
+        if (
+            count
+            and count < end <= len(messages)
+            and messages[end - count - 1].get('role') == 'user'
+            # The replay's first message is never a user message: a message
+            # inserted before it (a system message added at the front) would
+            # shift the window onto the turn's own user message.
+            and messages[end - count].get('role') != 'user'
+        ):
             self.form_data = {**self.form_data, 'messages': [*messages[: end - count], *messages[end:]]}
         else:
             self.replayed_items = stored
