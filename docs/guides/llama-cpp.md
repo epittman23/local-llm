@@ -549,7 +549,11 @@ the answer's room (docs/guides/features.md, "A long reply compacts its own
 steps"; since 2026-12-11). So the threshold follows whichever profile is
 served, at the context its launch gave it. A window is trusted for a
 minute; a llama-server that is down or still loading is asked again after
-15 s.
+15 s. The chat's context meter reads the same window; its measured size
+is the prompt size the response reports, `prompt_tokens` when present,
+else `prompt_n` plus `cache_n`. Whether llama-server's `prompt_tokens`
+counts cached tokens is unchecked (docs/guides/features.md, "The context
+meter"; since 2026-12-12).
 
 The same `/props` answer says whether the server takes images
 (`modalities.vision`). The launcher passes no `--mmproj`, so a served

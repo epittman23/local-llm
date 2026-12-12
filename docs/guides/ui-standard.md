@@ -941,6 +941,20 @@ state as a word before each step, and the step in progress carries
 (LAY-3). It starts collapsed at phone width and once the plan is finished,
 and keeps the person's choice per chat.
 
+**CNT-7. How full the context window is sits beside Send.** A ghost button
+at the end of the composer's toolbar: a 20 px ring whose arc is the latest
+request's share of the window, from the top, over a `--border-divider`
+track, with a `--foreground-strong` tick across it where compaction starts,
+then the percentage in tabular figures (hidden at phone width, where the
+button is 44 px square, LAY-3). From the tick on, the arc is `--warning`
+and a `CircleAlert` in the same colour joins it; at the window, `--danger`
+(COL-3). The state is also words, in the button's name and in the popover
+("Past where earlier steps are summarized", "The window is full"). With no
+known window there is no ring, only the tokens used. It opens a popover
+with the numbers, the request's parts as a stacked bar in the series
+colours in order (COL-8) with a list naming each, where compaction starts,
+and whether the size was measured or estimated (the parts are always estimates).
+
 ## Canvas
 
 The panel beside a chat that shows a document: a file the model produced, a

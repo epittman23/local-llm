@@ -158,6 +158,21 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
+- **The context meter.** Beside Send, a ring shows how much of the model's
+  context window the reply's latest request used, with a tick where
+  compaction starts summarizing earlier steps, and the percentage. Before
+  each request (the first and every one after tools or code) the reply
+  sends its estimated size, and once the model server reports the measured
+  size (llama-server's prompt plus cache, or a provider's `prompt_tokens`)
+  that replaces it. The window is the served one (`GET /props`), else the
+  model entry's Context window; with neither, the meter shows the tokens
+  alone and no ring. From the tick on it turns the warning colour and says
+  so; at the window, the danger colour. Opening it shows the numbers and
+  the request's parts (system prompt, tool definitions, earlier messages,
+  this reply's steps, the summary of earlier steps). The latest reading is
+  stored on a reply that finishes, so a chat opened later shows it (a
+  stopped, failed or paused reply keeps none); a sub-agent's chat
+  shows its own.
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
   configured but has not yet been seen working end to end

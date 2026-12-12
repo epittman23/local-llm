@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
 import { ReplyOrb, ReplySteps } from '@/components/chat/ReplySteps';
@@ -75,6 +76,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LineTextarea, Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ServerUnreachableError } from '@/lib/apis/errors';
+import { parseContextReading } from '@/lib/chat/contextMeter';
 import type { History, Message } from '@/lib/chat/history';
 import { parsePlan } from '@/lib/chat/tasks';
 import { THEMES, type ThemeId } from '@/lib/theme';
@@ -1233,13 +1235,25 @@ const SAMPLE_PLAN = parsePlan([
 	{ id: '4', content: 'Email the report', status: 'cancelled' }
 ]);
 
+const SAMPLE_CONTEXT = [
+	{ used: 20480, window: 65536, threshold: 52000, breakdown: { system: 2100, tools: 6300, messages: 12080 } },
+	{
+		used: 53500,
+		window: 65536,
+		threshold: 52000,
+		measured: true,
+		breakdown: { system: 2100, tools: 6300, messages: 12080, steps: 30020, summary: 3000 }
+	},
+	{ used: 12345, window: null, threshold: null, breakdown: { system: 2100, messages: 10245 } }
+].map(parseContextReading);
+
 export function ContentSection() {
 	return (
 		<Section
 			id="content"
 			title="Answers: prose, mathematics and code"
 			lead="What a model writes is the reason the app exists, so it gets the reading size, a measured line and one treatment wherever it appears: chat, notes, the playground, reports. Code takes its colours from the same tokens in both themes."
-			rules={['CNT-1', 'CNT-2', 'CNT-3', 'CNT-5', 'CNT-6', 'TYP-5', 'DAT-6', 'FBK-1', 'FBK-3', 'FBK-4']}
+			rules={['CNT-1', 'CNT-2', 'CNT-3', 'CNT-5', 'CNT-6', 'CNT-7', 'TYP-5', 'DAT-6', 'FBK-1', 'FBK-3', 'FBK-4']}
 		>
 			<Example
 				title="A rendered answer: a wide table, a long equation, a task list and a long code block"
@@ -1279,6 +1293,16 @@ export function ContentSection() {
 			>
 				<div className="max-w-3xl">
 					<PlanList chatId={null} plan={SAMPLE_PLAN} generating phone={false} />
+				</div>
+			</Example>
+			<Example
+				title="How full the context window is, beside Send"
+				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Open one for the numbers and the request's parts."
+			>
+				<div className="flex flex-wrap items-center gap-4">
+					{SAMPLE_CONTEXT.map((reading) => (
+						<ContextMeter key={`${reading?.used}`} reading={reading} />
+					))}
 				</div>
 			</Example>
 			<Example

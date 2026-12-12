@@ -44,6 +44,8 @@ export type Message = {
 	sources?: Source[];
 	statusHistory?: Status[];
 	usage?: Record<string, unknown>;
+	/** The context meter's latest reading for this reply (`chat:context`, lib/chat/contextMeter). */
+	context?: Record<string, unknown>;
 	followUps?: string[];
 	code_executions?: { id: string; [k: string]: unknown }[];
 	embeds?: unknown[];
@@ -436,7 +438,8 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 			if (!data?.active) effects.push({ kind: 'inactive', messageId: id });
 			break;
 		case 'chat:completion': {
-			const { done, choices, content, output, sources, selected_model_id, error, usage, finish_reason } = data ?? {};
+			const { done, choices, content, output, sources, selected_model_id, error, usage, context, finish_reason } =
+				data ?? {};
 			const m: Message = { ...message };
 			if (output) {
 				m.output = output;
@@ -460,6 +463,7 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 				m.arena = true;
 			}
 			if (usage) m.usage = usage;
+			if (context) m.context = context;
 			if (finish_reason) m.finish_reason = finish_reason;
 			if (done) {
 				m.done = true;
@@ -511,6 +515,9 @@ export function applyChatEvent(history: History, event: ChatEvent): { history: H
 			break;
 		case 'chat:message:follow_ups':
 			patch = { followUps: data?.follow_ups };
+			break;
+		case 'chat:context':
+			patch = { context: data };
 			break;
 		case 'chat:message:favorite':
 			patch = { favorite: data?.favorite };

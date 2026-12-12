@@ -731,6 +731,60 @@ def estimate_request_tokens(form_data: dict) -> int:
     return _estimate_messages_tokens(form_data.get('messages') or []) + _estimate_tokens(form_data.get('tools'))
 
 
+def request_breakdown(form_data: dict, reply_messages: int = 0, summary: str | None = None) -> dict[str, int]:
+    """A request's estimated tokens by part, for the chat's context meter (docs/plans/chat-visibility.md, Phase 2).
+
+    `system`: the system messages; `tools`: the tool schemas; `messages`: the
+    conversation before this reply; `steps`: the reply's own tool rounds, the
+    last `reply_messages` messages; `summary`: the summary of its older steps
+    (`summary`, its text), which sits among those. The parts add up to
+    estimate_request_tokens(form_data).
+    """
+    messages = form_data.get('messages') or []
+    split = max(0, len(messages) - max(0, reply_messages))
+    head, steps = messages[:split], messages[split:]
+    steps_tokens = _estimate_messages_tokens(steps)
+    summary_tokens = min(_estimate_tokens(summary), steps_tokens) if summary else 0
+    return {
+        'system': _estimate_messages_tokens([m for m in head if m.get('role') == 'system']),
+        'tools': _estimate_tokens(form_data.get('tools')),
+        'messages': _estimate_messages_tokens([m for m in head if m.get('role') != 'system']),
+        'steps': steps_tokens - summary_tokens,
+        'summary': summary_tokens,
+    }
+
+
+async def context_snapshot(
+    request,
+    model: dict | None,
+    metadata: dict,
+    form_data: dict,
+    *,
+    reply_messages: int = 0,
+    summary: str | None = None,
+    measured: int | None = None,
+) -> dict:
+    """What the context meter shows for one request: its size against the window and the compaction threshold.
+
+    `used` is `measured` (the size the provider reported for the request,
+    llama-server's prompt plus cache, or `prompt_tokens`) when given, else the
+    estimate. `window` is the served window, else the entry's Context window,
+    else None; `threshold` is where compaction starts, None when it is off.
+    """
+    breakdown = request_breakdown(form_data, reply_messages, summary)
+    estimated = sum(breakdown.values())
+    window = await context_window(request, model)
+    settings = await steps_compaction_threshold(request, model, metadata, form_data)
+    return {
+        'used': measured if measured else estimated,
+        'estimated': estimated,
+        'measured': bool(measured),
+        'window': window,
+        'threshold': settings[0] if settings else None,
+        'breakdown': breakdown,
+    }
+
+
 def estimate_steps_tokens(items: list[dict]) -> int:
     """Output items' size in tokens, estimated from their JSON (calls, results and code count, not only text)."""
     return sum(_estimate_tokens(item) for item in items)

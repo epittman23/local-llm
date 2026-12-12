@@ -1,6 +1,7 @@
 # Chat visibility: the plan, context use, sub-agents and the workspace's files
 
-> **Status: Phase 1 (the plan) built; Phases 2 to 4 planned.** All
+> **Status: Phases 1 (the plan) and 2 (the context meter) built; Phases 3
+> and 4 planned.** All
 > decisions below were settled by the owner on 2026-12-12; none is open. Four phases, one pull request each, run
 > unattended in the order given. The reference throughout is Claude Code's
 > desktop app (its task list under the latest message, its context meter,
