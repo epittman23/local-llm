@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
 	Popover,
@@ -9,16 +10,22 @@ import {
 } from '@/components/ui/popover';
 import {
 	breakdownShares,
+	type ContextLevel,
 	type ContextReading,
 	contextLevel,
 	contextShare,
+	levelText,
 	percentText,
 	tokensText
 } from '@/lib/chat/contextMeter';
 import { cn } from '@/lib/utils';
 
-/** The ring's arc colour by how full it is (COL-3: warning near the threshold, danger past it). */
-const LEVEL_STROKE = { ok: 'text-foreground-muted', near: 'text-warning', over: 'text-danger' } as const;
+/** The arc's and the alert's colour by how full it is (COL-3: warning from the threshold, danger at the window). */
+const LEVEL_COLOUR: Record<ContextLevel, string> = {
+	ok: 'text-foreground-muted',
+	near: 'text-warning',
+	full: 'text-danger'
+};
 /** The breakdown bar's parts take the series colours in order (COL-8). */
 const SERIES = ['bg-series-1', 'bg-series-2', 'bg-series-3', 'bg-series-4', 'bg-series-5'];
 
@@ -26,7 +33,7 @@ const R = 7;
 const C = 2 * Math.PI * R;
 
 /** A 20 px ring: the share used as an arc from the top, and the compaction threshold as a tick across the track. */
-function Ring({ share, threshold, level }: { share: number; threshold: number | null; level: 'ok' | 'near' | 'over' }) {
+function Ring({ share, threshold, level }: { share: number; threshold: number | null; level: ContextLevel }) {
 	const filled = Math.min(1, share) * C;
 	const angle = threshold === null ? null : Math.min(1, threshold) * 2 * Math.PI - Math.PI / 2;
 	return (
@@ -40,7 +47,7 @@ function Ring({ share, threshold, level }: { share: number; threshold: number | 
 				strokeWidth="2.5"
 				strokeDasharray={`${filled} ${C}`}
 				transform="rotate(-90 10 10)"
-				className={cn('stroke-current', LEVEL_STROKE[level])}
+				className={cn('stroke-current', LEVEL_COLOUR[level])}
 			/>
 			{angle !== null && (
 				<line
@@ -69,8 +76,13 @@ export function ContextMeter({ reading }: { reading: ContextReading | null }) {
 	const share = contextShare(reading);
 	const level = contextLevel(reading);
 	const parts = breakdownShares(reading);
-	const label =
-		share === null ? `Context: ${tokensText(reading.used)} used` : `Context: ${percentText(share)} of the window used`;
+	const status = levelText(reading);
+	const label = [
+		share === null ? `Context: ${tokensText(reading.used)} used` : `Context: ${percentText(share)} of the window used`,
+		status
+	]
+		.filter(Boolean)
+		.join('. ');
 
 	return (
 		<Popover>
@@ -91,6 +103,7 @@ export function ContextMeter({ reading }: { reading: ContextReading | null }) {
 							level={level}
 						/>
 					)}
+					{status && <CircleAlert className={cn('size-4', LEVEL_COLOUR[level])} aria-hidden />}
 					<span className="max-sm:sr-only">
 						{share === null ? reading.used.toLocaleString('en-US') : percentText(share)}
 					</span>
@@ -105,6 +118,12 @@ export function ContextMeter({ reading }: { reading: ContextReading | null }) {
 							: `${tokensText(reading.used)}; the model's window is not known`}
 					</PopoverDescription>
 				</PopoverHeader>
+				{status && (
+					<p className={cn('text-dense flex items-center gap-1.5', LEVEL_COLOUR[level])}>
+						<CircleAlert className="size-4 shrink-0" aria-hidden />
+						{status}
+					</p>
+				)}
 				<div
 					className="bg-surface-3 flex h-3 w-full overflow-hidden rounded"
 					role="img"

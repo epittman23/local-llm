@@ -4,6 +4,7 @@ import {
 	contextLevel,
 	contextShare,
 	latestContext,
+	levelText,
 	parseContextReading,
 	percentText,
 	tokensText
@@ -54,13 +55,17 @@ describe('the numbers', () => {
 		expect(tokensText(1)).toBe('1 token');
 		expect(tokensText(65536)).toBe('65,536 tokens');
 	});
-	it('warns near the threshold and goes red past it', () => {
+	it('warns from the threshold and goes red at the window, in words too', () => {
 		const r = reading();
 		expect(contextLevel(r)).toBe('ok');
-		expect(contextLevel({ ...r, used: 47000 })).toBe('near');
-		expect(contextLevel({ ...r, used: 53000 })).toBe('over');
+		expect(levelText(r)).toBeNull();
+		expect(contextLevel({ ...r, used: 52000 })).toBe('near');
+		expect(levelText({ ...r, used: 52000 })).toBe('Past where earlier steps are summarized');
+		expect(contextLevel({ ...r, used: 65536 })).toBe('full');
+		expect(levelText({ ...r, used: 70000 })).toBe('The window is full');
 		// Without a threshold, 90% of the window is the line.
-		expect(contextLevel({ ...r, threshold: null, used: 60000 })).toBe('over');
+		expect(contextLevel({ ...r, threshold: null, used: 60000 })).toBe('near');
+		expect(levelText({ ...r, threshold: null, used: 60000 })).toBe('Nearly full');
 		expect(contextLevel({ ...r, window: null })).toBe('ok');
 	});
 	it('draws the parts as shares of the window, or of the request without one', () => {

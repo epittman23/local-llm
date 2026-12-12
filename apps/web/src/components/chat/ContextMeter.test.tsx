@@ -45,11 +45,15 @@ describe('ContextMeter', () => {
 		]);
 		expect(screen.getByRole('img', { name: /System prompt: 2,000 tokens/ })).toBeInTheDocument();
 	});
-	it('goes to the warning and danger colours near and past the threshold', () => {
-		const { rerender } = render(<ContextMeter reading={read({ used: 47000, window: 65536, threshold: 52000 })} />);
-		expect(screen.getByTestId('context-meter')).toHaveAttribute('data-level', 'near');
-		rerender(<ContextMeter reading={read({ used: 60000, window: 65536, threshold: 52000 })} />);
-		expect(screen.getByTestId('context-meter')).toHaveAttribute('data-level', 'over');
+	it('says, not only shows in colour, that it is past the threshold or full', () => {
+		const { rerender } = render(<ContextMeter reading={read({ used: 53000, window: 65536, threshold: 52000 })} />);
+		const meter = screen.getByTestId('context-meter');
+		expect(meter).toHaveAttribute('data-level', 'near');
+		expect(meter).toHaveAccessibleName('Context: 80% of the window used. Past where earlier steps are summarized');
+		rerender(<ContextMeter reading={read({ used: 66000, window: 65536, threshold: 52000 })} />);
+		expect(meter).toHaveAttribute('data-level', 'full');
+		fireEvent.click(meter);
+		expect(screen.getByTestId('context-popover')).toHaveTextContent('The window is full');
 	});
 	it('shows the tokens used and no ring without a known window', () => {
 		render(

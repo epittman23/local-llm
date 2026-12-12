@@ -73,14 +73,27 @@ export const percentText = (share: number) => `${Math.min(999, Math.floor(share 
 /** "12,345 tokens", "1.2k" is not used: the figures are read beside the window's. */
 export const tokensText = (n: number) => `${n.toLocaleString('en-US')} token${n === 1 ? '' : 's'}`;
 
-/** How full it reads: the danger colour past the threshold (or 90% without one), the warning colour within 10 points of it. */
-export function contextLevel(r: ContextReading): 'ok' | 'near' | 'over' {
+export type ContextLevel = 'ok' | 'near' | 'full';
+
+/**
+ * How full it reads (COL-3): `near` (warning) once the request reaches the
+ * compaction threshold, or 90% of the window when compaction is off, since
+ * earlier steps are about to be summarized or the window is close; `full`
+ * (danger) once it reaches the window, where the request fails or is cut.
+ */
+export function contextLevel(r: ContextReading): ContextLevel {
 	if (!r.window) return 'ok';
-	const limit = r.threshold ? r.threshold / r.window : 0.9;
-	const share = r.used / r.window;
-	if (share >= limit) return 'over';
-	if (share >= limit - 0.1) return 'near';
+	if (r.used >= r.window) return 'full';
+	if (r.used >= (r.threshold ?? r.window * 0.9)) return 'near';
 	return 'ok';
+}
+
+/** The level as words: a status is never shown by colour alone (COL-3). */
+export function levelText(r: ContextReading): string | null {
+	const level = contextLevel(r);
+	if (level === 'full') return 'The window is full';
+	if (level === 'near') return r.threshold ? 'Past where earlier steps are summarized' : 'Nearly full';
+	return null;
 }
 
 /** Each part's share of the bar (of the window when known, else of the request), in drawing order. */
