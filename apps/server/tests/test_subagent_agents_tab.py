@@ -1,0 +1,335 @@
+"""The Agents tab's backend (docs/plans/chat-visibility.md, Phase 3): listing a chat's sub-agents, writing to a
+running one, and continuing one after it ends."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from local_llm import main
+from local_llm.routers import chats as chats_router
+from local_llm.utils import middleware, subagent_inbox
+from local_llm.utils.misc import OWNER_MESSAGE_TYPE, convert_output_to_messages
+
+
+class FakeRedis:
+    """Just the commands the inbox uses; `eval` runs the push-if-open script's logic."""
+
+    def __init__(self):
+        self.values, self.lists = {}, {}
+
+    async def set(self, key, value, ex=None):
+        self.values[key] = value
+
+    async def get(self, key):
+        return self.values.get(key)
+
+    async def delete(self, *keys):
+        for key in keys:
+            self.values.pop(key, None)
+            self.lists.pop(key, None)
+
+    async def llen(self, key):
+        return len(self.lists.get(key, []))
+
+    async def lpop(self, key, count):
+        items = self.lists.get(key, [])
+        taken, self.lists[key] = items[:count], items[count:]
+        return taken or None
+
+    async def eval(self, script, numkeys, open_key, queue_key, message, ttl):
+        assert script == subagent_inbox._PUSH_IF_OPEN
+        if open_key not in self.values:
+            return 0
+        self.lists.setdefault(queue_key, []).append(message)
+        return 1
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+# --- the inbox ------------------------------------------------------------------------------------------
+
+
+def test_a_message_is_queued_only_while_the_inbox_is_open():
+    redis = FakeRedis()
+    assert run(subagent_inbox.push_message(redis, 'c1', 'too early', 'u1')) is False
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    assert run(subagent_inbox.push_message(redis, 'c1', 'Use the 2024 file', 'u1')) is True
+    items = run(subagent_inbox.drain_messages(redis, 'c1'))
+    assert [(i['type'], i['text']) for i in items] == [(OWNER_MESSAGE_TYPE, 'Use the 2024 file')]
+    assert run(subagent_inbox.drain_messages(redis, 'c1')) == []
+
+
+def test_closing_reports_a_message_that_arrived_and_reopens_to_take_it():
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    assert run(subagent_inbox.close_inbox(redis, 'c1')) is False
+    # Closed: refused.
+    assert run(subagent_inbox.push_message(redis, 'c1', 'late', 'u1')) is False
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    run(subagent_inbox.push_message(redis, 'c1', 'one more thing', 'u1'))
+    assert run(subagent_inbox.close_inbox(redis, 'c1')) is True
+    assert run(subagent_inbox.push_message(redis, 'c1', 'and another', 'u1')) is True
+    run(subagent_inbox.discard_inbox(redis, 'c1'))
+    assert run(subagent_inbox.push_message(redis, 'c1', 'after the end', 'u1')) is False
+    assert run(redis.llen('subagent:inbox:c1')) == 0
+
+
+# --- the reply ------------------------------------------------------------------------------------------
+
+
+def test_an_owner_message_is_a_user_message_where_it_arrived():
+    output = [
+        {'type': 'function_call', 'call_id': 'k1', 'name': 'bash', 'arguments': '{}', 'status': 'completed'},
+        {'type': 'function_call_output', 'call_id': 'k1', 'output': [{'type': 'input_text', 'text': 'ok'}]},
+        {'type': OWNER_MESSAGE_TYPE, 'text': 'Use the 2024 file'},
+    ]
+    messages = convert_output_to_messages(output)
+    assert [m['role'] for m in messages] == ['assistant', 'tool', 'user']
+    assert messages[-1]['content'].endswith('Use the 2024 file')
+
+
+class _Reply:
+    """Just what the inbox methods and _continuation_form_data read."""
+
+    def __init__(self, redis, inbox='c1', chat_id='c1'):
+        self.request = SimpleNamespace(
+            app=SimpleNamespace(state=SimpleNamespace(redis=redis)),
+            state=SimpleNamespace(subagent_inbox=inbox),
+        )
+        self.metadata = {'chat_id': chat_id}
+        self.form_data = {'messages': [{'role': 'user', 'content': 'Find the totals'}]}
+        self.model, self.model_id = {}, 'm'
+        self.output, self.prior_output = [], []
+        self.replayed_items, self.last_response_id = 0, None
+        self.events, self.saved = [], 0
+
+        async def emit(event):
+            self.events.append(event)
+
+        self.event_emitter = emit
+
+    def full_output(self):
+        return self.prior_output + self.output
+
+    async def _save_steps(self):
+        self.saved += 1
+
+    _subagent_inbox = middleware._StreamingReply._subagent_inbox
+    _take_owner_messages = middleware._StreamingReply._take_owner_messages
+    _owner_messages_waiting = middleware._StreamingReply._owner_messages_waiting
+    _continuation_form_data = middleware._StreamingReply._continuation_form_data
+
+
+def test_a_steer_message_reaches_the_next_request_and_every_one_after():
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    run(subagent_inbox.push_message(redis, 'c1', 'Use the 2024 file', 'u1'))
+    reply = _Reply(redis)
+    run(reply._take_owner_messages())
+    assert reply.saved == 1 and reply.events[-1]['data']['output'][-1]['type'] == OWNER_MESSAGE_TYPE
+    first = reply._continuation_form_data()['messages']
+    assert first[-1]['role'] == 'user' and first[-1]['content'].endswith('Use the 2024 file')
+    # The next round adds steps after it; the message is still there.
+    reply.output.append({'type': 'message', 'content': [{'type': 'output_text', 'text': 'Switching to 2024.'}]})
+    second = reply._continuation_form_data()['messages']
+    assert any(m['role'] == 'user' and 'Use the 2024 file' in str(m['content']) for m in second)
+    assert second[-1]['role'] == 'assistant'
+
+
+def test_a_message_sent_as_the_reply_ends_keeps_it_going():
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    reply = _Reply(redis)
+    assert run(reply._owner_messages_waiting()) is False
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    run(subagent_inbox.push_message(redis, 'c1', 'Also plot it', 'u1'))
+    assert run(reply._owner_messages_waiting()) is True
+
+
+def test_only_a_sub_agents_own_run_reads_an_inbox():
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 'c1'))
+    run(subagent_inbox.push_message(redis, 'c1', 'hello', 'u1'))
+    # Another chat's reply (or one with no inbox) never takes it.
+    for reply in (_Reply(redis, inbox=None), _Reply(redis, inbox='c1', chat_id='c2')):
+        run(reply._take_owner_messages())
+        assert reply.output == [] and run(reply._owner_messages_waiting()) is False
+    assert run(redis.llen('subagent:inbox:c1')) == 1
+
+
+# --- the endpoints --------------------------------------------------------------------------------------
+
+
+def _chat(chat_id='s1', user_id='owner', meta=None, title='Sub-agent: Sum the sales', created=100, updated=160):
+    return SimpleNamespace(
+        id=chat_id,
+        user_id=user_id,
+        title=title,
+        created_at=created,
+        updated_at=updated,
+        chat={'history': {'currentId': 'a1'}},
+        meta={'internal': True, 'type': 'subagent', 'parent_chat_id': 'p1', 'mode': 'background'}
+        if meta is None
+        else meta,
+    )
+
+
+def _request(redis):
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(redis=redis)))
+
+
+@pytest.fixture
+def chats(monkeypatch):
+    state = {'owner': 'owner', 'chat': _chat(), 'running': set(), 'messages': {}, 'streams': {}}
+
+    async def is_chat_owner(chat_id, user_id):
+        return user_id == state['owner']
+
+    async def get_subagent_chats_by_parent_id(parent, user_id):
+        return [state['chat']]
+
+    async def get_chat_by_id(chat_id):
+        return state['chat'] if state['chat'] and state['chat'].id == chat_id else None
+
+    async def get_message(chat_id, message_id):
+        return state['messages'].get((chat_id, message_id))
+
+    async def has_active_tasks(redis, chat_id):
+        return chat_id in state['running']
+
+    async def streams(redis, chat_id):
+        return state['streams'].get(chat_id, [])
+
+    monkeypatch.setattr(chats_router.Chats, 'is_chat_owner', is_chat_owner)
+    monkeypatch.setattr(chats_router.Chats, 'get_subagent_chats_by_parent_id', get_subagent_chats_by_parent_id)
+    monkeypatch.setattr(chats_router.Chats, 'get_chat_by_id', get_chat_by_id)
+    monkeypatch.setattr(chats_router.Chats, 'get_message_by_id_and_message_id', get_message)
+    monkeypatch.setattr(chats_router, 'has_active_tasks', has_active_tasks)
+    monkeypatch.setattr(chats_router, 'get_response_streams_by_chat_id', streams)
+    return state
+
+
+def test_the_list_shows_a_finished_sub_agent(chats):
+    chats['messages'][('s1', 'a1')] = {
+        'done': True,
+        'output': [{'type': 'message', 'id': 'o1'}],
+        'context': {'used': 900, 'window': 8192},
+    }
+    rows = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
+    assert rows == [
+        {
+            'id': 's1',
+            'title': 'Sub-agent: Sum the sales',
+            'task': 'Sum the sales',
+            'mode': 'background',
+            'state': 'done',
+            'started_at': 100,
+            'duration': 60,
+            'context': {'used': 900, 'window': 8192},
+            'last_step': {'type': 'message', 'id': 'o1'},
+        }
+    ]
+
+
+def test_a_running_sub_agent_shows_its_live_step_and_latest_reading(chats):
+    redis = FakeRedis()
+    chats['running'].add('s1')
+    chats['messages'][('s1', 'a1')] = {'done': False, 'output': []}
+    chats['streams']['s1'] = [{'message_id': 'a1', 'output': [{'type': 'function_call', 'name': 'bash'}]}]
+    run(subagent_inbox.store_context(redis, 's1', {'used': 3000, 'window': 8192}))
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(redis), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'running' and row['duration'] >= 0
+    assert row['last_step'] == {'type': 'function_call', 'name': 'bash'}
+    assert row['context'] == {'used': 3000, 'window': 8192}
+
+
+@pytest.mark.parametrize(
+    ('message', 'state'),
+    [
+        ({'done': True, 'error': {'content': 'Sub-agent cancelled.'}}, 'cancelled'),
+        ({'done': True, 'error': {'content': 'boom'}}, 'failed'),
+        ({'done': True, 'stopped': True}, 'cancelled'),
+        ({'done': False}, 'failed'),
+        (None, 'failed'),
+    ],
+)
+def test_a_sub_agents_state(message, state):
+    assert chats_router._subagent_state(False, message) == state
+
+
+def test_only_the_owner_sees_the_list_an_admin_included(chats):
+    admin = SimpleNamespace(id='admin', role='admin')
+    with pytest.raises(HTTPException) as e:
+        run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=admin))
+    assert e.value.status_code == 404
+
+
+def _send(redis, user_id, content='Use the 2024 file', chat_id='s1'):
+    form = chats_router.SubagentMessageForm(content=content)
+    return run(chats_router.send_subagent_message(chat_id, form, _request(redis), user=SimpleNamespace(id=user_id)))
+
+
+def test_the_owner_writes_to_a_running_sub_agent(chats):
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 's1'))
+    assert _send(redis, 'owner') == {'queued': True}
+    assert [i['text'] for i in run(subagent_inbox.drain_messages(redis, 's1'))] == ['Use the 2024 file']
+
+
+def test_a_finished_sub_agent_refuses_the_queue(chats):
+    with pytest.raises(HTTPException) as e:
+        _send(FakeRedis(), 'owner')
+    assert e.value.status_code == 409 and 'as usual' in e.value.detail
+
+
+@pytest.mark.parametrize(
+    ('user_id', 'chat'),
+    [
+        ('admin', _chat()),
+        ('owner', _chat(meta={'internal': True, 'type': 'timer', 'parent_chat_id': 'p1'})),
+        ('owner', _chat(meta={})),
+        ('owner', None),
+    ],
+)
+def test_nobody_else_and_no_other_chat_takes_a_steer_message(chats, user_id, chat):
+    chats['chat'] = chat
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 's1'))
+    with pytest.raises(HTTPException) as e:
+        _send(redis, user_id)
+    assert e.value.status_code == 404
+    assert run(redis.llen('subagent:inbox:s1')) == 0
+
+
+def test_an_empty_message_is_refused(chats):
+    redis = FakeRedis()
+    run(subagent_inbox.open_inbox(redis, 's1'))
+    with pytest.raises(HTTPException) as e:
+        _send(redis, 'owner', content='   ')
+    assert e.value.status_code == 422
+
+
+# --- continuing one after it ends -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ('chat', 'user_id', 'sandbox'),
+    [
+        (_chat(), 'owner', 'p1'),
+        (_chat(), 'admin', None),
+        (_chat(meta={}), 'owner', None),
+        (None, 'owner', None),
+    ],
+)
+def test_a_message_in_a_finished_sub_agents_chat_uses_its_parents_sandbox(monkeypatch, chat, user_id, sandbox):
+    async def get_chat_by_id(chat_id):
+        return chat
+
+    monkeypatch.setattr(main.Chats, 'get_chat_by_id', get_chat_by_id)
+    request = SimpleNamespace(state=SimpleNamespace())
+    run(main._use_parent_sandbox(request, 's1', SimpleNamespace(id=user_id)))
+    assert getattr(request.state, 'sandbox_chat_id', None) == sandbox

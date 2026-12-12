@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import datetime as dt
+import logging
 import time
 from uuid import uuid4
 
@@ -21,6 +22,9 @@ from local_llm.tasks import create_task, has_active_tasks
 from local_llm.utils.auth import create_token
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.misc import get_message_list
+from local_llm.utils.subagent_inbox import discard_inbox, notify_parent, open_inbox
+
+log = logging.getLogger(__name__)
 
 DEFAULT_SUBAGENT_SYSTEM_PROMPT = """You are a sub-agent working on a specific task assigned by the lead agent.
 
@@ -536,6 +540,7 @@ class _SubagentRun:
                     'parent_message_id': self.parent_message_id,
                     'delegation_id': self.delegation_id,
                     'mode': mode,
+                    'assistant_message_id': self.assistant_message_id,
                 },
             )
             if not chat:
@@ -587,10 +592,20 @@ class _SubagentRun:
 
     async def run_reserved(self) -> dict:
         """Runs the sub-agent's completion in its slot and returns its status, summary and error."""
+        redis = getattr(self.request.app.state, 'redis', None)
+        state = 'failed'
         try:
             child_request = _build_request(self.request, self.user.id, internal=True)
             child_request.state.max_tool_call_iterations = self.max_iterations
+            # The owner can write to it while it runs, and its parent's Agents tab follows it (chat-visibility).
+            child_request.state.subagent_inbox = self.chat_id
+            child_request.state.subagent_parent = self.parent_chat_id
             _share_parent_sandbox(child_request, self.request, self.parent_chat_id)
+            try:
+                await open_inbox(redis, self.chat_id)
+            except Exception:
+                log.exception('could not open the inbox of sub-agent %s; it runs without one', self.chat_id)
+            await self._notify_parent({'state': 'running'})
             await self.request.app.state.CHAT_COMPLETION_HANDLER(child_request, self._completion_form(), user=self.user)
             message = await Chats.get_message_by_id_and_message_id(self.chat_id, self.assistant_message_id)
             if not message:
@@ -603,12 +618,14 @@ class _SubagentRun:
             if self.max_output is not None and len(summary) > self.max_output:
                 summary = f'{summary[: self.max_output]}\n\n[output truncated]'
             error = message.get('error')
+            state = 'failed' if error else 'done'
             return {
                 'status': 'error' if error else 'completed',
                 'summary': summary or ('Sub-agent produced no output.' if not error else ''),
                 'error': _error_text(error) if error else error,
             }
         except asyncio.CancelledError:
+            state = 'cancelled'
             await self._mark_failed('Sub-agent cancelled.')
             raise
         except Exception as exc:
@@ -616,6 +633,20 @@ class _SubagentRun:
             raise
         finally:
             await self.release()
+            await asyncio.shield(self._end_run(redis, state))
+
+    async def _end_run(self, redis, state: str) -> None:
+        try:
+            await discard_inbox(redis, self.chat_id)
+        except Exception:
+            log.exception('could not close the inbox of sub-agent %s', self.chat_id)
+        await self._notify_parent({'state': state})
+
+    async def _notify_parent(self, change: dict) -> None:
+        try:
+            await notify_parent(self.user.id, self.parent_chat_id, self.chat_id, change)
+        except Exception:
+            log.exception('could not tell chat %s about sub-agent %s', self.parent_chat_id, self.chat_id)
 
     async def _mark_failed(self, content: str) -> None:
         await Chats.upsert_message_to_chat_by_id_and_message_id(

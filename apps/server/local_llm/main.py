@@ -1588,6 +1588,20 @@ async def _link_assistant_messages(chat_id: str, user_message_id, all_assistant_
         )
 
 
+async def _use_parent_sandbox(request: Request, chat_id: str, user) -> None:
+    """A message in a finished sub-agent's chat works in its parent chat's sandbox, where its files are.
+
+    docs/plans/chat-visibility.md, Phase 3: continuing a sub-agent after it
+    ends. Only the owner's own sub-agent chat; the sandbox manager still
+    checks the user may use the parent chat.
+    """
+    chat = await Chats.get_chat_by_id(chat_id)
+    meta = (chat.meta if chat else None) or {}
+    parent = meta.get('parent_chat_id')
+    if chat and chat.user_id == user.id and meta.get('type') == 'subagent' and isinstance(parent, str) and parent:
+        request.state.sandbox_chat_id = parent
+
+
 async def _persist_follow_up(request: Request, user, metadata: dict, message_ids: list[dict], chat_variables: dict):
     """Save a follow-up in an existing chat: its fields, user message, files and assistant placeholders."""
     chat_id = metadata['chat_id']
@@ -1597,6 +1611,8 @@ async def _persist_follow_up(request: Request, user, metadata: dict, message_ids
             status_code=status.HTTP_404_NOT_FOUND,
             detail=ERROR_MESSAGES.DEFAULT(),
         )
+
+    await _use_parent_sandbox(request, chat_id, user)
 
     user_message = metadata.get('user_message') or {}
     selected_chat_models = user_message.get('models') if isinstance(user_message, dict) else None
