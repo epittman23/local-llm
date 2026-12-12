@@ -1,6 +1,7 @@
 """The plan tools (`create_tasks`, `update_task`): the event they send, and the prompt that tells the model to plan."""
 
 import asyncio
+import inspect
 import json
 
 from local_llm.tools import builtin
@@ -106,8 +107,16 @@ def test_no_planning_prompt_without_the_plan_tools(monkeypatch):
     assert middleware.TASK_LIST_PROMPT not in form['messages'][0]['content']
 
 
-def test_bash_asks_for_a_one_sentence_description_it_may_leave_out():
-    schema = convert_function_to_pydantic_model(builtin.bash).model_json_schema()
-    assert 'description' in schema['properties']
-    assert 'description' not in schema.get('required', [])
-    assert 'One short sentence' in schema['properties']['description']['description']
+def test_bash_requires_a_one_sentence_description_in_its_schema_only():
+    from types import SimpleNamespace
+
+    from local_llm.utils import tools
+
+    ctx = tools._BuiltinToolContext(SimpleNamespace(), {}, {}, {}, False, {})
+    params = tools._builtin_tool_spec(builtin.bash, ctx)['parameters']
+    assert params['required'] == ['command', 'description']
+    assert 'One short sentence' in params['properties']['description']['description']
+    # The function itself does not: a call that leaves it out still runs its command.
+    assert inspect.signature(builtin.bash).parameters['description'].default is None
+    # Another tool's schema is untouched.
+    assert 'description' not in tools._builtin_tool_spec(builtin.view, ctx)['parameters'].get('required', [])

@@ -10,13 +10,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - **2026-12-12** (later): **A command's step is titled by the model's
   own one-sentence description of it.** Asked by the owner on 2026-12-12
   while Phase 1 of docs/plans/chat-visibility.md was built, to make a
-  long reply easier to follow. The sandbox's `bash` tool gains an optional
+  long reply easier to follow. The sandbox's `bash` tool gains a
   `description` argument ("one short sentence in plain words saying what
   the command does"); the reply shows it in place of the command's first
-  line, and the command stays inside the step. It is optional so a model
-  that leaves it out still runs its command. The tool's schema changes
-  for every caller, benchmark harness runs through the chat pipeline
-  included, by one optional argument.
+  line, and the command stays inside the step. By the owner's choice the
+  schema the model sees marks it required, so models give it, while the
+  function keeps a default, so a call without one still runs its command
+  rather than failing. The tool's schema changes for every caller,
+  benchmark harness runs through the chat pipeline included, by one
+  required argument.
 - **2026-12-12**: **The model's plan is shown above the composer, and
   the model is told to keep one.** docs/plans/chat-visibility.md, Phase 1
   of four approved by the owner on 2026-12-12 after a `qwen4` chat ran six
