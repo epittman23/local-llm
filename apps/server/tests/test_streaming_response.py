@@ -2288,3 +2288,284 @@ def test_a_snapshot_that_fails_to_renew_still_stores_the_steps(monkeypatch):
     asyncio.run(reply._save_steps())
 
     assert stored == [(SAVED_CHAT, 'a1', {'output': reply.output}, False)]
+
+
+# --- compaction inside a reply (docs/plans/in-reply-compaction.md) --------------
+
+
+def _rounds(n):
+    """n tool rounds, each a call to lookup with its own id, then the answer."""
+    return [
+        *(tool_call_stream('lookup', f'{{"q": {i}}}', call_id=f'call_{i}') for i in range(n)),
+        [chunk('Done'), DONE],
+    ]
+
+
+def _compacting(monkeypatch, summarize=None, threshold=None):
+    """Compaction on with summaries recorded. Without a threshold, it sits just above the request without its steps."""
+    summaries = []
+
+    async def threshold_for(request, model, metadata, body=None):
+        if threshold is not None:
+            return threshold, 30
+        return middleware.estimate_request_tokens({**body, 'messages': body['messages'][:1]}) + 1, 30
+
+    async def summarize_steps(request, user, model_id, models, task, steps, previous_summary, char_budget):
+        summaries.append({'task': task, 'steps': copy.deepcopy(steps), 'previous': previous_summary})
+        if summarize:
+            return summarize(len(summaries))
+        return f'SUMMARY {len(summaries)}'
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', threshold_for)
+    monkeypatch.setattr(middleware, 'summarize_steps', summarize_steps)
+    return summaries
+
+
+def _continuations(observed):
+    return [c[1] for c in observed['calls'] if c[0] == 'generate_chat_completion']
+
+
+def test_a_long_reply_summarizes_its_older_steps_before_the_next_request(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='a long result')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    # Two finished rounds are needed before anything is summarized: the third request is the first compacted one.
+    first, second, third = _continuations(observed)
+    assert 'Summary of my earlier steps' not in json.dumps(first)
+    assert summaries[0]['task'] == 'q?'
+    assert [item['call_id'] for item in summaries[0]['steps'] if item['type'] == 'function_call'] == [
+        'call_0',
+        'call_1',
+    ]
+    sent = json.dumps(third['messages'])
+    assert 'Summary of my earlier steps in this reply:\\nSUMMARY 1' in sent
+    assert 'call_0' not in sent and 'call_1' not in sent
+    assert 'call_2' in sent
+    # The task stays first, ahead of the summary.
+    assert third['messages'][0] == {'role': 'user', 'content': 'q?'}
+
+
+def test_the_stored_reply_keeps_every_step_beside_the_summary(monkeypatch):
+    _compacting(monkeypatch)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    types = [item['type'] for item in final]
+    assert types.count('function_call') == 3
+    assert types.count('open_webui:steps_summary') == 1
+    summary = final[types.index('open_webui:steps_summary')]
+    assert summary['text'] == 'SUMMARY 1'
+    # It sits after the second round, before the third.
+    assert [item.get('call_id') for item in final[: types.index('open_webui:steps_summary')]].count('call_1') == 2
+    events = [
+        c[1]['data']['description']
+        for c in observed['calls']
+        if c[0] == 'emit' and c[1]['type'] == 'status' and c[1]['data'].get('action') == 'context_compaction'
+    ]
+    assert events == ['Summarizing earlier steps', 'Earlier steps summarized']
+
+
+def test_a_later_summary_takes_in_the_earlier_one(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    _run(
+        _rounds(5),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(summaries) >= 2
+    assert summaries[1]['previous'] == 'SUMMARY 1'
+    assert not [item for item in summaries[1]['steps'] if item['type'] == 'open_webui:steps_summary']
+
+
+def test_a_reply_under_the_threshold_is_not_summarized(monkeypatch):
+    summaries = _compacting(monkeypatch, threshold=10**9)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert not summaries
+    assert 'Summary of my earlier steps' not in json.dumps(_continuations(observed))
+
+
+def test_a_failed_summary_leaves_the_reply_uncompacted(monkeypatch):
+    def fail(_):
+        raise RuntimeError('summary model unreachable')
+
+    _compacting(monkeypatch, summarize=fail)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    third = _continuations(observed)[2]
+    assert 'call_0' in json.dumps(third['messages'])
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert not [item for item in final if item['type'] == 'open_webui:steps_summary']
+    assert final[-1]['type'] == 'message'
+    events = [
+        c[1]['data']
+        for c in observed['calls']
+        if c[0] == 'emit' and c[1]['type'] == 'status' and c[1]['data'].get('action') == 'context_compaction'
+    ]
+    assert events[-1]['error'] is True
+
+
+def test_compaction_turned_off_never_checks_the_size(monkeypatch):
+    async def off(request, model, metadata, body=None):
+        return None
+
+    def estimate(form_data):
+        raise AssertionError('estimated with compaction off')
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', off)
+    monkeypatch.setattr(middleware, 'estimate_request_tokens', estimate)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(_continuations(observed)) == 3
+
+
+def test_code_blocks_summarize_their_older_runs_too(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _run(
+        [[chunk(CI_CODE), DONE], [chunk(CI_CODE), DONE], [chunk(CI_CODE), DONE], [chunk('It printed 1'), DONE]],
+        {'chat_id': SAVED_CHAT, 'params': LEGACY_CI, 'features': CI_FEATURES},
+        {'admin': True, 'config': {'code_interpreter.enable': True, 'code_interpreter.engine': 'sandbox'}},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert summaries
+    assert [item['type'] for item in summaries[0]['steps']].count('open_webui:code_interpreter') == 2
+    last = _continuations(observed)[-1]
+    assert 'Summary of my earlier steps in this reply:\\nSUMMARY 1' in json.dumps(last['messages'])
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert [item['type'] for item in final].count('open_webui:code_interpreter') == 3
+
+
+def test_the_last_reported_usage_is_a_floor_for_the_size(monkeypatch):
+    # The estimate is small, but the provider said the last request already held this many tokens.
+    summaries = _compacting(monkeypatch, threshold=5000)
+    usage = {'prompt_tokens': 6000, 'completion_tokens': 10, 'total_tokens': 6010}
+    rounds = _rounds(3)
+    for stream in rounds[:-1]:
+        stream.insert(-1, 'data: ' + json.dumps({'choices': [], 'usage': usage}))
+    _run(
+        rounds,
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r' * 3000)]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert summaries
+
+
+def test_steps_too_small_to_matter_are_not_summarized(monkeypatch):
+    # The task alone is past the threshold; a few short rounds would cost a summary each and save nothing.
+    summaries = _compacting(monkeypatch, threshold=1000)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {'messages': [{'role': 'user', 'content': 'q? ' + 'a whole file ' * 100}]},
+        None,
+        monkeypatch,
+    )
+
+    assert not summaries
+    assert len(_continuations(observed)) == 3
+
+
+def test_the_stateful_responses_api_is_not_compacted(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.last_response_id = 'resp_1'
+    reply.prior_output = []
+    reply.steps_compaction_failed = False
+    monkeypatch.setattr(middleware, 'ENABLE_RESPONSES_API_STATEFUL', True)
+
+    assert asyncio.run(reply._compact_steps({'messages': []})) is False
+    assert not summaries
+
+
+def test_a_continued_reply_is_not_compacted_while_its_stored_steps_are_held_apart(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    reply = object.__new__(middleware._StreamingReply)
+    reply.last_response_id = None
+    reply.prior_output = [{'type': 'message', 'content': []}]
+    reply.steps_compaction_failed = False
+
+    assert asyncio.run(reply._compact_steps({'messages': []})) is False
+    assert not summaries
+
+
+def test_a_failed_check_leaves_the_reply_uncompacted(monkeypatch):
+    async def broken(request, model, metadata, body=None):
+        raise RuntimeError('config unreadable')
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', broken)
+    observed = _run(
+        _rounds(3),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(_continuations(observed)) == 3
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert final[-1]['type'] == 'message'
+
+
+def test_a_failed_summary_is_not_tried_again_in_the_same_reply(monkeypatch):
+    def fail(_):
+        raise RuntimeError('the summary ran out of tokens')
+
+    summaries = _compacting(monkeypatch, summarize=fail)
+    _run(
+        _rounds(5),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(summaries) == 1

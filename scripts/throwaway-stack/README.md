@@ -9,7 +9,7 @@ data directories).
 | Script | What it does |
 |---|---|
 | `up.sh` | Starts, creating if missing, `lllm-throwaway-pg` (`pgvector/pgvector:pg16`) and `lllm-throwaway-redis`, with test-only credentials, on `127.0.0.1:55440` and `:56380` (`LLLM_THROWAWAY_PG_PORT`, `LLLM_THROWAWAY_REDIS_PORT`), and waits until both answer. |
-| `stub.sh [PORT]` | Starts `stub.py`, an OpenAI-compatible stub model, on PORT (default 4190) and records the port for `backend.sh`. The phrases that pick its replies (plain, slow stream, fenced HTML, `bash` tool calls for sandbox outputs, a 503) are at the top of `stub.py`. |
+| `stub.sh [PORT]` | Starts `stub.py`, an OpenAI-compatible stub model, on PORT (default 4190) and records the port for `backend.sh`. The phrases that pick its replies (plain, slow stream, fenced HTML, `bash` tool calls for sandbox outputs, a long tool loop, a 503) are at the top of `stub.py`. With `STUB_N_CTX=<tokens>` set it answers `GET /props` with that context window, as llama-server does. |
 | `backend.sh PORT [DIST] [DATA] [SERVER_DIR]` | Starts the backend (no `--reload`) on PORT against the throwaway containers and the stub, and waits for `/ready`. DIST defaults to `apps/web/dist` (build it first with `cd apps/web && bun run build`), DATA to a directory in the state directory, SERVER_DIR to this checkout's `apps/server` (give a worktree's for backend changes). |
 | `down.sh` | Stops the stub and every backend these scripts started (by pid file), then stops, without deleting, the two containers. |
 
