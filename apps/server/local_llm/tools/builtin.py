@@ -4301,7 +4301,9 @@ async def create_tasks(
     __user__: dict = None,
 ) -> str:
     """
-    Create a visible task checklist for multi-step work so progress can be shown in chat.
+    Make the visible plan for work of three or more steps, before starting it: one item per step, in order.
+    The person sees the plan above the message box. Mark each step with update_task as you start it and as you
+    finish it. Call this again to replace the whole plan when it changes.
 
     :param tasks: List of task items. Each item: content (string, required), status (pending|in_progress|completed|cancelled, default pending), id (optional, auto-generated).
     :return: JSON with the full task list and summary counts
@@ -4352,9 +4354,10 @@ async def update_task(
     __user__: dict = None,
 ) -> str:
     """
-    Mark a single visible task item as completed, in_progress, pending, or cancelled.
+    Mark one step of the plan: in_progress when you start it, completed when it is done, cancelled when it is
+    dropped. Keep exactly one step in progress while you work.
 
-    :param id: The task ID to update
+    :param id: The step's id, as create_tasks returned it
     :param status: New status: completed, in_progress, pending, or cancelled (default: completed)
     :return: JSON with the updated task list and summary counts
     """
