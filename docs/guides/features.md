@@ -391,8 +391,11 @@ flowchart TB
   Vision turned off, or its llama-server was started without a multimodal
   projector (`/props` reports `modalities.vision: false`). Before, such a
   request was refused ("image input is not supported"), which ended the
-  reply and every later request that sent the image again. Only requests
-  through an OpenAI-compatible connection are checked; the stored reply
+  reply and every later request that sent the image again. Every chat and
+  task request through an OpenAI-compatible connection is checked (chats,
+  sub-agents, the task and summary models, the benchmark harness). Not
+  checked: Ollama models, pipe models, and the direct routes
+  `POST /openai/responses` and `POST /openai/completions`. The stored reply
   keeps its images.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls

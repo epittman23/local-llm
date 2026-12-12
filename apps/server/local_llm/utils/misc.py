@@ -432,12 +432,9 @@ def without_images(messages: list) -> list:
                 }
             ]
         else:
-            parts = [
-                {'type': 'input_text' if part['type'] == 'input_image' else 'text', 'text': IMAGE_LEFT_OUT}
-                if _is_image_part(part)
-                else part
-                for part in content
-            ]
+            # A `text` part either way: the Responses conversion turns it into `input_text`, and Chat Completions
+            # takes only `text` outside a tool message.
+            parts = [{'type': 'text', 'text': IMAGE_LEFT_OUT} if _is_image_part(part) else part for part in content]
         result.append({**message, 'content': parts})
     return result
 

@@ -102,7 +102,7 @@ def test_an_attached_image_is_replaced_in_place_and_the_text_kept():
         {'type': 'text', 'text': 'What is in this chart?'},
         {'type': 'text', 'text': IMAGE_LEFT_OUT},
     ]
-    assert stripped[2]['content'] == [{'type': 'input_text', 'text': IMAGE_LEFT_OUT}]
+    assert stripped[2]['content'] == [{'type': 'text', 'text': IMAGE_LEFT_OUT}]
 
 
 @pytest.mark.parametrize(
@@ -232,7 +232,8 @@ class _Response:
         pass
 
 
-def _send(monkeypatch, form_data, *, takes_images, models=None):
+def _send(monkeypatch, form_data, *, takes_images, models=None, model_info=None):
+    """Runs one chat completion; `takes_images=None` keeps the real `model_takes_images`."""
     sent, asked = [], []
 
     class Session:
@@ -245,6 +246,9 @@ def _send(monkeypatch, form_data, *, takes_images, models=None):
 
     async def none(*args, **kwargs):
         return None
+
+    async def get_model_by_id(model_id):
+        return model_info if model_info and model_info.id == model_id else None
 
     async def connection(idx):
         return 'http://llama/v1', '', {}
@@ -260,13 +264,14 @@ def _send(monkeypatch, form_data, *, takes_images, models=None):
         return takes_images
 
     monkeypatch.setattr(openai_router.Config, 'get', config_get)
-    monkeypatch.setattr(openai_router.Models, 'get_model_by_id', none)
+    monkeypatch.setattr(openai_router.Models, 'get_model_by_id', get_model_by_id)
     monkeypatch.setattr(openai_router, 'check_model_access', none)
     monkeypatch.setattr(openai_router, 'get_openai_connection', connection)
     monkeypatch.setattr(openai_router, 'get_headers_and_cookies', headers)
     monkeypatch.setattr(openai_router, 'get_session', session)
     monkeypatch.setattr(openai_router, 'cleanup_response', none)
-    monkeypatch.setattr(openai_router, 'model_takes_images', model_takes_images)
+    if takes_images is not None:
+        monkeypatch.setattr(openai_router, 'model_takes_images', model_takes_images)
     request = SimpleNamespace(
         state=SimpleNamespace(),
         app=SimpleNamespace(state=SimpleNamespace(OPENAI_MODELS={'m': {'id': 'm', 'urlIdx': 0}}, MODELS=models or {})),
@@ -311,3 +316,57 @@ def test_a_request_without_images_asks_nothing(monkeypatch):
 
     assert body['messages'] == [{'role': 'user', 'content': 'hi'}]
     assert asked == []
+
+
+def _preset(capabilities):
+    """A workspace preset `preset` on base model `m`, as `MODELS` and the database hold it."""
+    entry = {'id': 'preset', 'info': {'base_model_id': 'm', 'meta': {'capabilities': capabilities}}}
+    info = SimpleNamespace(
+        id='preset', base_model_id='m', params=SimpleNamespace(model_dump=lambda: {'temperature': 0.1})
+    )
+    return {'preset': entry}, info
+
+
+def test_a_preset_with_vision_off_gets_notes_without_asking_its_server(monkeypatch):
+    async def read_props(props_url, key):
+        raise AssertionError('asked /props')
+
+    monkeypatch.setattr(cc, '_read_props', read_props)
+    models, info = _preset({'vision': False})
+
+    body, _ = _send(
+        monkeypatch,
+        {'model': 'preset', 'messages': copy.deepcopy(IMAGE_MESSAGES)},
+        takes_images=None,
+        models=models,
+        model_info=info,
+    )
+
+    assert body['model'] == 'm'
+    assert not has_images(body['messages'])
+
+
+def test_a_preset_asks_its_base_models_server(monkeypatch):
+    asked = []
+
+    async def read_props(props_url, key):
+        asked.append(props_url)
+        cc._served_vision[props_url] = False
+        return 131072
+
+    monkeypatch.setattr(cc, '_read_props', read_props)
+    monkeypatch.setattr(cc, '_served_vision', {})
+    models, info = _preset({'vision': True})
+
+    body, _ = _send(
+        monkeypatch,
+        {'model': 'preset', 'messages': copy.deepcopy(IMAGE_MESSAGES)},
+        takes_images=None,
+        models=models,
+        model_info=info,
+    )
+
+    # The preset has no connection of its own: its base model's llama-server answers.
+    assert asked == ['http://llama/props']
+    assert body['model'] == 'm'
+    assert not has_images(body['messages'])
