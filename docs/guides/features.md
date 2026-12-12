@@ -170,7 +170,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   so; at the window, the danger colour. Opening it shows the numbers and
   the request's parts (system prompt, tool definitions, earlier messages,
   this reply's steps, the summary of earlier steps). The latest reading is
-  stored on the reply, so a chat opened later shows it; a sub-agent's chat
+  stored on a reply that finishes, so a chat opened later shows it (a
+  stopped, failed or paused reply keeps none); a sub-agent's chat
   shows its own.
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
