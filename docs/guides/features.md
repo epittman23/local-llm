@@ -136,6 +136,25 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   knowledge file a reply cites opens from the citation dialog's Open in canvas
   (`?canvas=file:<id>`): read-only, with the passages cited from it above its
   view, HTML as source only, and one Note when you can no longer read it.
+- **The plan.** For work of three or more steps the model keeps a plan
+  with the `create_tasks` and `update_task` tools (the Task list tools, on
+  unless a model entry turns them off under Workspace > Models). It is
+  stored on the chat and pinned above the message box: each step with its
+  state, the step in progress marked, and "3 of 7 done". The header
+  collapses it to one line naming the step in progress; that choice is kept
+  per chat for the tab's session. It starts collapsed at phone width, and
+  once every step is finished with no reply running, so a finished plan
+  stays until the next one replaces it. In the reply the calls are one line
+  each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
+  plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
+  the tools' descriptions and a short system-message note sent only when
+  the tools are offered (saved chats; not temporary chats or benchmark
+  runs). docs/plans/chat-visibility.md, Phase 1.
+- **Commands in a reply.** The sandbox's `bash` tool asks the model for a
+  one-sentence description of each command, and the reply's step shows that
+  sentence as its title ("Count the rows in the survey"), with the command
+  itself inside the step. A call without one is titled by the command's
+  first line, as code.
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.

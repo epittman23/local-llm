@@ -7,6 +7,7 @@ import {
 	Code,
 	FileText,
 	Globe,
+	ListChecks,
 	ListCollapse,
 	type LucideIcon,
 	SquareTerminal,
@@ -48,7 +49,8 @@ const ICONS: Record<StepKind, LucideIcon> = {
 	question: CircleHelp,
 	code: Code,
 	tool: Wrench,
-	summary: ListCollapse
+	summary: ListCollapse,
+	plan: ListChecks
 };
 
 type Props = {
@@ -170,7 +172,8 @@ const ACTIVITY: Record<ReplyActivity, { orb: OrbState; label: string }> = {
 	question: { orb: 'listening', label: 'Asking you' },
 	code: { orb: 'working', label: 'Running code' },
 	tool: { orb: 'connecting', label: 'Using a tool' },
-	summary: { orb: 'shaping', label: 'Summarizing earlier steps' }
+	summary: { orb: 'shaping', label: 'Summarizing earlier steps' },
+	plan: { orb: 'shaping', label: 'Updating the plan' }
 };
 
 /**
@@ -263,7 +266,7 @@ function StepChain({
 				onClick={() => setOpen((o) => !o)}
 			>
 				<StepIndicator step={current} />
-				<span className={cn('min-w-0 flex-1 truncate', current.kind === 'command' && 'font-mono text-dense')}>
+				<span className={cn('min-w-0 flex-1 truncate', current.codeTitle && 'font-mono text-dense')}>
 					{current.title}
 				</span>
 				{current.meta && <span className="shrink-0 text-caption tabular-nums">{current.meta}</span>}
@@ -339,9 +342,7 @@ function StepRow({
 	const summary = (
 		<>
 			<StepIndicator step={step} />
-			<span className={cn('min-w-0 flex-1 truncate', step.kind === 'command' && 'font-mono text-dense')}>
-				{step.title}
-			</span>
+			<span className={cn('min-w-0 flex-1 truncate', step.codeTitle && 'font-mono text-dense')}>{step.title}</span>
 			{step.meta && <span className="shrink-0 text-caption tabular-nums">{step.meta}</span>}
 			<StatusWord step={step} />
 		</>

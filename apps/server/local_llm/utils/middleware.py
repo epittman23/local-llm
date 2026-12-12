@@ -24,6 +24,7 @@ from local_llm.config import (
     DEFAULT_CODE_INTERPRETER_PROMPT,
     DEFAULT_TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
     DEFAULT_VOICE_MODE_PROMPT_TEMPLATE,
+    TASK_LIST_PROMPT,
 )
 from local_llm.constants import TASKS
 from local_llm.env import (
@@ -3174,6 +3175,10 @@ async def _add_builtin_tools(
     for name, tool_dict in builtin_tools.items():
         if name not in tools_dict:
             tools_dict[name] = tool_dict
+
+    # The plan tools are offered (a saved chat, the model's Task list on): say when and how to use them.
+    if 'create_tasks' in builtin_tools:
+        form_data['messages'] = add_or_update_system_message(TASK_LIST_PROMPT, form_data['messages'], append=True)
 
 
 async def _resolve_payload_tools(

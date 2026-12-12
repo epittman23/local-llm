@@ -7,6 +7,33 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (later): **A command's step is titled by the model's
+  own one-sentence description of it.** Asked by the owner on 2026-12-12
+  while Phase 1 of docs/plans/chat-visibility.md was built, to make a
+  long reply easier to follow. The sandbox's `bash` tool gains a
+  `description` argument ("one short sentence in plain words saying what
+  the command does"); the reply shows it in place of the command's first
+  line, and the command stays inside the step. By the owner's choice the
+  schema the model sees marks it required, so models give it, while the
+  function keeps a default, so a call without one still runs its command
+  rather than failing. The tool's schema changes for every caller,
+  benchmark harness runs through the chat pipeline included, by one
+  required argument.
+- **2026-12-12**: **The model's plan is shown above the composer, and
+  the model is told to keep one.** docs/plans/chat-visibility.md, Phase 1
+  of four approved by the owner on 2026-12-12 after a `qwen4` chat ran six
+  sub-agents for an hour while showing almost nothing. The `create_tasks`
+  and `update_task` tools already stored a checklist on the chat and sent
+  `chat:message:tasks`, but nothing showed it. Now the chat page pins the
+  plan above the message box (interface standard CNT-6), the calls are one
+  line each in the reply, and the tools' descriptions plus a short
+  system-message note, sent only when the tools are offered, say to plan
+  work of three or more steps and mark each step as it starts and ends.
+  The note is kept out of temporary chats and benchmark runs, so measured
+  runs and `assistant.txt` are unchanged. Checked on 2026-12-12 against
+  the running backend with OpenRouter `qwen3.8-flash`, which made a plan
+  of six steps from a plain request but, without the note, never marked
+  one done. Next: the context meter (Phase 2).
 - **2026-12-11** (later): **A reply resumed after an approval or an
   answer compacts its steps too, and a continued reply sends its stored
   steps once.** The follow-up recorded in
