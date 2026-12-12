@@ -551,6 +551,15 @@ served, at the context its launch gave it. A window is trusted for a
 minute; a llama-server that is down or still loading is asked again after
 15 s.
 
+The same `/props` answer says whether the server takes images
+(`modalities.vision`). The launcher passes no `--mmproj`, so a served
+model reports `vision: false` unless a profile's extra arguments add a
+projector (`qwen4` reported it on 2026-12-12), and a request holding an
+image would be refused with "image input is not supported". Since 2026-12-12 the
+backend replaces such images with a note before the request is sent
+(docs/guides/features.md, "A model that cannot take images gets a note
+instead").
+
 ## Measurement: qwen38 with MTP speculative decoding
 
 > **Prompt source changed 2026-08-30; these numbers still stand.** The runs

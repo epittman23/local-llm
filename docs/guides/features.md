@@ -381,6 +381,19 @@ flowchart TB
   request filters once, after its stored output is in. A continued
   reply's stored size still counts toward compacting the chat's history,
   though its output joins the request after that.
+- **A model that cannot take images gets a note instead** (since
+  2026-12-12). When a request holds an image (one attached to a message,
+  or one a tool returned, such as the `view` tool on a rendered page) and
+  the model cannot take images, each image is replaced by a short note
+  saying it was left out. The images a replay gathers from tool results
+  into one user message become one note that tells the model to check
+  those files another way. A model counts as unable when its entry has
+  Vision turned off, or its llama-server was started without a multimodal
+  projector (`/props` reports `modalities.vision: false`). Before, such a
+  request was refused ("image input is not supported"), which ended the
+  reply and every later request that sent the image again. Only requests
+  through an OpenAI-compatible connection are checked; the stored reply
+  keeps its images.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.
