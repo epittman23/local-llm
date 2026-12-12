@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from local_llm import main
 from local_llm.routers import chats as chats_router
+from local_llm.tools import builtin
 from local_llm.utils import middleware, subagent_inbox
 from local_llm.utils.misc import OWNER_MESSAGE_TYPE, convert_output_to_messages
 
@@ -362,7 +362,25 @@ def test_a_message_in_a_finished_sub_agents_chat_uses_its_parents_sandbox(monkey
     async def get_chat_by_id(chat_id):
         return chat
 
-    monkeypatch.setattr(main.Chats, 'get_chat_by_id', get_chat_by_id)
+    monkeypatch.setattr(builtin.Chats, 'get_chat_by_id', get_chat_by_id)
     request = SimpleNamespace(state=SimpleNamespace())
-    run(main._use_parent_sandbox(request, 's1', SimpleNamespace(id=user_id)))
+    run(builtin.adopt_parent_sandbox(request, 's1', {'id': user_id}))
     assert getattr(request.state, 'sandbox_chat_id', None) == sandbox
+
+
+def test_the_parent_sandbox_is_looked_up_once_and_never_over_a_sub_agents_own(monkeypatch):
+    looked: list[str] = []
+
+    async def get_chat_by_id(chat_id):
+        looked.append(chat_id)
+        return _chat()
+
+    monkeypatch.setattr(builtin.Chats, 'get_chat_by_id', get_chat_by_id)
+    request = SimpleNamespace(state=SimpleNamespace())
+    run(builtin.adopt_parent_sandbox(request, 's1', {'id': 'owner'}))
+    run(builtin.adopt_parent_sandbox(request, 's1', {'id': 'owner'}))
+    assert looked == ['s1'] and request.state.sandbox_chat_id == 'p1'
+    # A running sub-agent's own request already names its parent's sandbox: nothing to look up.
+    running = SimpleNamespace(state=SimpleNamespace(sandbox_chat_id='p0'))
+    run(builtin.adopt_parent_sandbox(running, 's1', {'id': 'owner'}))
+    assert looked == ['s1'] and running.state.sandbox_chat_id == 'p0'

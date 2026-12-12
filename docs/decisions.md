@@ -21,7 +21,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   and a Lua step pushes to only while it is open, and the reply closes it
   before its last look, so a message is either answered or refused (409,
   after which the chat takes it as any chat does), never lost in between.
-  A message in a finished sub-agent's chat uses the parent's sandbox. The
+  A message in a finished sub-agent's chat uses the parent's sandbox,
+  looked up at the request's first sandbox call rather than as it is
+  saved, so an ordinary chat makes no extra query. The
   sub-agent delegation golden file was recorded again for the new event
   and meta field, under the owner's pre-approval for fixture edits a new
   event or field requires.
