@@ -337,8 +337,14 @@ flowchart TB
   uncompacted, and the reply does not try again. Steps worth less than an
   eighth of the threshold are left until more pile up, so a request whose
   fixed part (system prompt, task, attached files, tool schemas) is near
-  the threshold does not pay for a summary on every round. A sub-agent's reply compacts the same way,
-  since it runs through the same loop. The threshold, here and for a
+  the threshold does not pay for a summary on every round. A sub-agent's
+  reply compacts the same way, since it runs through the same loop. So
+  does a reply resumed after an approval or an `ask_user` answer, or
+  continued with Continue (since 2026-12-11, later): the stored steps are
+  checked, and summarized if need be, before they go into the request
+  that resumes it, and the summary is stored with the reply. A continued
+  reply sends its stored steps once: before 2026-12-11 (later) they went
+  out twice from its second round of tools on. The threshold, here and for a
   chat's history, is the configured one capped at the model's context
   window less the room kept for the answer (the chat's or the entry's
   `max_tokens`, else a quarter of the window, which also stands in for a
@@ -346,12 +352,16 @@ flowchart TB
   serves, read from llama-server's `GET /props` (cached for a minute; a
   connection that answers without one, like OpenRouter, is asked again
   after ten minutes, one that is down or loading after 15 s), else the
-  entry's Context window, else none. Not compacted: the request that
-  resumes a paused reply (after an approval or an `ask_user` answer), so
-  a chat in ask mode never compacts its steps; a reply continued from a
-  stored one until its first round of tools has run (or ever, on the
-  legacy code interpreter); and the provider-held conversation of the
-  stateful Responses API.
+  entry's Context window, else none. Not compacted: a continued reply's
+  first round of tools, between its resume and the next request (the
+  resume itself is), and later rounds on the legacy code interpreter; a
+  continued reply whose stored steps can no longer be told apart in its
+  request, as when a filter changed the number of messages (it still
+  sends them once); and the provider-held conversation of the
+  stateful Responses API. A resumed or continued request runs the
+  request filters once, after its stored output is in. A continued
+  reply's stored size still counts toward compacting the chat's history,
+  though its output joins the request after that.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

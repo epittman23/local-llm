@@ -169,12 +169,22 @@ with the serving profile.
     previous summary to an eighth of the steps' budget each, and a
     thinking model's reasoning or an answer cut off by its length counts as
     no summary.
-  - Left as limits, documented in features.md: the request that resumes a
-    paused reply (ask mode, `ask_user`) is not compacted, since it is
-    built by `process_chat_payload` from the stored output, outside the
-    reply's loop. Sub-agents always run in `full` mode, so the case this
-    plan was written for is covered. Compacting the resumed request is a
-    possible follow-up.
+  - Left as a limit at first: the request that resumes a paused reply
+    (ask mode, `ask_user`) was not compacted, since it is built by
+    `process_chat_payload` from the stored output, outside the reply's
+    loop. Sub-agents always run in `full` mode, so the case this plan was
+    written for was covered.
+  - The follow-up (2026-12-11, later): every continue of a reply with
+    stored output now leaves that output to the drain's splice
+    (`drain_approved_tool_calls`), which compacts it with the reply's own
+    check (`compact_output_steps`, shared with `_StreamingReply`) before
+    appending it, and stores the summary with the message. The splice
+    records how many messages it appended (`metadata['resumed_messages']`),
+    and the reply drops them once the stored output has joined its own:
+    until then a continued reply sent its stored steps twice from its
+    second round of tools on, which a test showed. When the count is
+    unknown, the reply keeps the replay and adds only the steps after it,
+    and is not compacted.
 
 ## Phase (one pull request)
 

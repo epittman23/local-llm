@@ -2569,3 +2569,151 @@ def test_a_failed_summary_is_not_tried_again_in_the_same_reply(monkeypatch):
     )
 
     assert len(summaries) == 1
+
+
+# --- a continued reply's stored steps -------------------------------------------
+
+STORED_ROUNDS = [
+    {
+        'type': 'function_call',
+        'id': 'fc_old1',
+        'call_id': 'call_old1',
+        'name': 'lookup',
+        'arguments': '{"q": "old 1"}',
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call_output',
+        'id': 'fco_old1',
+        'call_id': 'call_old1',
+        'output': [{'type': 'input_text', 'text': 'OLD RESULT 1'}],
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call',
+        'id': 'fc_old2',
+        'call_id': 'call_old2',
+        'name': 'lookup',
+        'arguments': '{"q": "old 2"}',
+        'status': 'completed',
+    },
+    {
+        'type': 'function_call_output',
+        'id': 'fco_old2',
+        'call_id': 'call_old2',
+        'output': [{'type': 'input_text', 'text': 'OLD RESULT 2'}],
+        'status': 'completed',
+    },
+]
+
+
+def _continue_stored(monkeypatch, rounds, *, record=True, after=(), extra=None, before=(), front=()):
+    """A reply continued from its stored rounds, its request built as the resume builds it (with the replay last)."""
+    form = {'messages': [*before, {'role': 'user', 'content': 'q?'}]}
+    metadata = {
+        'chat_id': SAVED_CHAT,
+        'assistant_message_id': 'a1',
+        'tools': [tool('lookup', result='r')],
+        **(extra or {}),
+    }
+    recorded = {}
+    middleware._append_resumed_output(form, {'role': 'assistant', 'output': STORED_ROUNDS}, {'id': 'm1'}, recorded)
+    form['messages'].extend(after)
+    form['messages'][:0] = front
+    if record:
+        metadata.update(recorded)
+    return _run(
+        _rounds(rounds),
+        metadata,
+        {'stored_message': {'content': '', 'output': copy.deepcopy(STORED_ROUNDS)}},
+        form,
+        None,
+        monkeypatch,
+    )
+
+
+@pytest.mark.parametrize('record', [True, False], ids=['replay recorded', 'replay unknown'])
+def test_a_continued_reply_sends_its_stored_steps_once(monkeypatch, record):
+    observed = _continue_stored(monkeypatch, 3, record=record)
+
+    requests = _continuations(observed)
+    assert len(requests) == 3
+    for request in requests:
+        sent = json.dumps(request['messages'])
+        assert sent.count('OLD RESULT 1') == 1
+        assert sent.count('OLD RESULT 2') == 1
+        tool_ids = [m['tool_call_id'] for m in request['messages'] if m['role'] == 'tool']
+        assert len(tool_ids) == len(set(tool_ids))
+    assert [m['tool_call_id'] for m in requests[-1]['messages'] if m['role'] == 'tool'] == [
+        'call_old1',
+        'call_old2',
+        'call_0',
+        'call_1',
+        'call_2',
+    ]
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert [item.get('call_id') for item in final if item['type'] == 'function_call'][:2] == ['call_old1', 'call_old2']
+
+
+def test_a_continued_reply_is_compacted_once_its_stored_steps_are_its_own(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3)
+
+    first, second, third = _continuations(observed)
+    # The first request still carries the stored steps as their own messages: nothing summarized yet.
+    assert 'OLD RESULT 1' in json.dumps(first['messages'])
+    assert summaries
+    assert summaries[0]['steps'][0]['call_id'] == 'call_old1'
+    later = json.dumps(third['messages'])
+    assert 'OLD RESULT 1' not in later
+    assert 'SUMMARY' in later
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
+    assert any(item['type'] == 'open_webui:steps_summary' for item in final)
+    assert sum(item['type'] == 'function_call' for item in final) == 5
+
+
+def test_a_continued_reply_whose_replay_is_unknown_is_not_compacted(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3, record=False)
+
+    assert len(_continuations(observed)) == 3
+    assert not summaries
+
+
+def test_messages_added_after_the_replay_stay_when_it_is_dropped(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    sources = {'role': 'user', 'content': 'SOURCES the tool found'}
+    observed = _continue_stored(monkeypatch, 3, after=[sources])
+
+    requests = _continuations(observed)
+    for request in requests:
+        sent = json.dumps(request['messages'])
+        assert sent.count('OLD RESULT 1') <= 1
+        assert sent.count('SOURCES the tool found') == 1
+    # The replay was dropped, not kept: the reply could compact its stored steps.
+    assert summaries
+    assert 'OLD RESULT 1' not in json.dumps(requests[-1]['messages'])
+
+
+def test_a_continued_reply_whose_resume_failed_to_summarize_does_not_try_again(monkeypatch):
+    summaries = _compacting(monkeypatch)
+    observed = _continue_stored(monkeypatch, 3, extra={'steps_compaction_failed': True})
+
+    assert len(_continuations(observed)) == 3
+    assert not summaries
+
+
+def test_a_message_put_in_front_after_the_replay_was_recorded_keeps_the_turn(monkeypatch):
+    # Two user messages in a row before the replay, then a system message
+    # inserted at the front: the recorded window would land one early.
+    observed = _continue_stored(
+        monkeypatch,
+        3,
+        before=[{'role': 'user', 'content': 'an earlier question'}],
+        front=[{'role': 'system', 'content': 'SOURCES in the system message'}],
+    )
+
+    for request in _continuations(observed):
+        sent = [m.get('content') for m in request['messages']]
+        assert sent.count('q?') == 1
+        assert json.dumps(request['messages']).count('OLD RESULT 1') == 1
