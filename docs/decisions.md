@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-11** (later): **A reply resumed after an approval or an
+  answer compacts its steps too, and a continued reply sends its stored
+  steps once.** The follow-up recorded in
+  docs/plans/in-reply-compaction.md. The request that resumes a paused
+  reply is built outside the reply's loop, so ask mode never compacted.
+  Every continue of a reply with stored output now leaves that output to
+  the resume's splice, which summarizes its older steps first when the
+  request would pass the threshold, and stores the summary with the
+  reply. A test also showed that a continued reply sent its stored steps
+  twice from its second round of tools on; the reply now stops sending
+  their replay once they are part of its own output.
 - **2026-12-11**: **A reply that runs long on tools summarizes its own
   older steps, and compaction's threshold stays below the model's served
   context window.** docs/plans/in-reply-compaction.md, owner decisions of

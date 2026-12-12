@@ -2576,11 +2576,13 @@ async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str,
     assistant_message_id = metadata.get('assistant_message_id')
     if assistant_message_id:
         assistant_message = await Chats.get_message_by_id_and_message_id(chat_id, assistant_message_id)
-        if assistant_message and _approved_unrun_calls(assistant_message.get('output')):
-            # drain_approved_tool_calls runs these calls and then appends the
-            # whole output itself. Leaving it out here keeps the turn's user
-            # message last, so the context, file tags and skill stripping
-            # below land on it, and the drain has a clean point to splice at.
+        if assistant_message and isinstance(assistant_message.get('output'), list) and assistant_message['output']:
+            # drain_approved_tool_calls runs any approved calls and then
+            # appends the whole output itself, compacting its older steps
+            # first when the request would be too long. Leaving it out here
+            # keeps the turn's user message last, so the context, file tags
+            # and skill stripping below land on it, and the drain has a clean
+            # point to splice at.
             metadata['resume_output_deferred'] = True
         elif assistant_message and (assistant_message.get('content') or assistant_message.get('output')):
             db_messages.append({k: v for k, v in assistant_message.items() if k in MESSAGE_REPLAY_KEYS})
@@ -3614,20 +3616,77 @@ def _approved_unrun_calls(output) -> list[dict]:
     ]
 
 
-def _append_resumed_output(form_data: dict, message: dict, model: dict) -> None:
-    """Append a resumed message's output to the request process_chat_payload built, converted as the replay does."""
+def _append_resumed_output(form_data: dict, message: dict, model: dict, metadata: dict | None = None) -> None:
+    """Append a resumed message's output to the request process_chat_payload built, converted as the replay does.
+
+    `metadata['resumed_messages']` records how many messages that added, so
+    the reply can stop sending them once the output is its own (#1204's
+    follow-up: they went out twice from the second tool round on).
+    """
     replayed = {k: v for k, v in message.items() if k in MESSAGE_REPLAY_KEYS}
     output = replayed.get('output')
     # reasoning_details can be model/provider-bound, so only replay them
     # for output produced by the same model.
     if replayed.get('model') != model['id'] and isinstance(output, list):
         replayed['output'] = strip_reasoning_details(output)
+    before = len(form_data.get('messages', []))
     form_data['messages'] = sanitize_tool_pairs(
         [
             *form_data.get('messages', []),
             *process_messages_with_output([replayed], reasoning_format=get_reasoning_format(model)),
         ]
     )
+    if metadata is not None:
+        metadata['resumed_messages'] = len(form_data['messages']) - before
+
+
+async def _compact_resumed_output(
+    request, user, form_data: dict, message: dict, model: dict, metadata: dict, *, paused: bool = False
+) -> None:
+    """Before a resumed reply's output is sent again, summarize its older steps if the request would be too long.
+
+    The resume's request is built here, not in the reply's loop, so without
+    this a reply paused for an approval or an ask_user answer never
+    compacted (docs/plans/in-reply-compaction.md). The summary item is
+    stored with the message, so the conversion that follows sends it in
+    place of the steps before it, and the reply keeps it. Not while the
+    reply is paused again, which sends nothing. Best-effort.
+    """
+    if paused:
+        return
+    output = message.get('output')
+    chat_id = metadata.get('chat_id')
+    message_id = metadata.get('message_id') or metadata.get('assistant_message_id')
+    if not isinstance(output, list) or not output or not is_saved_chat_id(chat_id) or not message_id:
+        return
+    probe = {**form_data, 'messages': list(form_data.get('messages', []))}
+    _append_resumed_output(probe, message, model)
+    event_emitter, _ = await get_event_emitter_and_caller(metadata)
+    try:
+        compacted = await compact_output_steps(
+            request,
+            user,
+            model,
+            model['id'],
+            metadata,
+            output,
+            probe,
+            get_last_user_message(form_data.get('messages', [])) or '',
+            event_emitter,
+        )
+    except StepsSummaryFailed:
+        return
+    if not compacted:
+        return
+    try:
+        await Chats.upsert_message_to_chat_by_id_and_message_id(
+            chat_id, message_id, {'done': False, 'output': output}, touch=False
+        )
+        if event_emitter:
+            await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
+    except Exception:
+        log.exception('could not store the reply after compacting its steps')
+    await compaction_status(event_emitter, 'Earlier steps summarized', done=True)
 
 
 async def drain_approved_tool_calls(request, form_data, user, model, metadata) -> bool:
@@ -3663,9 +3722,10 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
                 await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
             return True
         if metadata.get('resume_output_deferred') and message:
-            # The calls were resolved between building the request and now:
-            # the output the request left out still has to be sent.
-            _append_resumed_output(form_data, message, model)
+            # A continued reply, or calls resolved between building the request
+            # and now: the output the request left out still has to be sent.
+            await _compact_resumed_output(request, user, form_data, message, model, metadata)
+            _append_resumed_output(form_data, message, model, metadata)
             await convert_url_images_to_base64(form_data, user=user)
         return False
 
@@ -3780,7 +3840,10 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             # just saved, as _continuation_form_data extends the built list.
             assistant_message = await Chats.get_message_by_id_and_message_id(chat_id, message_id)
             if assistant_message:
-                _append_resumed_output(form_data, assistant_message, model)
+                await _compact_resumed_output(
+                    request, user, form_data, assistant_message, model, metadata, paused=paused
+                )
+                _append_resumed_output(form_data, assistant_message, model, metadata)
                 # Tool images are data URLs already; anything else is resolved
                 # as the rebuild below resolves it.
                 await convert_url_images_to_base64(form_data, user=user)
@@ -5169,6 +5232,115 @@ def _merge_tool_call_delta(current_response_tool_call: dict, delta_tool_call: di
 MIN_STEPS_SHARE = 8
 
 
+class StepsSummaryFailed(Exception):
+    """The compaction model gave no usable summary of a reply's steps."""
+
+
+async def compaction_status(event_emitter, description: str, *, done: bool, error: bool = False) -> None:
+    """A line on the reply's status (the chat shows `status` events), best-effort."""
+    if not event_emitter:
+        return
+    try:
+        await event_emitter(
+            {
+                'type': 'status',
+                'data': {
+                    'action': 'context_compaction',
+                    'description': description,
+                    'done': done,
+                    **({'error': True} if error else {}),
+                },
+            }
+        )
+    except Exception:
+        log.exception('could not emit the compaction status')
+
+
+async def compact_output_steps(
+    request,
+    user,
+    model: dict,
+    model_id: str,
+    metadata: dict,
+    output: list[dict],
+    next_body: dict,
+    task: str,
+    event_emitter,
+    *,
+    size_floor: int | None = None,
+) -> bool:
+    """Summarize a reply's older steps when the request `next_body` would pass the compaction threshold.
+
+    docs/plans/in-reply-compaction.md: a summary item goes into `output`
+    where the cut is, and stands for every item before it when the output
+    is turned back into messages; every original step stays in the output.
+    The request's size is the larger of its estimate and `size_floor` (the
+    last request's reported tokens, when known). Nothing is summarized when
+    the steps to summarize are under 1/MIN_STEPS_SHARE of the threshold: a
+    request whose fixed part (system prompt, task, files, tool schemas) is
+    near or past the threshold then pays for a summary only once that much
+    has piled up, not on every round. True when it compacted; a failed check
+    is logged and leaves the output as it is; a failed summary raises
+    StepsSummaryFailed, after the status says so.
+    """
+    try:
+        settings = await steps_compaction_threshold(request, model, metadata, next_body)
+        if settings is None:
+            return False
+        threshold, retention_percentage = settings
+        size = max(estimate_request_tokens(next_body), size_floor or 0)
+        if size <= threshold:
+            return False
+        found = find_steps_cut(output, retention_percentage)
+        if found is None:
+            return False
+        summary_idx, cut = found
+        start = 0 if summary_idx is None else summary_idx + 1
+        steps = output[start:cut]
+        if estimate_steps_tokens(steps) < threshold // MIN_STEPS_SHARE:
+            return False
+    except Exception:
+        log.exception('in-reply compaction check failed; continuing uncompacted')
+        return False
+
+    try:
+        await compaction_status(event_emitter, 'Summarizing earlier steps', done=False)
+        models = {**dict(request.app.state.MODELS.items()), model_id: model}
+        summary = await summarize_steps(
+            request,
+            user,
+            model_id,
+            models,
+            task,
+            steps,
+            output[summary_idx].get('text') if summary_idx is not None else None,
+            char_budget=threshold * 2,
+        )
+    except Exception as e:
+        log.exception('in-reply compaction failed; continuing uncompacted')
+        await compaction_status(event_emitter, 'Summarizing earlier steps failed', done=True, error=True)
+        raise StepsSummaryFailed from e
+
+    output.insert(
+        cut,
+        {
+            'type': STEPS_SUMMARY_TYPE,
+            'id': output_id('ss'),
+            'text': summary,
+            'compacted_items': len(steps),
+            'status': 'completed',
+        },
+    )
+    log.info(
+        'Compacted reply steps for chat=%s message=%s items=%d summary_chars=%d',
+        metadata.get('chat_id'),
+        metadata.get('message_id'),
+        len(steps),
+        len(summary),
+    )
+    return True
+
+
 class _StreamingReply:
     """One streamed reply: its output items, the tool-call and code-interpreter rounds after it, and the save."""
 
@@ -5195,6 +5367,13 @@ class _StreamingReply:
         self.content_parts = []
         self.output = []
         self.prior_output = []
+        # A continued reply: how many request messages at the end of form_data
+        # replay its stored output (dropped once that output joins self.output),
+        # and how many leading output items the request already carries when
+        # they could not be dropped.
+        self.replayed_messages = 0
+        self.replayed_items = 0
+        self.stored_items = 0
         self.usage = None
         # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
         self.last_request_tokens: int | None = None
@@ -5255,6 +5434,8 @@ class _StreamingReply:
         if existing_output and self.metadata.get('assistant_message_id'):
             self.prior_output = list(existing_output)
             self._trim_empty_trailing_message(self.prior_output)
+            self.replayed_messages = self.metadata.get('resumed_messages') or 0
+            self.stored_items = len(self.prior_output)
             self.output = []
             self.content_parts = []
             # Continuing a reply: its usage so far counts too, since the save
@@ -6331,13 +6512,32 @@ class _StreamingReply:
             new_form_data['messages'] = [
                 *self.form_data['messages'],
                 *convert_output_to_messages(
-                    self.output,
+                    self.output[self.replayed_items :],
                     raw=True,
                     reasoning_format=get_reasoning_format(self.model),
                     flatten_tool_images=True,
                 ),
             ]
         return new_form_data
+
+    def _drop_replayed_output(self) -> None:
+        """Once a continued reply's stored output is part of self.output, stop sending its replay too.
+
+        form_data ends with the stored output as messages (_append_resumed_output
+        records how many); self.output now holds it, so those messages go,
+        and every later request sends the whole output once. When the count
+        is unknown or the end of the request is not what it recorded, the
+        request keeps its replay and only the steps after it are added.
+        """
+        if not self.stored_items:
+            return
+        count, self.replayed_messages = self.replayed_messages, 0
+        stored, self.stored_items = self.stored_items, 0
+        messages = self.form_data.get('messages') or []
+        if count and len(messages) > count and messages[-count - 1].get('role') == 'user':
+            self.form_data = {**self.form_data, 'messages': messages[:-count]}
+        else:
+            self.replayed_items = stored
 
     def _code_continuation_form_data(self) -> dict:
         return {
@@ -6348,7 +6548,7 @@ class _StreamingReply:
             'messages': [
                 *self.form_data['messages'],
                 *convert_output_to_messages(
-                    self.output,
+                    self.output[self.replayed_items :],
                     raw=True,
                     reasoning_format=get_reasoning_format(self.model),
                     flatten_tool_images=True,
@@ -6363,107 +6563,45 @@ class _StreamingReply:
             self.last_request_tokens = total
 
     async def _compact_steps(self, next_form_data: dict) -> bool:
-        """Summarize the reply's older steps when the next request would pass the compaction threshold.
+        """Summarize the reply's older steps before a continuation (compact_output_steps).
 
-        docs/plans/in-reply-compaction.md: a summary item goes into the output
-        where the cut is, and stands for every item before it when the output
-        is turned back into messages; every original step stays in the output.
-        The request's size is the larger of its estimate and the last
-        request's reported tokens, which it contains. Nothing is summarized
-        while a continued reply's stored output is held apart (a summary would
-        then stand for steps it never saw), or when the steps to summarize are
-        under 1/MIN_STEPS_SHARE of the threshold: a request whose fixed part
-        (system prompt, task, files, tool schemas) is near or past the
-        threshold then pays for a summary only once that much has piled up,
-        not on every round. Best-effort: on any failure the reply goes on
-        uncompacted, and after a failed summary it is not tried again in this
-        reply. True when it compacted, so the request is built again.
+        Nothing is summarized while a continued reply's stored output is held
+        apart, or sent as its own messages (a summary would then stand for
+        steps the request still carries, or never saw). Best-effort: on any
+        failure the reply goes on uncompacted, and after a failed summary it
+        is not tried again in this reply. True when it compacted, so the
+        request is built again.
         """
         if ENABLE_RESPONSES_API_STATEFUL and self.last_response_id:
             return False  # The provider holds the conversation.
-        if self.prior_output or self.steps_compaction_failed:
+        if self.prior_output or self.replayed_items or self.steps_compaction_failed:
             return False
         try:
-            settings = await steps_compaction_threshold(self.request, self.model, self.metadata, next_form_data)
-            if settings is None:
-                return False
-            threshold, retention_percentage = settings
-            size = max(estimate_request_tokens(next_form_data), self.last_request_tokens or 0)
-            if size <= threshold:
-                return False
-            found = find_steps_cut(self.output, retention_percentage)
-            if found is None:
-                return False
-            summary_idx, cut = found
-            start = 0 if summary_idx is None else summary_idx + 1
-            steps = self.output[start:cut]
-            if estimate_steps_tokens(steps) < threshold // MIN_STEPS_SHARE:
-                return False
-        except Exception:
-            log.exception('in-reply compaction check failed; continuing uncompacted')
-            return False
-
-        try:
-            await self._compaction_status('Summarizing earlier steps', done=False)
-            models = {**dict(self.request.app.state.MODELS.items()), self.model_id: self.model}
-            summary = await summarize_steps(
+            compacted = await compact_output_steps(
                 self.request,
                 self.user,
+                self.model,
                 self.model_id,
-                models,
+                self.metadata,
+                self.output,
+                next_form_data,
                 get_last_user_message(self.form_data['messages']) or '',
-                steps,
-                self.output[summary_idx].get('text') if summary_idx is not None else None,
-                char_budget=threshold * 2,
+                self.event_emitter,
+                size_floor=self.last_request_tokens,
             )
-        except Exception:
-            log.exception('in-reply compaction failed; continuing uncompacted')
+        except StepsSummaryFailed:
             self.steps_compaction_failed = True
-            await self._compaction_status('Summarizing earlier steps failed', done=True, error=True)
             return False
-
-        self.output.insert(
-            cut,
-            {
-                'type': STEPS_SUMMARY_TYPE,
-                'id': output_id('ss'),
-                'text': summary,
-                'compacted_items': len(steps),
-                'status': 'completed',
-            },
-        )
+        if not compacted:
+            return False
         self.last_request_tokens = None  # It counted the steps just summarized.
-        log.info(
-            'Compacted reply steps for chat=%s message=%s items=%d summary_chars=%d',
-            self.chat_id,
-            self.metadata.get('message_id'),
-            len(steps),
-            len(summary),
-        )
         try:
             await self._emit_frontend_output()
             await self._save_steps()
         except Exception:
             log.exception('could not store the reply after compacting its steps')
-        await self._compaction_status('Earlier steps summarized', done=True)
+        await compaction_status(self.event_emitter, 'Earlier steps summarized', done=True)
         return True
-
-    async def _compaction_status(self, description: str, *, done: bool, error: bool = False) -> None:
-        """A line on the reply's status (the chat shows `status` events), best-effort."""
-        try:
-            await self.event_emitter(
-                {
-                    'type': 'status',
-                    'data': {
-                        'action': 'context_compaction',
-                        'description': description,
-                        'done': done,
-                        **({'error': True} if error else {}),
-                    },
-                }
-            )
-        except Exception:
-            log.exception('could not emit the compaction status')
 
     async def _request_continuation(self, new_form_data: dict):
         if self.filter_functions:
@@ -6510,6 +6648,7 @@ class _StreamingReply:
                 await self.consume(res, new_form_data)
                 self.output[:0] = self.prior_output
                 self.prior_output = []
+                self._drop_replayed_output()
                 return True
             if getattr(res, 'status_code', 200) >= 400:
                 await self.emit_message_error(_message_error_content(get_response_error_detail(res)))
