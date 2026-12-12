@@ -256,14 +256,14 @@ def _resolve_token_threshold(
 ) -> int:
     """The entry's or global threshold, capped, and below the model's window less the room kept for its answer.
 
-    A reserve that leaves no room (a `max_tokens` as large as the window)
-    takes a quarter of the window instead, so the threshold never drops to
-    nothing and compacts every request.
+    A reserve over half the window (a `max_tokens` near or past the window's
+    size) takes a quarter of it instead, so the threshold never drops so low
+    that every request compacts.
     """
     configured_threshold = _parse_positive_int((metadata.get('params') or {}).get('compact_token_threshold'))
     threshold = min(configured_threshold or global_threshold, global_cap)
     if window:
-        if reserve is None or reserve >= window:
+        if reserve is None or reserve > window // 2:
             reserve = window // 4
         threshold = min(threshold, window - reserve)
     return threshold

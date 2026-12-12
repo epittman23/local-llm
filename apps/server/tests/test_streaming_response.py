@@ -2517,6 +2517,7 @@ def test_the_stateful_responses_api_is_not_compacted(monkeypatch):
     reply = object.__new__(middleware._StreamingReply)
     reply.last_response_id = 'resp_1'
     reply.prior_output = []
+    reply.steps_compaction_failed = False
     monkeypatch.setattr(middleware, 'ENABLE_RESPONSES_API_STATEFUL', True)
 
     assert asyncio.run(reply._compact_steps({'messages': []})) is False
@@ -2528,6 +2529,7 @@ def test_a_continued_reply_is_not_compacted_while_its_stored_steps_are_held_apar
     reply = object.__new__(middleware._StreamingReply)
     reply.last_response_id = None
     reply.prior_output = [{'type': 'message', 'content': []}]
+    reply.steps_compaction_failed = False
 
     assert asyncio.run(reply._compact_steps({'messages': []})) is False
     assert not summaries
@@ -2550,3 +2552,20 @@ def test_a_failed_check_leaves_the_reply_uncompacted(monkeypatch):
     assert len(_continuations(observed)) == 3
     final = [s for s in _saved(observed) if s.get('done') is True][-1]['output']
     assert final[-1]['type'] == 'message'
+
+
+def test_a_failed_summary_is_not_tried_again_in_the_same_reply(monkeypatch):
+    def fail(_):
+        raise RuntimeError('the summary ran out of tokens')
+
+    summaries = _compacting(monkeypatch, summarize=fail)
+    _run(
+        _rounds(5),
+        {'chat_id': SAVED_CHAT, 'tools': [tool('lookup', result='r')]},
+        {},
+        {},
+        None,
+        monkeypatch,
+    )
+
+    assert len(summaries) == 1

@@ -334,7 +334,7 @@ flowchart TB
   steps summarized" row at the cut that opens to show the summary; while
   it is written, the reply's status line says "Summarizing earlier steps".
   A failed summary, or one cut off by its length, leaves the reply
-  uncompacted. Steps worth less than an eighth of the threshold are left
+  uncompacted, and the reply does not try again. Steps worth less than an eighth of the threshold are left
   until more pile up, so a request whose fixed part (system prompt, task,
   attached files, tool schemas) is near the threshold does not pay for a
   summary on every round. A sub-agent's reply compacts the same way,
@@ -342,7 +342,7 @@ flowchart TB
   chat's history, is the configured one capped at the model's context
   window less the room kept for the answer (the chat's or the entry's
   `max_tokens`, else a quarter of the window, which also stands in for a
-  `max_tokens` as large as the window). The window is what the connection
+  `max_tokens` over half the window). The window is what the connection
   serves, read from llama-server's `GET /props` (cached for a minute; a
   connection that answers without one, like OpenRouter, is asked again
   after ten minutes, one that is down or loading after 15 s), else the

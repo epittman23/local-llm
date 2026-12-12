@@ -215,6 +215,9 @@ def test_a_reserve_that_fills_the_window_takes_a_quarter():
     # An entry with max_tokens equal to its window must not set the threshold to nothing.
     assert cc._resolve_token_threshold(100_000, 250_000, {}, window=32768, reserve=32768) == 24576
     assert cc._resolve_token_threshold(100_000, 250_000, {}, window=32768, reserve=None) == 24576
+    # Nor so low that every chat request compacts: a reserve over half the window takes a quarter too.
+    assert cc._resolve_token_threshold(100_000, 250_000, {}, window=65536, reserve=60000) == 49152
+    assert cc._resolve_token_threshold(100_000, 250_000, {}, window=65536, reserve=32768) == 32768
 
 
 def test_steps_compaction_uses_the_served_window(monkeypatch):

@@ -159,8 +159,10 @@ with the serving profile.
     throwaway stack the tool schemas alone passed an 8,192-token window's
     threshold, and the request then grew unchecked); nothing is summarized
     while a continued reply's stored output is held apart from the new
-    steps (a summary would stand for steps it never saw); a
-    reserve as large as the window takes a quarter of it, and the reserve
+    steps (a summary would stand for steps it never saw); a failed summary
+    is not retried in the same reply (it would cost minutes every round on
+    a local model), and a successful one clears the usage floor; a
+    reserve over half the window takes a quarter of it, and the reserve
     is the one function the whole-file fit already used; an unreachable
     or 5xx connection is asked again after 15 s, a definite answer without
     a window after ten minutes; the summary prompt bounds the task and the

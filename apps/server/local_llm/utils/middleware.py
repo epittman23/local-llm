@@ -5198,6 +5198,8 @@ class _StreamingReply:
         self.usage = None
         # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
         self.last_request_tokens: int | None = None
+        # A steps summary failed: the reply is not compacted again (it would retry, slowly, every round).
+        self.steps_compaction_failed = False
         # Why the provider ended the last streamed response ('stop', 'length', ...), saved with the reply (S3-D4).
         self.finish_reason: str | None = None
         # A continued reply that was stopped or cut off: how this run ends replaces those marks.
@@ -6373,12 +6375,13 @@ class _StreamingReply:
         under 1/MIN_STEPS_SHARE of the threshold: a request whose fixed part
         (system prompt, task, files, tool schemas) is near or past the
         threshold then pays for a summary only once that much has piled up,
-        not on every round. Best-effort: on any failure the reply goes on uncompacted.
-        True when it compacted, so the request is built again.
+        not on every round. Best-effort: on any failure the reply goes on
+        uncompacted, and after a failed summary it is not tried again in this
+        reply. True when it compacted, so the request is built again.
         """
         if ENABLE_RESPONSES_API_STATEFUL and self.last_response_id:
             return False  # The provider holds the conversation.
-        if self.prior_output:
+        if self.prior_output or self.steps_compaction_failed:
             return False
         try:
             settings = await steps_compaction_threshold(self.request, self.model, self.metadata, next_form_data)
@@ -6415,6 +6418,7 @@ class _StreamingReply:
             )
         except Exception:
             log.exception('in-reply compaction failed; continuing uncompacted')
+            self.steps_compaction_failed = True
             await self._compaction_status('Summarizing earlier steps failed', done=True, error=True)
             return False
 
@@ -6428,6 +6432,7 @@ class _StreamingReply:
                 'status': 'completed',
             },
         )
+        self.last_request_tokens = None  # It counted the steps just summarized.
         log.info(
             'Compacted reply steps for chat=%s message=%s items=%d summary_chars=%d',
             self.chat_id,
