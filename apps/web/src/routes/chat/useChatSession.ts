@@ -45,6 +45,7 @@ import {
 	temporaryChatId
 } from '@/lib/chat/request';
 import { getOutputText } from '@/lib/chat/structuredOutput';
+import { type PlanStep, parsePlan } from '@/lib/chat/tasks';
 import { WEBUI_BASE_URL } from '@/lib/constants';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useSocket } from '@/lib/socket/SocketProvider';
@@ -134,6 +135,8 @@ export function useChatSession({
 	 */
 	const [missing, setMissing] = useState<{ kind: 'not-found' | 'failed'; error: unknown } | null>(null);
 	const [taskIds, setTaskIds] = useState<string[] | null>(null);
+	/** The model's plan for this chat (`create_tasks`), shown above the composer. */
+	const [plan, setPlan] = useState<PlanStep[]>([]);
 	const [queue, setQueue] = useState<Queued[]>([]);
 	const queueRef = useRef(queue);
 	queueRef.current = queue;
@@ -237,6 +240,7 @@ export function useChatSession({
 				else if (current?.role === 'assistant' && !current.done) h = updateMessage(h, current.id, { done: true });
 			}
 			setChat(record);
+			setPlan(parsePlan(record.tasks));
 			setTitle(content.title ?? record.title ?? '');
 			const p = { ...(content.params ?? {}) };
 			delete p.note_id;
@@ -278,6 +282,7 @@ export function useChatSession({
 		setQueue(kept ?? []);
 		setDialog(null);
 		setTaskIds(null);
+		setPlan([]);
 		setMissing(null);
 		if (routeChatId) void loadChat(routeChatId);
 		else {
@@ -303,6 +308,9 @@ export function useChatSession({
 						break;
 					case 'error':
 						toast.error(e.text);
+						break;
+					case 'plan':
+						setPlan(e.plan);
 						break;
 					case 'title':
 						setTitle(e.title);
@@ -1029,6 +1037,7 @@ export function useChatSession({
 		missing,
 		generating,
 		taskIds,
+		plan,
 		queue,
 		removeQueued: (id: string) => setQueue((q) => q.filter((x) => x.id !== id)),
 		dialog,
