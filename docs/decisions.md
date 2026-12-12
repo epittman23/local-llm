@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (later): **A model that cannot take images is sent a
+  note in place of each image.** A `qwen4` reply ran 2 h 45 min, compiled
+  its PDF, then opened two rendered pages with the `view` tool. llama-server
+  serves every profile without a multimodal projector, so it refused the
+  next request ("image input is not supported"), and Continue or any later
+  message failed the same way, since each replay sends the stored images
+  again. A request holding an image now has each one replaced by a note
+  when the model's entry has Vision turned off or its connection's
+  `GET /props` reports `modalities.vision: false`; the user message a replay
+  builds from tool results' images ("Please analyze them") becomes one note
+  telling the model to check those files another way. Unknown counts as
+  able, so cloud connections are unchanged. Serving with `--mmproj`
+  instead would need a projector file, and none is on disk for any
+  profile; giving a model image input stays a serving change to make
+  when wanted.
 - **2026-12-12** (later): **A command's step is titled by the model's
   own one-sentence description of it.** Asked by the owner on 2026-12-12
   while Phase 1 of docs/plans/chat-visibility.md was built, to make a
