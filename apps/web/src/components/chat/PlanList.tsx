@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Circle, CircleCheck, CircleDot, CircleSlash, ListChecks } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
 	loadPlanCollapsed,
@@ -39,17 +39,17 @@ type Props = {
  */
 export function PlanList({ chatId, plan, generating, phone }: Props) {
 	const listId = useId();
-	const [chosen, setChosen] = useState<boolean | null>(() => (chatId ? loadPlanCollapsed(chatId) : null));
-	// Another chat's choice, or none: read again when the chat changes.
-	useEffect(() => setChosen(chatId ? loadPlanCollapsed(chatId) : null), [chatId]);
+	// The choice made here, with the chat it was made in: another chat's never applies, even for one render.
+	const [made, setMade] = useState<{ chatId: string | null; collapsed: boolean } | null>(null);
 	if (!plan.length) return null;
 
+	const chosen = made && made.chatId === chatId ? made.collapsed : chatId ? loadPlanCollapsed(chatId) : null;
 	const collapsed = chosen ?? planCollapsedByDefault(plan, generating, phone);
 	const { current } = planSummary(plan);
 	const count = planCountText(plan);
 	const toggle = () => {
 		const next = !collapsed;
-		setChosen(next);
+		setMade({ chatId, collapsed: next });
 		if (chatId) savePlanCollapsed(chatId, next);
 	};
 

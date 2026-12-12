@@ -354,7 +354,7 @@ describe('plan tool steps', () => {
 			call('u1', 'update_task', { id: 'nope', status: 'completed' }),
 			result('u1', { error: 'Task with id "nope" not found' })
 		]);
-		expect(failed).toMatchObject({ status: 'failed', result: { type: 'error' } });
+		expect(failed).toMatchObject({ status: 'failed', title: 'Tried to update the plan', result: { type: 'error' } });
 	});
 	it('says the reply is updating the plan while a plan call runs', () => {
 		expect(replyActivity([call('c1', 'create_tasks', { tasks: listed }, { status: 'in_progress' })])).toBe('plan');

@@ -145,8 +145,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   per chat for the tab's session. It starts collapsed at phone width, and
   once every step is finished with no reply running, so a finished plan
   stays until the next one replaces it. In the reply the calls are one line
-  each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent's plan is its
-  own chat's, never the parent's. The model is told when and how to plan by
+  each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
+  plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
   the tools' descriptions and a short system-message note sent only when
   the tools are offered (saved chats; not temporary chats or benchmark
   runs). docs/plans/chat-visibility.md, Phase 1.

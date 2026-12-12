@@ -243,10 +243,16 @@ function toolStep(item: OutputItem, result: OutputItem | undefined, replyDone: b
 	const args = parseArguments(item.arguments);
 	const resultText = getToolResultText(result);
 	const planned = PLAN_TOOLS.has(name);
-	const { kind, title, input } = planned
-		? { kind: 'plan' as const, ...describePlanCall(name, args, resultText) }
-		: describeCall(name, args);
 	let parsed = parseResult(resultText);
+	const { kind, title, input } = planned
+		? {
+				kind: 'plan' as const,
+				// A call that failed changed nothing: no "Step 3 done" for a step it never marked.
+				...(parsed.type === 'error' && name === 'update_task'
+					? { title: 'Tried to update the plan' }
+					: describePlanCall(name, args, resultText))
+			}
+		: describeCall(name, args);
 	// The plan tools answer with the whole list, which the plan above the composer already shows.
 	if (planned && parsed.type !== 'error') parsed = { type: 'none' };
 	const images = (result?.output ?? [])
