@@ -196,24 +196,47 @@ job, and nothing is built until the plan is approved.
 ## E. Real-backend verification
 
 Required when a change crosses the frontend/backend seam or touches the
-sandbox, because Playwright mocks the backend.
+sandbox, because Playwright mocks the backend. docs/guides/testing.md,
+"Agent account", has the commands.
 
-1. Use `scripts/throwaway-stack` (its README has the commands and rules).
-   Never the owner's `:4000`, `:5432`, `:6379`, `apps/server/data` or
-   containers.
-2. Build `apps/web` first when the frontend changed, run the flow in the
-   browser against the stub, and for the sandbox start the mirror and clean
-   up as the README says.
-3. Record in the PR body what ran: the ports, the flow, what was seen, and
-   what the stub cannot show.
+1. **The owner's real stack, with the agent account, is the default.** The
+   main agent, and only it:
+   - runs `scripts/agent-account/agent-token backend up`, which starts
+     `lllm-backend` only if `:4000` is down;
+   - runs `agent-token mint` before each round of checks;
+   - runs `agent-token backend down` once, when the session's work is done.
 
-## F. The owner's real stack
+   Start once and keep the backend up between checks: no start and stop
+   per check.
+2. **Subagents** get the token file's path (`agent-token path`) in their
+   brief, and read it and nothing else. They never mint, revoke, or start
+   or stop the backend; a hook refuses the plain forms of those commands,
+   as a guardrail against mistakes, not a boundary. Their briefs say so.
+3. **Act as the agent account only on its own data.**
+   - The server refuses it every settings write and every change to a
+     user, and blanks keys in the settings it reads (section F).
+   - No changes to global Workspace models unless the owner asks.
+   - Never read `infra/.env` or the owner's database directly.
+   - Never use the owner's account or sessions.
+4. **Use `scripts/throwaway-stack` instead** (its README has the commands
+   and rules) for destructive tests, migration checks, a fresh-database or
+   first-user flow, and sandbox-image work. Never against the owner's
+   `:5432`, `:6379`, `apps/server/data` or containers.
+5. Build `apps/web` first when the frontend changed. Run the flow in the
+   browser with the agent's token.
+6. Record in the PR body what ran: the stack used, the flow, and what was
+   seen.
 
-Only when the owner explicitly asks (for example to update Workspace model
-entries). Run `make backend` in its own session; act through the API with a
-short-lived token minted by the app's own `create_token` for the admin;
-stop with one SIGINT to the make process group, never two (the second skips
-the teardown that stops the served model); confirm the containers stopped.
+## F. Changing the owner's settings on the real stack
+
+Only when the owner explicitly asks. The agent account can update Workspace
+model entries with its token as in E. It cannot write settings (Connections,
+Admin > Settings, valves) or users: the server refuses them, so the owner
+makes those changes in the app, with values the agent gives them. Settings
+the agent reads come back with their keys blanked. The backend is stopped by
+`agent-token backend down`, or by one SIGINT to a `make backend` the agent
+started itself, never two: the second skips the teardown that stops the
+served model.
 
 ## G. Unattended runs
 

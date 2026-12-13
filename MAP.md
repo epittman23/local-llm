@@ -32,13 +32,14 @@ local-llm/
 ├── README.md                  what it is, running it, pages and URLs
 ├── MAP.md                     this file
 ├── scripts/throwaway-stack/   up/stub/backend/down scripts for a disposable real-backend check (README beside them)
+├── scripts/agent-account/     agent-token: per-session agent tokens, starting and stopping the backend, the Claude Code hooks (docs/guides/testing.md)
 ├── apps/                      the applications themselves
 │   ├── server/                FastAPI backend (package local_llm)
 │   ├── web/                   Astro + React + shadcn/ui frontend
 │   └── desktop/               Electron desktop app (Linux), loading the backend's pages
 ├── docs/                      decisions log, roadmap, guides, proposals, history
 ├── experiments/               one folder per experiment: report.md, scripts/, output/ (README beside them)
-└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps
+└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps; the agent token service
 ```
 
 The old shell orchestrator and `llama-console` CLI helpers (the former `scripts/`) and
@@ -72,11 +73,15 @@ Agent tooling, described in `docs/guides/agent-tooling.md`:
   `reindex` (refreshing the codebase-memory-mcp
   index), `workflow` (issue to merged PR, subagents, unattended runs).
 - **`.claude/agents/reviewer.md`** — a pre-PR reviewer subagent (reports, never edits).
-- **`.claude/settings.json`** — tracked project settings: only Claude Code's
+- **`.claude/settings.json`** — tracked project settings: Claude Code's
   attribution setting, which keeps Claude Code's co-author trailers,
   "Generated with" lines and session links out of commits and pull
   requests (a cloud session's PR-body footer is outside its reach; the PR
-  gate rejects that).
+  gate rejects that), and three hooks that run
+  `scripts/agent-account/agent-token`: SessionStart exports the session id
+  as `LLLM_AGENT_SESSION`, SessionEnd revokes the session's agent tokens,
+  and PreToolUse refuses minting, revoking and starting or stopping the
+  backend to subagents.
 - **`.mcp.json`** — project MCP servers; today only `codebase-memory-mcp`,
   a local code-graph index (binary installed by hand
   from the v0.12.1 release; `.mcp.json` runs whatever is on `PATH`).
@@ -128,7 +133,8 @@ Start here for "how do I run/use this."
 - **`plans/`** — implementation plans awaiting or under execution:
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
-  token service, and a separate Linux user later; phase 1 built 2026-12-11),
+  token service, and a separate Linux user later; phases 1 and 2 built
+  2026-12-11),
   `gpu-power-cap.md` (the host power caps, a ~100 W GPU clock ceiling and
   CPU turbo off, with their calibration; built 2026-12-09),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
@@ -249,6 +255,12 @@ Infrastructure this repo runs but does not write.
   and the settings file installed as `/etc/lllm/power-cap.conf`. Its
   `README.md` has install, check and remove. The app reads the result in
   `apps/server/local_llm/benchmarks/serving/power_cap.py`.
+- **`agent/`** — systemd user units for test agents, since 2026-12-11:
+  `lllm-agent-tokens.service` (the token service, the only holder of the
+  signing key agents ask, `apps/server/local_llm/utils/agent_tokens.py`) and
+  `lllm-backend.service` (`make backend` on demand), with `install.sh`. Its
+  `README.md` has install and remove; docs/plans/agent-account.md has the
+  design.
 - **`.env.example`** — the keys `infra/.env` needs, with empty values.
 - **`.env`** — secrets (API keys, DB password, webui secret key); not
   enumerated here, and not tracked. Compose resolves it relative to the

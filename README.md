@@ -53,8 +53,10 @@ users, sees settings with their keys blanked, and cannot use an API key.
 Its password is random and known to nobody. To switch it off, set its
 role to `pending` in Admin > Users; the backend never changes it back.
 Deleting it is not enough while the setting is `true`: the next start
-creates it again. The design is in
-[docs/plans/agent-account.md](docs/plans/agent-account.md).
+creates it again. Agents get their tokens from a token service, installed
+with `infra/agent/install.sh` as systemd user units beside an on-demand
+`lllm-backend` unit ([infra/agent/README.md](infra/agent/README.md)). The
+design is in [docs/plans/agent-account.md](docs/plans/agent-account.md).
 
 An `infra/.env` written before the Jupyter code interpreter was removed
 also has a `JUPYTER_TOKEN=` line. Nothing reads it any more; it is

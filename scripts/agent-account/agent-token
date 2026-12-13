@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""Per-session tokens for the test agents' account, and the backend they test against.
+
+Agents need not hold the signing key: this client asks the token service
+(`lllm-agent-tokens`, infra/agent/) for an hour-long token for the agent
+account, writes it to a private file and prints the file's path, never the
+token. Only the main agent of a session runs `mint`, `revoke` and `backend`;
+the PreToolUse hook below refuses them to subagents, which read the file.
+The hook is a guardrail against mistakes, not a boundary: a command built
+at run time (`t=agent-token; $t mint`), another shell tool, or a direct
+write to the socket gets past it.
+
+    agent-token mint [--new]      write this session's token, reusing one with 20+ min left
+    agent-token path              print the token file's path
+    agent-token status            the token's expiry, and whether the backend answers
+    agent-token revoke            refuse this session's tokens and delete the file
+    agent-token backend up|down   start the backend if it is down / stop it if this session started it
+    agent-token hook session-start|session-end|pre-tool-use   (Claude Code hooks, JSON on stdin)
+
+The session is `$LLLM_AGENT_SESSION` (set by the session-start hook) or
+`--session`. Standard library only, so it runs from any checkout or worktree.
+docs/guides/testing.md, "Agent account", has the rules around it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import itertools
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SESSION_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
+REUSE_MIN_SECONDS = 20 * 60
+BACKEND_UNIT = 'lllm-backend'
+BACKEND_START_SECONDS = 300
+UNIT_RUNNING = {'active', 'activating', 'reloading'}
+# The marker while a session hands the backend to the next one (/clear, /resume).
+HANDOFF = 'handoff'
+# What a subagent may not run: minting, revoking, or starting and stopping the
+# backend and the token service. Matched on the command's words, so the same
+# words inside a quoted argument (a grep pattern, a commit message) pass.
+AGENT_TOKEN_ACTIONS = {'mint', 'revoke', 'backend', 'hook'}
+SYSTEMCTL_ACTIONS = {
+    'start',
+    'stop',
+    'restart',
+    'kill',
+    'try-restart',
+    'reload-or-restart',
+    'enable',
+    'disable',
+    'mask',
+}
+SEPARATORS = {';', '&&', '||', '|', '&', '(', ')', '\n'}
+# `<<WORD` or `<<-'WORD'`: a heredoc, whose body is data, not commands.
+# `-c`, or a cluster holding it (`-lc`, `-ec`).
+SHELL_C = re.compile(r'-[A-Za-z]*c[A-Za-z]*')
+SHELLS = {'sh', 'bash', 'dash', 'zsh', 'ksh', 'su', 'runuser'}
+# `<<WORD`, `<<-WORD`, `<<'WORD'`, `<<\WORD`, but not the here-string `<<<`.
+HEREDOC = re.compile(r"(?<!<)<<(-?)(?!<)\s*\\?(['\"]?)([A-Za-z0-9_.-]+)\2")
+
+
+class AgentTokenError(Exception):
+    pass
+
+
+def runtime_dir() -> Path:
+    base = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
+    return Path(base) / 'lllm-agent'
+
+
+def socket_path() -> Path:
+    return Path(os.environ.get('LLLM_AGENT_TOKEN_SOCKET') or runtime_dir() / 'tokens.sock')
+
+
+def session_dir(session: str) -> Path:
+    return runtime_dir() / 'sessions' / session
+
+
+def token_path(session: str) -> Path:
+    return session_dir(session) / 'token'
+
+
+def backend_marker() -> Path:
+    return runtime_dir() / 'backend-started-by'
+
+
+def backend_url() -> str:
+    return f'http://127.0.0.1:{os.environ.get("LLLM_BACKEND_PORT", "4000")}/health'
+
+
+def check_session(session: str | None) -> str:
+    if not session:
+        raise AgentTokenError(
+            'no session: $LLLM_AGENT_SESSION is unset (the session-start hook sets it); pass --session'
+        )
+    if not SESSION_RE.match(session):
+        raise AgentTokenError('session must be 1-128 letters, digits, - or _')
+    return session
+
+
+def token_expiry(token: str) -> int | None:
+    """The `exp` claim, read without the key (the backend checks the signature)."""
+    try:
+        payload = token.split('.')[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+        return int(claims['exp'])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None
+
+
+def ask_service(request: dict, timeout: float = 5.0) -> dict:
+    path = socket_path()
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect(str(path))
+            try:
+                sock.sendall(json.dumps(request).encode() + b'\n')
+            except (BrokenPipeError, ConnectionResetError):
+                # The service answers a refused peer before reading, and closes:
+                # its answer is already here to read.
+                pass
+            data = b''
+            while not data.endswith(b'\n'):
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+    except OSError as e:
+        raise AgentTokenError(
+            f'the token service does not answer on {path} ({e.strerror or e}); '
+            'is lllm-agent-tokens running? (`systemctl --user status lllm-agent-tokens`, infra/agent/README.md)'
+        ) from e
+    try:
+        response = json.loads(data)
+    except ValueError as e:
+        raise AgentTokenError('the token service sent no answer') from e
+    if not response.get('ok'):
+        raise AgentTokenError(f'the token service refused: {response.get("error")}')
+    return response
+
+
+def write_private(path: Path, text: str) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Only this tool's own directories, never $XDG_RUNTIME_DIR above them.
+    root = runtime_dir()
+    for directory in (path.parent, *path.parent.parents):
+        if directory != root and root not in directory.parents:
+            break
+        os.chmod(directory, 0o700)
+    tmp = path.with_name(path.name + '.tmp')
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as handle:
+        handle.write(text)
+    os.replace(tmp, path)
+
+
+def sweep(now: float | None = None) -> list[str]:
+    """Delete the session directories whose tokens have expired; the sessions that left them are gone."""
+    now = time.time() if now is None else now
+    removed = []
+    sessions = runtime_dir() / 'sessions'
+    if not sessions.is_dir():
+        return removed
+    for directory in sessions.iterdir():
+        token_file = directory / 'token'
+        try:
+            expiry = token_expiry(token_file.read_text())
+        except OSError:
+            expiry = None
+        if expiry is None or expiry <= now:
+            shutil.rmtree(directory, ignore_errors=True)
+            removed.append(directory.name)
+    return removed
+
+
+def _when(ts: float) -> str:
+    return time.strftime('%H:%M %Z', time.localtime(ts))
+
+
+def mint(session: str, new: bool = False) -> str:
+    path = token_path(session)
+    if not new and path.exists():
+        expiry = token_expiry(path.read_text())
+        if expiry and expiry - time.time() >= REUSE_MIN_SECONDS:
+            return f'{path} (reused; expires {_when(expiry)})'
+    response = ask_service({'op': 'mint', 'session': session})
+    write_private(path, response['token'])
+    sweep()
+    return f'{path} (expires {_when(response["expires_at"])})'
+
+
+def revoke(session: str) -> str:
+    try:
+        response = ask_service({'op': 'revoke', 'session': session})
+    finally:
+        shutil.rmtree(session_dir(session), ignore_errors=True)
+    return f'revoked {response["revoked"]} token(s) of session {session} and removed its token file'
+
+
+def backend_up(timeout: float = 2.0) -> bool:
+    try:
+        with urllib.request.urlopen(backend_url(), timeout=timeout) as response:
+            return response.status == 200
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def status(session: str | None) -> str:
+    lines = []
+    if session:
+        path = token_path(session)
+        expiry = token_expiry(path.read_text()) if path.exists() else None
+        if expiry and expiry > time.time():
+            lines.append(f'token: {path}, valid until {_when(expiry)}')
+        else:
+            lines.append('token: none valid for this session (agent-token mint)')
+    marker = backend_marker()
+    owner = marker.read_text().strip() if marker.exists() else None
+    state = 'up' if backend_up() else 'down'
+    lines.append(f'backend: {state}' + (f', started by session {owner}' if owner and state == 'up' else ''))
+    return '\n'.join(lines)
+
+
+def unit_state() -> str:
+    """`systemctl --user is-active` for the backend unit: active, activating, inactive, failed, ..."""
+    try:
+        result = subprocess.run(
+            ['systemctl', '--user', 'is-active', BACKEND_UNIT],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    return result.stdout.strip()
+
+
+def _marker_owner() -> str | None:
+    marker = backend_marker()
+    return marker.read_text().strip() if marker.exists() else None
+
+
+def _wait_for_backend(wait: float) -> bool:
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if backend_up():
+            return True
+        time.sleep(2)
+    return False
+
+
+def start_backend(session: str, wait: float = BACKEND_START_SECONDS) -> str:
+    state = unit_state()
+    if state == 'deactivating':
+        # A session's stop is still tearing down: let it finish, then start afresh.
+        deadline = time.monotonic() + wait
+        while unit_state() == 'deactivating' and time.monotonic() < deadline:
+            time.sleep(1)
+        state = unit_state()
+    if _marker_owner() == HANDOFF and state in UNIT_RUNNING:
+        # The session before a /clear or /resume started it: this one takes it over.
+        write_private(backend_marker(), session)
+        if _wait_for_backend(wait):
+            return 'backend: taken over from the session before; `agent-token backend down` stops it'
+        raise AgentTokenError(
+            f'backend: {BACKEND_UNIT} was handed over but is not answering; `journalctl --user -u {BACKEND_UNIT}`'
+        )
+    if backend_up():
+        return 'backend: already up; using it and leaving it as it is'
+    if state in UNIT_RUNNING:
+        # Another session started the unit and it is still booting: wait for it, claim nothing.
+        if _wait_for_backend(wait):
+            return 'backend: started by another session; using it and leaving it as it is'
+        raise AgentTokenError(
+            f'backend: {BACKEND_UNIT} is starting but not answering; `journalctl --user -u {BACKEND_UNIT}`'
+        )
+    subprocess.run(['systemctl', '--user', 'start', BACKEND_UNIT], check=True)
+    write_private(backend_marker(), session)
+    if _wait_for_backend(wait):
+        return f'backend: started ({BACKEND_UNIT}); stop it with `agent-token backend down` when this session is done'
+    raise AgentTokenError(
+        f'backend: started but not answering after {int(wait)} s; `journalctl --user -u {BACKEND_UNIT}`'
+    )
+
+
+def stop_backend(session: str, block: bool = True) -> str:
+    marker = backend_marker()
+    if _marker_owner() != session:
+        return 'backend: not started by this session; leaving it up'
+    command = ['systemctl', '--user', 'stop', BACKEND_UNIT] + ([] if block else ['--no-block'])
+    subprocess.run(command, check=True)
+    marker.unlink(missing_ok=True)
+    return f'backend: stopped ({BACKEND_UNIT})'
+
+
+# --- Claude Code hooks ------------------------------------------------------------
+
+
+# A session that ends for one of these goes straight on as a new session in the
+# same window, so the backend it started is handed over instead of stopped.
+CONTINUING = {'clear', 'resume'}
+
+
+def hook_session_start(event: dict) -> None:
+    session = event.get('session_id')
+    env_file = os.environ.get('CLAUDE_ENV_FILE')
+    if not isinstance(session, str) or not SESSION_RE.match(session):
+        return
+    if event.get('source') in CONTINUING and _marker_owner() == HANDOFF:
+        write_private(backend_marker(), session)
+    if env_file:
+        with open(env_file, 'a') as handle:
+            handle.write(f'export LLLM_AGENT_SESSION={session}\n')
+    sweep()
+
+
+def hook_session_end(event: dict) -> None:
+    """Revoke the session's tokens; stop the backend if the session started it. Never fails the hook.
+
+    After /clear or /resume the same window goes on as a new session, so the
+    backend is handed to it rather than stopped and started again.
+    """
+    session = event.get('session_id')
+    if not isinstance(session, str) or not SESSION_RE.match(session):
+        return
+    # The backend first: a `--no-block` stop is quick, and a slow token service
+    # must not use up the hook's time before it.
+    if event.get('reason') in CONTINUING and _marker_owner() == session:
+        write_private(backend_marker(), HANDOFF)
+    else:
+        try:
+            stop_backend(session, block=False)
+        except (OSError, subprocess.CalledProcessError) as e:
+            print(f'agent-token: could not stop the backend: {e}', file=sys.stderr)
+    if token_path(session).exists():
+        try:
+            revoke(session)
+        except AgentTokenError as e:
+            print(f'agent-token: {e}', file=sys.stderr)
+
+
+def _without_heredoc_bodies(command: str) -> str:
+    """Drop the body of each `<<WORD` heredoc: it is data (a file's text, a commit message), not commands.
+
+    A `<<` with no line ending it (a shift, a `<<` inside quotes) drops nothing:
+    the lines stay and are matched.
+    """
+    lines = command.split('\n')
+    kept, i = [], 0
+    while i < len(lines):
+        kept.append(lines[i])
+        end = i
+        for match in HEREDOC.finditer(lines[i]):
+            tabs, word = match.group(1) == '-', match.group(3)
+            found = next(
+                (j for j in range(end + 1, len(lines)) if (lines[j].lstrip('\t') if tabs else lines[j]) == word),
+                None,
+            )
+            if found is None:
+                break
+            end = found
+        if end > i:
+            kept.append('')  # the terminator
+        i = end + 1
+    return '\n'.join(kept)
+
+
+def _without_comments(command: str) -> str:
+    """Drop each comment: an unquoted `#` that starts a word, up to the end of its line."""
+    out, quote, i = [], None, 0
+    while i < len(command):
+        char = command[i]
+        if quote:
+            if char == '\\' and quote == '"' and i + 1 < len(command):
+                out.append(command[i : i + 2])
+                i += 2
+                continue
+            if char == quote:
+                quote = None
+        elif char == '\\' and i + 1 < len(command):
+            out.append(command[i : i + 2])
+            i += 2
+            continue
+        elif char in '\'"':
+            quote = char
+        elif char == '#' and (i == 0 or command[i - 1] in ' \t\n;&|()'):
+            end = command.find('\n', i)
+            i = len(command) if end < 0 else end
+            continue
+        out.append(char)
+        i += 1
+    return ''.join(out)
+
+
+def _words(command: str) -> list[str]:
+    command = _without_comments(_without_heredoc_bodies(command))
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|()\n')
+    lexer.whitespace = ' \t\r'  # a newline ends a command, as `;` does
+    lexer.whitespace_split = True
+    lexer.commenters = ''  # bash starts a comment only at a word's start; `$#` or `x#y` is no comment
+    try:
+        return list(lexer)
+    except ValueError:  # an unbalanced quote: fall back to plain words
+        return command.split()
+
+
+def _simple_commands(words: list[str]) -> list[list[str]]:
+    commands, current = [], []
+    for word in words:
+        if word in SEPARATORS:
+            commands.append(current)
+            current = []
+        else:
+            current.append(word)
+    commands.append(current)
+    return [command for command in commands if command]
+
+
+def main_agent_only(command: str, depth: int = 0) -> bool:
+    """Whether a shell command mints, revokes, or starts or stops the backend or the token service."""
+    for words in _simple_commands(_words(command)):
+        names = [os.path.basename(word) for word in words]
+        for i, name in enumerate(names):
+            later = set(words[i + 1 :])
+            if name == 'agent-token' and later & AGENT_TOKEN_ACTIONS:
+                return True
+            if name == 'systemctl' and later & SYSTEMCTL_ACTIONS and any(w.startswith('lllm-') for w in later):
+                return True
+            if name in {'make', 'gmake'} and 'backend' in later:
+                return True
+        # `bash -c '...'`, `sh -c "..."`: look inside the script too.
+        shell_at = next((i for i, name in enumerate(names) if name in SHELLS), None)
+        if shell_at is None:
+            continue
+        for flag, script in itertools.pairwise(words[shell_at + 1 :]):
+            if SHELL_C.fullmatch(flag) and depth < 3 and main_agent_only(script, depth + 1):
+                return True
+    return False
+
+
+def hook_pre_tool_use(event: dict) -> int:
+    """Exit status 2 (Claude Code blocks the call) for a subagent minting, revoking or driving the backend."""
+    if not event.get('agent_id') or event.get('tool_name') != 'Bash':
+        return 0
+    command = (event.get('tool_input') or {}).get('command') or ''
+    if main_agent_only(command):
+        print(
+            'Only the main agent mints or revokes agent tokens and starts or stops the backend. '
+            'Read the token file the main agent named in your brief (`agent-token path`), or report back.',
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog='agent-token', description=__doc__.split('\n\n')[0])
+    parser.add_argument('--session', default=os.environ.get('LLLM_AGENT_SESSION'))
+    sub = parser.add_subparsers(dest='command', required=True)
+    mint_parser = sub.add_parser('mint')
+    mint_parser.add_argument('--new', action='store_true')
+    sub.add_parser('path')
+    sub.add_parser('status')
+    sub.add_parser('revoke')
+    backend_parser = sub.add_parser('backend')
+    backend_parser.add_argument('action', choices=['up', 'down'])
+    hook_parser = sub.add_parser('hook')
+    hook_parser.add_argument('event', choices=['session-start', 'session-end', 'pre-tool-use'])
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == 'hook':
+            try:
+                event = json.loads(sys.stdin.read() or '{}')
+            except ValueError:
+                event = {}
+            if args.event == 'session-start':
+                hook_session_start(event)
+            elif args.event == 'session-end':
+                hook_session_end(event)
+            else:
+                return hook_pre_tool_use(event)
+            return 0
+        if args.command == 'status':
+            print(status(args.session))
+            return 0
+        session = check_session(args.session)
+        if args.command == 'mint':
+            print(mint(session, new=args.new))
+        elif args.command == 'path':
+            print(token_path(session))
+        elif args.command == 'revoke':
+            print(revoke(session))
+        elif args.action == 'up':
+            print(start_backend(session))
+        else:
+            print(stop_backend(session))
+    except AgentTokenError as e:
+        print(f'agent-token: {e}', file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as e:
+        print(f'agent-token: {" ".join(e.cmd)} failed ({e.returncode})', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

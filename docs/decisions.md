@@ -206,6 +206,25 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   and after each round of tool calls, so a reply that waits on sub-agents
   past the Redis copy's hour still shows them when the chat is opened
   again.
+- **2026-12-11** (later): **Agents get their tokens from a token
+  service, one per session, and need not read the signing key.** Phase 2 of
+  docs/plans/agent-account.md. `lllm-agent-tokens`, a systemd user unit
+  (infra/agent/), is the one holder of `LLLM_SECRET_KEY` that agents ask.
+  On a unix socket, for allowed uids only, it mints one-hour tokens for
+  `lllm-test-agent`, records each session's token ids in Redis, and
+  revokes them all on request. `scripts/agent-account/agent-token` writes
+  the token to a private file in the runtime directory and prints only the
+  path. Claude Code hooks export the session id at start, revoke the
+  session's tokens at its end, and refuse minting, revoking and starting
+  or stopping the backend to subagents. `lllm-backend`, `make backend` as
+  a user unit, lets the main agent start the stack when `:4000` is down,
+  once per session, without reading `infra/.env`. The real stack with
+  this account is now the default for real-backend checks (workflow skill
+  E). The throwaway stack stays for destructive, migration, fresh-database
+  and sandbox-image work. The hooks bind Claude Code only, and the end of
+  a session is not reliably reported (archive, quit, crash), so the
+  one-hour life is the backstop. Phase 3, a separate Linux user for
+  agents, remains the boundary for every harness.
 - **2026-12-11**: **Agents get their own admin account on the real
   stack, and its tokens live an hour at most.** Owner decision: agents
   test against the owner's running stack as a second concurrent user,
