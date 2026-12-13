@@ -23,14 +23,16 @@ test.describe('the plan above the composer, wide', () => {
 		await chat.socket.connected;
 		const plan = page.getByRole('region', { name: 'Plan' });
 		const header = plan.getByRole('button', { name: /^Plan/ });
-		// Unfinished: open, with the step in progress marked. Plain lines like a reply's steps: no box.
+		// Unfinished: open. Plain lines like a reply's steps: no box.
 		await expect(header).toHaveAttribute('aria-expanded', 'true');
 		await expect(header).toContainText('Plan·1 of 2 done');
 		expect(await plan.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
 		// Open, its first line has no fill either: no header bar.
 		await page.mouse.move(0, 0);
 		expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-		await expect(plan.locator('li[aria-current="step"]')).toContainText('Fit the model');
+		// No reply is running, so the step a reply left in progress reads as to do.
+		await expect(plan.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
+		await expect(plan.locator('li[aria-current="step"]')).toHaveCount(0);
 
 		// A new reply replaces the plan and works through it.
 		await page.getByRole('textbox', { name: 'Message' }).fill('Now the full report');
@@ -133,9 +135,11 @@ test.describe('the plan above the composer, phone', () => {
 	test.use({ viewport: { width: 390, height: 693 }, hasTouch: true, isMobile: true });
 
 	test('starts collapsed to its header, naming the step in progress, and opens on a tap', async ({ page }) => {
+		// A reply still running when the page opens, so its step is in progress.
+		const running = [messages[0], { ...messages[1], done: false }];
 		const chat = await mockChat(page, {
 			chats: [
-				savedChat('c1', 'Analysis', messages, {
+				savedChat('c1', 'Analysis', running, {
 					tasks: [
 						step('1', 'Load the data', 'completed'),
 						step('2', 'Fit the model', 'in_progress'),
@@ -144,6 +148,7 @@ test.describe('the plan above the composer, phone', () => {
 				})
 			]
 		});
+		await page.route('**/api/tasks/chat/c1', (route) => route.fulfill({ json: { task_ids: ['t1'] } }));
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const plan = page.getByRole('region', { name: 'Plan' });

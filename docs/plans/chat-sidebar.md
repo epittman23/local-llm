@@ -1,10 +1,10 @@
 # One chat sidebar
 
-Status: approved by the owner on 2026-12-13; being built.
+Status: built (one PR), as approved by the owner on 2026-12-12.
 
 ## What the owner asked for
 
-On 2026-12-13, after the chat-visibility features
+On 2026-12-12, after the chat-visibility features
 ([chat-visibility.md](chat-visibility.md)) shipped, the owner asked for one
 generic sidebar button in place of the dedicated ones. It should open a right
 sidebar that holds everything about the chat: its sub-agents, its files, its
@@ -66,7 +66,7 @@ plan, and so on.
 
 ## Decisions
 
-All settled by the owner on 2026-12-13.
+All settled by the owner on 2026-12-12.
 
 1. **Contents.** Agents, Files, Plan, Controls and Context, as tabs of one
    sidebar. Controls folds in, and the context breakdown becomes a tab.

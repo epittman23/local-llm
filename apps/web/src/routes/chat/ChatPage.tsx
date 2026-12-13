@@ -37,6 +37,7 @@ import { cssUrl } from '@/lib/chat/prefs';
 import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
 import { subagentOf } from '@/lib/chat/subagents';
+import { planAtRest } from '@/lib/chat/tasks';
 import { workspaceCanvasId, workspacePathOf } from '@/lib/chat/workspaceTree';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -1013,7 +1014,8 @@ export function ChatPage() {
 					chatId={session.chatId}
 					tab={sidebarTab}
 					onTab={openChatPanel}
-					plan={session.plan}
+					// As the pinned plan shows it: with no reply running, nothing is in progress.
+					plan={session.generating ? session.plan : planAtRest(session.plan)}
 					agents={agents}
 					onOpenAgent={(chatId) => navigate(`/c/${chatId}`)}
 					onStopAgent={stopAgent}

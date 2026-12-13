@@ -37,6 +37,16 @@ export function parsePlan(raw: unknown): PlanStep[] {
 	return steps;
 }
 
+/**
+ * The plan as shown with no reply running: a step still `in_progress` was cut off (Stop, a failure, or a sub-agent
+ * stopped from the Agents tab), so nothing is working on it and it reads as to do. The stored plan is untouched, so
+ * a reply that continues it picks the step up where it was.
+ */
+export const planAtRest = (plan: PlanStep[]): PlanStep[] =>
+	plan.some((s) => s.status === 'in_progress')
+		? plan.map((s) => (s.status === 'in_progress' ? { ...s, status: 'pending' } : s))
+		: plan;
+
 export type PlanSummary = { total: number; done: number; cancelled: number; current: PlanStep | null };
 
 /** Counts for the header: steps finished ("done" counts completed only) and the step in progress. */

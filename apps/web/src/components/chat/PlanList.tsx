@@ -5,6 +5,7 @@ import {
 	loadPlanCollapsed,
 	type PlanStatus,
 	type PlanStep,
+	planAtRest,
 	planCollapsedByDefault,
 	planCountText,
 	planSummary,
@@ -73,10 +74,13 @@ type Props = {
  * step with its state, the one in progress marked. The first line collapses
  * it; that choice is kept per chat for the tab's session. Without a choice it
  * starts collapsed at phone width, and once every step is finished and no
- * reply is running.
+ * reply is running. With no reply running a step left in progress (a stopped
+ * reply) shows as to do.
  */
-export function PlanList({ chatId, plan, generating, phone }: Props) {
+export function PlanList({ chatId, plan: stored, generating, phone }: Props) {
 	const listId = useId();
+	// With no reply running nothing is in progress: a step a stopped reply left so reads as to do.
+	const plan = generating ? stored : planAtRest(stored);
 	// The choice made here, with the chat it was made in: another chat's never applies, even for one render.
 	const [made, setMade] = useState<{ chatId: string | null; collapsed: boolean } | null>(null);
 	if (!plan.length) return null;

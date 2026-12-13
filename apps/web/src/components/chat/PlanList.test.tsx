@@ -34,6 +34,22 @@ describe('PlanList', () => {
 		expect(items[0]).toHaveTextContent('Done: Load the data');
 		expect(items[3]).toHaveTextContent('Cancelled: Email the report');
 	});
+	it('shows no step in progress once no reply is running, as after Stop', () => {
+		const { rerender } = render(<PlanList chatId="c1" plan={plan} generating={false} phone={false} />);
+		expect(screen.getAllByRole('listitem').map((li) => li.dataset.status)).toEqual([
+			'completed',
+			'pending',
+			'pending',
+			'cancelled'
+		]);
+		expect(screen.queryByText('In progress')).toBeNull();
+		fireEvent.click(toggle());
+		expect(toggle()).not.toHaveTextContent('In progress');
+		// A reply that goes on with the plan shows its step again.
+		rerender(<PlanList chatId="c1" plan={plan} generating phone={false} />);
+		fireEvent.click(toggle());
+		expect(screen.getAllByRole('listitem').map((li) => li.dataset.status)).toContain('in_progress');
+	});
 	it('starts collapsed at phone width, naming the step in progress on its header line', () => {
 		render(<PlanList chatId="c1" plan={plan} generating phone />);
 		expect(toggle()).toHaveAttribute('aria-expanded', 'false');

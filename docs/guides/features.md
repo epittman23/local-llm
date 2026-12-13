@@ -145,9 +145,12 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   and marked. The first line collapses it to one line naming the step in
   progress; that choice is kept per chat for the tab's session. It starts
   collapsed at phone width, and once every step is finished with no reply
-  running, so a finished plan stays until the next one replaces it. The
-  whole plan is also the chat sidebar's Plan tab, which says when a chat
-  has none. In the reply the calls are one line
+  running, so a finished plan stays until the next one replaces it. With no
+  reply running no step shows as in progress: one a Stop, a failure or a
+  stopped sub-agent left so reads as to do (display only; the stored plan
+  keeps it, so a reply that goes on shows it in progress again). The whole
+  plan is also the chat sidebar's Plan tab, which says when a chat has
+  none. In the reply the calls are one line
   each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
   plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
   the tools' descriptions and a short system-message note sent only when
@@ -201,7 +204,14 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   sub-agent it is and links back. A running row has Stop, the same stop a
   chat's own reply has; a foreground delegation then returns to the
   parent as cancelled, and a background one posts its result as
-  interrupted.
+  interrupted. Its own chat then ends as any stopped reply does: the
+  Stopped marker with Regenerate, no error box (the "Sub-agent cancelled."
+  error is written only when the stop came before its reply began).
+  Stop on the parent's own reply ends that reply and starts nothing: a
+  sub-agent result queued while it ran waits until the chat's next reply
+  ends (your next message's) or until another of its sub-agents
+  finishes. The parent's running sub-agents are not stopped with it; each
+  stops from its own row.
 - **Writing to a sub-agent.** While a sub-agent runs, its chat's message
   box sends to its inbox (`POST /api/v1/chats/{id}/subagent-messages`):
   it reads the message before its next request, as a message from you,
@@ -216,7 +226,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   time, each opened on its first expand, with Refresh. A file opens read
   only in the canvas with Back to files; one over 10 MiB, a PDF, a link
   or a special file is offered as a download or not at all. Each file has
-  Download and each folder, and the root, Download as zip. A stopped
+  Download and each folder, and the root, Download as zip. The app's own
+  `/workspace/.lllm` folder (PDF previews, zip scratch) is not listed. A stopped
   sandbox is started for it; while a reply holds the sandbox the tab says
   the agent is using the workspace, with Try again. A chat that never had
   a sandbox shows an empty workspace rather than starting one. Where

@@ -562,10 +562,16 @@ async def get_workspace_tree(request: Request, chat_id: str, path: str = '', use
     /workspace; empty is /workspace. Returns `{"path", "entries":
     [{"name", "kind", "size", "mtime"}], "truncated"}`, folders first, at most
     browse.TREE_MAX_ENTRIES entries and TREE_MAX_BYTES of listing. A symlink
-    is listed as a `link`, never followed. A chat whose sandbox never ran
-    lists an empty /workspace without starting one.
+    is listed as a `link`, never followed. The app's own /workspace/.lllm is
+    left out of the root listing, and listing it or anything under it is 422.
+    A chat whose sandbox never ran lists an empty /workspace without starting
+    one.
     """
     target = _browse_path(path)
+    try:
+        browse.check_listable(target)
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
     tree = await _in_workspace(request, chat_id, user, lambda session: browse.list_tree(session, target), '')
     if tree is None:
         if target != WORKSPACE:
