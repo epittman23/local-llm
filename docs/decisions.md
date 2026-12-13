@@ -24,7 +24,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   - a chat that never had a sandbox is not started: its root lists empty,
     so opening the tab never creates a workspace against the owner's cap;
   - any symlink on a path is refused, and a single file downloads up to
-    500 MiB, matching the zip.
+    500 MiB, matching the zip; since each is held in memory, at most two
+    such reads run at once across the server, and the canvas asks for at
+    most its 10 MiB view limit;
+  - a zip holds the chat's lock while it runs, up to 120 s, so a reply's
+    tool calls wait behind it;
+  - a sub-agent's chat shows its parent's workspace only when the parent
+    is the user's own chat.
 - **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
   can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
   The parent chat's Workspace panel (the side panel's third occupant) has

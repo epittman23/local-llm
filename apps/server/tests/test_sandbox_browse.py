@@ -120,6 +120,7 @@ class Rig:
         request = SimpleNamespace(app=self.app)
         if route == 'file':
             kw.setdefault('as_', None)
+            kw.setdefault('max_bytes', None)
         try:
             return asyncio.run(handler(request, chat_id or self.chat_id, path=path, user=user or self.owner, **kw))
         except HTTPException as exc:
@@ -460,7 +461,7 @@ def test_a_folder_zips_without_links_or_special_files_and_the_zip_is_removed():
     assert whole.headers['content-disposition'] == "attachment; filename*=UTF-8''workspace.zip"
     names = _zip(whole).namelist()
     assert 'top.txt' in names and 'sub/deep/f.txt' in names
-    assert not any(name.startswith('.lllm/zip') for name in names)
+    assert not any(name.startswith('.lllm') for name in names)
     assert not any(path.startswith(browse.ZIP_DIR) for path in rig.files())
 
 
@@ -526,6 +527,28 @@ def test_a_sub_agents_chat_shows_its_parents_workspace():
     assert child not in rig.backend.sandboxes
     # Another user reaches neither through it.
     assert rig.call('tree', chat_id=child, user=rig.other)[0] == 404
+
+
+def test_a_sub_agents_chat_naming_another_users_parent_shows_its_own_workspace():
+    rig = Rig()
+    theirs = str(uuid.uuid4())
+    asyncio.run(Chats.insert_new_chat(theirs, rig.other.id, ChatForm(chat={'title': 'T', 'history': {'messages': {}}})))
+    child = rig.new_chat({'internal': True, 'type': 'subagent', 'parent_chat_id': theirs})
+    # Not even whether their chat has a workspace: the Files tab shows the child's own, empty one.
+    assert asyncio.run(sandbox_router._browse_chat(child, rig.owner)) == child
+    assert rig.call('tree', chat_id=child)['entries'] == []
+
+
+def test_a_viewer_s_lower_cap_refuses_a_large_file_before_reading_it():
+    rig = Rig()
+    rig.start()
+    rig.put(f'{W}/big.bin', b'z' * (2 * 1024 * 1024))
+    rig.put(f'{W}/small.txt', b'ok')
+    reads = len([1 for name, _ in rig.backend.calls if name == 'get_files'])
+    status, detail = rig.call('file', 'big.bin', max_bytes=1024 * 1024)
+    assert status == 413 and 'for showing it' in detail
+    assert len([1 for name, _ in rig.backend.calls if name == 'get_files']) == reads
+    assert rig.call('file', 'small.txt', max_bytes=1024 * 1024).body == b'ok'
 
 
 def test_a_busy_sandbox_answers_409_after_the_lock_wait(monkeypatch):

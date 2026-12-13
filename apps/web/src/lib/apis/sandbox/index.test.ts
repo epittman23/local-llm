@@ -223,10 +223,18 @@ describe('the workspace browsing routes', () => {
 			url.includes('as=html') ? Response.json({ document: '<p>page</p>' }) : new Response('abcdef')
 		);
 		expect(await getWorkspaceFileText('t', 'c1', '/workspace/a.txt', 3)).toEqual({ text: 'abc', truncated: true });
-		expect(fetch.mock.calls[0][0]).toBe('/api/v1/sandbox/chats/c1/file?path=%2Fworkspace%2Fa.txt');
+		// The canvas asks for at most its view limit; the server refuses a larger file before reading it.
+		expect(fetch.mock.calls[0][0]).toBe(
+			`/api/v1/sandbox/chats/c1/file?path=%2Fworkspace%2Fa.txt&max_bytes=${10 * 1024 * 1024}`
+		);
 		expect(await (await getWorkspaceFileBlob('t', 'c1', '/workspace/a.txt')).text()).toBe('abcdef');
+		expect(fetch.mock.calls[1][0]).toBe('/api/v1/sandbox/chats/c1/file?path=%2Fworkspace%2Fa.txt');
 		expect(await getWorkspaceHtml('t', 'c1', '/workspace/r.html')).toBe('<p>page</p>');
 		expect(fetch.mock.calls[2][0]).toBe('/api/v1/sandbox/chats/c1/file?path=%2Fworkspace%2Fr.html&as=html');
+		await getWorkspaceFileBlob('t', 'c1', '/workspace/p.png', undefined, true);
+		expect(fetch.mock.calls[3][0]).toBe(
+			`/api/v1/sandbox/chats/c1/file?path=%2Fworkspace%2Fp.png&max_bytes=${10 * 1024 * 1024}`
+		);
 	});
 
 	it('reads a page sent as html too, and refuses a body without one', async () => {

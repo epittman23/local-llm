@@ -71,8 +71,17 @@ export function parseWorkspaceListing(body: unknown, asked: string): WorkspaceLi
 	return { path, entries, truncated: b.truncated === true };
 }
 
+/**
+ * Whether the app can name the entry in a request: the server refuses a path
+ * holding a newline, and a name that was not UTF-8 is listed with U+FFFD in
+ * place of its bytes, so it names nothing. Such an entry comes only in its
+ * folder's zip.
+ */
+export const canOpenName = (name: string) => !/[\n\r\uFFFD]/.test(name);
+
 /** Whether the canvas shows the entry: a file no larger than VIEW_MAX_BYTES. */
-export const canView = (entry: WorkspaceEntry) => entry.kind === 'file' && entry.size <= VIEW_MAX_BYTES;
+export const canView = (entry: WorkspaceEntry) =>
+	entry.kind === 'file' && entry.size <= VIEW_MAX_BYTES && canOpenName(entry.name);
 
 /** The canvas's address for a workspace file (`?canvas=ws:<path>`, CNV-7). */
 export const WORKSPACE_ID_PREFIX = 'ws:';

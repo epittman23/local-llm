@@ -19,7 +19,7 @@ function useWorkspaceImage(doc: CanvasDocument) {
 	const type = rasterType(doc.name);
 	const blob = useQuery({
 		queryKey: ['workspace-file-blob', workspace?.chatId, workspace?.path],
-		queryFn: ({ signal }) => getWorkspaceFileBlob(token, workspace?.chatId ?? '', workspace?.path ?? '', signal),
+		queryFn: ({ signal }) => getWorkspaceFileBlob(token, workspace?.chatId ?? '', workspace?.path ?? '', signal, true),
 		enabled: workspace !== null && type !== null,
 		staleTime: Number.POSITIVE_INFINITY,
 		gcTime: 30_000,

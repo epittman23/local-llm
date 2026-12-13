@@ -1468,7 +1468,11 @@ that name.
 
 **Downloads** read the file through the daemon (`get_files`), at most
 500 MiB (`BROWSE_MAX_BYTES`). A larger file is 413 before it is read. The
-file is held in the server's memory while it is served.
+file is held in the server's memory while it is served, so at most two file
+or zip reads run at once across the server (`BROWSE_READS`); a third waits.
+The canvas asks for at most its 10 MiB view limit (`?max_bytes=`), so a
+large file opened from an address is refused by its size, never read to
+show a part of it.
 
 **The zip** cannot go to the guest's `/tmp`, for two reasons:
 
@@ -1491,7 +1495,9 @@ script:
 - leaves the zip folder out;
 - exits 3 once the zip passes 500 MiB, which the route answers with 413.
 
-It may run for 120 s (`ZIP_TIMEOUT_S`). Only the `data` image has Python, at
+It may run for 120 s (`ZIP_TIMEOUT_S`), holding the chat's lock, so a
+reply's tool calls wait behind a large zip. The app's own scratch,
+`/workspace/.lllm`, is left out of it. Only the `data` image has Python, at
 `/opt/conda/bin/python3`, and it runs with `-I -S` so the image's
 sitecustomize telemetry hook does not run. A sandbox running the `web` image
 answers 503 with a message saying so; it is not switched to `data` behind

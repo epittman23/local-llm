@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	baseName,
+	canOpenName,
 	canView,
 	childPath,
 	parseWorkspaceListing,
@@ -88,6 +89,13 @@ describe('canView', () => {
 		expect(canView(entry('file', VIEW_MAX_BYTES + 1))).toBe(false);
 		expect(canView(entry('dir', 0))).toBe(false);
 		expect(canView(entry('link', 0))).toBe(false);
+	});
+
+	it('opens no name the server cannot be asked for: a newline in it, or bytes that were not UTF-8', () => {
+		expect(canOpenName('report.txt')).toBe(true);
+		expect(canOpenName('odd\nname.txt')).toBe(false);
+		expect(canOpenName('caf\uFFFD.txt')).toBe(false);
+		expect(canView({ ...entry('file', 3), name: 'odd\nname.txt' })).toBe(false);
 	});
 });
 

@@ -476,7 +476,14 @@ async def _browse_chat(chat_id: str, user: Any) -> str:
     meta = chat.meta or {}
     parent = meta.get('parent_chat_id')
     if meta.get('type') == 'subagent' and isinstance(parent, str) and parent and chat.user_id == user.id:
-        return parent
+        # Only a parent the user owns: a chat naming someone else's must not even learn whether it has a workspace.
+        try:
+            validate_chat_id(parent)
+        except ValueError:
+            return chat_id
+        parent_chat = await Chats.get_chat_by_id(parent)
+        if parent_chat is not None and parent_chat.user_id == user.id:
+            return parent
     return chat_id
 
 
@@ -544,7 +551,7 @@ def _download_type(name: str) -> str:
 
 
 def _mib(size: int) -> str:
-    return f'{size // (1024 * 1024)} MiB'
+    return f'{size / (1024 * 1024):.3g} MiB'
 
 
 @router.get('/chats/{chat_id}/tree')
@@ -577,9 +584,14 @@ async def get_workspace_file(
     chat_id: str,
     path: str = '',
     as_: str | None = Query(None, alias='as'),
+    max_bytes: int | None = Query(None, ge=1),
     user=Depends(get_verified_user),
 ):
     """A regular file of the chat's /workspace (browse.read_file), at most browse.BROWSE_MAX_BYTES.
+
+    `max_bytes` lowers the cap for a caller that only shows the file (the
+    canvas asks for at most its view limit), so a large file is refused by
+    its size before it is read.
 
     Served as an attachment with `nosniff` and SERVED_POLICY, its type by its
     name except that HTML, XML, SVG and script are text/plain. With
@@ -597,9 +609,12 @@ async def get_workspace_file(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail='Only an .html or .htm file opens as a document'
         )
     cap = HTML_MAX_BYTES if as_ == 'html' else browse.BROWSE_MAX_BYTES
+    showing = as_ == 'html' or (max_bytes is not None and max_bytes < cap)
+    if max_bytes is not None:
+        cap = min(cap, max_bytes)
     too_large = (
-        f'The document is over the {_mib(cap)} limit for showing it'
-        if as_ == 'html'
+        f'The file is over the {_mib(cap)} limit for showing it'
+        if showing
         else f'The file is over the {_mib(cap)} limit for downloading it'
     )
     data = await _in_workspace(

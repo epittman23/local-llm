@@ -40,6 +40,7 @@ sitecustomize telemetry hook does not run); a sandbox running the `web`
 image cannot zip, and is not switched to `data` behind the agent's back.
 """
 
+import asyncio
 import logging
 import posixpath
 import re
@@ -69,6 +70,11 @@ BROWSE_MAX_BYTES: Final = 500 * 1024 * 1024
 ZIP_TIMEOUT_S: Final = 120
 #: The scratch folder a zip is built in, read back from, and removed with.
 ZIP_DIR: Final = f'{WORKSPACE}/.lllm/zip'
+#: Never zipped: the app's own scratch under /workspace/.lllm (PDF previews, ZIP_DIR).
+SCRATCH: Final = (f'{WORKSPACE}/.lllm', ZIP_DIR)
+#: How many file or zip reads run at once across the server: each is held whole in memory, up to BROWSE_MAX_BYTES.
+BROWSE_READS: Final = 2
+_reads = asyncio.Semaphore(BROWSE_READS)
 #: The zip, inside ZIP_DIR.
 ZIP_PATH: Final = f'{ZIP_DIR}/folder.zip'
 #: The zip script's exit status when the zip passed the cap ("$2").
@@ -97,7 +103,7 @@ def arc(path):
 with zipfile.ZipFile({ZIP_PATH!r}, 'x', zipfile.ZIP_DEFLATED) as z:
     for top, dirs, files in os.walk(src):
         kept = (os.path.join(top, d) for d in dirs)
-        dirs[:] = sorted(os.path.basename(p) for p in kept if p != {ZIP_DIR!r} and not os.path.islink(p))
+        dirs[:] = sorted(os.path.basename(p) for p in kept if p not in {SCRATCH!r} and not os.path.islink(p))
         if top != src:
             z.write(top, arc(top))
         for name in sorted(files):
@@ -317,7 +323,8 @@ async def read_file(session: SandboxSession, path: str, max_bytes: int) -> bytes
         raise WorkspaceError(f'{path} is not a regular file')
     if size > max_bytes:
         raise TooLarge(size)
-    data = (await session.get_files([resolved], max_bytes)).get(resolved)
+    async with _reads:
+        data = (await session.get_files([resolved], max_bytes)).get(resolved)
     if data is None:
         raise NotFound(path)
     return data
@@ -361,7 +368,8 @@ async def zip_folder(session: SandboxSession, path: str, max_bytes: int) -> byte
             raise SandboxError('the zip script left no zip', public='the folder could not be zipped')
         if info.size > max_bytes:
             raise TooLarge(info.size)
-        data = (await session.get_files([ZIP_PATH], max_bytes)).get(ZIP_PATH)
+        async with _reads:
+            data = (await session.get_files([ZIP_PATH], max_bytes)).get(ZIP_PATH)
         if data is None:
             raise SandboxError('the zip could not be read back', public='the folder could not be zipped')
         return data

@@ -1,4 +1,5 @@
 import { errorBody, errorDetail, requestError } from '@/lib/apis/errors';
+import { VIEW_MAX_BYTES } from '@/lib/chat/workspaceTree';
 import { WEBUI_API_BASE_URL } from '@/lib/constants';
 
 export type SandboxStatus = { ready: boolean; reason: string | null };
@@ -351,25 +352,33 @@ export const getWorkspaceFileText = async (
 	maxBytes: number,
 	signal?: AbortSignal
 ): Promise<{ text: string; truncated: boolean }> => {
+	// The server refuses a file over the canvas's view limit by its size, before reading it.
+	const limit = `&max_bytes=${VIEW_MAX_BYTES}`;
 	const res = await workspaceAnswer(
 		fetch(
-			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}`,
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}${limit}`,
 			workspaceInit(token, '*/*', signal)
 		)
 	);
 	return readTextCapped(res, maxBytes, signal);
 };
 
-/** A workspace file's bytes (GET .../file?path=), for an image to show or a file to save. */
+/**
+ * A workspace file's bytes (GET .../file?path=), for an image to show or a
+ * file to save. `view` asks for at most the canvas's view limit, which the
+ * server checks by the file's size before reading it.
+ */
 export const getWorkspaceFileBlob = async (
 	token: string,
 	chatId: string,
 	path: string,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	view = false
 ): Promise<Blob> => {
+	const limit = view ? `&max_bytes=${VIEW_MAX_BYTES}` : '';
 	const res = await workspaceAnswer(
 		fetch(
-			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}`,
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}${limit}`,
 			workspaceInit(token, '*/*', signal)
 		)
 	);

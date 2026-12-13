@@ -1340,7 +1340,7 @@ def _zip_helper(workspace: FakeWorkspace, path: str, cap: int) -> FakeRun:
                 child = workspace._get(full)
                 assert child is not None, 'listdir only names existing entries'
                 shown = f'{relative}/{name}' if relative else name
-                if child.is_dir and full != browse.ZIP_DIR:
+                if child.is_dir and full not in browse.SCRATCH:
                     archive.writestr(f'{shown}/', b'')
                     walk(full, shown)
                 elif child.link is None and not child.fifo and child.content is not None:

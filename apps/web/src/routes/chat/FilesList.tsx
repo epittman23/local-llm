@@ -19,6 +19,7 @@ import { RowButton } from '@/components/ui/row-button';
 import { StatusNotice } from '@/components/ui/status-notice';
 import { workspaceStatus } from '@/lib/apis/sandbox';
 import {
+	canOpenName,
 	canView,
 	ROOT_PATH,
 	type WorkspaceEntry,
@@ -235,13 +236,15 @@ function FileRow({ entry }: { entry: WorkspaceEntry }) {
 function OtherRow({ entry }: { entry: WorkspaceEntry }) {
 	const link = entry.kind === 'link';
 	const Icon = link ? Link2Icon : FileQuestionIcon;
+	const what = link ? 'Link' : entry.kind === 'other' ? 'Special file' : 'Its name';
+	const where = canOpenName(entry.name) ? "can't be opened here" : "can't be opened here; it is in the folder's zip";
 	return (
 		<div className={ROW}>
 			{SPACER}
 			<RowText
 				icon={<Icon aria-hidden className="text-foreground-muted size-4 shrink-0" />}
 				name={entry.name}
-				meta={`${link ? 'Link' : 'Special file'} · can't be opened here`}
+				meta={`${what} · ${where}`}
 			/>
 		</div>
 	);
@@ -315,11 +318,15 @@ function Entries({ listing, label }: { listing: WorkspaceListing; label: string 
 		<ul className="flex flex-col" aria-label={label}>
 			{listing.entries.map((entry) => (
 				<li key={entry.path} className="min-w-0" data-testid="workspace-entry" data-kind={entry.kind}>
-					{entry.kind === 'dir' ? (
+					{entry.kind === 'dir' && canOpenName(entry.name) ? (
 						<FolderRow entry={entry} />
 					) : (
 						<div className="flex min-w-0 items-center gap-1">
-							{entry.kind === 'file' ? <FileRow entry={entry} /> : <OtherRow entry={entry} />}
+							{entry.kind === 'file' && canOpenName(entry.name) ? (
+								<FileRow entry={entry} />
+							) : (
+								<OtherRow entry={entry} />
+							)}
 						</div>
 					)}
 				</li>
