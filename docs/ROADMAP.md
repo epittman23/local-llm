@@ -139,6 +139,7 @@ timeline
       2026-12-12 (Phase 3) : A chat lists its sub-agents in an Agents tab : the owner can write to a running one, stop it, or continue it after it ends
       2026-12-12 (Phase 4) : A chat's workspace in a Files tab : browse it, open a file read only in the canvas, download a file or a folder as a zip
       2026-12-13 : Chat-visibility fixes from a real check : a stopped sub-agent ends as stopped, the Files tab hides .lllm, a parent's Stop starts nothing after it
+      2026-12-13 : One chat sidebar : a single header button opens Plan, Agents, Files, Context and Controls tabs
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

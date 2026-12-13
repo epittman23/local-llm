@@ -7,6 +7,22 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-13**: **One chat sidebar replaces the Agents, Files and
+  Controls buttons.** docs/plans/chat-sidebar.md, asked for and approved
+  by the owner on 2026-12-12. One always-shown button in the chat header,
+  with a badge counting running sub-agents and the changed-parameters
+  dot, opens a sidebar with five tabs (Plan, Agents, Files, Context,
+  Controls), remembering the last.
+  - The context meter beside Send opens Context in place of its popover.
+  - The Controls shortcut opens Controls.
+  - The plan pinned above the message box became plain grey step-style
+    lines with no box.
+  - The owner chose tabs over stacked sections, and Controls and the
+    context breakdown folded in. The plan also stays pinned, so it is
+    seen without opening anything.
+  - Decided in building: the sidebar closes when the chat changes
+    (Controls used to stay open), and every tab shares one remembered
+    width.
 - **2026-12-13**: **Fixes from the chat-visibility real checks.** A
   check with OpenRouter `qwen/qwen3.8-flash` on the owner's stack, as the
   agent account, found three bugs. Four fixes, made together:

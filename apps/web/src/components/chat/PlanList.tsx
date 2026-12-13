@@ -13,13 +13,50 @@ import {
 } from '@/lib/chat/tasks';
 import { cn } from '@/lib/utils';
 
-/** Each state's icon and the word a screen reader hears (COL-3: only done is a status colour). */
-const STATES: Record<PlanStatus, { icon: typeof Circle; word: string; className: string }> = {
-	pending: { icon: Circle, word: 'To do', className: 'text-foreground-muted' },
-	in_progress: { icon: CircleDot, word: 'In progress', className: 'text-foreground-strong' },
-	completed: { icon: CircleCheck, word: 'Done', className: 'text-success' },
-	cancelled: { icon: CircleSlash, word: 'Cancelled', className: 'text-foreground-muted' }
+/** Each state's icon and the word a screen reader hears. The lines are plain grey, as a reply's steps are. */
+const STATES: Record<PlanStatus, { icon: typeof Circle; word: string }> = {
+	pending: { icon: Circle, word: 'To do' },
+	in_progress: { icon: CircleDot, word: 'In progress' },
+	completed: { icon: CircleCheck, word: 'Done' },
+	cancelled: { icon: CircleSlash, word: 'Cancelled' }
 };
+
+/**
+ * A plan's steps as lines like a reply's steps: muted, each with its state's
+ * icon (and the word, for a screen reader), the step in progress in the
+ * normal text colour and named. Above the message box and in the chat
+ * sidebar's Plan tab.
+ */
+export function PlanSteps({ plan, id, className }: { plan: PlanStep[]; id?: string; className?: string }) {
+	return (
+		<ol id={id} className={cn('text-dense flex flex-col', className)}>
+			{plan.map((step) => {
+				const state = STATES[step.status];
+				const Icon = state.icon;
+				const current = step.status === 'in_progress';
+				return (
+					<li
+						key={step.id}
+						className={cn('flex items-start gap-2 px-1.5 py-1', current ? 'text-foreground' : 'text-foreground-muted')}
+						aria-current={current ? 'step' : undefined}
+						data-status={step.status}
+					>
+						<Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+						<span className={cn('min-w-0 flex-1 break-words', step.status === 'cancelled' && 'line-through')}>
+							<span className="sr-only">{state.word}: </span>
+							{step.content}
+						</span>
+						{(current || step.status === 'cancelled') && (
+							<span className="text-foreground-muted text-caption mt-0.5 shrink-0" aria-hidden>
+								{state.word}
+							</span>
+						)}
+					</li>
+				);
+			})}
+		</ol>
+	);
+}
 
 type Props = {
 	/** The chat the plan belongs to: the collapse choice is kept per chat. Null for a chat not yet saved. */
@@ -27,17 +64,18 @@ type Props = {
 	plan: PlanStep[];
 	/** A reply is being written: an open plan stays open. */
 	generating: boolean;
-	/** Phone width: the plan starts collapsed to its header line. */
+	/** Phone width: the plan starts collapsed to its first line. */
 	phone: boolean;
 };
 
 /**
- * The model's plan, pinned above the composer (the `create_tasks` checklist):
- * each step with its state, the one in progress marked, and "3 of 7 done".
- * It collapses to its header; that choice is kept per chat for the tab's
- * session. Without a choice it starts collapsed at phone width, and once
- * every step is finished and no reply is running. With no reply running a
- * step left in progress (a stopped reply) shows as to do.
+ * The model's plan, pinned above the composer (the `create_tasks` checklist),
+ * as plain grey lines like a reply's steps: "Plan · 3 of 7 done", then each
+ * step with its state, the one in progress marked. The first line collapses
+ * it; that choice is kept per chat for the tab's session. Without a choice it
+ * starts collapsed at phone width, and once every step is finished and no
+ * reply is running. With no reply running a step left in progress (a stopped
+ * reply) shows as to do.
  */
 export function PlanList({ chatId, plan: stored, generating, phone }: Props) {
 	const listId = useId();
@@ -58,66 +96,36 @@ export function PlanList({ chatId, plan: stored, generating, phone }: Props) {
 	};
 
 	return (
-		<section
-			aria-label="Plan"
-			className="border-border-divider bg-surface-1 mb-1.5 rounded-lg border"
-			data-testid="plan-list"
-		>
+		<section aria-label="Plan" className="mb-1.5" data-testid="plan-list">
 			<Button
 				type="button"
 				variant="ghost"
-				className="h-auto min-h-9 w-full justify-start gap-2 px-3 py-1.5 text-left max-md:min-h-11"
+				size="sm"
+				// Open, it stays a plain line: no ghost button's expanded fill, which would make it a header bar.
+				className="text-foreground-muted aria-expanded:text-foreground-muted w-full justify-start gap-2 px-1.5 text-left font-normal aria-expanded:bg-transparent aria-expanded:hover:bg-muted max-md:min-h-11"
 				aria-expanded={!collapsed}
 				aria-controls={listId}
 				onClick={toggle}
 			>
-				<ListChecks className="text-foreground-muted size-4" aria-hidden />
-				<span>Plan</span>
-				<span className="text-foreground-muted font-normal tabular-nums">{count}</span>
+				<ListChecks className="size-4 shrink-0" aria-hidden />
+				<span className="shrink-0">Plan</span>
+				<span className="shrink-0" aria-hidden>
+					·
+				</span>
+				<span className="shrink-0 tabular-nums">{count}</span>
 				{collapsed && current && (
-					<span className="text-foreground-strong min-w-0 flex-1 truncate font-normal">
+					<span className="text-foreground min-w-0 flex-1 truncate">
 						<span className="sr-only">In progress: </span>
 						{current.content}
 					</span>
 				)}
-				<span className="text-foreground-muted ml-auto" aria-hidden>
-					{collapsed ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+				<span className="ml-auto shrink-0" aria-hidden>
+					{collapsed ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
 				</span>
 				<span className="sr-only">{collapsed ? 'Show the steps' : 'Hide the steps'}</span>
 			</Button>
 			{!collapsed && (
-				<ol id={listId} className="text-body max-h-48 overflow-y-auto px-3 pt-0.5 pb-2">
-					{plan.map((step) => {
-						const state = STATES[step.status];
-						const Icon = state.icon;
-						return (
-							<li
-								key={step.id}
-								className="flex items-start gap-2 py-1"
-								aria-current={step.status === 'in_progress' ? 'step' : undefined}
-								data-status={step.status}
-							>
-								<Icon className={cn('mt-0.5 size-4 shrink-0', state.className)} aria-hidden />
-								<span
-									className={cn(
-										'min-w-0 flex-1 break-words',
-										step.status === 'in_progress' && 'text-foreground-strong font-strong',
-										step.status === 'completed' && 'text-foreground-muted',
-										step.status === 'cancelled' && 'text-foreground-muted line-through'
-									)}
-								>
-									<span className="sr-only">{state.word}: </span>
-									{step.content}
-								</span>
-								{(step.status === 'in_progress' || step.status === 'cancelled') && (
-									<span className="text-foreground-muted text-caption mt-0.5 shrink-0" aria-hidden>
-										{state.word}
-									</span>
-								)}
-							</li>
-						);
-					})}
-				</ol>
+				<PlanSteps id={listId} plan={plan} className="border-border ml-3 max-h-48 overflow-y-auto border-l pl-2" />
 			)}
 		</section>
 	);

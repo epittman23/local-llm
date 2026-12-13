@@ -23,9 +23,14 @@ test.describe('the plan above the composer, wide', () => {
 		await chat.socket.connected;
 		const plan = page.getByRole('region', { name: 'Plan' });
 		const header = plan.getByRole('button', { name: /^Plan/ });
-		// Unfinished: open. No reply is running, so the step a reply left in progress reads as to do.
+		// Unfinished: open. Plain lines like a reply's steps: no box.
 		await expect(header).toHaveAttribute('aria-expanded', 'true');
-		await expect(header).toContainText('1 of 2 done');
+		await expect(header).toContainText('Plan·1 of 2 done');
+		expect(await plan.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
+		// Open, its first line has no fill either: no header bar.
+		await page.mouse.move(0, 0);
+		expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+		// No reply is running, so the step a reply left in progress reads as to do.
 		await expect(plan.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
 		await expect(plan.locator('li[aria-current="step"]')).toHaveCount(0);
 
@@ -70,6 +75,41 @@ test.describe('the plan above the composer, wide', () => {
 		await page.goto('/c/c2');
 		await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 		await expect(page.getByRole('region', { name: 'Plan' })).toHaveCount(0);
+	});
+
+	test("the whole plan is the chat sidebar's Plan tab, where it opens first; a chat without one says so", async ({
+		page
+	}) => {
+		const chat = await mockChat(page, {
+			chats: [
+				savedChat('c1', 'Analysis', messages, {
+					tasks: [step('1', 'Load the data', 'completed'), step('2', 'Fit the model', 'in_progress')]
+				}),
+				savedChat('c2', 'No plan', messages)
+			]
+		});
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		await page.getByTestId('chat-sidebar-button').click();
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+		// No reply is running, so the step left in progress reads as to do, as on the pinned plan (planAtRest, #1211).
+		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
+		await expect(panel.locator('li[aria-current="step"]')).toHaveCount(0);
+		// It follows the reply's plan events, as the pinned plan does.
+		chat.socket.emit('events', {
+			chat_id: 'c1',
+			message_id: 'a1',
+			data: {
+				type: 'chat:message:tasks',
+				data: { tasks: [step('1', 'Load the data', 'completed'), step('2', 'Fit the model', 'completed')] }
+			}
+		});
+		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /Done: Fit the model/]);
+
+		await page.goto('/c/c2');
+		await page.getByTestId('chat-sidebar-button').click();
+		await expect(panel.getByRole('heading', { name: 'No plan yet' })).toBeVisible();
 	});
 
 	test('a plan event for another chat is not shown', async ({ page }) => {

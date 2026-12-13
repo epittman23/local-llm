@@ -1,5 +1,14 @@
+import type { Page } from '@playwright/test';
 import { mockChat, savedChat } from './chat-helpers';
 import { expect, test } from './test';
+
+/** Controls is the chat sidebar's last tab (docs/plans/chat-sidebar.md): open the sidebar, then the tab. */
+async function openControls(page: Page) {
+	await page.getByTestId('chat-sidebar-button').click();
+	const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+	await panel.getByRole('tab', { name: 'Controls' }).click();
+	return panel;
+}
 
 const convo = (content = 'It is 4') => [
 	savedChat('c1', 'Arithmetic', [
@@ -11,8 +20,7 @@ const convo = (content = 'It is 4') => [
 test('the controls panel sets the chat system prompt; it is sent and saved', async ({ page }) => {
 	const chat = await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
-	await page.getByRole('button', { name: 'Controls' }).click();
-	const panel = page.getByRole('complementary', { name: 'Controls' });
+	const panel = await openControls(page);
 	await panel.getByLabel('System prompt').fill('Answer in French.');
 	// Saved with the chat after a short pause.
 	await expect.poll(() => chat.seen.updates.at(-1)?.chat?.params?.system).toBe('Answer in French.');
@@ -23,9 +31,9 @@ test('the controls panel sets the chat system prompt; it is sent and saved', asy
 	expect(chat.seen.completions[0].params.system).toBe('Answer in French.');
 	expect(chat.seen.completions[0].messages?.[0]).toMatchObject({ role: 'system', content: 'Answer in French.' });
 
-	await panel.getByRole('button', { name: 'Close controls' }).click();
+	await panel.getByRole('button', { name: 'Close chat sidebar' }).click();
 	await expect(panel).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Controls' })).toBeFocused();
+	await expect(page.getByTestId('chat-sidebar-button')).toBeFocused();
 });
 
 test('a controls edit is saved to its chat even when the page is left at once (#525)', async ({ page }) => {
@@ -34,8 +42,7 @@ test('a controls edit is saved to its chat even when the page is left at once (#
 	await page.goto('/c/c1');
 	const workspace = page.getByRole('link', { name: 'Workspace' });
 	await expect(workspace).toBeVisible();
-	await page.getByRole('button', { name: 'Controls' }).click();
-	const panel = page.getByRole('complementary', { name: 'Controls' });
+	const panel = await openControls(page);
 	await panel.getByLabel('System prompt').fill('Answer in French.');
 	// Well within the autosave's pause: the chat page unmounts before it ends.
 	await workspace.click();
@@ -51,8 +58,7 @@ test('a controls edit is saved to the chat it was made in when another chat open
 	await page.goto('/c/c1');
 	const other = page.getByRole('link', { name: 'Other' });
 	await expect(other).toBeVisible();
-	await page.getByRole('button', { name: 'Controls' }).click();
-	await page.getByRole('complementary', { name: 'Controls' }).getByLabel('System prompt').fill('Answer in French.');
+	await (await openControls(page)).getByLabel('System prompt').fill('Answer in French.');
 	await other.click();
 	await expect(page).toHaveURL(/\/c\/c2$/);
 

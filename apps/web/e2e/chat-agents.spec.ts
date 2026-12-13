@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { json, mockChat, savedChat } from './chat-helpers';
 import { expect, test } from './test';
 
-// The Agents tab of the Workspace panel and a sub-agent's own chat
-// (docs/plans/chat-visibility.md, Phase 3), on the mocked backend.
+// The Agents tab of the chat sidebar and a sub-agent's own chat
+// (docs/plans/chat-visibility.md, Phase 3; docs/plans/chat-sidebar.md), on the mocked backend.
 
 type Rec = Record<string, unknown>;
 const reading = (used: number) => ({
@@ -55,7 +55,7 @@ const running = (page: Page, id: string) =>
 test.describe('the Agents tab, wide', () => {
 	test.use({ viewport: { width: 1440, height: 810 } });
 
-	test('the header counts the running ones and opens the panel, which follows events, stops one and opens one', async ({
+	test('the sidebar button counts the running ones and opens on Agents, which follows events, stops one and opens one', async ({
 		page
 	}) => {
 		const chat = await mockChat(page, {
@@ -80,10 +80,11 @@ test.describe('the Agents tab, wide', () => {
 		});
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		const button = page.getByTestId('agents-button');
-		await expect(button).toHaveText('1 agent running');
+		const button = page.getByTestId('chat-sidebar-button');
+		await expect(button).toHaveAccessibleName('1 agent running');
+		await expect(button).toHaveText('1');
 		await button.click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
 		await expect(panel).toBeVisible();
 		await expect(panel.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 		const rows = panel.getByTestId('subagent-row');
@@ -108,7 +109,8 @@ test.describe('the Agents tab, wide', () => {
 		subagentEvent(chat, { id: 's2', state: 'cancelled' });
 		await expect(fit).toContainText('Cancelled');
 		await expect(fit.getByRole('button', { name: /^Stop/ })).toHaveCount(0);
-		await expect(button).toHaveText('Agents');
+		await expect(button).toHaveAccessibleName('Chat sidebar');
+		await expect(button.getByTestId('chat-sidebar-badge')).toHaveCount(0);
 
 		// A row opens the sub-agent's chat, which says whose it is and links back.
 		await rows
@@ -124,7 +126,7 @@ test.describe('the Agents tab, wide', () => {
 		await expect(page).toHaveURL(/\/c\/c1$/);
 	});
 
-	test('one occupant at a time: Controls closes the Workspace panel, and the panel closes Controls', async ({
+	test('one panel: Agents and Controls are tabs of the one chat sidebar, which remembers the last one', async ({
 		page
 	}) => {
 		const chat = await mockChat(page, {
@@ -133,23 +135,38 @@ test.describe('the Agents tab, wide', () => {
 		});
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByRole('button', { name: 'Controls' }).click();
-		await expect(page.getByRole('complementary', { name: 'Controls' })).toBeVisible();
-		await page.getByTestId('agents-button').click();
-		await expect(page.getByRole('complementary', { name: 'Workspace' })).toBeVisible();
-		await expect(page.getByRole('complementary', { name: 'Controls' })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Controls' }).click();
-		await expect(page.getByRole('complementary', { name: 'Workspace' })).toHaveCount(0);
-		await expect(page.getByRole('complementary', { name: 'Controls' })).toBeVisible();
+		const button = page.getByTestId('chat-sidebar-button');
+		await button.click();
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		// None runs, so the first time it opens on Plan.
+		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+		await panel.getByRole('tab', { name: 'Controls' }).click();
+		await expect(panel.getByLabel('System prompt')).toBeVisible();
+		await panel.getByRole('tab', { name: 'Agents' }).click();
+		await expect(panel.getByTestId('subagent-row')).toHaveCount(1);
+		await expect(page.getByRole('complementary')).toHaveCount(2); // the app's sidebar and this one
+		await button.click();
+		await expect(panel).toHaveCount(0);
+		await page.reload();
+		await page.getByTestId('chat-sidebar-button').click();
+		await expect(panel.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 	});
 
-	test('a chat without sub-agents has no Agents button', async ({ page }) => {
+	test('a chat without sub-agents has the button with no count, and its Agents tab says there are none', async ({
+		page
+	}) => {
 		const chat = await mockChat(page, { chats: [savedChat('c1', 'Survey analysis', parentMessages)] });
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		await expect.poll(() => chat.seen.subagentLists).toContain('c1');
 		await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
-		await expect(page.getByTestId('agents-button')).toHaveCount(0);
+		const button = page.getByTestId('chat-sidebar-button');
+		await expect(button).toHaveAccessibleName('Chat sidebar');
+		await expect(button.getByTestId('chat-sidebar-badge')).toHaveCount(0);
+		await button.click();
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		await panel.getByRole('tab', { name: 'Agents' }).click();
+		await expect(panel.getByRole('heading', { name: 'No sub-agents in this chat yet' })).toBeVisible();
 	});
 
 	test('a message written in a running sub-agent’s chat goes to the sub-agent', async ({ page }) => {
@@ -197,7 +214,7 @@ test.describe('the Agents tab, wide', () => {
 test.describe('the Agents tab, phone', () => {
 	test.use({ viewport: { width: 390, height: 693 }, hasTouch: true, isMobile: true });
 
-	test('a 44 px count in the app bar opens the panel as a sheet; its rows open the chat, with no sideways scroll', async ({
+	test('a 44 px button with the count in the app bar opens the sidebar as a sheet; its rows open the chat, with no sideways scroll', async ({
 		page
 	}) => {
 		const chat = await mockChat(page, {
@@ -219,16 +236,22 @@ test.describe('the Agents tab, phone', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await button.tap();
-		const sheet = page.getByRole('dialog', { name: 'Workspace' });
+		const sheet = page.getByRole('dialog', { name: 'Chat sidebar' });
 		await expect(sheet).toBeVisible();
 		const tab = sheet.getByRole('tab', { name: 'Agents' });
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
 		expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+		// Five tabs: the row scrolls sideways if it must; the sheet does not.
+		await expect(sheet.getByRole('tab')).toHaveCount(5);
+		expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		const stop = sheet.getByRole('button', { name: /^Stop / });
 		const stopBox = await stop.boundingBox();
 		expect(stopBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(stopBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+		// A row's meter is a glance, a named picture, not a second target beside the row (it opens nothing).
 		const meter = sheet.getByTestId('context-meter');
-		expect((await meter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+		await expect(meter).toHaveAttribute('role', 'img');
+		await expect(sheet.getByRole('button', { name: /^Context/ })).toHaveCount(0);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 		await sheet.getByRole('button', { name: /^Check the data/ }).tap();
 		await expect(page).toHaveURL(/\/c\/s1$/);

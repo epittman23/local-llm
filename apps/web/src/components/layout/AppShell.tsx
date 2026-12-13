@@ -172,7 +172,7 @@ export function AppShell() {
 					>
 						{page ?? appName}
 					</span>
-					{/* The page's own buttons (the chat's Controls and menu, #1091). */}
+					{/* The page's own buttons (the chat's sidebar button and menu, #1091). */}
 					<div
 						ref={setSlot}
 						data-testid="shell-bar-slot"

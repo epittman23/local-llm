@@ -8,7 +8,7 @@ import { getChatList, getChatListByFolderId, getPinnedChatList } from '@/lib/api
 import { createNewFolder, deleteFolderById, getFolders, updateFolderById } from '@/lib/apis/folders';
 import type { SessionUser } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
-import { ChatSidebar } from './ChatSidebar';
+import { ChatList } from './ChatList';
 import { CHAT_PAGE_SIZE } from './useChatList';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -50,7 +50,7 @@ function show() {
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<TooltipProvider>
 				<MemoryRouter>
-					<ChatSidebar />
+					<ChatList />
 				</MemoryRouter>
 			</TooltipProvider>
 		</QueryClientProvider>
@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('ChatSidebar chat list', () => {
+describe('ChatList chat list', () => {
 	it('shows a chat that was never read with an Unread marker', async () => {
 		show();
 		const link = await screen.findByRole('link', { name: /Fresh chat/ });
@@ -90,7 +90,7 @@ describe('ChatSidebar chat list', () => {
 const workChats = (n: number, from = 0) =>
 	Array.from({ length: n }, (_, i) => ({ id: `w${from + i}`, title: `Work chat ${from + i}`, last_read_at: 99 }));
 
-describe('ChatSidebar empty and failed', () => {
+describe('ChatList empty and failed', () => {
 	it('says what will appear when there are no chats and no folders (#1092, STA-3)', async () => {
 		vi.mocked(getChatList).mockResolvedValue([] as never);
 		show();
@@ -140,7 +140,7 @@ describe('ChatSidebar empty and failed', () => {
 	});
 });
 
-describe('ChatSidebar when part of it fails or folders are off', () => {
+describe('ChatList when part of it fails or folders are off', () => {
 	it('keeps the chats when the folders are refused, saying so under Folders (403)', async () => {
 		vi.mocked(getFolders).mockRejectedValue('You do not have permission to access this resource.');
 		show();
@@ -219,7 +219,7 @@ describe('ChatSidebar when part of it fails or folders are off', () => {
 	});
 });
 
-describe('ChatSidebar folders', () => {
+describe('ChatList folders', () => {
 	it('offers no "Show more" under a folder whose first page is short (#1070)', async () => {
 		vi.mocked(getFolders).mockResolvedValue([{ id: 'f1', name: 'Work', parent_id: null }] as never);
 		vi.mocked(getChatListByFolderId).mockResolvedValue(workChats(1) as never);
@@ -272,7 +272,7 @@ describe('ChatSidebar folders', () => {
 	});
 });
 
-describe('ChatSidebar folder actions', () => {
+describe('ChatList folder actions', () => {
 	beforeEach(() => vi.mocked(toast.success).mockClear());
 
 	it('creates a folder and says "Folder created" (ACT-2)', async () => {

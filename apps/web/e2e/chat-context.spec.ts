@@ -47,14 +47,18 @@ test.describe('the context meter, wide', () => {
 			'Context: 81% of the window used. Past where earlier steps are summarized'
 		);
 
+		// The meter opens the chat sidebar on its Context tab, which holds the breakdown.
 		await meter.click();
-		const popover = page.getByTestId('context-popover');
-		await expect(popover).toContainText('53,500 of 65,536 tokens (81%)');
-		await expect(popover).toContainText('Earlier steps are summarized from 52,000 tokens.');
-		await expect(popover).toContainText('Measured by the model server; the parts are estimates.');
-		await expect(popover).toContainText('Past where earlier steps are summarized');
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+		const breakdown = panel.getByTestId('context-breakdown');
+		await expect(breakdown).toContainText('53,500 of 65,536 tokens (81%)');
+		await expect(breakdown).toContainText('Earlier steps are summarized from 52,000 tokens.');
+		await expect(breakdown).toContainText('Measured by the model server; the parts are estimates.');
+		await expect(breakdown).toContainText('Past where earlier steps are summarized');
 		await page.keyboard.press('Escape');
-		await expect(popover).toHaveCount(0);
+		await expect(panel).toHaveCount(0);
+		await expect(meter).toBeFocused();
 
 		// A chat with no reading yet shows no meter.
 		await page.goto('/c/c2');
@@ -82,7 +86,7 @@ test.describe('the context meter, wide', () => {
 test.describe('the context meter, phone', () => {
 	test.use({ viewport: { width: 390, height: 693 }, hasTouch: true, isMobile: true });
 
-	test('is a 44 px target that opens its breakdown on a tap', async ({ page }) => {
+	test('is a 44 px target that opens the chat sidebar on Context on a tap', async ({ page }) => {
 		const chat = await mockChat(page, { chats: [savedChat('c1', 'Analysis', messages)] });
 		await page.goto('/c/c1');
 		await chat.socket.connected;
@@ -91,7 +95,9 @@ test.describe('the context meter, phone', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await meter.tap();
-		await expect(page.getByTestId('context-popover')).toContainText('20,000 of 65,536 tokens (30%)');
+		const sheet = page.getByRole('dialog', { name: 'Chat sidebar' });
+		await expect(sheet.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+		await expect(sheet.getByTestId('context-breakdown')).toContainText('20,000 of 65,536 tokens (30%)');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	});
 	test('without a known window it still shows the tokens used', async ({ page }) => {
