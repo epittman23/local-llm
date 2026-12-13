@@ -2428,11 +2428,17 @@ def _get_text_parts(message: dict) -> list[str]:
 
 
 def extract_skill_ids_from_messages(messages: list[dict]) -> set[str]:
-    """Extract skill IDs from <$skillId|label> and </skillId|label> mention tags."""
+    """Skill ids from the <$skillId|label> and </skillId|label> tags of the latest user message.
+
+    A skill picked with `/` is for the message it was picked in (docs/plans/skills.md, D6):
+    a tag left in an earlier message no longer loads its skill whole on every later turn.
+    """
+    latest = next((m for m in reversed(messages) if m.get('role') == 'user'), None)
+    if latest is None:
+        return set()
     ids: set[str] = set()
-    for message in messages:
-        for text in _get_text_parts(message):
-            ids.update(m.group(1) or m.group(2) for m in SKILL_MENTION_RE.finditer(text))
+    for text in _get_text_parts(latest):
+        ids.update(m.group(1) or m.group(2) for m in SKILL_MENTION_RE.finditer(text))
     return ids
 
 

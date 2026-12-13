@@ -65,6 +65,22 @@ def test_skill_mentions_still_parse_and_strip():
     assert messages[0]['content'] == 'use Web Search and Summary now'
 
 
+def test_only_the_latest_user_message_picks_skills():
+    messages = [
+        {'role': 'user', 'content': '</old-skill|Old> first'},
+        {'role': 'assistant', 'content': 'a reply that quotes </quoted|Quoted>'},
+        {'role': 'user', 'content': [{'type': 'text', 'text': '</new-skill|New> second'}]},
+        {'role': 'assistant', 'content': ''},
+    ]
+    assert extract_skill_ids_from_messages(messages) == {'new-skill'}
+    strip_skill_mentions(messages)
+    assert messages[0]['content'] == 'Old first'
+
+
+def test_no_user_message_picks_no_skills():
+    assert extract_skill_ids_from_messages([{'role': 'system', 'content': '</a|A>'}]) == set()
+
+
 def test_frontmatter_values_are_stripped():
     content = '"""\ntitle:   My Tool   \nrequirements: requests, httpx\n"""\nclass Tools: pass\n'
     assert extract_frontmatter(content) == {'title': 'My Tool', 'requirements': 'requests, httpx'}
