@@ -5485,7 +5485,11 @@ class _StreamingReply:
         except Exception:
             pass
 
-        self.clear_marks = bool(message and (message.get('stopped') or message.get('finish_reason')))
+        # A continued reply no longer ends where it was stopped or cut off (S3-D4). The stored message is read from
+        # the `chat_message` table, which keeps neither mark (they live in the chat JSON only), so continuing it is
+        # what says so: it starts from its stored output.
+        continuing = bool(message and message.get('output') and self.metadata.get('assistant_message_id'))
+        self.clear_marks = continuing or bool(message and (message.get('stopped') or message.get('finish_reason')))
         initial_content = (
             message.get('content', '') if message else last_assistant_message if last_assistant_message else ''
         )

@@ -439,7 +439,10 @@ flowchart TB
   checked, and summarized if need be, before they go into the request
   that resumes it, and the summary is stored with the reply. A continued
   reply sends its stored steps once: before 2026-12-11 (later) they went
-  out twice from its second round of tools on. The threshold, here and for a
+  out twice from its second round of tools on. A continued reply also
+  drops the Stopped or cut-off marker it ended with, in the saved chat as
+  well as on the page; before 2026-12-13 the saved chat kept it, so a
+  reload showed it again on a reply that had since finished. The threshold, here and for a
   chat's history, is the configured one capped at the model's context
   window less the room kept for the answer (the chat's or the entry's
   `max_tokens`, else a quarter of the window, which also stands in for a
