@@ -93,8 +93,9 @@ test.describe('the plan above the composer, wide', () => {
 		await page.getByTestId('chat-sidebar-button').click();
 		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
 		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
-		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /In progress: Fit the model/]);
-		await expect(panel.locator('li[aria-current="step"]')).toContainText('Fit the model');
+		// No reply is running, so the step left in progress reads as to do, as on the pinned plan (planAtRest, #1211).
+		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
+		await expect(panel.locator('li[aria-current="step"]')).toHaveCount(0);
 		// It follows the reply's plan events, as the pinned plan does.
 		chat.socket.emit('events', {
 			chat_id: 'c1',

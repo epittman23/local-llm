@@ -37,7 +37,6 @@ import { cssUrl } from '@/lib/chat/prefs';
 import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
 import { subagentOf } from '@/lib/chat/subagents';
-import { planAtRest } from '@/lib/chat/tasks';
 import { workspaceCanvasId, workspacePathOf } from '@/lib/chat/workspaceTree';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -575,7 +574,9 @@ export function ChatPage() {
 		isLg,
 		canvas
 	});
-	const sideWas = useRef({ canvasOpen, sidebarOpen: chatPanel.open });
+	// A canvas already open on arriving (a `?canvas=` link) counts as just opened: a sidebar left open in the store
+	// closes, rather than coming back when the canvas closes or being toggled while hidden.
+	const sideWas = useRef({ canvasOpen: false, sidebarOpen: chatPanel.open });
 	useEffect(() => {
 		const was = sideWas.current;
 		if (canvasOpen && !was.canvasOpen) closeChatPanel();
@@ -1015,7 +1016,8 @@ export function ChatPage() {
 					tab={sidebarTab}
 					onTab={openChatPanel}
 					// As the pinned plan shows it: with no reply running, nothing is in progress.
-					plan={session.generating ? session.plan : planAtRest(session.plan)}
+					plan={session.plan}
+					generating={session.generating}
 					agents={agents}
 					onOpenAgent={(chatId) => navigate(`/c/${chatId}`)}
 					onStopAgent={stopAgent}

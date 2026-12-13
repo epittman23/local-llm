@@ -5,7 +5,11 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { parseContextReading } from '@/lib/chat/contextMeter';
 import { parseSubagents } from '@/lib/chat/subagents';
 import { parsePlan } from '@/lib/chat/tasks';
-import { ChatSidebar } from './ChatSidebar';
+import { parseWorkspaceListing } from '@/lib/chat/workspaceTree';
+import { ChatSidebar, ChatSidebarButton } from './ChatSidebar';
+import { downloadWorkspace } from './workspaceDownload';
+
+vi.mock('./workspaceDownload', () => ({ downloadWorkspace: vi.fn(async () => undefined) }));
 
 afterEach(cleanup);
 
@@ -49,6 +53,7 @@ function show(props: Partial<ComponentProps<typeof ChatSidebar>> = {}) {
 				tab="plan"
 				onTab={onTab}
 				plan={PLAN}
+				generating
 				agents={agents()}
 				onOpenAgent={vi.fn()}
 				onStopAgent={vi.fn(async () => undefined)}
@@ -129,5 +134,55 @@ describe('ChatSidebar', () => {
 	it("holds the chat's Controls on its own tab", () => {
 		show({ tab: 'controls' });
 		expect(screen.getByRole('tabpanel', { name: 'Controls' })).toContainElement(screen.getByTestId('controls-panel'));
+	});
+
+	it('shows a step left in progress as to do when no reply is running (planAtRest)', () => {
+		show({ generating: false });
+		const items = screen.getAllByRole('listitem');
+		expect(items.map((li) => li.dataset.status)).toEqual(['completed', 'pending']);
+		expect(items[1]).not.toHaveAttribute('aria-current');
+	});
+
+	it("downloads from the Files tab through the chat's workspace", () => {
+		const listing = parseWorkspaceListing(
+			{ path: '/workspace', entries: [{ name: 'fit.py', kind: 'file', size: 120, mtime: 0 }], truncated: false },
+			''
+		);
+		show({
+			tab: 'files',
+			files: { ...files(true), folders: { '': { status: 'done', listing, refreshing: false, error: null } } }
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Download fit.py' }));
+		expect(downloadWorkspace).toHaveBeenCalledWith('', 'c1', '/workspace/fit.py', 'file');
+	});
+});
+
+describe('ChatSidebarButton', () => {
+	const button = (props: Partial<ComponentProps<typeof ChatSidebarButton>> = {}) => {
+		const onClick = vi.fn();
+		render(
+			<TooltipProvider>
+				<ChatSidebarButton running={0} changed={0} open={false} phone={false} onClick={onClick} {...props} />
+			</TooltipProvider>
+		);
+		return { onClick, el: screen.getByTestId('chat-sidebar-button') };
+	};
+
+	it('is "Chat sidebar" with no badge, pressed while open, and opens on a click', () => {
+		const { onClick, el } = button({ open: true });
+		expect(el).toHaveAccessibleName('Chat sidebar');
+		expect(el).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
+		fireEvent.click(el);
+		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	it('counts running sub-agents in its name and badge, and says how many parameters changed, on a phone too', () => {
+		const { el } = button({ running: 2, changed: 3, phone: true });
+		expect(el).toHaveAccessibleName('2 agents running');
+		expect(el).toHaveAttribute('aria-description', 'Controls: 3 changed');
+		expect(screen.getByTestId('chat-sidebar-badge')).toHaveTextContent('2');
+		expect(screen.getByTestId('controls-changed')).toBeInTheDocument();
+		expect(el).toHaveAttribute('data-size', 'default');
 	});
 });

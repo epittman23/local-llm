@@ -68,6 +68,7 @@ export function ChatSidebarDemo({
 				tab={tab}
 				onTab={setTab}
 				plan={plan}
+				generating
 				agents={{
 					rows: agents,
 					running,

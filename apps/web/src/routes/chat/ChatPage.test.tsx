@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,21 @@ const MODELS = vi.hoisted((): { id: string; name: string; info?: object }[] => [
 vi.mock('./useModels', () => ({
 	useModels: () => ({ models: modelsState.ready ? MODELS : [], loaded: modelsState.ready, failed: false })
 }));
-vi.mock('./ChatControls', () => ({ ChatControls: () => <div data-testid="controls-panel" /> }));
+vi.mock('./ChatControls', () => ({
+	ChatControls: ({ onParams }: { onParams: (p: Record<string, unknown>) => void }) => (
+		<div data-testid="controls-panel">
+			<button type="button" onClick={() => onParams({ temperature: 0.5 })}>
+				Set the temperature
+			</button>
+		</div>
+	)
+}));
+const sandbox = vi.hoisted(() => ({ tree: vi.fn(), text: vi.fn() }));
+vi.mock('@/lib/apis/sandbox', async (orig) => ({
+	...(await orig<object>()),
+	getWorkspaceTree: sandbox.tree,
+	getWorkspaceFileText: sandbox.text
+}));
 vi.mock('@/lib/settings/userSettings', () => ({
 	useUserSettings: () => ({ settings: {}, update: vi.fn(async () => undefined) })
 }));
@@ -38,7 +52,12 @@ vi.mock('@/lib/apis/chats', async (orig) => ({
 	getChatSubagents: vi.fn(async () => []),
 	sendSubagentMessage: vi.fn(async () => 'queued')
 }));
-vi.mock('@/lib/apis', async (orig) => ({ ...(await orig<object>()), stopTasksByChatId: vi.fn() }));
+// A saved chat asks which of its tasks still run (none here), rather than the network.
+vi.mock('@/lib/apis', async (orig) => ({
+	...(await orig<object>()),
+	stopTasksByChatId: vi.fn(),
+	getTaskIdsByChatId: vi.fn(async () => ({ task_ids: [] }))
+}));
 vi.mock('@/lib/apis/folders', async (orig) => ({ ...(await orig<object>()), getFolderById: vi.fn() }));
 vi.mock('@/lib/apis/notes', async (orig) => ({ ...(await orig<object>()), getNoteById: vi.fn() }));
 
@@ -792,5 +811,129 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		showAt('/c/c1');
 		const banner = await screen.findByTestId('subagent-banner');
 		await waitFor(() => expect(banner.textContent).toContain('Sub-agent of its parent chat.'));
+	});
+});
+
+describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
+	const READING = {
+		used: 20000,
+		estimated: 20000,
+		measured: true,
+		window: 65536,
+		threshold: 52000,
+		breakdown: { system: 2000, tools: 6000, messages: 12000 }
+	};
+	const withA1 = (extra: Record<string, unknown>, top: Record<string, unknown> = {}) => ({
+		...SAVED,
+		...top,
+		chat: {
+			...SAVED.chat,
+			history: {
+				...SAVED.chat.history,
+				messages: { ...SAVED.chat.history.messages, a1: { ...SAVED.chat.history.messages.a1, ...extra } }
+			}
+		}
+	});
+	const codeOn = () => useConfigStore.setState({ config: { features: { enable_code_interpreter: true } } } as never);
+	afterEach(() => {
+		vi.mocked(getChatById).mockReset();
+		vi.mocked(getChatSubagents).mockResolvedValue([]);
+		useConfigStore.setState({ config: null } as never);
+		sandbox.tree.mockReset();
+		sandbox.text.mockReset();
+	});
+
+	it("opens on Context from the meter beside Send, with the reading's breakdown", async () => {
+		vi.mocked(getChatById).mockResolvedValue(withA1({ context: READING }) as never);
+		showAt('/c/c1');
+		const meter = await screen.findByRole('button', { name: 'Context: 30% of the window used' });
+		fireEvent.click(meter);
+		expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 65,536 tokens (30%)');
+		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'context' });
+	});
+
+	it('shows on Plan a step left in progress as to do while no reply runs', async () => {
+		vi.mocked(getChatById).mockResolvedValue(
+			withA1({}, { tasks: [{ id: '1', content: 'Fit the model', status: 'in_progress' }] }) as never
+		);
+		showAt('/c/c1');
+		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
+		fireEvent.click(screen.getByRole('button', { name: 'Chat sidebar' }));
+		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
+		const step = await within(panel).findByRole('listitem');
+		expect(step.dataset.status).toBe('pending');
+		expect(step).toHaveTextContent('To do: Fit the model');
+	});
+
+	it("opens a sub-agent's chat from its row, and lists again once one was stopped", async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		const running = {
+			id: 's2',
+			title: 'Sub-agent: Task s2',
+			task: 'Task s2',
+			mode: 'foreground',
+			state: 'running',
+			started_at: Math.floor(Date.now() / 1000) - 60,
+			duration: 60,
+			context: null,
+			last_step: null
+		};
+		vi.mocked(getChatSubagents).mockResolvedValue([running]);
+		vi.mocked(stopTasksByChatId).mockResolvedValueOnce(undefined as never);
+		showAt('/c/c1');
+		fireEvent.click(await screen.findByRole('button', { name: '1 agent running' }));
+		const lists = vi.mocked(getChatSubagents).mock.calls.length;
+		fireEvent.click(screen.getByRole('button', { name: 'Stop Task s2' }));
+		await waitFor(() => expect(vi.mocked(getChatSubagents).mock.calls.length).toBeGreaterThan(lists));
+		expect(stopTasksByChatId).toHaveBeenCalledWith('t', 's2');
+		fireEvent.click(screen.getByRole('button', { name: /^Task s2/ }));
+		await waitFor(() => expect(useUIStore.getState().chatPanel.open).toBe(false));
+	});
+
+	it("keeps Controls' changes on the chat: the button's dot then says so", async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		useUIStore.setState({ chatPanel: { open: false, tab: 'controls' } });
+		showAt('/c/c1');
+		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
+		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		expect(button.getAttribute('aria-description')).toBeNull();
+		fireEvent.click(button);
+		fireEvent.click(screen.getByRole('button', { name: 'Set the temperature' }));
+		expect(button.getAttribute('aria-description')).toBe('Controls: 1 changed');
+	});
+
+	it('closes a sidebar left open when the page opens on the canvas, and Back to files reopens it on Files', async () => {
+		codeOn();
+		sandbox.text.mockResolvedValue({ text: 'print("fit")', truncated: false });
+		sandbox.tree.mockResolvedValue({
+			path: '/workspace',
+			entries: [{ name: 'fit.py', kind: 'file', size: 120, mtime: 0 }],
+			truncated: false
+		});
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		useUIStore.setState({ chatPanel: { open: true, tab: 'controls' } });
+		showAt('/c/c1?canvas=ws:/workspace/fit.py');
+		await waitFor(() => expect(useUIStore.getState().chatPanel.open).toBe(false));
+		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		fireEvent.click(await screen.findByRole('button', { name: 'Back to files' }));
+		await waitFor(() => expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'files' }));
+		expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.queryByRole('button', { name: 'Back to files' })).toBeNull();
+		// A file on Files opens in the canvas again, which takes the panel.
+		fireEvent.click(await screen.findByRole('button', { name: /^fit\.py/ }));
+		expect(await screen.findByRole('button', { name: 'Back to files' })).toBeInTheDocument();
+		expect(useUIStore.getState().chatPanel.open).toBe(false);
+	});
+
+	it('closes the canvas when the sidebar opens over it (one occupant, CNV-2)', async () => {
+		codeOn();
+		sandbox.text.mockResolvedValue({ text: 'print("fit")', truncated: false });
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		showAt('/c/c1?canvas=ws:/workspace/fit.py');
+		await screen.findByRole('button', { name: 'Back to files' });
+		act(() => useUIStore.getState().toggleChatPanel('controls'));
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to files' })).toBeNull());
+		expect(screen.getByRole('complementary', { name: 'Chat sidebar' })).toBeInTheDocument();
 	});
 });

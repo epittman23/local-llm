@@ -109,6 +109,7 @@ export function ContextMeter({ reading, onOpen }: { reading: ContextReading | nu
 			size="sm"
 			className="text-foreground-muted max-md:h-11 max-md:min-w-11 tabular-nums"
 			aria-label={label}
+			aria-description="Opens the chat sidebar's Context tab"
 			onClick={onOpen}
 			data-testid="context-meter"
 			data-level={level}
@@ -124,7 +125,6 @@ export function ContextMeter({ reading, onOpen }: { reading: ContextReading | nu
  * and where compaction starts. The chat sidebar's Context tab.
  */
 export function ContextBreakdown({ reading }: { reading: ContextReading }) {
-	const share = contextShare(reading);
 	const level = contextLevel(reading);
 	const parts = breakdownShares(reading);
 	const status = levelText(reading);
@@ -134,7 +134,7 @@ export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 				<h3 className="text-body font-title">Context window</h3>
 				<p className="text-foreground-muted text-dense tabular-nums">
 					{reading.window
-						? `${reading.used.toLocaleString('en-US')} of ${tokensText(reading.window)} (${percentText(share ?? 0)})`
+						? `${reading.used.toLocaleString('en-US')} of ${tokensText(reading.window)} (${percentText(reading.used / reading.window)})`
 						: `${tokensText(reading.used)}; the model's window is not known`}
 				</p>
 			</div>

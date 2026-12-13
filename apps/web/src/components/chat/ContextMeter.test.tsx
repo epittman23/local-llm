@@ -32,6 +32,8 @@ describe('ContextMeter', () => {
 		);
 		const button = screen.getByRole('button', { name: 'Context: 61% of the window used' });
 		expect(button).toHaveAttribute('data-level', 'ok');
+		// Where it leads, for a screen reader: the numbers are no longer behind it but in the sidebar.
+		expect(button).toHaveAccessibleDescription("Opens the chat sidebar's Context tab");
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
 		expect(screen.getByTestId('context-threshold')).toBeInTheDocument();
 		fireEvent.click(button);
@@ -96,5 +98,15 @@ describe('ContextMeter', () => {
 			"This reply's steps20,000"
 		]);
 		expect(screen.getByRole('img', { name: /System prompt: 2,000 tokens/ })).toBeInTheDocument();
+	});
+	it('draws the ring without a tick when compaction is off, and the breakdown says so', () => {
+		const reading = read({ used: 16384, window: 65536, threshold: null, breakdown: { messages: 16384 } });
+		render(<ContextMeter reading={reading} onOpen={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Context: 25% of the window used' })).toBeInTheDocument();
+		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
+		expect(screen.queryByTestId('context-threshold')).toBeNull();
+		render(<ContextBreakdown reading={reading} />);
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('16,384 of 65,536 tokens (25%)');
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('Compaction is off.');
 	});
 });

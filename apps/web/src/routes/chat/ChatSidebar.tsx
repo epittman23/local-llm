@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { ContextReading } from '@/lib/chat/contextMeter';
 import { agentsButtonText } from '@/lib/chat/subagents';
-import type { PlanStep } from '@/lib/chat/tasks';
+import { type PlanStep, planAtRest } from '@/lib/chat/tasks';
 import type { WorkspaceEntry } from '@/lib/chat/workspaceTree';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { CHAT_PANEL_TABS, type ChatPanelTab } from '@/lib/stores/uiStore';
@@ -97,6 +97,7 @@ export function ChatSidebar({
 	tab,
 	onTab,
 	plan,
+	generating,
 	agents,
 	onOpenAgent,
 	onStopAgent,
@@ -117,6 +118,8 @@ export function ChatSidebar({
 	tab: ChatPanelTab;
 	onTab: (tab: ChatPanelTab) => void;
 	plan: PlanStep[];
+	/** A reply is being written: a step in progress is worked on; otherwise it reads as to do (`planAtRest`). */
+	generating: boolean;
 	agents: ReturnType<typeof useSubagents>;
 	/** Opens a sub-agent's chat. */
 	onOpenAgent: (id: string) => void;
@@ -139,6 +142,7 @@ export function ChatSidebar({
 	focusOnOpen?: boolean;
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
+	const shownPlan = generating ? plan : planAtRest(plan);
 	const tabs = CHAT_PANEL_TABS.filter((t) => t !== 'files' || files.saved);
 	const shown = tabs.includes(tab) ? tab : 'plan';
 	return (
@@ -168,8 +172,8 @@ export function ChatSidebar({
 					</TabsList>
 				</div>
 				<TabsContent value="plan" className={PANE}>
-					{plan.length ? (
-						<PlanSteps plan={plan} />
+					{shownPlan.length ? (
+						<PlanSteps plan={shownPlan} />
 					) : (
 						<ListEmptyState
 							title="No plan yet"

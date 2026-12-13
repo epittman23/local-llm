@@ -137,7 +137,7 @@ Start here for "how do I run/use this."
   2026-12-12; Phase 1, the plan, built),
   `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
   Agents, Files, Context and Controls tabs, and the pinned plan restyled as
-  step lines; approved 2026-12-13; being built),
+  step lines; approved 2026-12-13; built),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
@@ -567,7 +567,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `DropOverlay` (the drop target for files), `TemporaryNotice` (the
   temporary-chat switch and chip), `ErrorReply` (a failed reply, FBK-4),
   `GenerationInfo` (a reply's tokens and speed), and `sidebar/` (the chat
-  list, folders, search; `usePinChat` pins a chat for the sidebar and the
+  list, `ChatList.tsx`, with its folders and search; `usePinChat` pins a chat for the sidebar and the
   header alike). Its pure rules are in `src/lib/chat/` (history tree,
   request body, sources, attachments, import, `drafts.ts`, the message
   box's unsent text per chat in `sessionStorage`, `documents.ts`, the pure
@@ -596,8 +596,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   occupant beside the canvas, and its one header button
   (`ChatSidebarButton`); its open state and last tab are in
   `src/lib/stores/uiStore.ts` (`chatPanel`), where the Controls shortcut
-  reaches them. Not to be confused with `src/routes/chat/sidebar/ChatSidebar.tsx`,
-  the app sidebar's chat list. Its tabs are Plan, Agents, Files, Context and
+  reaches them. Its tabs are Plan, Agents, Files, Context and
   Controls (`ChatControls.tsx`). The Agents tab (`AgentsList.tsx`, data from
   `useSubagents.ts`, helpers in `src/lib/chat/subagents.ts`) lists a chat's
   sub-agents; `SubagentBanner.tsx` heads a sub-agent's own chat. The Files tab

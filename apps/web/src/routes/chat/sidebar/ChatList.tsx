@@ -67,7 +67,7 @@ function InlineFailed({ what, onRetry, retrying }: { what: string; onRetry: () =
  * shown, and asked for, only when the server has them on and this account
  * may use them (the server refuses otherwise).
  */
-export function ChatSidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const user = useAuthStore((s) => s.user);
 	const config = useConfigStore((s) => s.config);
