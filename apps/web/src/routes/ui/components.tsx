@@ -98,6 +98,7 @@ import {
 	TallDialogDemo
 } from './adminDemos';
 import { OutcomeBadgesDemo, SparklineTileDemo, StickyTableDemo, WorkflowTabsDemo } from './benchmarksDemos';
+import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
 import { CodeEditorFieldDemo, FailedRowDemo, ListMatchCountDemo, RowStateDemo } from './workspaceDemos';
@@ -1326,7 +1327,14 @@ export function ContentSection() {
 				'TYP-6',
 				'DAT-5',
 				'STA-1',
-				'CNV-2'
+				'STA-2',
+				'STA-3',
+				'STA-4',
+				'ACT-4',
+				'TYP-7',
+				'LAY-3',
+				'CNV-2',
+				'CNV-4'
 			]}
 		>
 			<Example
@@ -1395,6 +1403,12 @@ export function ContentSection() {
 						}}
 					/>
 				</Panel>
+			</Example>
+			<Example
+				title="A chat's workspace files, in the Workspace panel"
+				note="The Files tab of the same panel (CNV-2), opened by its tab, or by the chat header's Files when the chat has no sub-agents. It lists the workspace one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty workspace (STA-3), the agent holding the workspace (the warning colour, with Try again) and a server without a sandbox (STA-4)."
+			>
+				<FilesTabDemo />
 			</Example>
 			<Example
 				title="A sub-agent's chat says whose it is"

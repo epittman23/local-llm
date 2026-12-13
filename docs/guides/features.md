@@ -195,6 +195,18 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   ends, its chat takes messages as any chat does, working in the parent
   chat's sandbox where its files are; the parent is not told about that
   later conversation.
+- **The Files tab.** The Workspace panel's Files tab browses the chat's
+  `/workspace` (a sub-agent's chat shows its parent's): one folder at a
+  time, each opened on its first expand, with Refresh. A file opens read
+  only in the canvas with Back to files; one over 10 MiB, a PDF, a link
+  or a special file is offered as a download or not at all. Each file has
+  Download and each folder, and the root, Download as zip. A stopped
+  sandbox is started for it; while a reply holds the sandbox the tab says
+  the agent is using the workspace, with Try again. A chat that never had
+  a sandbox shows an empty workspace rather than starting one. A chat
+  without sub-agents gets a "Files" header button while code execution
+  is on. Uploading, deleting and renaming are not built. The routes,
+  scripts and caps are in sandbox.md, "Browsing the workspace".
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
   configured but has not yet been seen working end to end

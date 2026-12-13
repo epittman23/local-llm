@@ -59,7 +59,9 @@ export function savedChat(id: string, title: string, messages: Rec[], extra: Rec
  * chat id for a new chat); the reply itself is streamed by the spec through
  * the fake socket with `stream()`. A chat's sub-agents are `subagents[chat id]`
  * (none by default; the spec may change them), and a message to a running one
- * is answered as `steer` says: 'queued' (202) or 'finished' (409).
+ * is answered as `steer` says: 'queued' (202) or 'finished' (409). A chat's
+ * workspace is `workspace[chat id]` (see `MockWorkspace`; none by default,
+ * which the routes answer 404), changeable by the spec as the subagents are.
  */
 export async function mockChat(
 	page: Page,
@@ -69,7 +71,8 @@ export async function mockChat(
 		completion = {} as Rec,
 		folders = [] as Rec[],
 		subagents = {} as Record<string, Rec[]>,
-		steer = 'queued' as 'queued' | 'finished'
+		steer = 'queued' as 'queued' | 'finished',
+		workspace = {} as Record<string, MockWorkspace>
 	} = {}
 ) {
 	await mockWorkspaceBackend(page, { role: 'user', ...user });
@@ -85,7 +88,8 @@ export async function mockChat(
 		feedback: [] as Rec[],
 		deletedMessages: [] as string[],
 		subagentLists: [] as string[],
-		steers: [] as Rec[]
+		steers: [] as Rec[],
+		workspace: [] as string[]
 	};
 	const grantsByChat = new Map<string, unknown[]>();
 	const byId = new Map(chats.map((c) => [c.id, c]));
@@ -220,6 +224,38 @@ export async function mockChat(
 		// As the server answers a chat that is not there, or not this user's (routers/chats.py).
 		return cur ? json(route, cur) : json(route, { detail: "We could not find what you're looking for :/" }, 401);
 	});
+	// The workspace browsing routes (docs/plans/chat-visibility.md, Phase 4): `seen.workspace` records `<route>:<path>`.
+	await page.route(/\/api\/v1\/sandbox\/chats\//, async (route) => {
+		const url = new URL(route.request().url());
+		const [, id, kind] = url.pathname.match(/\/sandbox\/chats\/([^/]+)\/(tree|file|zip)$/) ?? [];
+		const path = url.searchParams.get('path') ?? '';
+		const html = url.searchParams.get('as') === 'html';
+		seen.workspace.push(`${kind}${html ? '-html' : ''}:${path}`);
+		const ws = workspace[decodeURIComponent(id ?? '')];
+		if (!ws || !kind) return json(route, { detail: "We could not find what you're looking for :/" }, 404);
+		if (ws.status) return json(route, { detail: ws.detail ?? 'Refused' }, ws.status);
+		if (ws.delay) await new Promise((resolve) => setTimeout(resolve, ws.delay));
+		if (kind === 'tree') {
+			const listing = ws.tree?.[path];
+			return listing ? json(route, listing) : json(route, { detail: 'Not found' }, 404);
+		}
+		if (kind === 'zip')
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/zip',
+				headers: { 'Content-Disposition': 'attachment; filename="workspace.zip"' },
+				body: 'PK\u0005\u0006'
+			});
+		const file = ws.files?.[path];
+		if (file === undefined) return json(route, { detail: 'Not found' }, 404);
+		if (html) return json(route, { document: typeof file === 'string' ? file : '' });
+		return route.fulfill({
+			status: 200,
+			contentType: 'application/octet-stream',
+			headers: { 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff' },
+			body: typeof file === 'string' ? file : Buffer.from(file)
+		});
+	});
 	await page.route(/\/api\/v1\/evaluations\/feedback/, async (route) => {
 		const body = route.request().postDataJSON();
 		seen.feedback.push({ url: route.request().url(), ...body });
@@ -276,5 +312,20 @@ export async function mockChat(
 		const body = seen.completions.at(-1)!;
 		socket.emit('events', { chat_id: body.chat_id ?? 'new1', message_id: messageId ?? body.id, data: { type, data } });
 	};
-	return { socket, seen, stream, event, byId, subagents };
+	return { socket, seen, stream, event, byId, subagents, workspace };
 }
+
+/**
+ * A chat's workspace as the mocked routes serve it: `tree` maps a `?path=` (the
+ * root is '') to its listing, `files` a file's path to its text or bytes (an
+ * HTML file's text is also its `as=html` document). `status` refuses every
+ * request with it (409 busy, 503 no sandbox) and `detail`; `delay` holds each
+ * answer, in ms.
+ */
+export type MockWorkspace = {
+	tree?: Record<string, Rec>;
+	files?: Record<string, string | Uint8Array>;
+	status?: number;
+	detail?: string;
+	delay?: number;
+};
