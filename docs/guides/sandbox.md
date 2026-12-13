@@ -1433,6 +1433,13 @@ daemon's stat then decides the kind, and the wrong kind is 422 (a file for
 `tree` or `zip`; a folder, link, FIFO or file UID 1000 cannot read for
 `file`). Nothing at the path is 404.
 
+**The app's own folder.** `/workspace/.lllm` (PDF previews and the zip's
+scratch folder, `browse.INTERNAL`) is not the chat's files, so the root
+listing leaves it out (`list_tree` drops it after the guest prints it, so
+paging still counts it), and a `tree` of it or anything under it is 422
+before any sandbox starts, as zipping its scratch folder is. A `.lllm` the
+chat made in another folder is listed like any entry; `file` is unchanged.
+
 **Starting, the lock and busy.** Each call is one `SandboxManager.session`,
 so it takes the chat's lock and, for a stopped sandbox, a slot and a start,
 the way a tool call does. The usual idle stop applies afterwards. The

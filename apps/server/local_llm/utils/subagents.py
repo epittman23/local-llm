@@ -594,6 +594,7 @@ class _SubagentRun:
         """Runs the sub-agent's completion in its slot and returns its status, summary and error."""
         redis = getattr(self.request.app.state, 'redis', None)
         state = 'failed'
+        child_request = None
         try:
             child_request = _build_request(self.request, self.user.id, internal=True)
             child_request.state.max_tool_call_iterations = self.max_iterations
@@ -627,7 +628,9 @@ class _SubagentRun:
             }
         except asyncio.CancelledError:
             state = 'cancelled'
-            await self._mark_failed('Sub-agent cancelled.')
+            # A stop the reply saw ends it as stopped, as in any chat; only a cancel before that is an error.
+            if not (child_request and getattr(child_request.state, 'reply_ended_by_stop', False)):
+                await self._mark_failed('Sub-agent cancelled.')
             raise
         except Exception as exc:
             await self._mark_failed(str(exc))

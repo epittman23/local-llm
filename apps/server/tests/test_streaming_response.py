@@ -2080,6 +2080,31 @@ def test_a_stopped_reply_is_saved_as_stopped(monkeypatch):
     assert 'finish_reason' not in final[-1]
 
 
+def test_a_stopped_reply_tells_its_request_it_ended_itself(monkeypatch):
+    """A sub-agent's run reads this to leave a stopped reply stopped, not failed (chat-visibility, Agents tab)."""
+    log = []
+    _install(monkeypatch, {}, log, [])
+    ctx = _ctx({}, {'chat_id': SAVED_CHAT}, {}, None, log)
+    response = _stream_response([chunk('partial'), 'CANCEL'], log, 'first')
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(middleware.streaming_chat_response_handler(response, ctx))
+
+    assert ctx['request'].state.reply_ended_by_stop is True
+
+
+def test_a_reply_that_failed_mid_stream_does_not_tell_its_request_it_was_stopped(monkeypatch):
+    log = []
+    _install(monkeypatch, {}, log, [])
+    ctx = _ctx({}, {'chat_id': SAVED_CHAT}, {}, None, log)
+    response = _stream_response([chunk('The answer is'), 'RESET'], log, 'first')
+
+    with pytest.raises(ConnectionResetError):
+        asyncio.run(middleware.streaming_chat_response_handler(response, ctx))
+
+    assert not hasattr(ctx['request'].state, 'reply_ended_by_stop')
+
+
 def test_a_reply_that_failed_mid_stream_is_not_saved_as_stopped(monkeypatch):
     log = []
     _install(monkeypatch, {}, log, [])

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	loadPlanCollapsed,
 	parsePlan,
+	planAtRest,
 	planCollapsedByDefault,
 	planCountText,
 	planShown,
@@ -97,5 +98,25 @@ describe('repeated ids', () => {
 				{ id: 'a', content: 'two' }
 			]).map((s) => s.id)
 		).toEqual(['a', 'a#2']);
+	});
+});
+
+describe('planAtRest', () => {
+	const plan = parsePlan([
+		{ id: 'a', content: 'Load', status: 'completed' },
+		{ id: 'b', content: 'Clean', status: 'in_progress' },
+		{ id: 'c', content: 'Plot', status: 'pending' },
+		{ id: 'd', content: 'Publish', status: 'cancelled' }
+	]);
+	it('reads a step left in progress as to do, and leaves the rest', () => {
+		const rest = planAtRest(plan);
+		expect(rest.map((s) => s.status)).toEqual(['completed', 'pending', 'pending', 'cancelled']);
+		expect(planSummary(rest).current).toBeNull();
+		expect(planCountText(rest)).toBe('1 of 4 done, 1 cancelled');
+		expect(plan[1].status).toBe('in_progress');
+	});
+	it('is the same plan when no step is in progress', () => {
+		const done = parsePlan([{ id: 'a', content: 'Load', status: 'completed' }]);
+		expect(planAtRest(done)).toBe(done);
 	});
 });

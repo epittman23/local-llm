@@ -7,6 +7,25 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-13**: **Fixes from the chat-visibility real checks.** A
+  check with OpenRouter `qwen/qwen3.8-flash` on the owner's stack, as the
+  agent account, found three bugs. Four fixes, made together:
+  - A sub-agent stopped from the Agents tab no longer has "Sub-agent
+    cancelled." written over its stopped reply. That error box offered
+    Retry for something the owner chose to end. The error stays only for
+    a stop before the reply began.
+  - A plan step that a stopped or failed reply left in progress shows as
+    to do while no reply runs (display only; the stored plan is
+    unchanged).
+  - The Files tab leaves out the app's own `/workspace/.lllm`, and
+    listing it is a 422, as the zip already did.
+  - Stop on a parent reply no longer starts a new reply from sub-agent
+    results queued while it ran. That new reply took a task id the Stop
+    never saw, so the reply seemed to go on. The owner approved
+    re-recording the four cancel cases in
+    `tests/fixtures/chat_completion.json`, which recorded those calls.
+    The owner chose that a parent's Stop leaves its running sub-agents
+    running.
 - **2026-12-12** (Phase 4): **A chat's workspace is browsed in a Files
   tab.** docs/plans/chat-visibility.md, Phase 4. The Workspace panel's
   Files tab lists the chat's `/workspace` a folder at a time, opens a file

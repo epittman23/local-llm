@@ -6466,6 +6466,10 @@ class _StreamingReply:
                         **({'finish_reason': None} if self.clear_marks else {}),
                     },
                 )
+            if cancelled:
+                # The reply has recorded its own end, saved stopped or already finished: the sub-agent that ran
+                # it (utils/subagents.py) must not write a failure over it.
+                self.request.state.reply_ended_by_stop = True
             await clear_response_stream(self.request.app.state.redis, self.response_stream_task_id)
 
         try:

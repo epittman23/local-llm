@@ -22,7 +22,8 @@ Listing. `find -P` at depth 1 (never following a symlink) prints NUL-ended
 on every run. An exec's stdout is cut to STREAM_CAP_CHARS, so the listing is
 read in pages of TREE_PAGE_BYTES, each from the record after the last whole
 one of the page before, until TREE_MAX_ENTRIES entries or TREE_MAX_BYTES of
-records; past either, the listing is `truncated`.
+records; past either, the listing is `truncated`. The app's own /workspace/.lllm is left out of the root listing
+(list_tree drops it after the guest printed it), and listing it, or anything under it, is refused (check_listable).
 
 Reading. A regular file UID 1000 may read, through the daemon (get_files),
 at most BROWSE_MAX_BYTES.
@@ -70,8 +71,10 @@ BROWSE_MAX_BYTES: Final = 500 * 1024 * 1024
 ZIP_TIMEOUT_S: Final = 120
 #: The scratch folder a zip is built in, read back from, and removed with.
 ZIP_DIR: Final = f'{WORKSPACE}/.lllm/zip'
+#: The app's own folder under /workspace (PDF previews, ZIP_DIR): not the chat's files, so never listed (list_tree).
+INTERNAL: Final = f'{WORKSPACE}/.lllm'
 #: Never zipped: the app's own scratch under /workspace/.lllm (PDF previews, ZIP_DIR).
-SCRATCH: Final = (f'{WORKSPACE}/.lllm', ZIP_DIR)
+SCRATCH: Final = (INTERNAL, ZIP_DIR)
 #: How many file or zip reads run at once across the server: each is held whole in memory, up to BROWSE_MAX_BYTES.
 BROWSE_READS: Final = 2
 _reads = asyncio.Semaphore(BROWSE_READS)
@@ -193,6 +196,16 @@ def browse_path(path: str) -> str:
     return '/' + posixpath.normpath(posixpath.join(WORKSPACE, path)).lstrip('/')
 
 
+def check_listable(path: str) -> None:
+    """Refuse the app's own /workspace/.lllm folder, and anything under it, as a folder to list (like zipping it).
+
+    Raises:
+        WorkspaceError: `path` (from browse_path) is /workspace/.lllm or under it.
+    """
+    if path == INTERNAL or path.startswith(f'{INTERNAL}/'):
+        raise WorkspaceError(f"{path} is the app's own folder; it is not listed")
+
+
 def tree_argv(path: str, start: int) -> list[str]:
     """The argv that runs TREE_SCRIPT on the folder `path` from record `start`, for HELPER_TIMEOUT_S."""
     return wrap_argv([*GUEST_SHELL, '-c', TREE_SCRIPT, 'lllm-tree', path, str(start)], HELPER_TIMEOUT_S)
@@ -271,9 +284,10 @@ async def list_tree(session: SandboxSession, path: str) -> Tree:
 
     Raises:
         NotFound: Nothing is at `path`.
-        WorkspaceError: `path` is refused, is not a folder, or cannot be read.
+        WorkspaceError: `path` is refused (check_listable), is not a folder, or cannot be read.
         SandboxError: The sandbox or the listing failed.
     """
+    check_listable(path)
     resolved = await _resolved(session, path)
     kind, _ = await _kind(session, resolved)
     if kind != 'dir':
@@ -295,7 +309,8 @@ async def list_tree(session: SandboxSession, path: str) -> Tree:
                 break
             used += size
             entry = parse_record(record)
-            if entry is not None:
+            # The script prints it, so the pages still count it; it is the app's folder, not the chat's files.
+            if entry is not None and not (resolved == WORKSPACE and entry.name == '.lllm'):
                 entries.append(entry)
         if truncated or not more:
             break
