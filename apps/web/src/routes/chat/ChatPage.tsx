@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Bot, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
+import { Archive, Bot, FolderOpen, Search, SlidersHorizontal, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -37,6 +37,7 @@ import { cssUrl } from '@/lib/chat/prefs';
 import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
 import { agentsButtonText, subagentOf } from '@/lib/chat/subagents';
+import { workspaceCanvasId, workspacePathOf } from '@/lib/chat/workspaceTree';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
@@ -76,7 +77,8 @@ import { useOnChatSwitch } from './useOnChatSwitch';
 import { useParamsAutosave } from './useParamsAutosave';
 import { useSavedAskUser } from './useSavedAskUser';
 import { useSubagents } from './useSubagents';
-import { WorkspacePanel } from './WorkspacePanel';
+import { listedEntry, useWorkspaceFiles } from './useWorkspaceFiles';
+import { WorkspacePanel, type WorkspaceTab } from './WorkspacePanel';
 
 /** Below md on a short screen the app bar's buttons float over the top of the page (AppShell, A11Y-5). */
 const SHORT_PHONE_TOP = 'max-md:[@media(max-height:520px)]:pt-12';
@@ -182,8 +184,12 @@ export function ChatPage() {
 		onResolved: () => void session.reload()
 	});
 	const input = useRef<ChatInputHandle>(null);
-	/** The side panel's third occupant: the chat's sub-agents (docs/plans/chat-visibility.md, Phase 3). */
+	/** The side panel's third occupant: the chat's sub-agents and its workspace's files (docs/plans/chat-visibility.md). */
 	const [workspaceOpen, setWorkspaceOpen] = useState(false);
+	const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('agents');
+	// The workspace file that was open in the canvas, focused once on the way back to Files.
+	const [filesFocus, setFilesFocus] = useState<string | null>(null);
+	const clearFilesFocus = useCallback(() => setFilesFocus(null), []);
 	const agents = useSubagents(session.chatId);
 	// A sub-agent's own chat says whose it is, and while it runs the message box writes to it.
 	const subagent = id && session.chat?.id === id ? subagentOf(session.chat) : null;
@@ -207,6 +213,8 @@ export function ChatPage() {
 		setRenamed(null);
 		// The Workspace panel shows the chat it was opened for: on a phone it would cover the chat a row opened.
 		setWorkspaceOpen(false);
+		setWorkspaceTab('agents');
+		setFilesFocus(null);
 	});
 
 	// The Tools switches belong to the chat on screen. A saved chat brings the
@@ -553,7 +561,13 @@ export function ChatPage() {
 	// The canvas (CNV-1) and Controls share the one side panel (CNV-2): opening either closes the other.
 	const branch = useMemo(() => messagesList(session.history, session.history.currentId), [session.history]);
 	const isLg = useLgUp();
-	const canvas = useCanvas(branch, session.loading);
+	// A workspace file in the canvas (`?canvas=ws:<path>`) is read from this saved chat's workspace, its size from the tree.
+	const treeClient = useQueryClient();
+	const workspaceChatId = session.chatId && !isTemporaryChatId(session.chatId) ? session.chatId : null;
+	const canvas = useCanvas(branch, session.loading, {
+		chatId: workspaceChatId,
+		sizeOf: (path) => listedEntry(treeClient, workspaceChatId, path)?.size ?? null
+	});
 	const canvasOpen = canvas.openId !== null;
 	const autoOpened = useCanvasAutoOpen({
 		history: branch,
@@ -578,11 +592,22 @@ export function ChatPage() {
 		if ((canvasOpen && !was.canvasOpen) || (controlsOpen && !was.controlsOpen)) setWorkspaceOpen(false);
 		sideWas.current = { canvasOpen, controlsOpen };
 	}, [canvasOpen, controlsOpen]);
-	const toggleWorkspace = () => {
-		if (workspaceOpen) return setWorkspaceOpen(false);
+	const openWorkspace = (tab: WorkspaceTab) => {
 		setControlsOpen(false);
 		if (canvasOpen) canvas.close();
+		setWorkspaceTab(tab);
 		setWorkspaceOpen(true);
+	};
+	const toggleWorkspace = (tab: WorkspaceTab) => (workspaceOpen ? setWorkspaceOpen(false) : openWorkspace(tab));
+	// The Files tab lists only while it is on screen: the first listing may start a stopped sandbox.
+	const files = useWorkspaceFiles(
+		session.chatId,
+		workspaceOpen && workspaceTab === 'files' && !canvasOpen && !controlsOpen
+	);
+	// Back to files: the canvas closes and the panel reopens on Files, with its folders as they were.
+	const backToFiles = () => {
+		setFilesFocus(workspacePathOf(canvas.openId));
+		openWorkspace('files');
 	};
 	// A saved version of a document joins the next message (docs/plans/canvas.md, C16); a temporary chat has no
 	// server files to attach, and the file limit counts it as any other.
@@ -721,7 +746,7 @@ export function ChatPage() {
 				type="button"
 				aria-label={isMd ? undefined : agentsText}
 				aria-pressed={workspaceOpen}
-				onClick={toggleWorkspace}
+				onClick={() => toggleWorkspace('agents')}
 				variant={workspaceOpen ? 'secondary' : 'ghost'}
 				size={isMd ? 'sm' : 'default'}
 				className="tabular-nums max-md:min-w-11"
@@ -732,9 +757,29 @@ export function ChatPage() {
 			</Button>
 		</Tip>
 	);
+	// A saved chat without sub-agents reaches its workspace's files from the same place: "Files" opens the panel on
+	// its Files tab. Only where the model or Run can write a workspace (the code interpreter or code execution is on).
+	const codeOn = Boolean(config?.features?.enable_code_interpreter || config?.features?.enable_code_execution);
+	const filesButton = !agentsButton && files.saved && codeOn && (
+		<Tip content="Files">
+			<Button
+				type="button"
+				aria-label={isMd ? undefined : 'Files'}
+				aria-pressed={workspaceOpen}
+				onClick={() => toggleWorkspace('files')}
+				variant={workspaceOpen ? 'secondary' : 'ghost'}
+				size={isMd ? 'sm' : iconSize}
+				data-testid="files-button"
+			>
+				<FolderOpen aria-hidden className="size-4" />
+				{isMd && 'Files'}
+			</Button>
+		</Tip>
+	);
 	const headerActions = (
 		<>
 			{agentsButton}
+			{filesButton}
 			{temporaryLive
 				? isMd && <TemporaryNotice />
 				: !id &&
@@ -1015,7 +1060,12 @@ export function ChatPage() {
 					/>
 				</div>
 				{/* One side panel (CNV-2): the canvas while a document is open, else Controls or the Workspace panel. */}
-				<CanvasPanel canvas={canvas} focusOnOpen={canvas.openId !== autoOpened} editable={!inTemporary} />
+				<CanvasPanel
+					canvas={canvas}
+					focusOnOpen={canvas.openId !== autoOpened}
+					editable={!inTemporary}
+					onBackToFiles={files.saved ? backToFiles : undefined}
+				/>
 				<SidePanel
 					open={controlsOpen && !canvasOpen}
 					onClose={() => setControlsOpen(false)}
@@ -1038,7 +1088,14 @@ export function ChatPage() {
 				<WorkspacePanel
 					open={workspaceOpen && !canvasOpen && !controlsOpen}
 					onClose={() => setWorkspaceOpen(false)}
+					chatId={session.chatId}
+					tab={workspaceTab}
+					onTab={setWorkspaceTab}
 					agents={agents}
+					files={files}
+					focusPath={filesFocus}
+					onFocused={clearFilesFocus}
+					onOpenFile={(entry) => canvas.open(workspaceCanvasId(entry.path))}
 				/>
 			</div>
 		</CanvasContext.Provider>

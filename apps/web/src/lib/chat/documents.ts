@@ -21,10 +21,13 @@ export type DocumentSource =
 	| { type: 'block'; text: string; language: string; closed: boolean } // fenced block, text already in the message
 	// A file of a knowledge base a reply cited: read-only, outside `chatDocuments`, opened as `file:<uuid>`.
 	// `page` is the first cited page, from 1; `passages` are the excerpts the retrieval gave that reply.
-	| { type: 'knowledge'; fileId: string; page?: number; passages: string[] };
+	| { type: 'knowledge'; fileId: string; page?: number; passages: string[] }
+	// A file in the chat's sandbox workspace, opened from the Files tab: read-only, outside `chatDocuments`,
+	// opened as `ws:<path>` (lib/chat/workspaceTree.ts). Its bytes come from the workspace routes, never /files.
+	| { type: 'workspace'; chatId: string; path: string };
 
 export type CanvasDocument = {
-	/** output/upload: the file UUID. block: `block:<messageId>:<n>`. knowledge: `file:<uuid>`. */
+	/** output/upload: the file UUID. block: `block:<messageId>:<n>`. knowledge: `file:<uuid>`. workspace: `ws:<path>`. */
 	id: string;
 	/** output/upload: ChatFile.name (server-cleaned), never meta.sandbox_path. block: its <title>, else a generic name. */
 	name: string;

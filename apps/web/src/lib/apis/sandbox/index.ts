@@ -53,25 +53,15 @@ export const getSandboxOutputHtml = async (token: string, id: string, signal?: A
 };
 
 /**
- * A sandbox output's start as text, at most `maxBytes` of it (GET
- * /files/{id}/content), decoded as UTF-8; `truncated` when the file is longer.
- * It stops reading at the cap, so a large file is never fetched whole, and
- * at once when `signal` aborts (the reply left the page).
+ * A response's start as text, at most `maxBytes` of it, decoded as UTF-8;
+ * `truncated` when the body is longer. It stops reading at the cap, so a large
+ * file is never fetched whole, and at once when `signal` aborts.
  */
-export const getSandboxOutputText = async (
-	token: string,
-	id: string,
+async function readTextCapped(
+	res: Response,
 	maxBytes: number,
 	signal?: AbortSignal
-): Promise<{ text: string; truncated: boolean }> => {
-	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${encodeURIComponent(id)}/content`, {
-		headers: { Authorization: `Bearer ${token}` },
-		credentials: 'include',
-		signal
-	}).catch((err) => {
-		throw requestError(err);
-	});
-	if (!res.ok) throw await errorBody(res);
+): Promise<{ text: string; truncated: boolean }> {
 	const chunks: Uint8Array[] = [];
 	let length = 0;
 	let truncated = false;
@@ -106,6 +96,29 @@ export const getSandboxOutputText = async (
 	// `stream: true` holds back a multi-byte character the cap cut in two instead of showing U+FFFD for it.
 	// `ignoreBOM` keeps a leading byte-order mark in the text, so an edited file saves with it as it came.
 	return { text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes, { stream: truncated }), truncated };
+}
+
+/**
+ * A sandbox output's start as text, at most `maxBytes` of it (GET
+ * /files/{id}/content), decoded as UTF-8; `truncated` when the file is longer.
+ * It stops reading at the cap, so a large file is never fetched whole, and
+ * at once when `signal` aborts (the reply left the page).
+ */
+export const getSandboxOutputText = async (
+	token: string,
+	id: string,
+	maxBytes: number,
+	signal?: AbortSignal
+): Promise<{ text: string; truncated: boolean }> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${encodeURIComponent(id)}/content`, {
+		headers: { Authorization: `Bearer ${token}` },
+		credentials: 'include',
+		signal
+	}).catch((err) => {
+		throw requestError(err);
+	});
+	if (!res.ok) throw await errorBody(res);
+	return readTextCapped(res, maxBytes, signal);
 };
 
 // The workspace cap and deletion dialog (owner decision Q15). Every route acts
@@ -258,4 +271,140 @@ export const writeBackOutput = async (token: string, id: string, force = false):
 	if (!res.ok) throw await errorBody(res);
 	const body = (await res.json()) as { path?: unknown; bytes?: unknown };
 	return { status: 'written', path: String(body.path ?? ''), bytes: Number(body.bytes ?? 0) };
+};
+
+// Browsing a chat's workspace (docs/plans/chat-visibility.md, Phase 4): one
+// folder at a time, a file's bytes, a folder as a zip. A sub-agent's chat is
+// answered with its parent's workspace by the server.
+
+/**
+ * A refusal of a workspace route, with its status: 409 while the agent holds
+ * the workspace, 503 when there is no sandbox or it could not read, 404 for a chat whose
+ * workspace cannot be opened, 413 for a zip over its cap. Its text is the
+ * server's own words.
+ */
+export class WorkspaceRequestError extends Error {
+	readonly status: number;
+	constructor(status: number, detail: string) {
+		super(detail);
+		this.name = 'WorkspaceRequestError';
+		this.status = status;
+	}
+	toString() {
+		return this.message;
+	}
+}
+
+/** The status of a refused workspace request, or null for any other failure (no answer, an abort). */
+export const workspaceStatus = (error: unknown): number | null =>
+	error instanceof WorkspaceRequestError ? error.status : null;
+
+/**
+ * A workspace route's answer, or its refusal as a WorkspaceRequestError; an
+ * unanswered request is ServerUnreachableError. Each caller writes its URL
+ * inline, so the frontend contract test can match it to its route.
+ */
+async function workspaceAnswer(request: Promise<Response>): Promise<Response> {
+	const res = await request.catch((err) => {
+		throw requestError(err);
+	});
+	if (!res.ok) {
+		const body = (await errorBody(res)) as { detail?: unknown } | null;
+		const detail = typeof body?.detail === 'string' ? body.detail : `${res.status} ${res.statusText}`.trim();
+		throw new WorkspaceRequestError(res.status, detail);
+	}
+	return res;
+}
+
+const workspaceInit = (token: string, accept: string, signal?: AbortSignal): RequestInit => ({
+	headers: { Accept: accept, Authorization: `Bearer ${token}` },
+	credentials: 'include',
+	signal
+});
+
+/**
+ * One folder of a chat's workspace (GET /sandbox/chats/{id}/tree?path=), as
+ * the server sent it: `parseWorkspaceListing` reads it. The root is the empty
+ * path. The first listing may start a stopped sandbox, and a busy one waits up
+ * to 10 s on the server before its 409.
+ */
+export const getWorkspaceTree = async (
+	token: string,
+	chatId: string,
+	path: string,
+	signal?: AbortSignal
+): Promise<unknown> => {
+	const res = await workspaceAnswer(
+		fetch(
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/tree?path=${encodeURIComponent(path)}`,
+			workspaceInit(token, 'application/json', signal)
+		)
+	);
+	return res.json();
+};
+
+/** A workspace file's start as text, at most `maxBytes` of it (GET .../file?path=), as `getSandboxOutputText` reads an output. */
+export const getWorkspaceFileText = async (
+	token: string,
+	chatId: string,
+	path: string,
+	maxBytes: number,
+	signal?: AbortSignal
+): Promise<{ text: string; truncated: boolean }> => {
+	const res = await workspaceAnswer(
+		fetch(
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}`,
+			workspaceInit(token, '*/*', signal)
+		)
+	);
+	return readTextCapped(res, maxBytes, signal);
+};
+
+/** A workspace file's bytes (GET .../file?path=), for an image to show or a file to save. */
+export const getWorkspaceFileBlob = async (
+	token: string,
+	chatId: string,
+	path: string,
+	signal?: AbortSignal
+): Promise<Blob> => {
+	const res = await workspaceAnswer(
+		fetch(
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}`,
+			workspaceInit(token, '*/*', signal)
+		)
+	);
+	return res.blob();
+};
+
+/**
+ * A workspace page with its content-security policy in front, as text for an
+ * iframe's `srcdoc` (GET .../file?path=&as=html), the same as an output's page.
+ */
+export const getWorkspaceHtml = async (
+	token: string,
+	chatId: string,
+	path: string,
+	signal?: AbortSignal
+): Promise<string> => {
+	const res = await workspaceAnswer(
+		fetch(
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/file?path=${encodeURIComponent(path)}&as=html`,
+			workspaceInit(token, 'application/json', signal)
+		)
+	);
+	const body = (await res.json()) as { document?: unknown; html?: unknown } | null;
+	const page = body?.document ?? body?.html;
+	if (typeof page !== 'string') throw new Error('The server sent no document');
+	return page;
+};
+
+/** A workspace folder as a zip (GET .../zip?path=); the empty path is the whole workspace. 413 over 500 MiB. */
+export const getWorkspaceZip = async (token: string, chatId: string, path: string): Promise<Blob> => {
+	const res = await workspaceAnswer(
+		fetch(
+			`${WEBUI_API_BASE_URL}/sandbox/chats/${encodeURIComponent(chatId)}/zip?path=${encodeURIComponent(path)}`,
+			workspaceInit(token, 'application/zip')
+		)
+	);
+	return res.blob();
 };
