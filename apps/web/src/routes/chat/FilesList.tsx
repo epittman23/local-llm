@@ -17,7 +17,7 @@ import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
 import { StatusNotice } from '@/components/ui/status-notice';
-import { workspaceStatus } from '@/lib/apis/sandbox';
+import { WorkspaceRequestError } from '@/lib/apis/sandbox';
 import {
 	canOpenName,
 	canView,
@@ -62,7 +62,7 @@ function problemOf(
 	error: unknown,
 	root: boolean
 ): { tone: 'warning' | 'danger'; title: string; text: string; details: boolean } | null {
-	const status = workspaceStatus(error);
+	const status = WorkspaceRequestError.statusOf(error);
 	// A folder listed before and gone since (the agent moved or removed it).
 	if (status === 404 && !root)
 		return {

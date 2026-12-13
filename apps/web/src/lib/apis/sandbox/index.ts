@@ -294,11 +294,11 @@ export class WorkspaceRequestError extends Error {
 	toString() {
 		return this.message;
 	}
+	/** The status of a refused workspace request, or null for any other failure (no answer, an abort). */
+	static statusOf(error: unknown): number | null {
+		return error instanceof WorkspaceRequestError ? error.status : null;
+	}
 }
-
-/** The status of a refused workspace request, or null for any other failure (no answer, an abort). */
-export const workspaceStatus = (error: unknown): number | null =>
-	error instanceof WorkspaceRequestError ? error.status : null;
 
 /**
  * A workspace route's answer, or its refusal as a WorkspaceRequestError; an

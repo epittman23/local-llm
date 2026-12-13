@@ -13,7 +13,6 @@ import {
 	getWorkspaceTree,
 	getWorkspaceZip,
 	WorkspaceRequestError,
-	workspaceStatus,
 	writeBackOutput
 } from './index';
 
@@ -206,16 +205,16 @@ describe('the workspace browsing routes', () => {
 		);
 		const busy = await getWorkspaceTree('t', 'c1', '').catch((e: unknown) => e);
 		expect(busy).toBeInstanceOf(WorkspaceRequestError);
-		expect(workspaceStatus(busy)).toBe(409);
+		expect(WorkspaceRequestError.statusOf(busy)).toBe(409);
 		expect(String(busy)).toBe('The agent is using the workspace. Try again in a moment.');
 		stubFetch(() => new Response('<h1>bad gateway</h1>', { status: 502, statusText: 'Bad Gateway' }));
 		const proxy = await getWorkspaceTree('t', 'c1', '').catch((e: unknown) => e);
-		expect(workspaceStatus(proxy)).toBe(502);
+		expect(WorkspaceRequestError.statusOf(proxy)).toBe(502);
 		expect(String(proxy)).toBe('502 Bad Gateway: bad gateway');
 		stubFetch(() => Promise.reject(new TypeError('failed')));
 		const down = await getWorkspaceTree('t', 'c1', '').catch((e: unknown) => e);
 		expect(down).toBeInstanceOf(ServerUnreachableError);
-		expect(workspaceStatus(down)).toBeNull();
+		expect(WorkspaceRequestError.statusOf(down)).toBeNull();
 	});
 
 	it('reads a file as capped text, as bytes, and as a page for the frame', async () => {
@@ -249,6 +248,6 @@ describe('the workspace browsing routes', () => {
 		expect((await getWorkspaceZip('t', 'c1', '/workspace/data')).size).toBe(2);
 		expect(fetch.mock.calls[0][0]).toBe('/api/v1/sandbox/chats/c1/zip?path=%2Fworkspace%2Fdata');
 		stubFetch(() => Response.json({ detail: 'Too large' }, { status: 413 }));
-		expect(workspaceStatus(await getWorkspaceZip('t', 'c1', '').catch((e: unknown) => e))).toBe(413);
+		expect(WorkspaceRequestError.statusOf(await getWorkspaceZip('t', 'c1', '').catch((e: unknown) => e))).toBe(413);
 	});
 });

@@ -1,11 +1,11 @@
 import saveAs from 'file-saver';
 import { toastFailure } from '@/components/common/failureToast';
-import { getWorkspaceFileBlob, getWorkspaceZip, workspaceStatus } from '@/lib/apis/sandbox';
+import { getWorkspaceFileBlob, getWorkspaceZip, WorkspaceRequestError } from '@/lib/apis/sandbox';
 import { baseName } from '@/lib/chat/workspaceTree';
 
 /** What a failed download says (FBK-4): what failed, and why when the status tells. */
 export function downloadFailure(name: string, error: unknown, zip: boolean): string {
-	switch (workspaceStatus(error)) {
+	switch (WorkspaceRequestError.statusOf(error)) {
 		case 409:
 			return 'The agent is using the workspace. Try again in a moment.';
 		case 413:
