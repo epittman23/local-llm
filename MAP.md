@@ -138,6 +138,10 @@ Start here for "how do I run/use this."
   `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
   Agents, Files, Context and Controls tabs, and the pinned plan restyled as
   step lines; approved 2026-12-13; built),
+  `skills.md` (`/` in the chat box offers skills and prompts move to the
+  `+` menu, a skill as a folder with an upload, models loading skills on
+  their own, and skill files at `/workspace/skills` in the sandbox, in four
+  phases; decisions settled 2026-12-13; planned, not built),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
