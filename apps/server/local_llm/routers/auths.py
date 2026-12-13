@@ -59,6 +59,7 @@ from local_llm.models.users import (
     UserStatus,
 )
 from local_llm.utils.access_control import get_permissions, has_permission
+from local_llm.utils.agent_account import is_agent
 from local_llm.utils.auth import (
     create_api_key,
     create_token,
@@ -1093,9 +1094,14 @@ async def update_oauth_config(request: Request, form_data: OAuthConfigForm, user
 
 
 async def _check_api_key_permission(request: Request, user, db: AsyncSession):
-    if not await Config.get('auth.enable_api_keys') or (
-        user.role != 'admin'
-        and not await has_permission(user.id, 'features.api_keys', await Config.get('user.permissions'), db=db)
+    # The agent account's credentials expire within an hour; an API key never does.
+    if (
+        is_agent(user.id)
+        or not await Config.get('auth.enable_api_keys')
+        or (
+            user.role != 'admin'
+            and not await has_permission(user.id, 'features.api_keys', await Config.get('user.permissions'), db=db)
+        )
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

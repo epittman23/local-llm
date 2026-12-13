@@ -40,7 +40,7 @@ from local_llm.models.notes import Notes
 from local_llm.models.users import UserNameResponse, Users
 from local_llm.socket.utils import RedisDict, RedisLock
 from local_llm.utils.access_control import has_permission
-from local_llm.utils.auth import get_verified_user_by_token
+from local_llm.utils.auth import decode_token, get_verified_user_by_token, is_valid_token
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.json_codec import SOCKETIO_JSON
 from local_llm.utils.misc import get_output_text
@@ -347,6 +347,65 @@ async def get_socket_session_user(sid: str) -> dict | None:
         return None
 
 
+def _redis_for(environ) -> object | None:
+    scope = (environ or {}).get('asgi.scope') or {}
+    fastapi_app = scope.get('app')
+    return getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
+
+
+def _token_claims(token: str) -> dict:
+    """What a socket session keeps of the token it was opened with, to check it again later."""
+    decoded = decode_token(token) or {}
+    return {key: decoded[key] for key in ('id', 'jti', 'iat', 'exp') if key in decoded}
+
+
+async def session_token_still_valid(sid: str) -> bool:
+    """False, and the session disconnected, once its token has expired or been revoked.
+
+    The token is checked when the socket connects; without this an open
+    socket outlived it. Anonymous sessions are left alone: they hold nothing.
+    """
+    try:
+        session = await sio.get_session(sid)
+    except KeyError:
+        return False
+    if not session.get('user'):
+        return False
+    claims = session.get('token') or {}
+    exp = claims.get('exp')
+    expired = not claims or (exp is not None and time.time() >= exp)
+    if expired or not await is_valid_token(claims, _redis_for(sio.get_environ(sid))):
+        log.info('Disconnecting socket session %s: its token has expired or was revoked', sid)
+        await sio.disconnect(sid)
+        return False
+    return True
+
+
+TOKEN_SWEEP_INTERVAL = 60
+
+
+def _local_session_ids() -> set[str]:
+    """Every sid connected to this process (each is in at least its own room)."""
+    rooms = sio.manager.rooms.get('/', {}) or {}
+    return {sid for members in rooms.values() for sid in (members or {})}
+
+
+async def periodic_token_sweep(interval: float = TOKEN_SWEEP_INTERVAL) -> None:
+    """Disconnect this process's sockets whose token has expired or been revoked.
+
+    The heartbeat and event checks need the client to send something; a socket
+    that only listens (a script, a throttled background tab) would otherwise
+    keep receiving its user's room after its token stopped being valid.
+    """
+    while True:
+        await asyncio.sleep(interval)
+        for sid in _local_session_ids():
+            try:
+                await session_token_still_valid(sid)
+            except Exception:
+                log.exception('Token check of socket session %s failed', sid)
+
+
 def get_session_ids_from_room(room):
     """Get all session IDs from a specific room."""
     members = get_room_sid_map(sio.manager, '/', room)
@@ -483,7 +542,7 @@ async def connect(sid, environ, auth):
                 'last_seen_at': int(time.time()),
             }
             SESSION_POOL[sid] = socket_user
-            await sio.save_session(sid, {'user': socket_user})
+            await sio.save_session(sid, {'user': socket_user, 'token': _token_claims(auth['token'])})
             await sio.enter_room(sid, f'user:{user.id}')
 
 
@@ -515,7 +574,7 @@ async def user_join(sid, data):
     }
 
     SESSION_POOL[sid] = socket_user
-    await sio.save_session(sid, {'user': socket_user})
+    await sio.save_session(sid, {'user': socket_user, 'token': _token_claims(auth['token'])})
     await sio.enter_room(sid, f'user:{user.id}')
 
     # Join all the channels only if user has channels permission
@@ -542,6 +601,8 @@ async def may_join_channels(user) -> bool:
 
 @sio.on('heartbeat')
 async def heartbeat(sid, data):
+    if not await session_token_still_valid(sid):
+        return
     user = await get_socket_session_user(sid)
     if user:
         SESSION_POOL[sid] = {**user, 'last_seen_at': int(time.time())}
@@ -615,6 +676,8 @@ async def channel_events(sid, data):
     event_data = data['data']
     event_type = event_data['type']
 
+    if not await session_token_still_valid(sid):
+        return
     user = await get_socket_session_user(sid)
 
     if not user:
@@ -655,6 +718,8 @@ async def get_folder_unread_counts(user_id: str) -> dict[str, int]:
 
 @sio.on('events:chat')
 async def chat_events(sid, data):
+    if not await session_token_still_valid(sid):
+        return
     user = await get_socket_session_user(sid)
     if not user:
         return

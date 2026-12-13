@@ -206,6 +206,34 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   and after each round of tool calls, so a reply that waits on sub-agents
   past the Redis copy's hour still shows them when the chat is opened
   again.
+- **2026-12-11**: **Agents get their own admin account on the real
+  stack, and its tokens live an hour at most.** Owner decision: agents
+  test against the owner's running stack as a second concurrent user,
+  instead of only on the throwaway stack. Phase 1 of
+  docs/plans/agent-account.md builds the server side. The account has the
+  fixed id `lllm-test-agent`. The backend creates it at startup when
+  `LLLM_AGENT_ACCOUNT=true`, never before the owner's own account, and
+  never changes its role after creating it. A token for it is refused
+  unless it expires within an hour of being issued (one minute of slack),
+  and every path that issues one (sign-in, the benchmark harness,
+  automations) gets an hour at most. It can neither create nor use an API
+  key. That rule
+  binds its own account only, and the account is an admin, so the server
+  refuses it every write to settings and connections and every creation,
+  update or deletion of a user, going by the user it resolved rather than
+  by the headers. It also blanks secrets (keys, passwords, tokens, webhook
+  URLs) in the settings it reads. Otherwise one call could create another admin
+  with a 4-week token, reset a password or read the OpenRouter key. The
+  account is never the primary admin. Open chat sockets now close once
+  their token has expired or been revoked, for every user: at the next
+  heartbeat or event, or within a minute by a sweep. The page then signs
+  out. Before, the token was checked only when the socket connected. Phase 2, the token service that
+  mints per-session tokens and the session hooks, is next. Phase 3 is a
+  separate Linux user for agents, so that no harness can read the signing
+  key or use Docker. It waits for the home server and is required before
+  any home integration: until then an agent running as the owner can
+  still read `infra/.env`, so phases 1 and 2 are guardrails, not a
+  boundary.
 - **2026-12-10** (last, cont. 2): **A file a model entry would send whole
   is sent by retrieval instead when it would not fit the entry's context
   window.** Phase 3 of docs/plans/per-model-file-context.md. A Workspace

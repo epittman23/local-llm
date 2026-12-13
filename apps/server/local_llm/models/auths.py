@@ -105,12 +105,16 @@ class AuthsTable:
         role: str = 'pending',
         oauth: dict | None = None,
         db: AsyncSession | None = None,
+        user_id: str | None = None,
     ) -> UserModel | None:
-        """Create an Auth + User pair inside a single transaction."""
+        """Create an Auth + User pair inside a single transaction.
+
+        `user_id` is a uuid4 unless the caller fixes it (the agent account does).
+        """
         async with get_async_db_context(db) as session:
             log.info('insert_new_auth')
 
-            new_id = str(uuid.uuid4())
+            new_id = user_id or str(uuid.uuid4())
 
             credential = Auth(
                 id=new_id,
