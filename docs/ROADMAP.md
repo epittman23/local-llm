@@ -130,10 +130,10 @@ timeline
       2026-12-10 (last) : Each model entry chooses where retrieved text goes : the system or the user message : a per-model upload mode and a fall-back for files too large to send whole planned next
       2026-12-10 (last, cont.) : Each model entry chooses whole files or retrieval : resolved when a message is sent, for the model it goes to : it takes precedence over the account's Default Upload Mode
       2026-12-10 (last, cont. 2) : A whole file that would not fit a model's context window is searched instead : the entry's new Context window field : per-model file context complete
-      2026-12-11 : Agents get their own admin account on the real stack : its tokens live an hour at most and open sockets close when a token expires or is revoked : a separate Linux user for agents required before any home integration
-      2026-12-11 (later) : Agents get per-session tokens from a token service and need not read the signing key : Claude Code hooks revoke them when the session ends and keep minting and the backend to the main agent : the real stack becomes the default for real-backend checks
       2026-12-11 : A long reply summarizes its own older steps : compaction's threshold stays below the served context window, read from llama-server : a reply's steps stored at each tool round
       2026-12-11 (later) : A resumed reply compacts its steps too : ask mode and answered questions included : a continued reply sends its stored steps once
+      2026-12-11 : Agents get their own admin account on the real stack : its tokens live an hour at most and open sockets close when a token expires or is revoked : a separate Linux user for agents required before any home integration
+      2026-12-11 (later) : Agents get per-session tokens from a token service and need not read the signing key : Claude Code hooks revoke them when the session ends and keep minting and the backend to the main agent : the real stack becomes the default for real-backend checks
       2026-12-12 : The model's plan is pinned above the composer : the model is told to plan work of three or more steps and mark each step : Phase 1 of the chat visibility plan
       2026-12-12 (later) : A command's step is titled by the model's one-sentence description : the command stays inside the step
       2026-12-12 (later) : A model that cannot take images gets a note in their place : llama-server without a projector no longer refuses a replay holding tool images
