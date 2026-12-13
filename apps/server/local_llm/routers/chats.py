@@ -1142,6 +1142,18 @@ def _subagent_state(running: bool, message: dict | None) -> str:
     return 'done' if message.get('done') else 'failed'
 
 
+def _with_stop_mark(message: dict | None, history: dict, message_id: str | None) -> dict | None:
+    """The message with the chat JSON's `stopped` mark, which the per-message table does not keep.
+
+    A stopped reply is saved as stopped only in the chat's history, so a message read from the table would read as
+    done; the history the row already holds says otherwise, with no further query.
+    """
+    stored = (history.get('messages') or {}).get(message_id) if message_id else None
+    if message is None or 'stopped' in message or not isinstance(stored, dict) or 'stopped' not in stored:
+        return message
+    return {**message, 'stopped': stored['stopped']}
+
+
 async def _subagent_row(redis, chat) -> dict:
     meta = chat.meta or {}
     history = (chat.chat or {}).get('history') or {}
@@ -1162,7 +1174,7 @@ async def _subagent_row(redis, chat) -> dict:
         'title': chat.title,
         'task': chat.title.removeprefix('Sub-agent: '),
         'mode': meta.get('mode') or 'foreground',
-        'state': _subagent_state(running, message),
+        'state': _subagent_state(running, _with_stop_mark(message, history, message_id)),
         'started_at': chat.created_at,
         'duration': max(0, (now if running else chat.updated_at) - chat.created_at),
         'context': context if isinstance(context, dict) else None,

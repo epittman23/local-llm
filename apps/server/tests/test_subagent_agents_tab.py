@@ -218,6 +218,19 @@ def chats(monkeypatch):
     return state
 
 
+def test_a_sub_agent_stopped_from_the_list_shows_as_cancelled(chats):
+    """The per-message table has no `stopped`: the row reads it from the chat's history, which a stop writes."""
+    chats['chat'].chat = {'history': {'currentId': 'a1', 'messages': {'a1': {'done': True, 'stopped': True}}}}
+    chats['messages'][('s1', 'a1')] = {'done': True, 'output': []}
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'cancelled'
+
+    # A reply that ran to its end has no mark, or a false one: still done.
+    chats['chat'].chat = {'history': {'currentId': 'a1', 'messages': {'a1': {'done': True, 'stopped': False}}}}
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'done'
+
+
 def test_the_list_shows_a_finished_sub_agent(chats):
     chats['messages'][('s1', 'a1')] = {
         'done': True,
