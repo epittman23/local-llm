@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { type MockWorkspace, mockChat, savedChat } from './chat-helpers';
 import { expect, test } from './test';
 
-// The Files tab of the Workspace panel and a workspace file in the canvas
-// (docs/plans/chat-visibility.md, Phase 4), on the mocked backend.
+// The Files tab of the chat sidebar and a workspace file in the canvas
+// (docs/plans/chat-visibility.md, Phase 4; docs/plans/chat-sidebar.md), on the mocked backend.
 
 const messages = [
 	{ id: 'u1', role: 'user', content: 'Fit the survey model' },
@@ -47,17 +47,28 @@ const workspace = (): MockWorkspace => ({
 	}
 });
 
-/** A saved chat on a server whose code interpreter is on, so a chat without sub-agents has Files in its header. */
+/** A saved chat on a server whose code interpreter is on, so the chat has a workspace. */
 const setup = (
 	page: Page,
-	extra: { workspace?: Record<string, MockWorkspace>; subagents?: Record<string, never[]> } = {}
+	{
+		codeOn = true,
+		...extra
+	}: { workspace?: Record<string, MockWorkspace>; subagents?: Record<string, never[]>; codeOn?: boolean } = {}
 ) =>
 	mockChat(page, {
 		chats: [savedChat('c1', 'Survey analysis', messages)],
-		user: { features: { enable_code_interpreter: true } },
+		user: { features: { enable_code_interpreter: codeOn } },
 		workspace: { c1: workspace() },
 		...extra
 	});
+
+/** Opens the chat sidebar from its one button and goes to its Files tab (it first opens on Plan). */
+async function openFiles(page: Page) {
+	await page.getByTestId('chat-sidebar-button').click();
+	const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+	await panel.getByRole('tab', { name: 'Files' }).click();
+	return panel;
+}
 
 test.describe('the Files tab, wide', () => {
 	test.use({ viewport: { width: 1440, height: 810 } });
@@ -71,8 +82,11 @@ test.describe('the Files tab, wide', () => {
 		await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 		// Nothing is listed (and no sandbox started) until the tab is opened.
 		expect(chat.seen.workspace).toEqual([]);
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		await page.getByTestId('chat-sidebar-button').click();
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+		expect(chat.seen.workspace).toEqual([]);
+		await panel.getByRole('tab', { name: 'Files' }).click();
 		await expect(panel.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
 		const list = panel.getByRole('list', { name: 'Workspace files' });
 		await expect(list.getByTestId('workspace-entry')).toHaveCount(7);
@@ -117,8 +131,7 @@ test.describe('the Files tab, wide', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = await openFiles(page);
 		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
 
 		let download = page.waitForEvent('download');
@@ -146,8 +159,7 @@ test.describe('the Files tab, wide', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = await openFiles(page);
 		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
 		chat.workspace.c1.status = 413;
 		await panel.getByRole('button', { name: 'Download data as a zip' }).click();
@@ -158,8 +170,7 @@ test.describe('the Files tab, wide', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = await openFiles(page);
 		await panel.getByRole('button', { name: /^report\.html HTML/ }).click();
 		const canvas = page.getByRole('complementary', { name: 'Canvas' });
 		const frame = canvas.getByTitle('Preview of report.html');
@@ -181,8 +192,7 @@ test.describe('the Files tab, wide', () => {
 		chat.workspace.c1.detail = 'The agent is using the workspace. Try again in a moment.';
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = await openFiles(page);
 		await expect(panel.getByRole('status')).toContainText('The agent is using the workspace');
 		chat.workspace.c1.status = undefined;
 		await panel.getByRole('button', { name: 'Try again' }).click();
@@ -196,8 +206,7 @@ test.describe('the Files tab, wide', () => {
 		chat.workspace.c1.delay = 1500;
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await page.getByTestId('files-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const panel = await openFiles(page);
 		await expect(panel.getByTestId('files-loading')).toContainText('A stopped workspace starts first');
 		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
 		chat.workspace.c1 = { status: 503, detail: 'No sandbox' };
@@ -205,7 +214,9 @@ test.describe('the Files tab, wide', () => {
 		await expect(panel.getByRole('status')).toContainText("The sandbox couldn't open the workspace");
 	});
 
-	test('a chat with sub-agents opens on Agents, with Files beside it; an empty workspace says so', async ({ page }) => {
+	test('a chat with a running sub-agent opens on Agents, with Files beside it; an empty workspace says so', async ({
+		page
+	}) => {
 		const chat = await setup(page, {
 			workspace: { c1: { tree: { '': { path: '/workspace', entries: [], truncated: false } } } },
 			subagents: {
@@ -215,7 +226,7 @@ test.describe('the Files tab, wide', () => {
 						title: 'Sub-agent: Check the data',
 						task: 'Check the data',
 						mode: 'foreground',
-						state: 'done',
+						state: 'running',
 						started_at: 1_765_000_000,
 						duration: 30,
 						context: null,
@@ -226,13 +237,24 @@ test.describe('the Files tab, wide', () => {
 		});
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		await expect(page.getByTestId('files-button')).toHaveCount(0);
-		await page.getByTestId('agents-button').click();
-		const panel = page.getByRole('complementary', { name: 'Workspace' });
+		const button = page.getByTestId('chat-sidebar-button');
+		await expect(button).toHaveAccessibleName('1 agent running');
+		await button.click();
+		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
 		await expect(panel.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 		expect(chat.seen.workspace).toEqual([]);
 		await panel.getByRole('tab', { name: 'Files' }).click();
 		await expect(panel.getByText('The workspace is empty')).toBeVisible();
+	});
+
+	test('a chat where code cannot run says it has no workspace, and lists nothing', async ({ page }) => {
+		const chat = await setup(page, { codeOn: false });
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		const panel = await openFiles(page);
+		await expect(panel.getByRole('heading', { name: 'This chat has no workspace' })).toBeVisible();
+		await expect(panel.getByRole('list', { name: 'Workspace files' })).toHaveCount(0);
+		expect(chat.seen.workspace).toEqual([]);
 	});
 });
 
@@ -245,13 +267,14 @@ test.describe('the Files tab, phone', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		const button = page.getByRole('button', { name: 'Files' });
+		const button = page.getByRole('button', { name: 'Chat sidebar', exact: true });
 		const box = await button.boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await button.tap();
-		const sheet = page.getByRole('dialog', { name: 'Workspace', exact: true });
+		const sheet = page.getByRole('dialog', { name: 'Chat sidebar', exact: true });
 		const tab = sheet.getByRole('tab', { name: 'Files' });
+		await tab.tap();
 		await expect(tab).toHaveAttribute('aria-selected', 'true');
 		expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 		const data = sheet.getByRole('button', { name: 'data', exact: true });

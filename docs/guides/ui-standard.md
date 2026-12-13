@@ -984,15 +984,16 @@ a column when the space beside the sidebar holds the panel's minimum width
 plus 24 rem of chat; otherwise, and always below `md`, it is the shared
 `Sheet`, full screen (768 px with the sidebar open gives a sheet; with the
 rail, or at 1024 px, a column). Each occupant has its own default and
-minimum width, remembered per occupant: Controls 20 rem (minimum 18 rem),
-the preview 28 rem (minimum 20 rem), the Workspace panel 24 rem (minimum
-20 rem). There are three occupants and one panel, so one shows at a time:
-the canvas, Controls, or the Workspace panel (a chat's sub-agents on its
-Agents tab and its workspace on its Files tab; docs/plans/chat-visibility.md).
-Opening one closes the other two, and the Workspace panel also closes on a
+minimum width, remembered per occupant: the preview 28 rem (minimum
+20 rem), the chat sidebar 24 rem (minimum 20 rem). There are two occupants
+and one panel, so one shows at a time: the canvas, or the chat sidebar
+(docs/plans/chat-sidebar.md), whose tabs are the chat's Plan, Agents, Files
+(a saved chat), Context and Controls, opened from one button in the chat
+header. Opening one closes the other, and the chat sidebar also closes on a
 chat switch. A workspace file opens in the canvas read only, with a Back to
-files bar above it that reopens the panel on Files where it was. Its tabs are at
-least 44 px tall on a touch screen (LAY-3). The separator takes a pointer drag,
+files bar above it that reopens the sidebar on Files where it was. Its tabs are at
+least 44 px tall on a touch screen (LAY-3), and where they do not fit the
+panel their row scrolls sideways, never the page (LAY-4). The separator takes a pointer drag,
 ArrowLeft and ArrowRight (16 px, 64 px with Shift), Home for the widest and
 End for the narrowest, and states its width. The canvas starts at half the space (`SidePanel`'s `defaultWidth`
 takes a function of the space), and its Expand button gives it all the space

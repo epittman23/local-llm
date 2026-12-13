@@ -19,7 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
-import { ContextMeter } from '@/components/chat/ContextMeter';
+import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
 import { ReplyOrb, ReplySteps } from '@/components/chat/ReplySteps';
@@ -98,6 +98,7 @@ import {
 	TallDialogDemo
 } from './adminDemos';
 import { OutcomeBadgesDemo, SparklineTileDemo, StickyTableDemo, WorkflowTabsDemo } from './benchmarksDemos';
+import { ChatSidebarDemo } from './chatSidebarDemo';
 import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
@@ -1371,7 +1372,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="A model's plan, above the message box"
-				note="The checklist a model keeps with its task-list tools: each step's state as an icon and, for a screen reader, a word; the step in progress in bold and named. The header collapses it to one line that names the step in progress, and the choice is kept per chat."
+				note="The checklist a model keeps with its task-list tools, as plain grey lines like a reply's steps: no box and no header bar, a first line with the step icon and the count, then each step's state as an icon and, for a screen reader, a word. The step in progress is in the normal text colour and named. The first line collapses it to one line that names the step in progress, and the choice is kept per chat; the whole plan is also the chat sidebar's Plan tab."
 			>
 				<div className="max-w-3xl">
 					<PlanList chatId={null} plan={SAMPLE_PLAN} generating phone={false} />
@@ -1379,17 +1380,42 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="How full the context window is, beside Send"
-				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Open one for the numbers and the request's parts."
+				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens the chat sidebar on Context; in a sub-agent's row it is only a picture with a name."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (
-						<ContextMeter key={`${reading?.used}`} reading={reading} />
+						<ContextMeter
+							key={`${reading?.used}`}
+							reading={reading}
+							onOpen={said('Opened the chat sidebar on Context')}
+						/>
 					))}
 				</div>
 			</Example>
 			<Example
-				title="A chat's sub-agents, in the Workspace panel"
-				note="The Agents tab of the side panel's third occupant (CNV-2), opened from the chat header's 'N agents running'. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none it says what belongs here; a failed load says so in place, with Try again (STA-1)."
+				title="The numbers behind it, in the chat sidebar's Context tab"
+				note="The tokens used of the window in tabular figures (TYP-6), the request's parts as a stacked bar in the series colours (COL-8) and as a list, past the threshold in words as well as the warning colour (COL-3), and where compaction starts. Left, a measured reading past the threshold; right, one with no known window."
+			>
+				<div className="grid gap-4 md:grid-cols-2">
+					{SAMPLE_CONTEXT.slice(1).map(
+						(reading) =>
+							reading && (
+								<Panel key={reading.used} className="p-4">
+									<ContextBreakdown reading={reading} />
+								</Panel>
+							)
+					)}
+				</div>
+			</Example>
+			<Example
+				title="The chat sidebar"
+				note="One button in the chat header, on every chat, opens one side panel (CNV-2) with a tab for each thing about the chat: Plan, Agents, Files, Context and Controls. The button's badge counts the running sub-agents in tabular figures and its name says so ('1 agent running'), else 'Chat sidebar'; its dot says the chat's parameters were changed, in words for a screen reader. It opens on the tab last shown in this browser; the first time, on Agents while a sub-agent runs, else Plan. Each tab says what belongs there when it is empty (STA-3). Where five tabs do not fit, the row scrolls sideways and the page does not (LAY-4); on a phone it is a full-screen sheet with 44 px tabs (LAY-3)."
+			>
+				<ChatSidebarDemo plan={SAMPLE_PLAN} agents={SAMPLE_AGENTS} context={SAMPLE_CONTEXT[1]} />
+			</Example>
+			<Example
+				title="A chat's sub-agents, in the chat sidebar"
+				note="The chat sidebar's Agents tab (CNV-2), where its button opens the first time while a sub-agent runs. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none it says what belongs here; a failed load says so in place, with Try again (STA-1)."
 			>
 				<Panel className="max-w-sm p-3">
 					<AgentsList
@@ -1405,8 +1431,8 @@ export function ContentSection() {
 				</Panel>
 			</Example>
 			<Example
-				title="A chat's workspace files, in the Workspace panel"
-				note="The Files tab of the same panel (CNV-2), opened by its tab, or by the chat header's Files when the chat has no sub-agents. It lists the workspace one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty workspace (STA-3), the agent holding the workspace (the warning colour, with Try again) and a server without a sandbox (STA-4)."
+				title="A chat's workspace files, in the chat sidebar"
+				note="The chat sidebar's Files tab (CNV-2), on every saved chat; where code cannot run it says the chat has no workspace. It lists the workspace one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty workspace (STA-3), the agent holding the workspace (the warning colour, with Try again) and a server without a sandbox (STA-4)."
 			>
 				<FilesTabDemo />
 			</Example>

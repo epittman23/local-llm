@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from local_llm.routers import chats as chats_router
 from local_llm.tools import builtin
-from local_llm.utils import middleware, subagent_inbox
+from local_llm.utils import middleware, subagent_inbox, subagents
 from local_llm.utils.misc import OWNER_MESSAGE_TYPE, convert_output_to_messages
 
 
@@ -384,3 +384,62 @@ def test_the_parent_sandbox_is_looked_up_once_and_never_over_a_sub_agents_own(mo
     running = SimpleNamespace(state=SimpleNamespace(sandbox_chat_id='p0'))
     run(builtin.adopt_parent_sandbox(running, 's1', {'id': 'owner'}))
     assert looked == ['s1'] and running.state.sandbox_chat_id == 'p0'
+
+
+# --- stopping a sub-agent from the Agents tab -------------------------------------------------------------
+
+
+def _sub_agent_run(monkeypatch, handler):
+    """A sub-agent run whose completion is `handler(request)`, and the messages it writes to its chat."""
+    written = []
+
+    async def upsert(chat_id, message_id, data):
+        written.append(data)
+
+    async def nothing(*args, **kwargs):
+        return None
+
+    async def completion(request, form_data, user=None):
+        await handler(request)
+
+    monkeypatch.setattr(subagents.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
+    for name in ('mark_running', 'open_inbox', 'discard_inbox', 'notify_parent'):
+        monkeypatch.setattr(subagents, name, nothing)
+    monkeypatch.setattr(subagents, '_build_request', lambda source, user_id, *, internal: _child_request())
+    app = SimpleNamespace(state=SimpleNamespace(redis=None, CHAT_COMPLETION_HANDLER=completion))
+    sub_agent = subagents._SubagentRun(
+        task='t', context='', background=False, run={'model_id': 'm1'}, limits=(1, 1, 3, None), config={},
+        request=SimpleNamespace(app=app, state=SimpleNamespace()), user_data={}, parent_chat_id='p1',
+        parent_message_id='m0',
+    )  # fmt: skip
+    sub_agent.user = SimpleNamespace(id='owner')
+    sub_agent.chat_id, sub_agent.assistant_message_id = 's1', 'a1'
+    sub_agent.prompt, sub_agent.user_message = 't', {}
+    return sub_agent, written
+
+
+def _child_request():
+    return SimpleNamespace(state=SimpleNamespace())
+
+
+def test_a_sub_agent_stopped_while_replying_is_left_stopped_not_failed(monkeypatch):
+    """The reply saved itself as stopped, as in any chat: no "Sub-agent cancelled." error on top of it."""
+
+    async def stopped_reply(request):
+        request.state.reply_ended_by_stop = True
+        raise asyncio.CancelledError
+
+    sub_agent, written = _sub_agent_run(monkeypatch, stopped_reply)
+    with pytest.raises(asyncio.CancelledError):
+        run(sub_agent.run_reserved())
+    assert written == []
+
+
+def test_a_sub_agent_stopped_before_its_reply_began_records_the_cancel(monkeypatch):
+    async def never_started(request):
+        raise asyncio.CancelledError
+
+    sub_agent, written = _sub_agent_run(monkeypatch, never_started)
+    with pytest.raises(asyncio.CancelledError):
+        run(sub_agent.run_reserved())
+    assert written == [{'done': True, 'error': {'content': 'Sub-agent cancelled.'}}]

@@ -12,7 +12,7 @@ import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cn } from '@/lib/utils';
 import { rowClass, rowMenuButtonClass } from '@/routes/chat/sidebar/ChatItem';
-import { DISCLOSURE } from '@/routes/chat/sidebar/ChatSidebar';
+import { DISCLOSURE } from '@/routes/chat/sidebar/ChatList';
 import { routePaths } from '@/routes/routePaths';
 import { ChannelFormDialog } from './ChannelDialogs';
 import { type Channel, channelTitle, formatUnread, isPublicChannel } from './channelModel';

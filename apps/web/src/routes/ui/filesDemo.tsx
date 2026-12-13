@@ -13,7 +13,7 @@ const listed = (body: unknown, path: string): FolderState => ({
 	refreshing: false,
 	error: null
 });
-const SAMPLE_FOLDERS: Record<string, FolderState> = {
+export const SAMPLE_FOLDERS: Record<string, FolderState> = {
 	'': listed(
 		{
 			path: '/workspace',
