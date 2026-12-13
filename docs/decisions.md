@@ -9,7 +9,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   to re-derive it.
 - **2026-12-13**: **Fixes from the chat-visibility real checks.** A
   check with OpenRouter `qwen/qwen3.8-flash` on the owner's stack, as the
-  agent account, found three bugs, fixed together:
+  agent account, found three bugs. Four fixes, made together:
   - A sub-agent stopped from the Agents tab no longer has "Sub-agent
     cancelled." written over its stopped reply. That error box offered
     Retry for something the owner chose to end. The error stays only for

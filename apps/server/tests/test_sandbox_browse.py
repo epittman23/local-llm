@@ -242,10 +242,12 @@ def test_the_apps_own_folder_is_left_out_of_the_listing_and_refused_as_a_path():
     assert ('.lllm', 'dir') not in _names(rig.call('tree'))
     assert ('.hidden', 'file') in _names(rig.call('tree'))
     assert _names(rig.call('tree', 'sub')) == [('.lllm', 'file')]
-    for path in ('.lllm', '/workspace/.lllm', '.lllm/zip', '.lllm/missing'):
+    # Every spelling of it is refused once normalised, and one that normalises back to the root lists the root.
+    for path in ('.lllm', '/workspace/.lllm', '.lllm/zip', '.lllm/missing', './.lllm', '.lllm/', 'sub/../.lllm'):
         status, detail = rig.call('tree', path)
         assert status == 422 and 'not listed' in detail
-    assert rig.execs(browse.TREE_SCRIPT) == 3
+    assert ('.hidden', 'file') in _names(rig.call('tree', '.lllm/..'))
+    assert rig.execs(browse.TREE_SCRIPT) == 4
 
 
 def test_a_refused_scratch_path_starts_no_sandbox():

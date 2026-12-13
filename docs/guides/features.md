@@ -192,8 +192,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   Stopped marker with Regenerate, no error box (the "Sub-agent cancelled."
   error is written only when the stop came before its reply began).
   Stop on the parent's own reply ends that reply and starts nothing: a
-  sub-agent result queued while it ran waits for the chat's next reply
-  to end. The parent's running sub-agents are not stopped with it; each
+  sub-agent result queued while it ran waits until the chat's next reply
+  ends (your next message's) or until another of its sub-agents
+  finishes. The parent's running sub-agents are not stopped with it; each
   stops from its own row.
 - **Writing to a sub-agent.** While a sub-agent runs, its chat's message
   box sends to its inbox (`POST /api/v1/chats/{id}/subagent-messages`):
