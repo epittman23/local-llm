@@ -29,6 +29,12 @@ The root Makefile mirrors CI job for job, with the same commands:
 | `make test` | all six test jobs | the six above |
 | `make check` | `CI passed` | `make lint`, `make secrets`, then `make test` |
 
+CI runs all of it on every pull request, so an agent's change runs only
+`make lint` and the tests it touches before pushing (since 2026-12-13; the
+`workflow` skill, step A.5). The whole of `make check` is for a change to
+the Makefile's check targets or a test runner's configuration, or for
+anyone who wants CI's answer before pushing.
+
 `make test-backend` removes its Postgres container on exit (Ctrl-C included),
 so it never touches the `make backend` database. Any pytest run, `make` or
 not, points `DATA_DIR` at a temp directory (`tests/conftest.py`), so it
@@ -179,6 +185,11 @@ on purpose.
   A gated PR waits, because `PR gate` fails until the owner adds
   `gate-change-approved`. With auto-merge on, that label is the merge
   button: adding it to a green PR merges it.
+- **A red PR waits silently.** It neither merges nor notifies anyone, so
+  an agent turns on the desktop app's Auto-fix for every PR it opens and
+  confirms it is on (the `workflow` skill, step A.8). The app then wakes
+  that session on a failed check, a merge conflict or a review comment;
+  what the session cannot fix, it sends to the owner as a notification.
 - **Holding a PR back.** Open it as a draft, or turn auto-merge off on the
   PR page. Later pushes do not turn auto-merge back on; only reopening or
   marking it ready for review does.

@@ -7,7 +7,8 @@ description: How work is done in this repo, from a new idea or issue to merged P
 
 The rules are in `AGENTS.md`; this skill is the order of work. It points at
 the other project skills instead of repeating them. Sections B to G are
-owner decisions of 2026-11-26 (`docs/decisions.md`).
+owner decisions of 2026-11-26; intake step 6 and section A's steps 5 to 9
+were revised by the owner on 2026-12-13 (`docs/decisions.md`).
 
 ## Intake: from an idea to an approved plan
 
@@ -35,16 +36,25 @@ job, and nothing is built until the plan is approved.
      G); for an unattended run, ask everything now, since there is no later.
    - Anything decidable from the code, the interface standard or AGENTS.md
      is decided, not asked, and stated in the plan.
-4. **Write the plan** in `docs/plans/<feature>.md` (the canvas plan is the
+4. **Write the plan** in `docs/plans/<feature>.md`, on a branch fresh from
+   `main` that becomes the docs PR of step 6 (the canvas plan is the
    model): what the owner asked for; what exists today and what changes;
    the design; a **Decisions** section recording each owner answer with its
    date; phases, each one PR with its tasks, tests and docs; risks and how
    they are handled; the docs that move with it. Mark it planned, not built.
 5. **Get explicit approval** of the plan (ExitPlanMode or a direct yes).
    Open questions found while planning go back to the owner before
-   approval, not after. The plan lands in the first phase's PR, or in its
-   own docs PR when the owner wants to read it first.
-6. **Build by phase** with section A for each PR. A choice the plan did not
+   approval, not after.
+6. **Land the plan in its own docs PR first, always** (owner decision
+   2026-12-13). It holds the plan file and the docs that record it as
+   planned (its own decisions entry and roadmap line), and no code. It
+   follows section A like any PR, the reviewer and Auto-fix included, and
+   must merge before phase 1's PR opens. Phase 1 may be built meanwhile on
+   a branch stacked on it (section B); if the plan PR goes red or is gated,
+   phase 1 waits, and A.9 tells the owner. Each phase PR later adds its
+   own new decisions entries and never edits the plan's (the PR gate
+   trips on an edited entry).
+7. **Build by phase** with section A for each PR. A choice the plan did not
    settle and that only the owner can make stops the work for a question;
    anything else is decided, recorded in the plan and `docs/decisions.md`,
    and named in the PR body.
@@ -58,21 +68,86 @@ job, and nothing is built until the plan is approved.
    delete or weaken a test to get green: the PR gate trips on it.
 4. Docs in the same change (`docs-sync`); a UI change also follows
    `ui-standard`.
-5. `make check` green locally. Two runs at once on one machine interfere
-   (ports, stub processes), so serialize the Playwright step with
-   `flock` on one shared lock file.
-6. The `reviewer` agent pass; fix its blocking and should-fix findings
-   before the PR. Nobody else reads the PR.
-7. Open the PR ready, not draft, so auto-merge applies. The body holds
+5. **Run what the change touches, not the whole suite.** CI runs all of
+   `make check` on every PR, and auto-merge never merges a red one, so the
+   full suite is CI's job. Before pushing, run:
+   - `make lint`;
+   - the tests of the code that changed: `.venv/bin/python -m pytest
+     tests/<files>` from `apps/server/` (with `LLLM_SECRET_KEY` set, as in
+     docs/guides/testing.md), `bunx vitest run <files>` from `apps/web/`
+     or `apps/desktop/`, and the Playwright specs of a changed page
+     (`bunx playwright test e2e/<spec>`, serialized with `flock` on one
+     shared lock file, since two runs on one machine interfere);
+   - `make test-types` when Python changed.
+
+   New code goes up with its tests in the same push: CI's 80%
+   diff-coverage bar is not checked locally, and each miss costs a round
+   trip. A change across the frontend/backend seam also needs section E.
+   Run the full `make check` locally only when the change is to the
+   Makefile's check targets or a test runner's configuration, so the
+   Makefile still mirrors CI.
+6. **The reviewer, scaled to the change.** The owner does not read the code,
+   so the `reviewer` agent reads it for them: whether the code and its tests
+   do what was asked, and whether the docs are still true. It does not
+   re-check what CI enforces. Finish it before opening the PR, because a
+   ready PR merges itself once green.
+   - **Documentation that describes no code and no rule** (a report, the
+     decisions log, the roadmap): skip it. Docs that describe how the code
+     behaves or the repo's rules (AGENTS.md, README, the guides, skills,
+     agent files) get the reviewer, which checks them against the code,
+     and so does a plan PR (intake step 6), whose "what exists today" must
+     match the code and which must read as planned, not built.
+   - **Everything else:** the reviewer on its default model, Sonnet.
+   - **Authentication, sessions, tokens, permissions, the sandbox, the
+     desktop bridge, migrations or the serving fingerprint:** pass
+     `model: "opus"`.
+
+   Fix its blocking and should-fix findings before the PR.
+7. Predict the PR gate from the diff (`pr-gate`, "Before pushing"). Open
+   the PR **from the main session**, never from a subagent: Auto-fix (step
+   8) wakes the session that opened the PR. Open it ready, not draft, so
+   auto-merge applies. The body holds
    `Closes #N` (the squash commit uses the body, and the issue only closes
    from it). For UI changes add dark-first screenshots, 16:9 at 1440×810
    and 9:16 at 390×693 (`ui-standard`): push them to the
    `ux-review-2026-11-14` evidence branch and link them by raw URL at a
    commit, so the link never moves.
-8. `make pr-gate PR=<n>` (`pr-gate` skill).
-9. Watch the checks with a Monitor until the PR merges. Resolve every
-   CodeQL review thread: they are required, and an open one blocks the
-   merge. Fix failures at the cause.
+8. **Turn on Auto-fix at once, and confirm it.** CI is the main check now,
+   so a failed check must never sit unnoticed (owner requirement,
+   2026-12-13). Right after opening the PR, and again for every PR of a
+   stack:
+   1. `mcp__ccd_pr__get_status`. If it does not report this PR, bind it
+      with `mcp__ccd_pr__bind_pr` and its URL.
+   2. `mcp__ccd_pr__set_monitor` with `auto_fix: true` and the PR's URL.
+   3. `mcp__ccd_pr__get_status` with the PR's URL again, and check that
+      `auto_fix` reads true **for that PR**.
+
+   When the `ccd_pr` tools are missing (the CLI, a cloud session) or
+   `auto_fix` does not read true, use the fallback: a Monitor over
+   `gh pr checks <n>` that emits every finished check, passed, failed or
+   cancelled, and exits when the PR merges or closes. Re-arm it each time
+   it expires. Tell the owner, in the reply, that Auto-fix is off for that
+   PR and why.
+9. **Act on every wake.** While Auto-fix is on, do not poll or watch the
+   checks yourself: the app wakes the session with a `<ci-monitor-event>`
+   on a failed check, a merge conflict or a review comment.
+   - A failure: fix it at the cause and push.
+   - A conflict from `update-branches.yml`: merge `origin/main` by hand
+     (section B) and push.
+   - A CodeQL review thread: resolve every one. They are required, and an
+     open one blocks the merge.
+   - A PR-gate trip: section C.
+   - Anything the session cannot fix (it needs the owner, a decision, or
+     an outside service that keeps failing): PushNotification the owner
+     with the PR number and the failing check, and say the same in the
+     reply. A red PR is never left without telling the owner.
+   - A fallback Monitor that exits with an error (`gh` auth, network):
+     re-arm it once; if it fails again, push-notify the owner.
+
+   Never archive the session, or hand the work off, while a PR it opened is
+   still open: the wake goes to that session. When it must stop (the work
+   moves elsewhere, a usage limit is near), push-notify the owner with
+   the open PR numbers first.
 10. After the merge, check the issue closed; close it by hand if the body
     lacked `Closes #N`.
 
@@ -106,6 +181,8 @@ job, and nothing is built until the plan is approved.
 - Each brief names the worktree and branch, the files the agent owns, the
   binding decisions, the checkpoints to report verbatim, and the PR-gate
   cautions of C.
+- A subagent never opens a pull request: the main session opens it, so
+  Auto-fix wakes a session that can act (A.7, A.8).
 - The orchestrator reads the diffs, screenshots and claims before committing
   or pushing; an agent's "done" is not evidence.
 - Parallel executors only on disjoint files. Retry on a git `index.lock`;
@@ -142,11 +219,16 @@ the teardown that stops the served model); confirm the containers stopped.
 
 1. Plan with the owner first: every foreseeable question, and the gate
    pre-approvals listed per PR.
-2. Keep a hand-back file (`RESUME.md`) and the plan outside the repo, and
-   update the hand-back after every checkpoint, so a fresh session resumes
-   from it. Track goals under an ultragoal plan id.
+2. Keep a hand-back file (`RESUME.md`) and the run's working ledger (which
+   PRs, in what order, how far) outside the repo, and update the hand-back
+   after every checkpoint, so a fresh session resumes from it. The
+   feature's plan itself is in `docs/plans/` from its docs PR on (intake
+   step 6). Track goals under an ultragoal plan id.
 3. A session cron, about every 23 minutes at an off-minute, reads the
-   hand-back and continues.
+   hand-back and continues. Each firing also runs `mcp__ccd_pr__get_status`
+   on every open PR of the run (or `gh pr checks` without it), so a failure
+   that arrived while the session was rate-limited or busy is still acted on
+   (A.9).
 4. Read usage from OMC's usage cache; a stale cache means unknown. Above
    about 85% of the 5-hour window start no new subagents and only finish the
    step in hand. After a limit hits, resume background agents with

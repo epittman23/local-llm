@@ -1,6 +1,6 @@
 ---
 name: pr-gate
-description: Prepare a pull request for this repo's CI tripwire (the PR gate) - predict its findings from the diff before pushing, run `make pr-gate` once the PR exists, and draft the `## Gate changes` justification. Use before opening or updating any PR, and whenever the PR gate check fails.
+description: Prepare a pull request for this repo's CI tripwire (the PR gate) - predict its findings from the diff before pushing, handle a trip of the `PR gate` check, and draft the `## Gate changes` justification. Use before opening or updating any PR, and whenever the PR gate check fails.
 ---
 
 # pr-gate
@@ -43,11 +43,14 @@ decides.
 
 ## After the PR exists
 
-`make pr-gate PR=<number>` runs the gate read-only. It reads the **pushed**
-PR through the GitHub API (`gh auth token`), not the working tree, so it
-only reflects what has been pushed.
+CI's `PR gate` check judges every PR, and Auto-fix wakes the session that
+opened it when the check fails (the `workflow` skill, A.8 and A.9), so
+there is no separate run to make. `make pr-gate PR=<number>` reruns the
+gate read-only when its findings are needed in full, or to test a gate
+change against real PRs. It reads the **pushed** PR through the GitHub API
+(`gh auth token`), not the working tree.
 
-When it reports findings:
+When the check trips:
 
 1. List every finding.
 2. Give each one its reasoning (as above) in the PR body under
