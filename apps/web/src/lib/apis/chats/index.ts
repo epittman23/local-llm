@@ -4,10 +4,11 @@
 // .svelte components). Fixing it here would mean rewriting signatures beyond what a
 // verbatim port covers -- the same call the migration plan made for the Python side's
 // pre-existing Optional-typing debt (docs/decisions.md, 2026-09-15 entry).
-import { WEBUI_API_BASE_URL } from '@/lib/constants';
-import { getTimeRange } from '@/lib/utils/api-helpers';
+
 import { errorBody, errorDetail, requestError } from '@/lib/apis/errors';
 import { keepaliveInit } from '@/lib/apis/keepalive';
+import { WEBUI_API_BASE_URL } from '@/lib/constants';
+import { getTimeRange } from '@/lib/utils/api-helpers';
 
 export const getChatConfig = async (token: string) => {
 	let error = null;
@@ -1592,4 +1593,59 @@ export const archiveAllChats = async (token: string) => {
 	}
 
 	return res;
+};
+
+/** The chat's sub-agents, newest first (the Agents tab): the server's rows, for `parseSubagents`. */
+export const getChatSubagents = async (token: string, id: string): Promise<unknown> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}/subagents`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await errorBody(res);
+			return res.json();
+		})
+		.catch((err) => {
+			error = errorDetail(err);
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+/**
+ * The owner's message to a running sub-agent, which reads it before its next
+ * step: 'queued' once it is in its inbox, 'finished' when the sub-agent has
+ * already ended (409), so the message goes to its chat as a new turn instead.
+ */
+export const sendSubagentMessage = async (
+	token: string,
+	id: string,
+	content: string
+): Promise<'queued' | 'finished'> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}/subagent-messages`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
+		body: JSON.stringify({ content })
+	}).catch((err) => {
+		throw errorDetail(err);
+	});
+	if (res.status === 409) return 'finished';
+	if (!res.ok) throw errorDetail(await errorBody(res));
+	return 'queued';
 };

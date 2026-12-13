@@ -7,6 +7,168 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-13**: **One chat sidebar replaces the Agents, Files and
+  Controls buttons.** docs/plans/chat-sidebar.md, asked for and approved
+  by the owner on 2026-12-12. One always-shown button in the chat header,
+  with a badge counting running sub-agents and the changed-parameters
+  dot, opens a sidebar with five tabs (Plan, Agents, Files, Context,
+  Controls), remembering the last.
+  - The context meter beside Send opens Context in place of its popover.
+  - The Controls shortcut opens Controls.
+  - The plan pinned above the message box became plain grey step-style
+    lines with no box.
+  - The owner chose tabs over stacked sections, and Controls and the
+    context breakdown folded in. The plan also stays pinned, so it is
+    seen without opening anything.
+  - Decided in building: the sidebar closes when the chat changes
+    (Controls used to stay open), and every tab shares one remembered
+    width.
+- **2026-12-13**: **Fixes from the chat-visibility real checks.** A
+  check with OpenRouter `qwen/qwen3.8-flash` on the owner's stack, as the
+  agent account, found three bugs. Four fixes, made together:
+  - A sub-agent stopped from the Agents tab no longer has "Sub-agent
+    cancelled." written over its stopped reply. That error box offered
+    Retry for something the owner chose to end. The error stays only for
+    a stop before the reply began.
+  - A plan step that a stopped or failed reply left in progress shows as
+    to do while no reply runs (display only; the stored plan is
+    unchanged).
+  - The Files tab leaves out the app's own `/workspace/.lllm`, and
+    listing it is a 422, as the zip already did.
+  - Stop on a parent reply no longer starts a new reply from sub-agent
+    results queued while it ran. That new reply took a task id the Stop
+    never saw, so the reply seemed to go on. The owner approved
+    re-recording the four cancel cases in
+    `tests/fixtures/chat_completion.json`, which recorded those calls.
+    The owner chose that a parent's Stop leaves its running sub-agents
+    running.
+- **2026-12-12** (Phase 4): **A chat's workspace is browsed in a Files
+  tab.** docs/plans/chat-visibility.md, Phase 4. The Workspace panel's
+  Files tab lists the chat's `/workspace` a folder at a time, opens a file
+  read only in the canvas, and downloads a file or a folder as a zip
+  (`GET /api/v1/sandbox/chats/{id}/tree`, `/file`, `/zip`;
+  `sandbox/browse.py`). The build settled what the plan left open:
+  - the zip is built in `/workspace/.lllm/zip` and removed after, not in
+    the guest's `/tmp`: the file reader reads only under `/workspace`,
+    and `/tmp` is a 256 MiB tmpfs, below the 500 MiB cap;
+  - it is made by a fixed Python script, not `python3 -m zipfile -c`,
+    which follows symlinks and opens FIFOs; only the data image has
+    Python, so a zip on the web image answers 503;
+  - the listing is read in 16 KiB pages under one hold of the lock, since
+    an exec's output is capped at 20,000 characters;
+  - a chat that never had a sandbox is not started: its root lists empty,
+    so opening the tab never creates a workspace against the owner's cap;
+  - any symlink on a path is refused, and a single file downloads up to
+    500 MiB, matching the zip; since each is held in memory, at most two
+    such reads run at once across the server, and the canvas asks for at
+    most its 10 MiB view limit;
+  - a zip holds the chat's lock while it runs, up to 120 s, so a reply's
+    tool calls wait behind it;
+  - a sub-agent's chat shows its parent's workspace only when the parent
+    is the user's own chat.
+- **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
+  can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
+  The parent chat's Workspace panel (the side panel's third occupant) has
+  an Agents tab fed by `GET /api/v1/chats/{id}/subagents` and
+  `chat:subagents` events; Stop reuses the chat task-stop path, since a
+  sub-agent's task is registered under its chat id. Two choices the plan
+  did not settle in detail: (1) a message to a running sub-agent is kept
+  in its reply's output as an `open_webui:owner_message` item, turned
+  into a user message for the model, rather than as a user message in the
+  chat's message tree, which cannot take a new message in the middle of a
+  reply; (2) the inbox is a Redis list that the run opens as it starts
+  and a Lua step pushes to only while it is open, and the reply closes it
+  before its last look, so a message is either answered or refused (409,
+  after which the chat takes it as any chat does), never lost in between.
+  A message in a finished sub-agent's chat uses the parent's sandbox,
+  looked up at the request's first sandbox call rather than as it is
+  saved, so an ordinary chat makes no extra query. The
+  sub-agent delegation golden file was recorded again for the new event
+  and meta field, under the owner's pre-approval for fixture edits a new
+  event or field requires.
+- **2026-12-12** (Phase 2): **The chat shows how full the context window
+  is.** docs/plans/chat-visibility.md, Phase 2. Before each model request
+  the reply sends `chat:context` with the request's estimated size by part
+  (system prompt, tool schemas, earlier messages, the reply's steps, the
+  summary of earlier steps), the window (served, else the entry's) and the
+  compaction threshold, and again with the size the model server measured
+  once the response reports it; the latest reading is stored on the
+  message as `context`. A ring beside Send shows it (interface standard
+  CNT-7). The plan left its colours open; the run made a request past the
+  threshold the warning colour and only a full window the danger colour,
+  because COL-3 keeps danger for failure and passing the threshold only
+  means earlier steps are about to be summarized. The
+  streaming golden file was recorded again for the new event, as the
+  owner pre-approved for this phase.
+- **2026-12-12** (later): **A model that cannot take images is sent a
+  note in place of each image.** A `qwen4` reply ran 2 h 45 min, compiled
+  its PDF, then opened two rendered pages with the `view` tool. llama-server
+  serves every profile without a multimodal projector, so it refused the
+  next request ("image input is not supported"), and Continue or any later
+  message failed the same way, since each replay sends the stored images
+  again. A request holding an image now has each one replaced by a note
+  when the model's entry has Vision turned off or its connection's
+  `GET /props` reports `modalities.vision: false`; the user message a replay
+  builds from tool results' images ("Please analyze them") becomes one note
+  telling the model to check those files another way. Unknown counts as
+  able, so cloud connections are unchanged. Serving with `--mmproj`
+  instead would need a projector file, and none is on disk for any
+  profile; giving a model image input stays a serving change to make
+  when wanted.
+- **2026-12-12** (later): **A command's step is titled by the model's
+  own one-sentence description of it.** Asked by the owner on 2026-12-12
+  while Phase 1 of docs/plans/chat-visibility.md was built, to make a
+  long reply easier to follow. The sandbox's `bash` tool gains a
+  `description` argument ("one short sentence in plain words saying what
+  the command does"); the reply shows it in place of the command's first
+  line, and the command stays inside the step. By the owner's choice the
+  schema the model sees marks it required, so models give it, while the
+  function keeps a default, so a call without one still runs its command
+  rather than failing. The tool's schema changes for every caller,
+  benchmark harness runs through the chat pipeline included, by one
+  required argument.
+- **2026-12-12**: **The model's plan is shown above the composer, and
+  the model is told to keep one.** docs/plans/chat-visibility.md, Phase 1
+  of four approved by the owner on 2026-12-12 after a `qwen4` chat ran six
+  sub-agents for an hour while showing almost nothing. The `create_tasks`
+  and `update_task` tools already stored a checklist on the chat and sent
+  `chat:message:tasks`, but nothing showed it. Now the chat page pins the
+  plan above the message box (interface standard CNT-6), the calls are one
+  line each in the reply, and the tools' descriptions plus a short
+  system-message note, sent only when the tools are offered, say to plan
+  work of three or more steps and mark each step as it starts and ends.
+  The note is kept out of temporary chats and benchmark runs, so measured
+  runs and `assistant.txt` are unchanged. Checked on 2026-12-12 against
+  the running backend with OpenRouter `qwen3.8-flash`, which made a plan
+  of six steps from a plain request but, without the note, never marked
+  one done. Next: the context meter (Phase 2).
+- **2026-12-11** (later): **A reply resumed after an approval or an
+  answer compacts its steps too, and a continued reply sends its stored
+  steps once.** The follow-up recorded in
+  docs/plans/in-reply-compaction.md. The request that resumes a paused
+  reply is built outside the reply's loop, so ask mode never compacted.
+  Every continue of a reply with stored output now leaves that output to
+  the resume's splice, which summarizes its older steps first when the
+  request would pass the threshold, and stores the summary with the
+  reply. A test also showed that a continued reply sent its stored steps
+  twice from its second round of tools on; the reply now stops sending
+  their replay once they are part of its own output.
+- **2026-12-11**: **A reply that runs long on tools summarizes its own
+  older steps, and compaction's threshold stays below the model's served
+  context window.** docs/plans/in-reply-compaction.md, owner decisions of
+  2026-12-11. A `qwen4` sub-agent reached 65,482 of the 65,536 tokens
+  llama-server holds with compaction on, because compaction ran once per
+  request, cut only between user messages, and used a 100,000-token
+  threshold above the window. Now, before each continuation of a reply,
+  a request past the threshold has its older tool rounds replaced by a
+  summary from the compaction model (an `open_webui:steps_summary` output
+  item that stands for every item before it), and every step stays stored
+  and shown. The threshold is capped at the window less the answer's room,
+  with the window read from llama-server's `GET /props`, else the entry's
+  Context window. The same day, a reply's steps began to be stored before
+  and after each round of tool calls, so a reply that waits on sub-agents
+  past the Redis copy's hour still shows them when the chat is opened
+  again.
 - **2026-12-11**: **Agents get their own admin account on the real
   stack, and its tokens live an hour at most.** Owner decision: agents
   test against the owner's running stack as a second concurrent user,

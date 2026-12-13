@@ -19,7 +19,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
+import { PlanList } from '@/components/chat/PlanList';
 import { ReplyOrb, ReplySteps } from '@/components/chat/ReplySteps';
 import { toastFailure } from '@/components/common/failureToast';
 import { Gone } from '@/components/common/Gone';
@@ -74,13 +76,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LineTextarea, Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ServerUnreachableError } from '@/lib/apis/errors';
+import { parseContextReading } from '@/lib/chat/contextMeter';
 import type { History, Message } from '@/lib/chat/history';
+import { parseSubagents } from '@/lib/chat/subagents';
+import { parsePlan } from '@/lib/chat/tasks';
 import { THEMES, type ThemeId } from '@/lib/theme';
 import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
 import { SubTabs } from '@/routes/admin/AdminLayout';
+import { AgentsList } from '@/routes/chat/AgentsList';
 import { ResponseMessage } from '@/routes/chat/ChatMessages';
 import { ErrorReply } from '@/routes/chat/ErrorReply';
 import { ModelRow } from '@/routes/chat/ModelSelector';
+import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
 import {
 	ChartDemo,
@@ -91,6 +98,8 @@ import {
 	TallDialogDemo
 } from './adminDemos';
 import { OutcomeBadgesDemo, SparklineTileDemo, StickyTableDemo, WorkflowTabsDemo } from './benchmarksDemos';
+import { ChatSidebarDemo } from './chatSidebarDemo';
+import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
 import { CodeEditorFieldDemo, FailedRowDemo, ListMatchCountDemo, RowStateDemo } from './workspaceDemos';
@@ -1224,13 +1233,110 @@ const DEMO_HANDLERS = {
 	onContinue: said('Continuing')
 };
 
+const SAMPLE_PLAN = parsePlan([
+	{ id: '1', content: 'Load the survey data and check for missing values', status: 'completed' },
+	{ id: '2', content: 'Fit the regression and check its residuals', status: 'in_progress' },
+	{ id: '3', content: 'Plot the coefficients with their intervals', status: 'pending' },
+	{ id: '4', content: 'Email the report', status: 'cancelled' }
+]);
+
+const SAMPLE_CONTEXT = [
+	{ used: 20480, window: 65536, threshold: 52000, breakdown: { system: 2100, tools: 6300, messages: 12080 } },
+	{
+		used: 53500,
+		window: 65536,
+		threshold: 52000,
+		measured: true,
+		breakdown: { system: 2100, tools: 6300, messages: 12080, steps: 30020, summary: 3000 }
+	},
+	{ used: 12345, window: null, threshold: null, breakdown: { system: 2100, messages: 10245 } }
+].map(parseContextReading);
+
+/** Invented sub-agents, one in each state, as the Agents tab lists them. */
+const SAMPLE_AGENTS_AT = Math.floor(Date.now() / 1000);
+const SAMPLE_AGENTS = parseSubagents([
+	{
+		id: 'ui-agent-3',
+		task: 'Fit the regression and check its residuals',
+		mode: 'background',
+		state: 'running',
+		started_at: SAMPLE_AGENTS_AT - 140,
+		duration: 140,
+		context: { used: 24576, window: 65536, threshold: 52000, breakdown: { system: 2100, tools: 6300, steps: 16176 } },
+		last_step: {
+			type: 'function_call',
+			id: 'ui-call',
+			call_id: 'ui-call',
+			name: 'bash',
+			arguments: JSON.stringify({ command: 'python fit.py', description: 'Fit the model on the cleaned data' }),
+			status: 'in_progress'
+		}
+	},
+	{
+		id: 'ui-agent-2',
+		task: 'Load the survey data and check for missing values',
+		mode: 'foreground',
+		state: 'done',
+		started_at: SAMPLE_AGENTS_AT - 900,
+		duration: 192,
+		context: { used: 9800, window: 65536, threshold: 52000, breakdown: { system: 2100, messages: 7700 } },
+		last_step: {
+			type: 'message',
+			id: 'ui-text',
+			content: [{ type: 'output_text', text: '412 rows, 3 with a missing income; they are left out.' }]
+		}
+	},
+	{
+		id: 'ui-agent-1',
+		task: 'Plot the coefficients with their intervals',
+		mode: 'foreground',
+		state: 'failed',
+		started_at: SAMPLE_AGENTS_AT - 1500,
+		duration: 31
+	},
+	{
+		id: 'ui-agent-0',
+		task: 'Email the report',
+		mode: 'background',
+		state: 'cancelled',
+		started_at: SAMPLE_AGENTS_AT - 1800,
+		duration: 4
+	}
+]);
+
 export function ContentSection() {
 	return (
 		<Section
 			id="content"
 			title="Answers: prose, mathematics and code"
 			lead="What a model writes is the reason the app exists, so it gets the reading size, a measured line and one treatment wherever it appears: chat, notes, the playground, reports. Code takes its colours from the same tokens in both themes."
-			rules={['CNT-1', 'CNT-2', 'CNT-3', 'CNT-5', 'TYP-5', 'DAT-6', 'FBK-1', 'FBK-3', 'FBK-4']}
+			rules={[
+				'CNT-1',
+				'CNT-2',
+				'CNT-3',
+				'CNT-5',
+				'CNT-6',
+				'CNT-7',
+				'TYP-5',
+				'DAT-6',
+				'FBK-1',
+				'FBK-3',
+				'FBK-4',
+				'COL-3',
+				'ACT-5',
+				'ACT-7',
+				'TYP-6',
+				'DAT-5',
+				'STA-1',
+				'STA-2',
+				'STA-3',
+				'STA-4',
+				'ACT-4',
+				'TYP-7',
+				'LAY-3',
+				'CNV-2',
+				'CNV-4'
+			]}
 		>
 			<Example
 				title="A rendered answer: a wide table, a long equation, a task list and a long code block"
@@ -1262,6 +1368,81 @@ export function ContentSection() {
 				<div className="max-w-[72ch]">
 					<ReplySteps id="ui-steps" output={SAMPLE_STEPS} done={false} />
 					<ReplyOrb output={SAMPLE_STEPS} />
+				</div>
+			</Example>
+			<Example
+				title="A model's plan, above the message box"
+				note="The checklist a model keeps with its task-list tools, as plain grey lines like a reply's steps: no box and no header bar, a first line with the step icon and the count, then each step's state as an icon and, for a screen reader, a word. The step in progress is in the normal text colour and named. The first line collapses it to one line that names the step in progress, and the choice is kept per chat; the whole plan is also the chat sidebar's Plan tab."
+			>
+				<div className="max-w-3xl">
+					<PlanList chatId={null} plan={SAMPLE_PLAN} generating phone={false} />
+				</div>
+			</Example>
+			<Example
+				title="How full the context window is, beside Send"
+				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens the chat sidebar on Context; in a sub-agent's row it is only a picture with a name."
+			>
+				<div className="flex flex-wrap items-center gap-4">
+					{SAMPLE_CONTEXT.map((reading) => (
+						<ContextMeter
+							key={`${reading?.used}`}
+							reading={reading}
+							onOpen={said('Opened the chat sidebar on Context')}
+						/>
+					))}
+				</div>
+			</Example>
+			<Example
+				title="The numbers behind it, in the chat sidebar's Context tab"
+				note="The tokens used of the window in tabular figures (TYP-6), the request's parts as a stacked bar in the series colours (COL-8) and as a list, past the threshold in words as well as the warning colour (COL-3), and where compaction starts. Left, a measured reading past the threshold; right, one with no known window."
+			>
+				<div className="grid gap-4 md:grid-cols-2">
+					{SAMPLE_CONTEXT.slice(1).map(
+						(reading) =>
+							reading && (
+								<Panel key={reading.used} className="p-4">
+									<ContextBreakdown reading={reading} />
+								</Panel>
+							)
+					)}
+				</div>
+			</Example>
+			<Example
+				title="The chat sidebar"
+				note="One button in the chat header, on every chat, opens one side panel (CNV-2) with a tab for each thing about the chat: Plan, Agents, Files, Context and Controls. The button's badge counts the running sub-agents in tabular figures and its name says so ('1 agent running'), else 'Chat sidebar'; its dot says the chat's parameters were changed, in words for a screen reader. It opens on the tab last shown in this browser; the first time, on Agents while a sub-agent runs, else Plan. Each tab says what belongs there when it is empty (STA-3). Where five tabs do not fit, the row scrolls sideways and the page does not (LAY-4); on a phone it is a full-screen sheet with 44 px tabs (LAY-3)."
+			>
+				<ChatSidebarDemo plan={SAMPLE_PLAN} agents={SAMPLE_AGENTS} context={SAMPLE_CONTEXT[1]} />
+			</Example>
+			<Example
+				title="A chat's sub-agents, in the chat sidebar"
+				note="The chat sidebar's Agents tab (CNV-2), where its button opens the first time while a sub-agent runs. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none it says what belongs here; a failed load says so in place, with Try again (STA-1)."
+			>
+				<Panel className="max-w-sm p-3">
+					<AgentsList
+						rows={SAMPLE_AGENTS}
+						loading={false}
+						failed={false}
+						onRetry={() => {}}
+						onOpen={said("Opened the sub-agent's chat")}
+						onStop={async () => {
+							toast.success('Stopped the sub-agent');
+						}}
+					/>
+				</Panel>
+			</Example>
+			<Example
+				title="A chat's workspace files, in the chat sidebar"
+				note="The chat sidebar's Files tab (CNV-2), on every saved chat; where code cannot run it says the chat has no workspace. It lists the workspace one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty workspace (STA-3), the agent holding the workspace (the warning colour, with Try again) and a server without a sandbox (STA-4)."
+			>
+				<FilesTabDemo />
+			</Example>
+			<Example
+				title="A sub-agent's chat says whose it is"
+				note="At the top of a sub-agent's chat: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the banner says the parent is not told about messages sent there."
+			>
+				<div className="flex max-w-3xl flex-col gap-3">
+					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running />
+					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running={false} />
 				</div>
 			</Example>
 			<Example

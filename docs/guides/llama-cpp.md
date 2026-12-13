@@ -542,6 +542,30 @@ which forwards to the connection's OpenAI-compatible `/v1/completions`
 connections are refused with a 400, as is a model on no OpenAI-compatible
 connection; the tab lists only models on one.
 
+Chat compaction reads the served context window from llama-server's
+`GET /props` (`default_generation_settings.n_ctx`) on the model's connection,
+with the connection's key, and keeps its threshold below that window less
+the answer's room (docs/guides/features.md, "A long reply compacts its own
+steps"; since 2026-12-11). So the threshold follows whichever profile is
+served, at the context its launch gave it. A window is trusted for a
+minute; a llama-server that is down or still loading is asked again after
+15 s. The chat's context meter reads the same window; its measured size
+is the prompt size the response reports, `prompt_tokens` when present,
+else `prompt_n` plus `cache_n`. Whether llama-server's `prompt_tokens`
+counts cached tokens is unchecked (docs/guides/features.md, "The context
+meter"; since 2026-12-12).
+
+The same `/props` answer says whether the server takes images
+(`modalities.vision`). The launcher passes no `--mmproj`, so a served
+model reports `vision: false` unless a profile's extra arguments add a
+projector. `qwen4` did on 2026-12-12 (Ubuntu 26.04, RTX 3060 Laptop,
+llama.cpp build 13085, its profile's flags at `-c 131072`), and a request
+holding an image was refused with "image input is not supported". Since
+2026-12-12 the backend replaces such images with a note before the request
+is sent (docs/guides/features.md, "A model that cannot take images gets a
+note instead"). The answer is cached with the window, so after a restart
+with a projector, images reach the model within a minute.
+
 ## Measurement: qwen38 with MTP speculative decoding
 
 > **Prompt source changed 2026-08-30; these numbers still stand.** The runs

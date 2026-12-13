@@ -136,9 +136,104 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   knowledge file a reply cites opens from the citation dialog's Open in canvas
   (`?canvas=file:<id>`): read-only, with the passages cited from it above its
   view, HTML as source only, and one Note when you can no longer read it.
+- **The plan.** For work of three or more steps the model keeps a plan
+  with the `create_tasks` and `update_task` tools (the Task list tools, on
+  unless a model entry turns them off under Workspace > Models). It is
+  stored on the chat and pinned above the message box as plain grey lines
+  like a reply's steps (no box): a first line "Plan · 3 of 7 done", then
+  each step with its state, the step in progress in the normal text colour
+  and marked. The first line collapses it to one line naming the step in
+  progress; that choice is kept per chat for the tab's session. It starts
+  collapsed at phone width, and once every step is finished with no reply
+  running, so a finished plan stays until the next one replaces it. With no
+  reply running no step shows as in progress: one a Stop, a failure or a
+  stopped sub-agent left so reads as to do (display only; the stored plan
+  keeps it, so a reply that goes on shows it in progress again). The whole
+  plan is also the chat sidebar's Plan tab, which says when a chat has
+  none. In the reply the calls are one line
+  each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
+  plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
+  the tools' descriptions and a short system-message note sent only when
+  the tools are offered (saved chats; not temporary chats or benchmark
+  runs). docs/plans/chat-visibility.md, Phase 1.
+- **Commands in a reply.** The sandbox's `bash` tool asks the model for a
+  one-sentence description of each command, and the reply's step shows that
+  sentence as its title ("Count the rows in the survey"), with the command
+  itself inside the step. A call without one is titled by the command's
+  first line, as code.
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
+- **The context meter.** Beside Send, a ring shows how much of the model's
+  context window the reply's latest request used, with a tick where
+  compaction starts summarizing earlier steps, and the percentage. Before
+  each request (the first and every one after tools or code) the reply
+  sends its estimated size, and once the model server reports the measured
+  size (llama-server's prompt plus cache, or a provider's `prompt_tokens`)
+  that replaces it. The window is the served one (`GET /props`), else the
+  model entry's Context window; with neither, the meter shows the tokens
+  alone and no ring. From the tick on it turns the warning colour and says
+  so; at the window, the danger colour. Clicking it opens the chat
+  sidebar on its Context tab, which shows the numbers and the request's
+  parts (system prompt, tool definitions, earlier messages, this reply's
+  steps, the summary of earlier steps). The latest reading is
+  stored on a reply that finishes, so a chat opened later shows it (a
+  stopped, failed or paused reply keeps none); a sub-agent's chat
+  shows its own.
+- **The chat sidebar.** One button on the right of the chat header, on
+  every chat, opens a side panel with everything about the chat, a tab
+  each: Plan, Agents, Files, Context and Controls
+  (docs/plans/chat-sidebar.md). Its badge counts the running sub-agents,
+  and its name and tooltip then say so ("2 agents running"), else "Chat
+  sidebar"; a dot on it says the chat's parameters differ from the
+  defaults. It opens on the tab last shown in this browser; the first time,
+  on Agents while a sub-agent runs, else on Plan. It shares the side panel
+  with the canvas (CNV-2): opening a document closes it, and it closes on
+  a chat switch. Controls is the chat's system prompt, files and
+  parameters; the Controls shortcut (Settings > Keyboard, unbound by
+  default) opens the sidebar on Controls, or closes it when it is already
+  there. On a phone it is a full-screen sheet whose
+  tab row scrolls sideways if it must.
+- **Sub-agents in the Agents tab.** The chat sidebar's Agents tab lists
+  the chat's sub-agents, and says so when it has none. Each row is one
+  sub-agent: its task, foreground or background, its state in words
+  (running, done, failed, cancelled), when it started and for how long,
+  its context meter (a glance; it opens nothing) and its last step. The list follows `chat:subagents` events and, while
+  any runs, refreshes every 10 s (`GET /api/v1/chats/{id}/subagents`,
+  owner only). A row opens the sub-agent's chat, which says whose
+  sub-agent it is and links back. A running row has Stop, the same stop a
+  chat's own reply has; a foreground delegation then returns to the
+  parent as cancelled, and a background one posts its result as
+  interrupted. Its own chat then ends as any stopped reply does: the
+  Stopped marker with Regenerate, no error box (the "Sub-agent cancelled."
+  error is written only when the stop came before its reply began).
+  Stop on the parent's own reply ends that reply and starts nothing: a
+  sub-agent result queued while it ran waits until the chat's next reply
+  ends (your next message's) or until another of its sub-agents
+  finishes. The parent's running sub-agents are not stopped with it; each
+  stops from its own row.
+- **Writing to a sub-agent.** While a sub-agent runs, its chat's message
+  box sends to its inbox (`POST /api/v1/chats/{id}/subagent-messages`):
+  it reads the message before its next request, as a message from you,
+  and the message shows in its reply where it arrived. A message sent as
+  it finishes is still answered: its reply goes on once more (unless
+  that request fails, when the reply ends with the error). After it
+  ends, its chat takes messages as any chat does, working in the parent
+  chat's sandbox where its files are; the parent is not told about that
+  later conversation.
+- **The Files tab.** The chat sidebar's Files tab, on every saved chat,
+  browses the chat's `/workspace` (a sub-agent's chat shows its parent's): one folder at a
+  time, each opened on its first expand, with Refresh. A file opens read
+  only in the canvas with Back to files; one over 10 MiB, a PDF, a link
+  or a special file is offered as a download or not at all. Each file has
+  Download and each folder, and the root, Download as zip. The app's own
+  `/workspace/.lllm` folder (PDF previews, zip scratch) is not listed. A stopped
+  sandbox is started for it; while a reply holds the sandbox the tab says
+  the agent is using the workspace, with Try again. A chat that never had
+  a sandbox shows an empty workspace rather than starting one. Where
+  neither the code interpreter nor code execution is on, the tab says the
+  chat has no workspace and lists nothing. Uploading, deleting and renaming are not built. The routes,
+  scripts and caps are in sandbox.md, "Browsing the workspace".
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
   configured but has not yet been seen working end to end
@@ -308,6 +403,76 @@ flowchart TB
   (256 by default). Builtin tools are offered only to requests from the UI
   (they carry a socket session); a plain API caller gets only the tools it
   names.
+- **A running reply survives leaving the chat.** While the model streams,
+  the reply so far is kept in Redis (`save_response_stream`), and opening
+  the chat again lays it over the stored one. That copy lapses after
+  `REDIS_RESPONSE_STREAM_TTL` (an hour by default) unless it is renewed,
+  which happens as the model writes and at each step below. Since
+  2026-12-11 the reply's steps are also stored in the chat, still
+  unfinished, before and after every round of tool calls (the calls of one
+  round run one after another and are stored together when it ends) and
+  every code block, without the tools' images, which the finished reply
+  keeps. A reply that waits a long time on its tools, such as sub-agents,
+  still shows its steps when opened again.
+- **A long reply compacts its own steps** (since 2026-12-11; plan in
+  docs/plans/in-reply-compaction.md). With context compaction on (Admin >
+  Settings > Chats), before each request that continues a reply after its
+  tools or code, the backend sizes the request: the larger of an estimate
+  (characters over four) and the tokens the provider reported for the last
+  request. Past the threshold, it has the compaction model summarize the
+  reply's older steps and sends that summary in their place, keeping the
+  newest rounds (about the retention percentage, at least the latest
+  round). It needs two finished rounds to summarize, or one beside an
+  earlier summary, which the next summary takes in. The cut falls only
+  where a round has ended, so a call is never parted from its result.
+  Every step stays in the stored reply and on screen, with an "Earlier
+  steps summarized" row at the cut that opens to show the summary; while
+  it is written, the reply's status line says "Summarizing earlier steps".
+  A failed summary, or one cut off by its length, leaves the reply
+  uncompacted, and the reply does not try again. Steps worth less than an
+  eighth of the threshold are left until more pile up, so a request whose
+  fixed part (system prompt, task, attached files, tool schemas) is near
+  the threshold does not pay for a summary on every round. A sub-agent's
+  reply compacts the same way, since it runs through the same loop. So
+  does a reply resumed after an approval or an `ask_user` answer, or
+  continued with Continue (since 2026-12-11, later): the stored steps are
+  checked, and summarized if need be, before they go into the request
+  that resumes it, and the summary is stored with the reply. A continued
+  reply sends its stored steps once: before 2026-12-11 (later) they went
+  out twice from its second round of tools on. The threshold, here and for a
+  chat's history, is the configured one capped at the model's context
+  window less the room kept for the answer (the chat's or the entry's
+  `max_tokens`, else a quarter of the window, which also stands in for a
+  `max_tokens` over half the window). The window is what the connection
+  serves, read from llama-server's `GET /props` (cached for a minute; a
+  connection that answers without one, like OpenRouter, is asked again
+  after ten minutes, one that is down or loading after 15 s), else the
+  entry's Context window, else none. Not compacted: a continued reply's
+  first round of tools, between its resume and the next request (the
+  resume itself is), and later rounds on the legacy code interpreter; a
+  continued reply whose stored steps can no longer be told apart in its
+  request, as when a filter changed the number of messages (it still
+  sends them once); and the provider-held conversation of the
+  stateful Responses API. A resumed or continued request runs the
+  request filters once, after its stored output is in. A continued
+  reply's stored size still counts toward compacting the chat's history,
+  though its output joins the request after that.
+- **A model that cannot take images gets a note instead** (since
+  2026-12-12). When a request holds an image (one attached to a message,
+  or one a tool returned, such as the `view` tool on a rendered page) and
+  the model cannot take images, each image is replaced by a short note
+  saying it was left out. The images a replay gathers from tool results
+  into one user message become one note that tells the model to check
+  those files another way. A model counts as unable when its entry has
+  Vision turned off, or its llama-server was started without a multimodal
+  projector (`/props` reports `modalities.vision: false`). Before, such a
+  request was refused ("image input is not supported"), which ended the
+  reply and every later request that sent the image again. Every chat and
+  task request through an OpenAI-compatible connection is checked (chats,
+  sub-agents, the task and summary models, the benchmark harness). Not
+  checked: Ollama models, pipe models, and the direct routes
+  `POST /openai/responses` and `POST /openai/completions`. The stored reply
+  keeps its images.
 - **Legacy function calling** (a per-model setting) instead runs web search
   and image generation up front, and lets a task model pick tool calls
   before the main request.

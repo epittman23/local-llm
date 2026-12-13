@@ -378,6 +378,10 @@ class ListingBusy(Exception):
     """A listing of this user's waiting workspaces is already running; one at a time per user."""
 
 
+class SandboxBusy(Exception):
+    """The chat's sandbox lock did not come free within the session's `lock_wait_s`: another call holds it."""
+
+
 class SandboxSession:
     """One chat's sandbox, handed out by SandboxManager.session and valid only inside its block.
 
@@ -690,6 +694,7 @@ class SandboxManager:
         *,
         image: ImageKey | None = None,
         on_wait: Callable[[], Awaitable[None]] | None = None,
+        lock_wait_s: float | None = None,
     ) -> AsyncIterator[SandboxSession]:
         """Hold the chat's sandbox, running with `image`, for the block; the chat's other calls wait.
 
@@ -716,8 +721,12 @@ class SandboxManager:
             image: The image to run; None keeps the running one, or starts the default.
             on_wait: Awaited once if the session has waited `wait_notice_s` for a slot, so the caller can
                 say it is waiting.
+            lock_wait_s: Seconds to wait for the sandbox's lock, which another call on the chat may hold; None
+                waits as long as it takes. Only the lock is timed, not the start or the slot after it, so a
+                stopped sandbox still gets the time it needs to start.
 
         Raises:
+            SandboxBusy: The lock did not come free within `lock_wait_s`; nothing was started.
             SandboxRefused: The chat may not have a sandbox; the backend has not been called.
             ValueError: `image` is not an ImageKey.
             SandboxError: The chat would get a new workspace beyond its owner's `max_workspaces` (its public
@@ -730,7 +739,7 @@ class SandboxManager:
         while True:
             key = validate_chat_id(chat_id) if owner is None else self._ephemeral_key(owner)
             try:
-                async with self._hold(key):
+                async with self._hold(key, lock_wait_s):
                     if owner is not None and self._unsaved.get(owner) != key:
                         # Released or reaped while this session waited for the lock: resolve the key again.
                         continue
@@ -1129,15 +1138,28 @@ class SandboxManager:
             del self._unsaved[owner]
 
     @asynccontextmanager
-    async def _hold(self, key: str) -> AsyncIterator[None]:
-        """Hold `key`'s lock; the lock is dropped once nobody holds or waits on it."""
+    async def _hold(self, key: str, wait_s: float | None = None) -> AsyncIterator[None]:
+        """Hold `key`'s lock; the lock is dropped once nobody holds or waits on it.
+
+        Raises:
+            SandboxBusy: `wait_s` is given and the lock did not come free within it.
+        """
         entry = self._locks.get(key)
         if entry is None:
             entry = self._locks[key] = _KeyLock()
         entry.users += 1
         try:
-            async with entry.lock:
+            if wait_s is None:
+                await entry.lock.acquire()
+            else:
+                try:
+                    await asyncio.wait_for(entry.lock.acquire(), wait_s)
+                except TimeoutError:
+                    raise SandboxBusy(key) from None
+            try:
                 yield
+            finally:
+                entry.lock.release()
         finally:
             entry.users -= 1
             if entry.users == 0 and self._locks.get(key) is entry:
@@ -1444,6 +1466,18 @@ class SandboxManager:
             Exception: The records could not be read.
         """
         return await self._workspaces.of_user(user_id)
+
+    async def has_workspace(self, chat_id: str) -> bool:
+        """Whether the saved chat `chat_id` has a workspace: a record (written before its volume's first create), or
+        a sandbox this manager runs; so a caller can leave alone a chat that never used one, rather than open a
+        session that would create a volume and count it against its owner's cap.
+
+        Raises:
+            ValueError: `chat_id` is not a canonical UUID.
+            Exception: The record could not be read.
+        """
+        key = validate_chat_id(chat_id)
+        return key in self._tracked or await self._workspaces.get(key) is not None
 
     async def chat_titles(self, chat_ids: list[str]) -> dict[str, str]:
         """Each existing chat's title, for the deletion dialog."""

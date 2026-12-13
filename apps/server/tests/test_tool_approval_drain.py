@@ -176,9 +176,19 @@ async def _nothing(form_data, metadata):
     return None
 
 
-def _resume(monkeypatch, history, compact=_nothing, decorate=_nothing, after_build=None):
+def _resume(
+    monkeypatch,
+    history,
+    compact=_nothing,
+    decorate=_nothing,
+    after_build=None,
+    message=None,
+    request=None,
+    metadata=None,
+    events=None,
+):
     """Build the resumed request with process_chat_payload's own helpers, in its order, then drain."""
-    stored = _paused_message()
+    stored = message if message is not None else _paused_message()
     loads = []
 
     async def get_message(chat_id, message_id):
@@ -195,10 +205,16 @@ def _resume(monkeypatch, history, compact=_nothing, decorate=_nothing, after_bui
         return IMAGE_DATA if url == IMAGE['url'] else None
 
     async def no_emitter(metadata):
-        return None, None
+        if events is None:
+            return None, None
+
+        async def emit(event):
+            events.append(event)
+
+        return emit, None
 
     async def execute(*args, **kwargs):
-        return {'content': '42', 'tool_call_id': 'c1'}
+        return {'content': '42', 'tool_call_id': args[-1]['id']}
 
     monkeypatch.setattr(middleware, 'is_saved_chat_id', lambda chat_id: True)
     monkeypatch.setattr(middleware.Chats, 'get_message_by_id_and_message_id', get_message)
@@ -210,7 +226,11 @@ def _resume(monkeypatch, history, compact=_nothing, decorate=_nothing, after_bui
     monkeypatch.setattr(middleware, 'ENABLE_PLUGINS', False)
 
     form_data = {'model': 'm', 'messages': [{'role': 'system', 'content': 'Be brief.'}]}
-    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+    metadata = (
+        metadata
+        if metadata is not None
+        else {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+    )
 
     async def run():
         # Replay, compaction, conversion and images, then what
@@ -222,7 +242,9 @@ def _resume(monkeypatch, history, compact=_nothing, decorate=_nothing, after_bui
         await decorate(form_data, metadata)
         if after_build:
             after_build(stored)
-        return await middleware.drain_approved_tool_calls(SimpleNamespace(), form_data, None, MODEL, metadata)
+        return await middleware.drain_approved_tool_calls(
+            request or SimpleNamespace(), form_data, None, MODEL, metadata
+        )
 
     paused = asyncio.run(run())
     return paused, form_data['messages'], loads
@@ -341,3 +363,275 @@ def test_output_left_out_of_the_request_is_sent_when_the_calls_were_resolved_mea
     assert [m['role'] for m in messages][:2] == ['system', 'user']
     assert _tool_call_ids(messages) == ['c0', 'c1']
     assert [m['tool_call_id'] for m in messages if m['role'] == 'tool'] == ['c0', 'c1']
+
+
+# A resumed reply compacts its stored steps (docs/plans/in-reply-compaction.md).
+
+
+def _round(n, status='completed', approved=None):
+    call = {
+        'type': 'function_call',
+        'id': f'fc{n}',
+        'call_id': f'c{n}',
+        'name': 'lookup',
+        'arguments': '{}',
+        'status': status,
+        **({'approved': approved} if approved is not None else {}),
+    }
+    if status != 'completed':
+        return [call]
+    result = {
+        'type': 'function_call_output',
+        'id': f'fco{n}',
+        'call_id': f'c{n}',
+        'output': [{'type': 'input_text', 'text': f'RESULT {n}'}],
+        'status': 'completed',
+    }
+    return [call, result]
+
+
+def _long_reply(*tail):
+    """A stored reply with three finished rounds, then whatever the test puts after them."""
+    return {
+        'id': 'r',
+        'role': 'assistant',
+        'model': 'm',
+        'content': '',
+        'output': [*_round(1), *_round(2), *_round(3), *tail],
+    }
+
+
+def _summarizing(monkeypatch, threshold=1):
+    summaries = []
+
+    async def threshold_for(request, model, metadata, body=None):
+        return threshold, 30
+
+    async def summarize_steps(request, user, model_id, models, task, steps, previous_summary, char_budget):
+        summaries.append({'task': task, 'steps': copy.deepcopy(steps)})
+        return 'STEPS SUMMARY'
+
+    monkeypatch.setattr(middleware, 'steps_compaction_threshold', threshold_for)
+    monkeypatch.setattr(middleware, 'summarize_steps', summarize_steps)
+    return summaries
+
+
+REQUEST = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(MODELS={})))
+HISTORY = [{'id': 'q', 'role': 'user', 'content': 'keep looking things up'}]
+
+
+def test_a_resume_after_an_approval_summarizes_the_stored_steps(monkeypatch):
+    summaries = _summarizing(monkeypatch)
+    stored = _long_reply(*_round(4, status='queued', approved=True))
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+
+    paused, messages, _ = _resume(monkeypatch, HISTORY, message=stored, request=REQUEST, metadata=metadata)
+
+    assert paused is False
+    assert summaries[0]['task'] == 'keep looking things up'
+    summarized = [item['call_id'] for item in summaries[0]['steps'] if item['type'] == 'function_call']
+    # The oldest rounds go; the latest, just run, stays.
+    assert summarized[0] == 'c1'
+    assert 'c4' not in summarized
+    sent = str(messages)
+    assert not any(f'RESULT {call[1:]}' in sent for call in summarized)
+    assert 'STEPS SUMMARY' in sent
+    assert _tool_call_ids(messages) == [c for c in ['c1', 'c2', 'c3', 'c4'] if c not in summarized]
+    assert '42' in str(next(m for m in messages if m.get('tool_call_id') == 'c4')['content'])
+    # The summary is stored with the reply, which keeps every step.
+    kinds = [item['type'] for item in stored['output']]
+    assert kinds.count('open_webui:steps_summary') == 1
+    assert kinds.count('function_call') == 4
+    # What the resume appended is recorded, so the reply can stop sending it once the output is its own.
+    assert [m['role'] for m in messages][:2] == ['system', 'user']
+    assert metadata['resumed_messages'] == len(messages) - 2
+
+
+def test_a_continue_after_an_answer_defers_the_output_and_summarizes_it(monkeypatch):
+    summaries = _summarizing(monkeypatch)
+    stored = _long_reply()
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+
+    paused, messages, _ = _resume(monkeypatch, HISTORY, message=stored, request=REQUEST, metadata=metadata)
+
+    assert paused is False
+    assert metadata.get('resume_output_deferred') is True
+    assert len(summaries) == 1
+    assert [m['role'] for m in messages][:2] == ['system', 'user']
+    assert _tool_call_ids(messages) == ['c3']
+    assert 'STEPS SUMMARY' in str(messages)
+    assert metadata['resumed_messages'] == len(messages) - 2
+
+
+def test_a_short_resumed_reply_is_sent_as_it_was(monkeypatch):
+    summaries = _summarizing(monkeypatch, threshold=10**9)
+    stored = _long_reply(*_round(4, status='queued', approved=True))
+
+    paused, messages, _ = _resume(monkeypatch, HISTORY, message=stored, request=REQUEST)
+
+    assert paused is False
+    assert not summaries
+    assert _tool_call_ids(messages) == ['c1', 'c2', 'c3', 'c4']
+    assert not any(item['type'] == 'open_webui:steps_summary' for item in stored['output'])
+
+
+def test_a_resume_that_pauses_again_summarizes_nothing(monkeypatch):
+    summaries = _summarizing(monkeypatch)
+    stored = _long_reply(*_round(4, status='queued', approved=True), *_round(5, status='queued'))
+    metadata = {
+        'chat_id': 'c',
+        'message_id': 'r',
+        'assistant_message_id': 'r',
+        'user_message_id': 'q',
+        'params': {'tool_approval_mode': 'ask'},
+    }
+
+    paused, _, _ = _resume(monkeypatch, HISTORY, message=stored, request=REQUEST, metadata=metadata)
+
+    assert paused is True
+    assert not summaries
+
+
+def test_a_failed_summary_on_resume_sends_the_steps_as_they_were(monkeypatch):
+    _summarizing(monkeypatch)
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError('the summary ran out of tokens')
+
+    monkeypatch.setattr(middleware, 'summarize_steps', broken)
+    stored = _long_reply(*_round(4, status='queued', approved=True))
+
+    paused, messages, _ = _resume(monkeypatch, HISTORY, message=stored, request=REQUEST)
+
+    assert paused is False
+    assert _tool_call_ids(messages) == ['c1', 'c2', 'c3', 'c4']
+    assert not any(item['type'] == 'open_webui:steps_summary' for item in stored['output'])
+
+
+def test_a_resume_shows_the_summary_and_its_status(monkeypatch):
+    _summarizing(monkeypatch)
+    events = []
+    stored = _long_reply(*_round(4, status='queued', approved=True))
+
+    _resume(monkeypatch, HISTORY, message=stored, request=REQUEST, events=events)
+
+    statuses = [e['data']['description'] for e in events if e['type'] == 'status']
+    assert statuses == ['Summarizing earlier steps', 'Earlier steps summarized']
+    shown = [e['data']['output'] for e in events if e['type'] == 'chat:completion']
+    assert any(any(item['type'] == 'open_webui:steps_summary' for item in output) for output in shown)
+
+
+def test_a_failed_summary_on_resume_is_remembered_for_the_reply(monkeypatch):
+    _summarizing(monkeypatch)
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError('the summary ran out of tokens')
+
+    monkeypatch.setattr(middleware, 'summarize_steps', broken)
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+
+    _resume(
+        monkeypatch,
+        HISTORY,
+        message=_long_reply(*_round(4, status='queued', approved=True)),
+        request=REQUEST,
+        metadata=metadata,
+    )
+
+    assert metadata['steps_compaction_failed'] is True
+
+
+def test_continuing_a_text_reply_appends_it_after_the_turn(monkeypatch):
+    stored = {
+        'id': 'r',
+        'role': 'assistant',
+        'model': 'm',
+        'content': 'The answer starts',
+        'output': [
+            {
+                'type': 'message',
+                'id': 'msg0',
+                'role': 'assistant',
+                'status': 'completed',
+                'content': [{'type': 'output_text', 'text': 'The answer starts'}],
+            }
+        ],
+    }
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'user_message_id': 'q'}
+
+    paused, messages, _ = _resume(monkeypatch, HISTORY, message=stored, metadata=metadata)
+
+    assert paused is False
+    assert metadata['resume_output_deferred'] is True
+    assert [m['role'] for m in messages] == ['system', 'user', 'assistant']
+    assert 'The answer starts' in _text(messages[2])
+    assert metadata['resumed_messages'] == 1
+    assert metadata['resumed_request_length'] == 3
+
+
+def test_history_compaction_counts_the_continued_reply_without_keeping_it(monkeypatch):
+    seen = []
+
+    async def compact(request, user, messages, metadata, model_id, models, system_prompt=''):
+        seen.append(list(messages))
+        return messages, None, False
+
+    monkeypatch.setattr(middleware, 'compact_messages_for_request', compact)
+    request = SimpleNamespace(state=SimpleNamespace(), app=SimpleNamespace(state=SimpleNamespace(MODELS={})))
+    deferred = {'id': 'r', 'role': 'assistant', 'content': '', 'usage': {'input_tokens': 90000}}
+    form_data = {'model': 'm', 'messages': [{'role': 'user', 'content': 'go on'}]}
+
+    asyncio.run(middleware._compact_history(request, None, form_data, {}, deferred))
+
+    assert seen[0][-1] is deferred
+    assert form_data['messages'] == [{'role': 'user', 'content': 'go on'}]
+
+
+def test_a_filter_that_changes_the_message_count_drops_the_recorded_replay(monkeypatch):
+    async def filters(request, model, filter_ids):
+        return ['redact']
+
+    async def run_filters(**kwargs):
+        form = kwargs['form_data']
+        return {**form, 'messages': form['messages'][1:]}, {}
+
+    async def no_token(request, user):
+        return None
+
+    monkeypatch.setattr(middleware, 'ENABLE_PLUGINS', True)
+    monkeypatch.setattr(middleware, 'get_filter_functions', filters)
+    monkeypatch.setattr(middleware, 'process_filter_functions', run_filters)
+    monkeypatch.setattr(middleware, 'get_filter_context', lambda request: None)
+    monkeypatch.setattr(middleware, 'get_system_oauth_token', no_token)
+    metadata = {'resumed_messages': 2, 'resumed_request_length': 4}
+    form_data = {'model': 'm', 'messages': [{'role': 'system', 'content': 's'}, {'role': 'user', 'content': 'u'}]}
+
+    asyncio.run(middleware._filter_resumed_request(SimpleNamespace(), None, MODEL, metadata, form_data, None, None))
+
+    assert 'resumed_messages' not in metadata
+    assert 'resumed_request_length' not in metadata
+
+
+def test_a_deferred_request_whose_reply_has_no_output_still_runs_the_filters(monkeypatch):
+    ran = []
+
+    async def record(request, user, model, metadata, form_data, event_emitter, event_caller):
+        ran.append(form_data['messages'])
+
+    async def no_output(chat_id, message_id):
+        return {'id': 'r', 'role': 'assistant', 'content': 'gone', 'output': None}
+
+    async def no_emitter(metadata):
+        return None, None
+
+    monkeypatch.setattr(middleware, 'is_saved_chat_id', lambda chat_id: True)
+    monkeypatch.setattr(middleware.Chats, 'get_message_by_id_and_message_id', no_output)
+    monkeypatch.setattr(middleware, 'get_event_emitter_and_caller', no_emitter)
+    monkeypatch.setattr(middleware, '_filter_resumed_request', record)
+    form_data = {'model': 'm', 'messages': [{'role': 'user', 'content': 'go on'}]}
+    metadata = {'chat_id': 'c', 'message_id': 'r', 'assistant_message_id': 'r', 'resume_output_deferred': True}
+
+    paused = asyncio.run(middleware.drain_approved_tool_calls(SimpleNamespace(), form_data, None, MODEL, metadata))
+
+    assert paused is False
+    assert ran == [[{'role': 'user', 'content': 'go on'}]]

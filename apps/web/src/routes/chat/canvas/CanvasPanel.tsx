@@ -1,5 +1,6 @@
 import saveAs from 'file-saver';
 import {
+	ArrowLeftIcon,
 	ChevronDownIcon,
 	CodeIcon,
 	CopyIcon,
@@ -37,12 +38,13 @@ import { SaveBar } from '@/components/ui/save-bar';
 import { errorMessage } from '@/lib/apis/errors';
 import { getFileById } from '@/lib/apis/files';
 import type { FileVersion, SavedVersion } from '@/lib/apis/files/versions';
-import { getSandboxOutputText } from '@/lib/apis/sandbox';
+import { getSandboxOutputText, getWorkspaceFileText } from '@/lib/apis/sandbox';
 import type { CanvasDocument } from '@/lib/chat/documents';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { canonicalCsvText, parseCsvTable } from '@/lib/utils/csvTable';
-import { cn, copyToClipboard } from '@/lib/utils';
 import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
+import { cn, copyToClipboard } from '@/lib/utils';
+import { canonicalCsvText, parseCsvTable } from '@/lib/utils/csvTable';
+import { downloadWorkspace } from '../workspaceDownload';
 import { Canvas, type Mode, viewsOf } from './Canvas';
 import { CanvasContext } from './CanvasContext';
 import { CSV_MAX_BYTES, HTML_MAX_BYTES, TEXT_MAX_BYTES } from './limits';
@@ -57,12 +59,14 @@ import {
 	tableNote,
 	uneditableText,
 	versionLabel,
-	withVersion
+	withVersion,
+	workspaceOf
 } from './present';
 import type { CanvasState } from './useCanvas';
 import { useDocumentEdit } from './useDocumentEdit';
 import { useDocumentVersions } from './useDocumentVersions';
 import { useWriteBack } from './useWriteBack';
+import { WorkspaceDownloadButton } from './views/DownloadView';
 import { Loading, Note } from './views/parts';
 import { useDocumentText } from './views/useDocumentText';
 
@@ -80,9 +84,21 @@ function saveBlock(doc: CanvasDocument, draft?: string) {
 	saveAs(new Blob([text], { type }), `${base}.${extension}`);
 }
 
-/** A menu entry that downloads the document: a block is saved from its text (the draft, while one is tried), a file asks the server for an attachment. */
+/**
+ * A menu entry that downloads the document: a block is saved from its text (the draft, while one is tried), a file
+ * asks the server for an attachment, and a workspace file is fetched with the token and saved.
+ */
 function DownloadItem({ doc, draft }: { doc: CanvasDocument; draft?: string }) {
+	const token = useAuthStore((s) => s.token) ?? '';
 	const id = fileIdOf(doc);
+	const workspace = workspaceOf(doc);
+	if (workspace)
+		return (
+			<DropdownMenuItem onSelect={() => void downloadWorkspace(token, workspace.chatId, workspace.path, 'file')}>
+				<DownloadIcon aria-hidden />
+				Download
+			</DropdownMenuItem>
+		);
 	if (id === null)
 		return (
 			<DropdownMenuItem onSelect={() => saveBlock(doc, draft)}>
@@ -188,15 +204,21 @@ function FilesMenu({ canvas, trigger }: { canvas: CanvasState; trigger?: ReactNo
  * A knowledge file a reply cites (`file:<uuid>`, CNV-1) is shown read-only, with its heading saying where it
  * is from: no Edit, no versions, no Reload. Its cited passages and the Note for a file the server refuses
  * are part of its view (`KnowledgeFrame`).
+ *
+ * A file of the chat's workspace (`ws:<path>`, opened from the chat sidebar's Files tab) is shown read-only
+ * the same way, with a bar above it naming its path and offering Back to files (`onBackToFiles`), which reopens
+ * the Files tab where it was. Its bytes come from the workspace routes, Download included.
  */
 export function CanvasPanel({
 	canvas,
 	focusOnOpen = true,
-	editable = true
+	editable = true,
+	onBackToFiles
 }: {
 	canvas: CanvasState;
 	focusOnOpen?: boolean;
 	editable?: boolean;
+	onBackToFiles?: () => void;
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const attach = useContext(CanvasContext)?.attach;
@@ -247,7 +269,7 @@ export function CanvasPanel({
 	let editFileId: string | null = null;
 	if (tryingDoc) editFileId = tryingDoc.id;
 	else if (editableDoc && isLatest && reason === null) editFileId = fileIdOf(editableDoc);
-	const rootId = doc && doc.source.type !== 'block' ? doc.source.fileId : null;
+	const rootId = doc ? fileIdOf(doc) : null;
 
 	const attachVersion = async (version: Pick<FileVersion, 'id' | 'size'>, number: number, status?: string) => {
 		if (!attach || !doc) return;
@@ -378,11 +400,11 @@ export function CanvasPanel({
 		if (!shown) return;
 		try {
 			let text: string;
+			const cap = shown.kind === 'csv' ? CSV_MAX_BYTES : shown.kind === 'html' ? HTML_MAX_BYTES : TEXT_MAX_BYTES;
 			if (shown.source.type === 'block') text = tryingDoc && edit.editing ? edit.draft : shown.source.text;
-			else {
-				const cap = shown.kind === 'csv' ? CSV_MAX_BYTES : shown.kind === 'html' ? HTML_MAX_BYTES : TEXT_MAX_BYTES;
-				text = (await getSandboxOutputText(token, shown.source.fileId, cap)).text;
-			}
+			else if (shown.source.type === 'workspace')
+				text = (await getWorkspaceFileText(token, shown.source.chatId, shown.source.path, cap)).text;
+			else text = (await getSandboxOutputText(token, shown.source.fileId, cap)).text;
 			if (await copyToClipboard(text)) toast.success('Copied');
 			else toast.error('Could not copy');
 		} catch (error) {
@@ -472,14 +494,14 @@ export function CanvasPanel({
 							<DownloadItem doc={shown} draft={draftText} />
 						</DropdownMenuContent>
 					</DropdownMenu>
+				) : downloadFile !== null ? (
+					<Button asChild variant="outline" size="sm">
+						<a href={contentUrl(downloadFile, true)} download={shown.name}>
+							Download
+						</a>
+					</Button>
 				) : (
-					downloadFile !== null && (
-						<Button asChild variant="outline" size="sm">
-							<a href={contentUrl(downloadFile, true)} download={shown.name}>
-								Download
-							</a>
-						</Button>
-					)
+					<WorkspaceDownloadButton doc={shown} size="sm" label="Download" />
 				)}
 				{canReload && (
 					<Tip content={reloadLabel}>
@@ -611,6 +633,7 @@ export function CanvasPanel({
 			<span className="text-foreground-muted text-dense">
 				{kindLabel(doc)}
 				{doc.source.type === 'knowledge' ? ', from a knowledge source' : ''}
+				{doc.source.type === 'workspace' ? ', from the workspace' : ''}
 			</span>
 		</span>
 	) : undefined;
@@ -621,6 +644,7 @@ export function CanvasPanel({
 		shown !== null &&
 		(shown.kind === 'html' || shown.kind === 'csv') &&
 		shown.source.type !== 'block' &&
+		shown.source.type !== 'workspace' &&
 		typeof shown.bytes === 'number' &&
 		shown.bytes > TEXT_MAX_BYTES;
 	let body: ReactNode = <Loading />;
@@ -628,8 +652,23 @@ export function CanvasPanel({
 		const editProps = edit.editing
 			? { draft: edit.draft, setDraft: edit.setDraft, inputRef, onSave: edit.save }
 			: undefined;
+		const workspace = workspaceOf(shown);
 		body = (
 			<>
+				{workspace && onBackToFiles && (
+					<div
+						className="bg-surface-2 text-dense flex min-w-0 items-center gap-3 border-b px-3 py-1.5"
+						data-testid="canvas-workspace-bar"
+					>
+						<Button variant="link" size="xs" className="shrink-0" onClick={onBackToFiles}>
+							<ArrowLeftIcon aria-hidden />
+							Back to files
+						</Button>
+						<span className="text-foreground-muted min-w-0 truncate font-mono" title={workspace.path}>
+							{workspace.path}
+						</span>
+					</div>
+				)}
 				{!isLatest && (
 					<div
 						className="bg-surface-2 text-dense flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5"

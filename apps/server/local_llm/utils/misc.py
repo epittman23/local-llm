@@ -385,6 +385,60 @@ def get_reasoning_details(payload: dict):
     return payload.get('reasoning_details') or provider_details
 
 
+#: The text before the images a Chat Completions replay moves out of tool results into one user message.
+TOOL_IMAGES_PREFACE = 'Here are the images from the tool results above. Please analyze them.'
+#: What stands in for an image sent to a model that cannot take images.
+IMAGE_LEFT_OUT = '[An image was left out here: the model serving this chat cannot take images.]'
+
+
+def _is_image_part(part: object) -> bool:
+    return isinstance(part, dict) and part.get('type') in ('image_url', 'input_image')
+
+
+def has_images(messages: list) -> bool:
+    """Whether any Chat Completions message holds an image part."""
+    return any(
+        isinstance(message, dict)
+        and isinstance(message.get('content'), list)
+        and any(_is_image_part(part) for part in message['content'])
+        for message in messages
+    )
+
+
+def without_images(messages: list) -> list:
+    """Chat Completions messages for a model without image input: each image becomes a note saying it was left out.
+
+    The user message a replay builds from tool results' images
+    (`TOOL_IMAGES_PREFACE`) becomes one note telling the model to check
+    those files another way, since its "Please analyze them" would ask for
+    what it cannot see. Messages without images are returned as they are;
+    none is changed in place.
+    """
+    result = []
+    for message in messages:
+        content = message.get('content') if isinstance(message, dict) else None
+        if not isinstance(content, list) or not any(_is_image_part(part) for part in content):
+            result.append(message)
+            continue
+        images = sum(1 for part in content if _is_image_part(part))
+        texts = [part.get('text') for part in content if not _is_image_part(part) and isinstance(part, dict)]
+        if texts == [TOOL_IMAGES_PREFACE]:
+            parts = [
+                {
+                    'type': 'text',
+                    'text': f'The tool results above held {images} image{"s" if images != 1 else ""}, left out '
+                    'because the model serving this chat cannot take images. If you need what they show, '
+                    'check those files another way, for example with text tools.',
+                }
+            ]
+        else:
+            # A `text` part either way: the Responses conversion turns it into `input_text`, and Chat Completions
+            # takes only `text` outside a tool message.
+            parts = [{'type': 'text', 'text': IMAGE_LEFT_OUT} if _is_image_part(part) else part for part in content]
+        result.append({**message, 'content': parts})
+    return result
+
+
 def _tool_output_content(output_item: dict) -> tuple[str, list[str]]:
     """A function_call_output's text and image URLs."""
     content = ''
@@ -437,6 +491,22 @@ def _code_interpreter_contents(item: dict) -> list[str]:
         if output_text:
             contents.append(f'<code_interpreter_output>\n{output_text}\n</code_interpreter_output>')
     return contents
+
+
+#: An output item standing for every item before it: a summary of a reply's earlier steps (in-reply compaction).
+STEPS_SUMMARY_TYPE = 'open_webui:steps_summary'
+#: A message the owner sent a running sub-agent (docs/plans/chat-visibility.md, Phase 3): a user message mid-reply.
+OWNER_MESSAGE_TYPE = 'open_webui:owner_message'
+OWNER_MESSAGE_LEAD = 'A message from the person you are working for, sent while you work:'
+STEPS_SUMMARY_LEAD = 'Summary of my earlier steps in this reply:'
+
+
+def steps_since_summary(output: list) -> list:
+    """The output from its last steps summary on, the summary standing for every item before it."""
+    for idx in range(len(output) - 1, -1, -1):
+        if isinstance(output[idx], dict) and output[idx].get('type') == STEPS_SUMMARY_TYPE:
+            return output[idx:]
+    return output
 
 
 class _OutputMessageBuilder:
@@ -494,6 +564,13 @@ class _OutputMessageBuilder:
             self._add_reasoning(item)
         elif item_type == 'open_webui:code_interpreter':
             self.pending_content.extend(_code_interpreter_contents(item))
+        elif item_type == STEPS_SUMMARY_TYPE:
+            if isinstance(item.get('text'), str) and item['text'].strip():
+                self.pending_content.append(f'{STEPS_SUMMARY_LEAD}\n{item["text"]}')
+        elif item_type == OWNER_MESSAGE_TYPE:
+            if isinstance(item.get('text'), str) and item['text'].strip():
+                self.flush_pending()
+                self.messages.append({'role': 'user', 'content': f'{OWNER_MESSAGE_LEAD}\n\n{item["text"]}'})
         elif item_type.startswith('open_webui:'):
             pass  # Other extension types are skipped (a non-string type still raises here, as it always has).
 
@@ -559,7 +636,7 @@ class _OutputMessageBuilder:
             {
                 'role': 'user',
                 'content': [
-                    {'type': 'text', 'text': 'Here are the images from the tool results above. Please analyze them.'},
+                    {'type': 'text', 'text': TOOL_IMAGES_PREFACE},
                     *[{'type': 'image_url', 'image_url': {'url': url}} for url in self.pending_tool_image_urls],
                 ],
             }
@@ -621,6 +698,8 @@ def convert_output_to_messages(
     """
     if not output or not isinstance(output, list):
         return []
+    # A steps summary stands for every item before it (compaction inside a reply).
+    output = steps_since_summary(output)
     builder = _OutputMessageBuilder(output, raw, reasoning_format, flatten_tool_images)
     for item in output:
         builder.add(item)

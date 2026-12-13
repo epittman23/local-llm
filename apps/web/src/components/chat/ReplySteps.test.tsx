@@ -72,6 +72,42 @@ describe('ReplySteps', () => {
 		expect(row.textContent).toContain('HW9.docx');
 	});
 
+	it('shows a summary of earlier steps as a row that opens to the summary', () => {
+		const compacted: OutputItem[] = [
+			...output.slice(2, 4),
+			{
+				type: 'open_webui:steps_summary',
+				id: 'ss1',
+				text: 'Listed the uploads: HW9.docx.',
+				compacted_items: 2,
+				status: 'completed'
+			},
+			...output.slice(4)
+		];
+		render(<ReplySteps id="a1" output={compacted} done />);
+		fireEvent.click(screen.getByRole('button', { name: /2 steps/ }));
+		const row = screen.getAllByTestId('reply-step')[1];
+		const toggle = within(row).getByRole('button', { name: /Earlier steps summarized/ });
+		expect(row.textContent).not.toContain('HW9.docx.');
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(row.textContent).toContain('Listed the uploads: HW9.docx.');
+	});
+
+	it("shows the owner's message to a running sub-agent as its own row, which opens to the whole message", () => {
+		const steered: OutputItem[] = [
+			...output.slice(2, 4),
+			{ type: 'open_webui:owner_message', id: 'om1', text: 'Use the 2025 file\nThe 2024 one has gaps.' },
+			...output.slice(4)
+		];
+		render(<ReplySteps id="a1" output={steered} done />);
+		const toggle = screen.getByRole('button', { name: /You: Use the 2025 file/ });
+		const row = toggle.closest('[data-testid="reply-step"]') as HTMLElement;
+		expect(row.closest('[data-testid="step-chain"]')).toBeNull();
+		fireEvent.click(toggle);
+		expect(row.textContent).toContain('The 2024 one has gaps.');
+	});
+
 	it('shows the running step while the reply is written', () => {
 		const live: OutputItem[] = [
 			output[1],

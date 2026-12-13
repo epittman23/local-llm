@@ -105,8 +105,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -170,6 +187,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -295,8 +328,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -391,6 +441,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -469,8 +535,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -517,6 +600,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -587,8 +686,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -652,6 +768,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -722,8 +854,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -787,6 +936,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -857,8 +1022,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -922,6 +1104,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -992,8 +1190,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1057,6 +1272,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1127,8 +1358,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1192,6 +1440,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1262,8 +1526,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1327,6 +1608,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1397,8 +1694,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1462,6 +1776,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1532,8 +1862,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1597,6 +1944,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1663,8 +2026,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1739,6 +2119,22 @@
       "content": "completion failed"
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1805,8 +2201,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -1881,6 +2294,22 @@
       "content": "Sub-agent cancelled."
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "cancelled"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -1951,8 +2380,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -2016,6 +2462,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -2086,8 +2548,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -2151,6 +2630,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -2221,8 +2716,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -2286,6 +2798,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -2356,8 +2884,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -2421,6 +2966,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -2483,7 +3044,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -2547,7 +3109,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -2611,7 +3174,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -2675,7 +3239,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -2739,7 +3304,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -2811,8 +3377,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -2870,6 +3453,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -3056,8 +3655,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -3115,6 +3731,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -3301,8 +3933,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -3361,6 +4010,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -3548,8 +4213,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -3607,6 +4289,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -3778,8 +4476,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -3837,6 +4552,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -3911,8 +4642,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -3970,6 +4718,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -4125,8 +4889,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -4184,6 +4965,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -4370,8 +5167,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -4429,6 +5243,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -4615,8 +5445,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -4685,6 +5532,22 @@
       "content": "completion failed"
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "failed"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -4867,8 +5730,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -4937,6 +5817,22 @@
       "content": "Sub-agent cancelled."
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "cancelled"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -5119,8 +6015,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -5189,6 +6102,22 @@
       "content": "Sub-agent cancelled."
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "cancelled"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -5283,8 +6212,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -5350,6 +6296,22 @@
     }
    ],
    [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
+   ],
+   [
     "insert_chat",
     "00000000-0000-0000-0000-000000000006",
     "u1",
@@ -5401,8 +6363,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000008"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -5466,6 +6445,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -5528,7 +6523,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -5592,7 +6588,8 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
    ]
   ],
@@ -5664,8 +6661,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -5723,6 +6737,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",
@@ -5905,8 +6935,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "foreground"
+     "mode": "foreground",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -5981,6 +7028,22 @@
       "content": "Sub-agent cancelled."
      }
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "cancelled"
+      }
+     }
+    },
+    "user:u1"
    ]
   ],
   "parent_after": null
@@ -6055,8 +7118,25 @@
      "parent_chat_id": "parent-1",
      "parent_message_id": "pm-1",
      "delegation_id": "deleg_00000000",
-     "mode": "background"
+     "mode": "background",
+     "assistant_message_id": "00000000-0000-0000-0000-000000000004"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "running"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "completion",
@@ -6114,6 +7194,22 @@
      },
      "user": "u1"
     }
+   ],
+   [
+    "emit",
+    "events",
+    {
+     "chat_id": "parent-1",
+     "message_id": null,
+     "data": {
+      "type": "chat:subagents",
+      "data": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "state": "done"
+      }
+     }
+    },
+    "user:u1"
    ],
    [
     "select_parent",

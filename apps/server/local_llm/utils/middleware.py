@@ -24,6 +24,7 @@ from local_llm.config import (
     DEFAULT_CODE_INTERPRETER_PROMPT,
     DEFAULT_TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
     DEFAULT_VOICE_MODE_PROMPT_TEMPLATE,
+    TASK_LIST_PROMPT,
 )
 from local_llm.constants import TASKS
 from local_llm.env import (
@@ -79,7 +80,16 @@ from local_llm.utils.access_control.folders import has_folder_access
 from local_llm.utils.ask_user import stage_ask_user_tool_calls
 from local_llm.utils.chat import generate_chat_completion
 from local_llm.utils.chat_id import is_saved_chat_id
-from local_llm.utils.context_compaction import compact_messages_for_request
+from local_llm.utils.context_compaction import (
+    answer_reserve,
+    compact_messages_for_request,
+    context_snapshot,
+    estimate_request_tokens,
+    estimate_steps_tokens,
+    find_steps_cut,
+    steps_compaction_threshold,
+    summarize_steps,
+)
 from local_llm.utils.files import (
     convert_markdown_base64_images,
     get_file_url_from_base64,
@@ -96,6 +106,7 @@ from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.mcp.client import MCPClient
 from local_llm.utils.memory import add_memory_context, review_memory_after_turn
 from local_llm.utils.misc import (
+    STEPS_SUMMARY_TYPE,
     add_or_update_system_message,
     add_or_update_user_message,
     convert_output_to_messages,
@@ -119,6 +130,7 @@ from local_llm.utils.misc import (
 from local_llm.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body, resolve_system_prompt
 from local_llm.utils.response import merge_usage, normalize_usage
 from local_llm.utils.sanitize import sanitize_code
+from local_llm.utils.subagent_inbox import close_inbox, drain_messages, notify_parent, shut_inbox, store_context
 from local_llm.utils.task import (
     get_task_model_id,
     rag_template,
@@ -2003,20 +2015,6 @@ def _message_text(messages: list) -> str:
     return '\n'.join(parts)
 
 
-def _answer_reserve(model: dict | None, body: dict, context_length: int) -> int:
-    """Tokens kept for the answer, the system prompt and the tool schemas.
-
-    The request's own `max_tokens` (a chat's Advanced Params), then the
-    entry's, else a quarter of the window. Zero and the slider's negative
-    settings (no limit, fill the context) take the quarter.
-    """
-    params = ((model or {}).get('info') or {}).get('params') or {}
-    for value in (body.get('max_tokens'), body.get('max_completion_tokens'), params.get('max_tokens')):
-        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-            return value
-    return context_length // 4
-
-
 async def _stored_file_text(item: dict, user) -> str | None:
     """A whole file's text to count, or None to leave the item as it is.
 
@@ -2058,7 +2056,7 @@ async def fall_back_oversized_files(files: list, model: dict | None, body: dict,
     context_length = model_context_length(model)
     if context_length is None or user is None:
         return files, []
-    reserve = _answer_reserve(model, body, context_length)
+    reserve = answer_reserve(model, body, context_length)
 
     async def estimate(text: str) -> int:
         # Encoding a long text takes a few tenths of a second: off the event loop.
@@ -2570,32 +2568,47 @@ def _inline_message_images(messages: list[dict]) -> None:
         message.pop('files', None)
 
 
-async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str, user_message_id: str) -> None:
-    """Use the stored history when there is one: it keeps the structured 'output' items the frontend strips."""
+async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str, user_message_id: str) -> dict | None:
+    """Use the stored history when there is one: it keeps the structured 'output' items the frontend strips.
+
+    Returns the continued reply whose output was left for the drain to
+    append, so history compaction can still count it.
+    """
     db_messages = await load_messages_from_db(chat_id, user_message_id)
     if not db_messages:
-        return
+        return None
+    deferred = None
 
     # Continue: frontend sends assistant_message_id when continuing
     # an existing response. Load its content so the LLM sees prior output.
     assistant_message_id = metadata.get('assistant_message_id')
     if assistant_message_id:
         assistant_message = await Chats.get_message_by_id_and_message_id(chat_id, assistant_message_id)
-        if assistant_message and _approved_unrun_calls(assistant_message.get('output')):
-            # drain_approved_tool_calls runs these calls and then appends the
-            # whole output itself. Leaving it out here keeps the turn's user
-            # message last, so the context, file tags and skill stripping
-            # below land on it, and the drain has a clean point to splice at.
+        if assistant_message and isinstance(assistant_message.get('output'), list) and assistant_message['output']:
+            # drain_approved_tool_calls runs any approved calls and then
+            # appends the whole output itself, compacting its older steps
+            # first when the request would be too long. Leaving it out here
+            # keeps the turn's user message last, so the context, file tags
+            # and skill stripping below land on it, and the drain has a clean
+            # point to splice at.
             metadata['resume_output_deferred'] = True
+            deferred = {k: v for k, v in assistant_message.items() if k in MESSAGE_REPLAY_KEYS}
         elif assistant_message and (assistant_message.get('content') or assistant_message.get('output')):
             db_messages.append({k: v for k, v in assistant_message.items() if k in MESSAGE_REPLAY_KEYS})
 
     system_message = get_system_message(form_data.get('messages', []))
     form_data['messages'] = [system_message, *db_messages] if system_message else db_messages
     _inline_message_images(form_data['messages'])
+    return deferred
 
 
-async def _compact_history(request, user, form_data: dict, metadata: dict) -> None:
+async def _compact_history(request, user, form_data: dict, metadata: dict, deferred: dict | None = None) -> None:
+    """Compact the chat's history before the request.
+
+    `deferred` is a continued reply the drain appends later: it is counted
+    (its stored usage covers the whole last request) but not kept, since it
+    is the newest message and compaction keeps the newest turn whole.
+    """
     if getattr(request.state, 'direct', False) and hasattr(request.state, 'model'):
         compaction_models = {
             **dict(request.app.state.MODELS.items()),
@@ -2608,15 +2621,18 @@ async def _compact_history(request, user, form_data: dict, metadata: dict) -> No
     system_prompt = get_content_from_message(system_message) if system_message else ''
 
     try:
-        form_data['messages'], context_summary, _ = await compact_messages_for_request(
+        messages, context_summary, _ = await compact_messages_for_request(
             request,
             user,
-            form_data.get('messages', []),
+            [*form_data.get('messages', []), *([deferred] if deferred else [])],
             metadata,
             form_data.get('model'),
             compaction_models,
             system_prompt,
         )
+        if deferred and messages and (messages[-1] is deferred or messages[-1].get('id') == deferred.get('id')):
+            messages = messages[:-1]
+        form_data['messages'] = messages
         if context_summary:
             form_data['messages'] = add_or_update_system_message(
                 f'[CONVERSATION SUMMARY]\n{context_summary}',
@@ -3162,6 +3178,10 @@ async def _add_builtin_tools(
         if name not in tools_dict:
             tools_dict[name] = tool_dict
 
+    # The plan tools are offered (a saved chat, the model's Task list on): say when and how to use them.
+    if 'create_tasks' in builtin_tools:
+        form_data['messages'] = add_or_update_system_message(TASK_LIST_PROMPT, form_data['messages'], append=True)
+
 
 async def _resolve_payload_tools(
     request,
@@ -3284,14 +3304,15 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     chat_id = metadata.get('chat_id')
     user_message_id = metadata.get('user_message_id')
     has_stored_history = is_saved_chat_id(chat_id) and user_message_id
+    deferred_reply = None
     if has_stored_history:
-        await _replay_history_from_db(form_data, metadata, chat_id, user_message_id)
+        deferred_reply = await _replay_history_from_db(form_data, metadata, chat_id, user_message_id)
 
     if regeneration_prompt:
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
 
     if has_stored_history:
-        await _compact_history(request, user, form_data, metadata)
+        await _compact_history(request, user, form_data, metadata, deferred_reply)
 
     form_data['messages'] = _messages_for_model(form_data.get('messages', []), model)
 
@@ -3475,7 +3496,10 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             }
         )
 
-    if ENABLE_PLUGINS:
+    # A request whose reply output was left out runs them in the drain, once
+    # the output is in (_filter_resumed_request); running them here too would
+    # apply a filter twice.
+    if ENABLE_PLUGINS and not metadata.get('resume_output_deferred'):
         try:
             form_data, _ = await process_filter_functions(
                 request=request,
@@ -3619,20 +3643,134 @@ def _approved_unrun_calls(output) -> list[dict]:
     ]
 
 
-def _append_resumed_output(form_data: dict, message: dict, model: dict) -> None:
-    """Append a resumed message's output to the request process_chat_payload built, converted as the replay does."""
+def _append_resumed_output(form_data: dict, message: dict, model: dict, metadata: dict | None = None) -> None:
+    """Append a resumed message's output to the request process_chat_payload built, converted as the replay does.
+
+    `metadata['resumed_messages']` records how many messages that added, so
+    the reply can stop sending them once the output is its own (#1204's
+    follow-up: they went out twice from the second tool round on).
+    """
     replayed = {k: v for k, v in message.items() if k in MESSAGE_REPLAY_KEYS}
     output = replayed.get('output')
     # reasoning_details can be model/provider-bound, so only replay them
     # for output produced by the same model.
     if replayed.get('model') != model['id'] and isinstance(output, list):
         replayed['output'] = strip_reasoning_details(output)
+    before = len(form_data.get('messages', []))
     form_data['messages'] = sanitize_tool_pairs(
         [
             *form_data.get('messages', []),
             *process_messages_with_output([replayed], reasoning_format=get_reasoning_format(model)),
         ]
     )
+    if metadata is not None:
+        metadata['resumed_messages'] = len(form_data['messages']) - before
+        metadata['resumed_request_length'] = len(form_data['messages'])
+
+
+async def _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller) -> None:
+    """Run the request filters and normalization over a request the drain changed, as process_chat_payload did.
+
+    When a filter changes how many messages there are, the count of
+    appended messages the reply trims later no longer holds, so it is
+    dropped and the reply keeps the replay instead.
+    """
+    count = len(form_data.get('messages') or [])
+    if ENABLE_PLUGINS:
+        filter_functions = await get_filter_functions(request, model, metadata.get('filter_ids', []))
+        if filter_functions:
+            filtered_form_data, _ = await process_filter_functions(
+                request=request,
+                filter_context=get_filter_context(request),
+                filter_functions=filter_functions,
+                filter_type='request',
+                form_data=form_data,
+                extra_params={
+                    '__event_emitter__': event_emitter,
+                    '__event_call__': event_caller,
+                    '__user__': user.model_dump() if isinstance(user, UserModel) else {},
+                    '__metadata__': metadata,
+                    '__oauth_token__': await get_system_oauth_token(request, user),
+                    '__request__': request,
+                    '__model__': model,
+                    '__chat_id__': metadata.get('chat_id'),
+                    '__message_id__': metadata.get('message_id'),
+                },
+            )
+            if filtered_form_data is not form_data:
+                form_data.clear()
+                form_data.update(filtered_form_data)
+    normalize_messages_for_model(form_data)
+    if len(form_data.get('messages') or []) != count:
+        metadata.pop('resumed_messages', None)
+        metadata.pop('resumed_request_length', None)
+
+
+async def _finish_deferred_request(request, user, model, metadata: dict, form_data: dict) -> bool:
+    """A resumed request that goes out without running calls: the filters process_chat_payload left for the drain.
+
+    False, as the drain returns when the request is to be sent.
+    """
+    if metadata.get('resume_output_deferred'):
+        event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
+        await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
+    return False
+
+
+async def _compact_resumed_output(
+    request, user, form_data: dict, message: dict, model: dict, metadata: dict, *, paused: bool = False
+) -> None:
+    """Before a resumed reply's output is sent again, summarize its older steps if the request would be too long.
+
+    The resume's request is built here, not in the reply's loop, so without
+    this a reply paused for an approval or an ask_user answer never
+    compacted (docs/plans/in-reply-compaction.md). The summary item is
+    stored with the message, so the conversion that follows sends it in
+    place of the steps before it, and the reply keeps it. Not while the
+    reply is paused again, which sends nothing. Best-effort.
+    """
+    if paused:
+        return
+    output = message.get('output')
+    chat_id = metadata.get('chat_id')
+    message_id = metadata.get('message_id') or metadata.get('assistant_message_id')
+    if not isinstance(output, list) or not output or not isinstance(chat_id, str) or not message_id:
+        return
+    if not is_saved_chat_id(chat_id):
+        return
+    try:
+        probe = {**form_data, 'messages': list(form_data.get('messages', []))}
+        _append_resumed_output(probe, message, model)
+        event_emitter, _ = await get_event_emitter_and_caller(metadata)
+        compacted = await compact_output_steps(
+            request,
+            user,
+            model,
+            model['id'],
+            metadata,
+            output,
+            probe,
+            metadata.get('user_prompt') or get_last_user_message(form_data.get('messages', [])) or '',
+            event_emitter,
+        )
+    except StepsSummaryFailed:
+        # The reply does not try again (_StreamingReply reads this).
+        metadata['steps_compaction_failed'] = True
+        return
+    except Exception:
+        log.exception('could not compact the resumed reply; sending it as it is')
+        return
+    if not compacted:
+        return
+    try:
+        await Chats.upsert_message_to_chat_by_id_and_message_id(
+            chat_id, message_id, {'done': False, 'output': output}, touch=False
+        )
+        if event_emitter:
+            await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
+    except Exception:
+        log.exception('could not store the reply after compacting its steps')
+    await compaction_status(event_emitter, 'Earlier steps summarized', done=True)
 
 
 async def drain_approved_tool_calls(request, form_data, user, model, metadata) -> bool:
@@ -3646,7 +3784,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
     message = await Chats.get_message_by_id_and_message_id(chat_id, message_id)
     output = message.get('output') if message else None
     if not isinstance(output, list):
-        return False
+        return await _finish_deferred_request(request, user, model, metadata, form_data)
 
     result_call_ids = {
         item.get('call_id') for item in output if item.get('type') == 'function_call_output' and item.get('call_id')
@@ -3668,11 +3806,12 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
                 await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
             return True
         if metadata.get('resume_output_deferred') and message:
-            # The calls were resolved between building the request and now:
-            # the output the request left out still has to be sent.
-            _append_resumed_output(form_data, message, model)
+            # A continued reply, or calls resolved between building the request
+            # and now: the output the request left out still has to be sent.
+            await _compact_resumed_output(request, user, form_data, message, model, metadata)
+            _append_resumed_output(form_data, message, model, metadata)
             await convert_url_images_to_base64(form_data, user=user)
-        return False
+        return await _finish_deferred_request(request, user, model, metadata, form_data)
 
     event_emitter, event_caller = await get_event_emitter_and_caller(metadata)
     changed = False
@@ -3785,7 +3924,10 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             # just saved, as _continuation_form_data extends the built list.
             assistant_message = await Chats.get_message_by_id_and_message_id(chat_id, message_id)
             if assistant_message:
-                _append_resumed_output(form_data, assistant_message, model)
+                await _compact_resumed_output(
+                    request, user, form_data, assistant_message, model, metadata, paused=paused
+                )
+                _append_resumed_output(form_data, assistant_message, model, metadata)
                 # Tool images are data URLs already; anything else is resolved
                 # as the rebuild below resolves it.
                 await convert_url_images_to_base64(form_data, user=user)
@@ -3824,33 +3966,8 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             # data URL (with the access check) as process_chat_payload does.
             await convert_url_images_to_base64(form_data, user=user)
 
-        if not paused and ENABLE_PLUGINS:
-            filter_functions = await get_filter_functions(request, model, metadata.get('filter_ids', []))
-            if filter_functions:
-                filtered_form_data, _ = await process_filter_functions(
-                    request=request,
-                    filter_context=get_filter_context(request),
-                    filter_functions=filter_functions,
-                    filter_type='request',
-                    form_data=form_data,
-                    extra_params={
-                        '__event_emitter__': event_emitter,
-                        '__event_call__': event_caller,
-                        '__user__': user.model_dump() if isinstance(user, UserModel) else {},
-                        '__metadata__': metadata,
-                        '__oauth_token__': await get_system_oauth_token(request, user),
-                        '__request__': request,
-                        '__model__': model,
-                        '__chat_id__': metadata.get('chat_id'),
-                        '__message_id__': metadata.get('message_id'),
-                    },
-                )
-                if filtered_form_data is not form_data:
-                    form_data.clear()
-                    form_data.update(filtered_form_data)
-
         if not paused:
-            normalize_messages_for_model(form_data)
+            await _filter_resumed_request(request, user, model, metadata, form_data, event_emitter, event_caller)
 
         return paused
 
@@ -5170,6 +5287,119 @@ def _merge_tool_call_delta(current_response_tool_call: dict, delta_tool_call: di
         current_response_tool_call['function']['arguments'] += delta_arguments
 
 
+#: In-reply compaction summarizes only steps worth at least this fraction (1/N) of the threshold.
+MIN_STEPS_SHARE = 8
+
+
+class StepsSummaryFailed(Exception):
+    """The compaction model gave no usable summary of a reply's steps."""
+
+
+async def compaction_status(event_emitter, description: str, *, done: bool, error: bool = False) -> None:
+    """A line on the reply's status (the chat shows `status` events), best-effort."""
+    if not event_emitter:
+        return
+    try:
+        await event_emitter(
+            {
+                'type': 'status',
+                'data': {
+                    'action': 'context_compaction',
+                    'description': description,
+                    'done': done,
+                    **({'error': True} if error else {}),
+                },
+            }
+        )
+    except Exception:
+        log.exception('could not emit the compaction status')
+
+
+async def compact_output_steps(
+    request,
+    user,
+    model: dict,
+    model_id: str,
+    metadata: dict,
+    output: list[dict],
+    next_body: dict,
+    task: str,
+    event_emitter,
+    *,
+    size_floor: int | None = None,
+) -> bool:
+    """Summarize a reply's older steps when the request `next_body` would pass the compaction threshold.
+
+    docs/plans/in-reply-compaction.md: a summary item goes into `output`
+    where the cut is, and stands for every item before it when the output
+    is turned back into messages; every original step stays in the output.
+    The request's size is the larger of its estimate and `size_floor` (the
+    last request's reported tokens, when known). Nothing is summarized when
+    the steps to summarize are under 1/MIN_STEPS_SHARE of the threshold: a
+    request whose fixed part (system prompt, task, files, tool schemas) is
+    near or past the threshold then pays for a summary only once that much
+    has piled up, not on every round. True when it compacted; a failed check
+    is logged and leaves the output as it is; a failed summary raises
+    StepsSummaryFailed, after the status says so.
+    """
+    try:
+        settings = await steps_compaction_threshold(request, model, metadata, next_body)
+        if settings is None:
+            return False
+        threshold, retention_percentage = settings
+        size = max(estimate_request_tokens(next_body), size_floor or 0)
+        if size <= threshold:
+            return False
+        found = find_steps_cut(output, retention_percentage)
+        if found is None:
+            return False
+        summary_idx, cut = found
+        start = 0 if summary_idx is None else summary_idx + 1
+        steps = output[start:cut]
+        if estimate_steps_tokens(steps) < threshold // MIN_STEPS_SHARE:
+            return False
+    except Exception:
+        log.exception('in-reply compaction check failed; continuing uncompacted')
+        return False
+
+    try:
+        await compaction_status(event_emitter, 'Summarizing earlier steps', done=False)
+        models = {**dict(request.app.state.MODELS.items()), model_id: model}
+        summary = await summarize_steps(
+            request,
+            user,
+            model_id,
+            models,
+            task,
+            steps,
+            output[summary_idx].get('text') if summary_idx is not None else None,
+            char_budget=threshold * 2,
+        )
+    except Exception as e:
+        log.exception('in-reply compaction failed; continuing uncompacted')
+        await compaction_status(event_emitter, 'Summarizing earlier steps failed', done=True, error=True)
+        raise StepsSummaryFailed from e
+
+    output.insert(
+        cut,
+        {
+            'type': STEPS_SUMMARY_TYPE,
+            'id': output_id('ss'),
+            'text': summary,
+            'compacted_items': len(steps),
+            'status': 'completed',
+        },
+    )
+    log.info(
+        'Compacted reply steps for chat=%s message=%s items=%d summary_chars=%d',
+        metadata.get('chat_id'),
+        metadata.get('message_id'),
+        len(steps),
+        len(summary),
+    )
+    return True
+
+
 class _StreamingReply:
     """One streamed reply: its output items, the tool-call and code-interpreter rounds after it, and the save."""
 
@@ -5196,7 +5426,21 @@ class _StreamingReply:
         self.content_parts = []
         self.output = []
         self.prior_output = []
+        # A continued reply: how many request messages at the end of form_data
+        # replay its stored output (dropped once that output joins self.output),
+        # and how many leading output items the request already carries when
+        # they could not be dropped.
+        self.replayed_messages = 0
+        self.replayed_items = 0
+        self.stored_items = 0
+        self.replayed_end: int | None = None
         self.usage = None
+        # The last request's own prompt and answer tokens, as the provider reported them: a floor for the next one.
+        self.last_request_tokens: int | None = None
+        # The context meter's latest reading for this reply (chat:context), stored with the message.
+        self.context: dict | None = None
+        # A steps summary failed: the reply is not compacted again (it would retry, slowly, every round).
+        self.steps_compaction_failed = bool(self.metadata.get('steps_compaction_failed'))
         # Why the provider ended the last streamed response ('stop', 'length', ...), saved with the reply (S3-D4).
         self.finish_reason: str | None = None
         # A continued reply that was stopped or cut off: how this run ends replaces those marks.
@@ -5252,6 +5496,9 @@ class _StreamingReply:
         if existing_output and self.metadata.get('assistant_message_id'):
             self.prior_output = list(existing_output)
             self._trim_empty_trailing_message(self.prior_output)
+            self.replayed_messages = self.metadata.get('resumed_messages') or 0
+            self.replayed_end = self.metadata.get('resumed_request_length')
+            self.stored_items = len(self.prior_output)
             self.output = []
             self.content_parts = []
             # Continuing a reply: its usage so far counts too, since the save
@@ -5479,6 +5726,8 @@ class _StreamingReply:
             # Normalize and capture usage for DB persistence
             if response_metadata.get('usage'):
                 self.usage = stream.add_usage(response_metadata['usage'])
+                self._note_request_tokens(stream.usage)
+                await self._emit_measured_context(stream.usage)
                 response_metadata['usage'] = self.usage
 
             if response_metadata.get('incomplete'):
@@ -5534,6 +5783,8 @@ class _StreamingReply:
         raw_usage.update(data.get('timings', {}))  # llama.cpp
         if raw_usage:
             self.usage = stream.add_usage(raw_usage)
+            self._note_request_tokens(stream.usage)
+            await self._emit_measured_context(stream.usage)
             await self.event_emitter(
                 {
                     'type': 'chat:completion',
@@ -6059,6 +6310,8 @@ class _StreamingReply:
 
         try:
             await self._emit_events(events)
+            # The first request is already sent: its size is reported as the reply starts.
+            await self._emit_context(self.form_data)
 
             try:
                 await self.consume(response, self.form_data)
@@ -6081,6 +6334,16 @@ class _StreamingReply:
                 return
             if self.detect_code_interpreter:
                 await self._run_code_interpreter()
+            # A sub-agent's owner may have written while its last round ran: answer that before ending.
+            while await self._owner_messages_waiting():
+                if not await self._continue_after_tools():
+                    # The request failed: the message is in the reply with the error; take no more.
+                    await self._shut_owner_inbox()
+                    break
+                if not await self._run_tool_calls():
+                    return
+                if self.detect_code_interpreter:
+                    await self._run_code_interpreter()
             await self._finish()
         except asyncio.CancelledError:
             log.warning('Task was cancelled!')
@@ -6125,6 +6388,7 @@ class _StreamingReply:
             'output': current_output,
             'title': title,
             **({'usage': self.usage} if self.usage else {}),
+            **({'context': self.context} if self.context else {}),
             **finish,
         }
 
@@ -6138,6 +6402,7 @@ class _StreamingReply:
                     'done': True,
                     'output': current_output,
                     **({'usage': self.usage} if self.usage else {}),
+                    **({'context': self.context} if self.context else {}),
                     **finish,
                 },
             )
@@ -6201,6 +6466,10 @@ class _StreamingReply:
                         **({'finish_reason': None} if self.clear_marks else {}),
                     },
                 )
+            if cancelled:
+                # The reply has recorded its own end, saved stopped or already finished: the sub-agent that ran
+                # it (utils/subagents.py) must not write a failure over it.
+                self.request.state.reply_ended_by_stop = True
             await clear_response_stream(self.request.app.state.redis, self.response_stream_task_id)
 
         try:
@@ -6238,11 +6507,13 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             results = await rounds.execute(response_tool_calls)
             rounds.record_results(results, response_tool_calls)
             await rounds.apply_sources()
             await self._emit_frontend_output()
+            await self._save_steps()
 
             if not await self._continue_after_tools():
                 break
@@ -6257,23 +6528,49 @@ class _StreamingReply:
             await self.emit_message_error(error_content)
         return True
 
-    async def _emit_frontend_output(self) -> None:
-        # Strip input_image parts (large base64 data URIs) from the
-        # output sent to the frontend — they're only for LLM consumption
-        # via convert_output_to_messages.
-        frontend_output = []
+    async def _save_steps(self) -> None:
+        """Store the reply's steps so far, still unfinished, at each round of tool calls and each code block.
+
+        The live snapshot (save_stream) is otherwise renewed only while the
+        model streams, and it lapses after REDIS_RESPONSE_STREAM_TTL: a reply
+        that then waited on its tools (six sub-agents for over an hour) opened
+        again from the stored chat with no steps at all. Stored here, they show
+        until the reply ends. Best-effort: a failed save never stops the reply.
+        Tool images are left out, as on the page while the reply runs; the
+        finished, stopped and failed saves store them.
+        """
+        try:
+            await self.save_stream()
+        except Exception:
+            log.exception('could not renew the reply snapshot')
+        if self.save_to_chat:
+            await Chats.upsert_message_to_chat_by_id_and_message_id(
+                self.metadata['chat_id'],
+                self.metadata['message_id'],
+                {'output': self._output_without_images()},
+                touch=False,
+            )
+
+    def _output_without_images(self) -> list:
+        """The output with tool results' input_image parts (large base64 data URIs) left out.
+
+        They are only for the model, through convert_output_to_messages.
+        """
+        output = []
         for item in self.full_output():
             if item.get('type') == 'function_call_output':
                 parts = item.get('output', [])
                 if any(p.get('type') == 'input_image' for p in parts):
                     item = {**item, 'output': [p for p in parts if p.get('type') != 'input_image']}
-            frontend_output.append(item)
+            output.append(item)
+        return output
 
+    async def _emit_frontend_output(self) -> None:
         await self.event_emitter(
             {
                 'type': 'chat:completion',
                 'data': {
-                    'output': frontend_output,
+                    'output': self._output_without_images(),
                 },
             }
         )
@@ -6298,13 +6595,212 @@ class _StreamingReply:
             new_form_data['messages'] = [
                 *self.form_data['messages'],
                 *convert_output_to_messages(
-                    self.output,
+                    self.output[self.replayed_items :],
                     raw=True,
                     reasoning_format=get_reasoning_format(self.model),
                     flatten_tool_images=True,
                 ),
             ]
         return new_form_data
+
+    def _drop_replayed_output(self) -> None:
+        """Once a continued reply's stored output is part of self.output, stop sending its replay too.
+
+        form_data holds the stored output as messages (_append_resumed_output
+        records how many, and where they end); self.output now holds it, so those messages go,
+        and every later request sends the whole output once. When the count
+        is unknown or the end of the request is not what it recorded, the
+        request keeps its replay and only the steps after it are added.
+        """
+        if not self.stored_items:
+            return
+        count, self.replayed_messages = self.replayed_messages, 0
+        stored, self.stored_items = self.stored_items, 0
+        messages = self.form_data.get('messages') or []
+        # Where the replay ends: messages added after it (a tool's sources
+        # placed in a new user message) stay.
+        end = self.replayed_end if isinstance(self.replayed_end, int) else len(messages)
+        if (
+            count
+            and count < end <= len(messages)
+            and messages[end - count - 1].get('role') == 'user'
+            # The replay's first message is never a user message: a message
+            # inserted before it (a system message added at the front) would
+            # shift the window onto the turn's own user message.
+            and messages[end - count].get('role') != 'user'
+        ):
+            self.form_data = {**self.form_data, 'messages': [*messages[: end - count], *messages[end:]]}
+        else:
+            self.replayed_items = stored
+
+    def _code_continuation_form_data(self) -> dict:
+        return {
+            **self.form_data,
+            'model': self.model_id,
+            'stream': True,
+            'metadata': self.metadata,
+            'messages': [
+                *self.form_data['messages'],
+                *convert_output_to_messages(
+                    self.output[self.replayed_items :],
+                    raw=True,
+                    reasoning_format=get_reasoning_format(self.model),
+                    flatten_tool_images=True,
+                ),
+            ],
+        }
+
+    # --- a sub-agent's owner writing to it while it runs (docs/plans/chat-visibility.md, Phase 3) ----------
+
+    def _subagent_inbox(self) -> str | None:
+        """This reply's chat id when it is a sub-agent's run, whose inbox the owner can write to; else None."""
+        chat_id = getattr(self.request.state, 'subagent_inbox', None)
+        return chat_id if isinstance(chat_id, str) and chat_id == self.metadata.get('chat_id') else None
+
+    async def _take_owner_messages(self) -> None:
+        """Before a continuation: the owner's queued messages join the reply's output, as user messages."""
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return
+        try:
+            items = await drain_messages(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not read the sub-agent inbox of %s', chat_id)
+            return
+        if not items:
+            return
+        for item in items:
+            item['id'] = f'owner_{uuid4().hex[:12]}'
+        self._trim_empty_trailing_message(self.output)
+        self.output.extend(items)
+        await self.event_emitter({'type': 'chat:completion', 'data': {'output': self.full_output()}})
+        await self._save_steps()
+
+    async def _owner_messages_waiting(self) -> bool:
+        """As the reply would end: close the inbox, and say whether messages arrived that still need an answer."""
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return False
+        try:
+            return await close_inbox(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not close the sub-agent inbox of %s', chat_id)
+            return False
+
+    async def _shut_owner_inbox(self) -> None:
+        chat_id = self._subagent_inbox()
+        if not chat_id:
+            return
+        try:
+            await shut_inbox(self.request.app.state.redis, chat_id)
+        except Exception:
+            log.exception('could not shut the sub-agent inbox of %s', chat_id)
+
+    async def _share_context_with_parent(self) -> None:
+        """A sub-agent's latest reading, kept for its parent's Agents tab and sent to the parent's page."""
+        chat_id = self._subagent_inbox()
+        parent_chat_id = getattr(self.request.state, 'subagent_parent', None)
+        if not chat_id or not self.context or not isinstance(parent_chat_id, str):
+            return
+        try:
+            await store_context(self.request.app.state.redis, chat_id, self.context)
+            await notify_parent(self.user.id, parent_chat_id, chat_id, {'context': self.context})
+        except Exception:
+            log.exception('could not share the context reading of %s with its parent', chat_id)
+
+    def _steps_summary_text(self) -> str | None:
+        for item in reversed(self.full_output()):
+            if item.get('type') == STEPS_SUMMARY_TYPE:
+                return str(item.get('text') or '') or None
+        return None
+
+    async def _emit_context(self, form_data: dict) -> None:
+        """Before a request: its estimated size against the window and threshold, for the context meter.
+
+        The reply's own steps are the messages past the reply's starting ones.
+        On the stateful Responses path (the output re-sent on its own) or
+        when a request filter changes the count, that split is approximate:
+        the parts still add up to the request, but some steps may be counted
+        as earlier messages.
+        """
+        try:
+            reply_messages = len(form_data.get('messages') or []) - len(self.form_data.get('messages') or [])
+            self.context = await context_snapshot(
+                self.request,
+                self.model,
+                self.metadata,
+                form_data,
+                reply_messages=max(0, reply_messages),
+                summary=self._steps_summary_text(),
+            )
+            await self.event_emitter({'type': 'chat:context', 'data': self.context})
+        except Exception:
+            log.exception('could not report the request size to the context meter')
+            return
+        await self._share_context_with_parent()
+
+    async def _emit_measured_context(self, usage: dict) -> None:
+        """After a response: the size the provider measured for the request replaces the estimate."""
+        measured = normalize_usage(usage or {}).get('input_tokens') or 0
+        if not self.context or not measured:
+            return
+        # llama.cpp reports running usage on many chunks of one stream: send each new size once.
+        if self.context.get('measured') and self.context.get('used') == int(measured):
+            return
+        try:
+            self.context = {**self.context, 'used': int(measured), 'measured': True}
+            await self.event_emitter({'type': 'chat:context', 'data': self.context})
+        except Exception:
+            log.exception('could not report the measured request size to the context meter')
+            return
+        await self._share_context_with_parent()
+
+    def _note_request_tokens(self, usage: dict) -> None:
+        normalized = normalize_usage(usage or {})
+        total = (normalized.get('input_tokens') or 0) + (normalized.get('output_tokens') or 0)
+        if total:
+            self.last_request_tokens = total
+
+    async def _compact_steps(self, next_form_data: dict) -> bool:
+        """Summarize the reply's older steps before a continuation (compact_output_steps).
+
+        Nothing is summarized while a continued reply's stored output is held
+        apart, or sent as its own messages (a summary would then stand for
+        steps the request still carries, or never saw). Best-effort: on any
+        failure the reply goes on uncompacted, and after a failed summary it
+        is not tried again in this reply. True when it compacted, so the
+        request is built again.
+        """
+        if ENABLE_RESPONSES_API_STATEFUL and self.last_response_id:
+            return False  # The provider holds the conversation.
+        if self.prior_output or self.replayed_items or self.steps_compaction_failed:
+            return False
+        try:
+            compacted = await compact_output_steps(
+                self.request,
+                self.user,
+                self.model,
+                self.model_id,
+                self.metadata,
+                self.output,
+                next_form_data,
+                self.metadata.get('user_prompt') or get_last_user_message(self.form_data['messages']) or '',
+                self.event_emitter,
+                size_floor=self.last_request_tokens,
+            )
+        except StepsSummaryFailed:
+            self.steps_compaction_failed = True
+            return False
+        if not compacted:
+            return False
+        self.last_request_tokens = None  # It counted the steps just summarized.
+        try:
+            await self._emit_frontend_output()
+            await self._save_steps()
+        except Exception:
+            log.exception('could not store the reply after compacting its steps')
+        await compaction_status(self.event_emitter, 'Earlier steps summarized', done=True)
+        return True
 
     async def _request_continuation(self, new_form_data: dict):
         if self.filter_functions:
@@ -6318,6 +6814,7 @@ class _StreamingReply:
             )
 
         new_form_data = normalize_messages_for_model(new_form_data)
+        await self._emit_context(new_form_data)
 
         res = await generate_chat_completion(
             self.request,
@@ -6330,7 +6827,11 @@ class _StreamingReply:
     async def _continue_after_tools(self) -> bool:
         """Ask the model to carry on from the tool results. False when the reply ends here."""
         try:
-            res, new_form_data = await self._request_continuation(self._continuation_form_data())
+            await self._take_owner_messages()
+            form_data = self._continuation_form_data()
+            if await self._compact_steps(form_data):
+                form_data = self._continuation_form_data()
+            res, new_form_data = await self._request_continuation(form_data)
 
             if isinstance(res, StreamingResponse):
                 # Save accumulated output and start fresh.
@@ -6348,6 +6849,7 @@ class _StreamingReply:
                 await self.consume(res, new_form_data)
                 self.output[:0] = self.prior_output
                 self.prior_output = []
+                self._drop_replayed_output()
                 return True
             if getattr(res, 'status_code', 200) >= 400:
                 await self.emit_message_error(_message_error_content(get_response_error_detail(res)))
@@ -6374,6 +6876,7 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             retries += 1
             log.debug('Attempt count: %s', retries)
@@ -6399,6 +6902,7 @@ class _StreamingReply:
                     },
                 }
             )
+            await self._save_steps()
 
             if not await self._continue_after_code():
                 break
@@ -6447,23 +6951,11 @@ class _StreamingReply:
     async def _continue_after_code(self) -> bool:
         """Ask the model to carry on from the code's output. False when the reply ends here."""
         try:
-            res, new_form_data = await self._request_continuation(
-                {
-                    **self.form_data,
-                    'model': self.model_id,
-                    'stream': True,
-                    'metadata': self.metadata,
-                    'messages': [
-                        *self.form_data['messages'],
-                        *convert_output_to_messages(
-                            self.output,
-                            raw=True,
-                            reasoning_format=get_reasoning_format(self.model),
-                            flatten_tool_images=True,
-                        ),
-                    ],
-                }
-            )
+            await self._take_owner_messages()
+            form_data = self._code_continuation_form_data()
+            if await self._compact_steps(form_data):
+                form_data = self._code_continuation_form_data()
+            res, new_form_data = await self._request_continuation(form_data)
 
             if isinstance(res, StreamingResponse):
                 await self.consume(res, new_form_data)

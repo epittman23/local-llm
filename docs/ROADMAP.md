@@ -130,7 +130,17 @@ timeline
       2026-12-10 (last) : Each model entry chooses where retrieved text goes : the system or the user message : a per-model upload mode and a fall-back for files too large to send whole planned next
       2026-12-10 (last, cont.) : Each model entry chooses whole files or retrieval : resolved when a message is sent, for the model it goes to : it takes precedence over the account's Default Upload Mode
       2026-12-10 (last, cont. 2) : A whole file that would not fit a model's context window is searched instead : the entry's new Context window field : per-model file context complete
+      2026-12-11 : A long reply summarizes its own older steps : compaction's threshold stays below the served context window, read from llama-server : a reply's steps stored at each tool round
+      2026-12-11 (later) : A resumed reply compacts its steps too : ask mode and answered questions included : a continued reply sends its stored steps once
       2026-12-11 : Agents get their own admin account on the real stack : its tokens live an hour at most and open sockets close when a token expires or is revoked : a separate Linux user for agents required before any home integration
+      2026-12-12 : The model's plan is pinned above the composer : the model is told to plan work of three or more steps and mark each step : Phase 1 of the chat visibility plan
+      2026-12-12 (later) : A command's step is titled by the model's one-sentence description : the command stays inside the step
+      2026-12-12 (later) : A model that cannot take images gets a note in their place : llama-server without a projector no longer refuses a replay holding tool images
+      2026-12-12 (Phase 2) : The chat shows how full the context window is : a ring beside Send with the compaction threshold
+      2026-12-12 (Phase 3) : A chat lists its sub-agents in an Agents tab : the owner can write to a running one, stop it, or continue it after it ends
+      2026-12-12 (Phase 4) : A chat's workspace in a Files tab : browse it, open a file read only in the canvas, download a file or a folder as a zip
+      2026-12-13 : Chat-visibility fixes from a real check : a stopped sub-agent ends as stopped, the Files tab hides .lllm, a parent's Stop starts nothing after it
+      2026-12-13 : One chat sidebar : a single header button opens Plan, Agents, Files, Context and Controls tabs
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

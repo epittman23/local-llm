@@ -135,6 +135,19 @@ Start here for "how do I run/use this."
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
   the 8,192-token answer budget, since replaced by the whole context window,
   and Phase 2, MATH-500, built),
+  `chat-visibility.md` (the plan above the composer, a context meter, the
+  Agents and Files tabs of a Workspace panel, in four phases; approved
+  2026-12-12; Phase 1, the plan, built),
+  `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
+  Agents, Files, Context and Controls tabs, and the pinned plan restyled as
+  step lines; approved 2026-12-13; built),
+  `skills.md` (`/` in the chat box offers skills and prompts move to the
+  `+` menu, a skill as a folder with an upload, models loading skills on
+  their own, and skill files at `/workspace/skills` in the sandbox, in four
+  phases; decisions settled 2026-12-13; planned, not built),
+  `in-reply-compaction.md` (a long reply summarizes its own older steps,
+  and compaction's threshold stays below the window llama-server serves;
+  built 2026-12-11),
   `benchmarks-rework.md` (the Benchmarks section reworked in seven phases:
   full-context answers, a time limit per item and the `timeout` and
   `context_limit` outcomes, Answers fixes, then a mockup-approved overview
@@ -285,7 +298,9 @@ fork's pre-import history is kept read-only at
   message, renders PDF previews, and puts the policy in front of an HTML
   output for `routers/sandbox.py`'s `/outputs/{id}/html`, and writes a saved
   version back over its file in the workspace (`write_back`, behind
-  `/outputs/{id}/write-back`); and `runs.py`,
+  `/outputs/{id}/write-back`); `browse.py`, the Files tab's fixed listing
+  and zip scripts and path checks behind `routers/sandbox.py`'s
+  `/chats/{id}/tree`, `/file` and `/zip`; and `runs.py`,
   where the tag path's `<code_interpreter>` blocks and the Run endpoint's
   code are written, `/workspace/.runs/<n>.py`, before
   `tools/builtin.py`'s `run_code_in_sandbox` runs them; and
@@ -559,7 +574,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `DropOverlay` (the drop target for files), `TemporaryNotice` (the
   temporary-chat switch and chip), `ErrorReply` (a failed reply, FBK-4),
   `GenerationInfo` (a reply's tokens and speed), and `sidebar/` (the chat
-  list, folders, search; `usePinChat` pins a chat for the sidebar and the
+  list, `ChatList.tsx`, with its folders and search; `usePinChat` pins a chat for the sidebar and the
   header alike). Its pure rules are in `src/lib/chat/` (history tree,
   request body, sources, attachments, import, `drafts.ts`, the message
   box's unsent text per chat in `sessionStorage`, `documents.ts`, the pure
@@ -578,6 +593,23 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   output as it happened: its texts and, between them, each step (thoughts,
   tool calls with their input and result), built by
   `src/lib/chat/replySteps.ts`.
+  `src/components/chat/PlanList.tsx` is the model's plan pinned above the
+  message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
+  also the chat sidebar's Plan tab), its state in `src/lib/chat/tasks.ts`.
+  `src/components/chat/ContextMeter.tsx` is the context meter beside Send
+  and the breakdown behind it (`ContextBreakdown`, the chat sidebar's
+  Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
+  `src/routes/chat/ChatSidebar.tsx` is the chat sidebar, the side panel's
+  occupant beside the canvas, and its one header button
+  (`ChatSidebarButton`); its open state and last tab are in
+  `src/lib/stores/uiStore.ts` (`chatPanel`), where the Controls shortcut
+  reaches them. Its tabs are Plan, Agents, Files, Context and
+  Controls (`ChatControls.tsx`). The Agents tab (`AgentsList.tsx`, data from
+  `useSubagents.ts`, helpers in `src/lib/chat/subagents.ts`) lists a chat's
+  sub-agents; `SubagentBanner.tsx` heads a sub-agent's own chat. The Files tab
+  (`FilesList.tsx`, data from `useWorkspaceFiles.ts`, helpers in
+  `src/lib/chat/workspaceTree.ts`, downloads in `workspaceDownload.ts`)
+  browses the chat's sandbox workspace.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.
@@ -614,7 +646,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (A11Y-1) and `returnFocus.ts` returns focus to what opened a layer (NAV-4). **`src/routes/ui/`** is `/ui`, the
   standard's demo page (public, static); its `canvas.tsx` is a mock of
   the canvas's editor and its Changes view (`docs/plans/canvas.md`, Phases 3 and 4; the real one is in
-  `routes/chat/canvas/`), beside a demo of the real `SidePanel`.
+  `routes/chat/canvas/`), beside a demo of the real `SidePanel`; its
+  `chatSidebarDemo.tsx` shows the real chat sidebar with invented contents.
 - **`e2e/`** — Playwright, against the built app: `static-server.ts` serves
   the build (made into `.astro/e2e-dist/` by `playwright.config.ts`'s
   `webServer`) the way `main.py`'s `SPAStaticFiles` serves `dist/`, with a
