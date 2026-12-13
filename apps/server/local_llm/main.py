@@ -1786,6 +1786,7 @@ async def _emit_tasks_cancel(metadata: dict) -> None:
 
 async def _process_chat(request: Request, form_data: dict, user, metadata: dict, model: dict, tasks=None):
     """Run one model's reply through the chat pipeline, reporting failures and cleaning up after it."""
+    stopped = False
     try:
         form_data, metadata, events = await process_chat_payload(request, form_data, user, metadata, model)
 
@@ -1808,6 +1809,7 @@ async def _process_chat(request: Request, form_data: dict, user, metadata: dict,
         return await process_chat_response(response, ctx)
     except asyncio.CancelledError:
         log.info('Chat processing was cancelled')
+        stopped = True
         try:
             await asyncio.shield(_emit_tasks_cancel(metadata))
         except Exception:
@@ -1835,7 +1837,10 @@ async def _process_chat(request: Request, form_data: dict, user, metadata: dict,
     finally:
         await _disconnect_mcp_clients(metadata)
         await _end_chat_task(request, user, metadata)
-        await _run_pending_internal_messages(request, form_data, user, metadata)
+        # Sub-agent results queued while this reply ran start the next one, but not after Stop: that new reply
+        # would take a task id the Stop never saw and run on. They wait for the chat's next reply to end.
+        if not stopped:
+            await _run_pending_internal_messages(request, form_data, user, metadata)
 
 
 def _tasks_for_model(tasks, idx: int):

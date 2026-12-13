@@ -228,6 +228,33 @@ def test_the_listing_shows_one_folder_folders_first_with_kinds_and_never_follows
     assert rig.call('tree', '/workspace/sub')['path'] == f'{W}/sub'
 
 
+def test_the_apps_own_folder_is_left_out_of_the_listing_and_refused_as_a_path():
+    rig = Rig()
+    rig.start()
+    rig.put(f'{W}/.lllm', None, mode=0o755)
+    rig.put(f'{W}/.lllm/zip', None, mode=0o755)
+    rig.put(f'{W}/.lllm/preview.png', b'x')
+    rig.put(f'{W}/.hidden', b'1')
+    rig.put(f'{W}/sub', None, mode=0o755)
+    rig.put(f'{W}/sub/.lllm', b'1')
+
+    # Only that folder: another dot-file, and a `.lllm` the chat made elsewhere, are the chat's own files.
+    assert ('.lllm', 'dir') not in _names(rig.call('tree'))
+    assert ('.hidden', 'file') in _names(rig.call('tree'))
+    assert _names(rig.call('tree', 'sub')) == [('.lllm', 'file')]
+    for path in ('.lllm', '/workspace/.lllm', '.lllm/zip', '.lllm/missing'):
+        status, detail = rig.call('tree', path)
+        assert status == 422 and 'not listed' in detail
+    assert rig.execs(browse.TREE_SCRIPT) == 3
+
+
+def test_a_refused_scratch_path_starts_no_sandbox():
+    rig = Rig()
+
+    assert rig.call('tree', '.lllm')[0] == 422
+    assert rig.backend.sandboxes == {}
+
+
 def test_a_link_a_file_and_a_missing_path_are_not_listed():
     rig = Rig()
     rig.start()
