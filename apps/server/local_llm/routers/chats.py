@@ -1148,8 +1148,10 @@ def _with_stop_mark(message: dict | None, history: dict, message_id: str | None)
     A stopped reply is saved as stopped only in the chat's history, so a message read from the table would read as
     done; the history the row already holds says otherwise, with no further query.
     """
-    stored = (history.get('messages') or {}).get(message_id) if message_id else None
-    if message is None or 'stopped' in message or not isinstance(stored, dict) or 'stopped' not in stored:
+    if message is None or 'stopped' in message or not message_id:
+        return message
+    stored = (history.get('messages') or {}).get(message_id)
+    if not isinstance(stored, dict) or 'stopped' not in stored:
         return message
     return {**message, 'stopped': stored['stopped']}
 

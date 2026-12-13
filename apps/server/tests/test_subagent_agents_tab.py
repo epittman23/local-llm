@@ -225,6 +225,15 @@ def test_a_sub_agent_stopped_from_the_list_shows_as_cancelled(chats):
     (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
     assert row['state'] == 'cancelled'
 
+    # A message that carries its own mark keeps it; a history with no messages changes nothing.
+    chats['messages'][('s1', 'a1')] = {'done': True, 'stopped': False, 'output': []}
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'done'
+    chats['messages'][('s1', 'a1')] = {'done': True, 'output': []}
+    chats['chat'].chat = {'history': {'currentId': 'a1'}}
+    (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
+    assert row['state'] == 'done'
+
     # A reply that ran to its end has no mark, or a false one: still done.
     chats['chat'].chat = {'history': {'currentId': 'a1', 'messages': {'a1': {'done': True, 'stopped': False}}}}
     (row,) = run(chats_router.get_chat_subagents('p1', _request(FakeRedis()), user=SimpleNamespace(id='owner')))
