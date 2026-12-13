@@ -31,8 +31,9 @@ bash for `cat`, `ls`, `printf`, `sleep`, `ln -s`, `chmod`, `mkdir`, `mv`,
 `rm` and `rmdir` that honours the timeout without sleeping, and that runs the guest
 helpers the file tools use (sandbox/workspace.py: lllm-path, the listing and
 the write), the `bash` tool's listing of `/workspace/outputs`
-(sandbox/outputs.py) and the package telemetry's emptying of its events
-file (sandbox/telemetry.py) with their guest semantics; the PDF preview helpers are
+(sandbox/outputs.py), the package telemetry's emptying of its events
+file (sandbox/telemetry.py) and the Files tab's folder listing, zip and
+zip cleanup (sandbox/browse.py) with their guest semantics; the PDF preview helpers are
 not emulated, so they exit 127 and no previews are made. It is test support, not a shell.
 Every call is recorded in `FakeBackend.calls`, so a test can assert what the
 manager asked for, including the `('kill_uid_1000', ...)` entry that stands
@@ -42,17 +43,19 @@ for the kill every backend runs after every exec.
 import asyncio
 import datetime as dt
 import errno
+import io
 import itertools
 import os
 import posixpath
 import re
 import shlex
 import time
+import zipfile
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import NoReturn
 
-from local_llm.sandbox import outputs, runs, telemetry
+from local_llm.sandbox import browse, outputs, runs, telemetry
 from local_llm.sandbox import workspace as guest
 from local_llm.sandbox.backend import (
     validate_create,
@@ -1280,6 +1283,87 @@ def _truncate_helper(workspace: FakeWorkspace, path: str, expected: str) -> Fake
     return FakeRun(0)
 
 
+def _tree_helper(workspace: FakeWorkspace, path: str, start: int) -> FakeRun:
+    # browse.TREE_SCRIPT: refuse a folder UID 1000 cannot read and search; `find -P -mindepth 1 -maxdepth 1` as
+    # NUL-ended `<type>\t<size>\t<mtime>\t<name>` records, never following a symlink; `sort -z` (bytes, the C
+    # locale), `tail -z -n +start`, cut to TREE_PAGE_BYTES by `head -c`.
+    try:
+        _, entry = workspace._lookup(path, SANDBOX_UID)
+    except OSError:
+        entry = None
+    if entry is None or not entry.is_dir or not _allowed(entry, SANDBOX_UID, 0o5):
+        return FakeRun(1, stderr=f'{path} cannot be read\n'.encode())
+    records = []
+    for name in workspace.listdir(path):
+        child = workspace._get(f'{path}/{name}')
+        assert child is not None, 'listdir only names existing entries'
+        kind, size = (
+            ('l', len(child.link.encode()))
+            if child.link is not None
+            else ('d', 0)
+            if child.content is None
+            else ('p', 0)
+            if child.fifo
+            else ('f', len(child.content))
+        )
+        records.append(f'{kind}\t{size}\t{child.mtime:.10f}\t{name}\0'.encode())
+    return FakeRun(0, b''.join(sorted(records)[start - 1 :])[: browse.TREE_PAGE_BYTES])
+
+
+def _zip_helper(workspace: FakeWorkspace, path: str, cap: int) -> FakeRun:
+    # browse.ZIP_SCRIPT, as UID 1000: refuse a /workspace/.lllm that is not a real directory, empty ZIP_DIR, then
+    # zip the folder `path` (resolved by the caller) into ZIP_PATH: regular files UID 1000 can read, and folders, never
+    # through a symlink, ZIP_DIR left out; exit ZIP_OVER_CAP_EXIT, leaving a partial zip, past `cap` bytes. It does
+    # not know which image runs, so it always has Python.
+    base = posixpath.dirname(browse.ZIP_DIR)
+    found = workspace._get(base)
+    if found is not None and not found.is_dir:
+        return FakeRun(1)
+    try:
+        workspace.mkdir(base, parents=True)
+        for stale in [p for p in workspace.files if _under(p, browse.ZIP_DIR)]:
+            del workspace.files[stale]
+        workspace.mkdir(browse.ZIP_DIR)
+        workspace.chmod(browse.ZIP_DIR, 0o700)
+    except OSError as exc:
+        return FakeRun(1, stderr=f'{exc.strerror}\n'.encode())
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+
+        def walk(directory: str, relative: str) -> None:
+            try:
+                names = workspace.listdir(directory)
+            except OSError:
+                return
+            for name in names:
+                full = f'{directory}/{name}'
+                child = workspace._get(full)
+                assert child is not None, 'listdir only names existing entries'
+                shown = f'{relative}/{name}' if relative else name
+                if child.is_dir and full != browse.ZIP_DIR:
+                    archive.writestr(f'{shown}/', b'')
+                    walk(full, shown)
+                elif child.link is None and not child.fifo and child.content is not None:
+                    if _allowed(child, SANDBOX_UID, 0o4):
+                        archive.writestr(shown, child.content)
+
+        walk(path, '')
+    data = buffer.getvalue()
+    over = len(data) > cap
+    workspace.write(browse.ZIP_PATH, data[: cap + 1] if over else data)
+    return FakeRun(browse.ZIP_OVER_CAP_EXIT if over else 0)
+
+
+def _zip_clean_helper(workspace: FakeWorkspace) -> FakeRun:
+    # browse.CLEAN_SCRIPT: nothing when /workspace/.lllm is a symlink, else `rm -rf` ZIP_DIR.
+    found = workspace._get(posixpath.dirname(browse.ZIP_DIR))
+    if found is not None and found.link is not None:
+        return FakeRun(0)
+    for path in [p for p in workspace.files if _under(p, browse.ZIP_DIR)]:
+        del workspace.files[path]
+    return FakeRun(0)
+
+
 def _guest_helper(args: list[str], request: FakeExecRequest) -> FakeRun:
     # What follows GUEST_SHELL in the argv: exactly one of the helpers, by the exact script text, or bash's 127.
     match args:
@@ -1297,6 +1381,12 @@ def _guest_helper(args: list[str], request: FakeExecRequest) -> FakeRun:
             return _runs_helper(request.workspace)
         case ['-c', telemetry.TRUNCATE_SCRIPT, 'lllm-telemetry', path, expected]:
             return _truncate_helper(request.workspace, path, expected)
+        case ['-c', browse.TREE_SCRIPT, 'lllm-tree', path, start]:
+            return _tree_helper(request.workspace, path, int(start))
+        case ['-c', browse.ZIP_SCRIPT, 'lllm-zip', path, cap]:
+            return _zip_helper(request.workspace, path, int(cap))
+        case ['-c', browse.CLEAN_SCRIPT, 'lllm-zip-clean']:
+            return _zip_clean_helper(request.workspace)
         case _:
             return _not_found(shlex.join(args))
 

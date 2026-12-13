@@ -3,38 +3,48 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import posixpath
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.constants import ERROR_MESSAGES
 from local_llm.internal.db import get_async_session
+from local_llm.models.chats import Chats, admin_reaches_other_chats
 from local_llm.models.files import Files
-from local_llm.sandbox.limits import HTML_MAX_BYTES
+from local_llm.sandbox import browse
+from local_llm.sandbox.limits import HTML_MAX_BYTES, WORKSPACE
 from local_llm.sandbox.manager import (
     ListingBusy,
+    SandboxBusy,
     SandboxManager,
     SandboxRefused,
+    SandboxSession,
     WorkspaceBusy,
     WorkspaceChanged,
     WorkspaceNotFound,
 )
 from local_llm.sandbox.outputs import (
+    SERVED_POLICY,
     WRITE_BACK_MAX_BYTES,
     OutputChanged,
+    content_type,
     decode_html,
+    display_name,
     is_sandbox_output,
     output_path,
     with_policy,
     write_back,
 )
 from local_llm.sandbox.telemetry import package_report
-from local_llm.sandbox.types import SandboxError, WorkspaceListing
+from local_llm.sandbox.types import SandboxError, WorkspaceListing, validate_chat_id
 from local_llm.sandbox.workspace import WorkspaceError
 from local_llm.sandbox.workspaces import WorkspaceRecord
 from local_llm.storage.provider import Storage
@@ -425,3 +435,200 @@ async def answer_pending_workspace(
         log.exception('could not read or change the workspace records of user %s', user.id)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNREADABLE) from None
     return {'ok': True}
+
+
+# Browsing a chat's workspace: the Files tab (docs/plans/chat-visibility.md, Phase 4; sandbox/browse.py). The owner,
+# or an admin as for running code in another user's chat (sandbox Q14); a sub-agent's chat shows its parent's
+# workspace. Paths are checked (browse.browse_path) before anything runs.
+
+#: Seconds a Files tab call waits for the chat's sandbox lock, which a reply's tool call holds, before it answers 409.
+BROWSE_LOCK_WAIT_S = 10.0
+_BUSY = 'The agent is using the workspace. Try again in a moment.'
+# Media types never served as such from a workspace: anything a browser could run as a document or a script.
+_UNSERVED_TYPES = ('html', 'xml', 'svg', 'javascript', 'ecmascript')
+
+
+def _browse_path(path: str) -> str:
+    try:
+        return browse.browse_path(path)
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
+
+
+async def _browse_chat(chat_id: str, user: Any) -> str:
+    """The chat whose sandbox the Files tab of `chat_id` shows; 404 for a chat that is not saved, does not exist, or
+    is neither `user`'s nor reachable by an admin (models/chats.admin_reaches_other_chats).
+
+    The owner's own sub-agent chat shows its parent's workspace, where its
+    files are (tools/builtin.py's adopt_parent_sandbox, the same rule); the
+    manager's session still checks that the user may use the parent.
+    """
+    not_found = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    if not is_saved_chat_id(chat_id):
+        raise not_found
+    try:
+        validate_chat_id(chat_id)
+    except ValueError:
+        raise not_found from None
+    chat = await Chats.get_chat_by_id(chat_id)
+    if chat is None or not (chat.user_id == user.id or admin_reaches_other_chats(user)):
+        raise not_found
+    meta = chat.meta or {}
+    parent = meta.get('parent_chat_id')
+    if meta.get('type') == 'subagent' and isinstance(parent, str) and parent and chat.user_id == user.id:
+        return parent
+    return chat_id
+
+
+async def _in_workspace[T](
+    request: Request, chat_id: str, user: Any, op: Callable[[SandboxSession], Awaitable[T]], too_large: str
+) -> T | None:
+    """`op` run in the chat's sandbox session, which is started if it is stopped; None when the chat has no workspace
+    yet, so opening the Files tab never creates one.
+
+    The session waits BROWSE_LOCK_WAIT_S for the chat's lock and then
+    answers 409; the start and the slot after it are not timed. Errors: 404
+    (the chat, or nothing at the path), 409 (busy), 413 (`too_large`), 422
+    (a refused path, the wrong kind), 503 (no sandbox, or it failed).
+    """
+    manager = _manager(request)
+    if manager is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail='The sandbox is not running')
+    target = await _browse_chat(chat_id, user)
+    try:
+        if not await manager.has_workspace(target):
+            return None
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND) from None
+    except Exception:
+        log.exception('could not look up the workspace of chat %s', target)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNREADABLE) from None
+    try:
+        async with manager.session(target, user, lock_wait_s=BROWSE_LOCK_WAIT_S) as session:
+            return await op(session)
+    except SandboxBusy:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY) from None
+    except SandboxRefused:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND) from None
+    except browse.NotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Nothing is at that path') from None
+    except browse.TooLarge:
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=too_large) from None
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
+    except SandboxError as exc:
+        log.warning('could not browse the workspace of chat %s for user %s: %s', target, user.id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.public or 'The workspace could not be read'
+        ) from None
+
+
+def _download(data: bytes, name: str, media_type: str) -> Response:
+    """`data` as an attachment named `name`, never sniffed, and inert should it be rendered anyway."""
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            'Content-Disposition': f"attachment; filename*=UTF-8''{quote(name, safe='')}",
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': SERVED_POLICY,
+        },
+    )
+
+
+def _download_type(name: str) -> str:
+    """The Content-Type a workspace file is served with: by its name, but text/plain for anything a browser could
+    run as a document or a script (HTML, XHTML, XML, SVG, JavaScript)."""
+    media_type = content_type(name)
+    return 'text/plain' if any(word in media_type for word in _UNSERVED_TYPES) else media_type
+
+
+def _mib(size: int) -> str:
+    return f'{size // (1024 * 1024)} MiB'
+
+
+@router.get('/chats/{chat_id}/tree')
+async def get_workspace_tree(request: Request, chat_id: str, path: str = '', user=Depends(get_verified_user)):
+    """One folder of the chat's /workspace, one level deep (browse.list_tree).
+
+    `path` is /workspace or a path under it, relative ones taken from
+    /workspace; empty is /workspace. Returns `{"path", "entries":
+    [{"name", "kind", "size", "mtime"}], "truncated"}`, folders first, at most
+    browse.TREE_MAX_ENTRIES entries and TREE_MAX_BYTES of listing. A symlink
+    is listed as a `link`, never followed. A chat whose sandbox never ran
+    lists an empty /workspace without starting one.
+    """
+    target = _browse_path(path)
+    tree = await _in_workspace(request, chat_id, user, lambda session: browse.list_tree(session, target), '')
+    if tree is None:
+        if target != WORKSPACE:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Nothing is at that path')
+        return {'path': WORKSPACE, 'entries': [], 'truncated': False}
+    return {
+        'path': tree.path,
+        'entries': [{'name': e.name, 'kind': e.kind, 'size': e.size, 'mtime': e.mtime} for e in tree.entries],
+        'truncated': tree.truncated,
+    }
+
+
+@router.get('/chats/{chat_id}/file')
+async def get_workspace_file(
+    request: Request,
+    chat_id: str,
+    path: str = '',
+    as_: str | None = Query(None, alias='as'),
+    user=Depends(get_verified_user),
+):
+    """A regular file of the chat's /workspace (browse.read_file), at most browse.BROWSE_MAX_BYTES.
+
+    Served as an attachment with `nosniff` and SERVED_POLICY, its type by its
+    name except that HTML, XML, SVG and script are text/plain. With
+    `as=html`, for an .html or .htm file only: JSON `{"document": ...}`, the
+    file with its policy first (outputs.with_policy), as GET
+    /outputs/{id}/html returns it, at most HTML_MAX_BYTES. 422 for a folder,
+    a link or another kind.
+    """
+    target = _browse_path(path)
+    name = posixpath.basename(target)
+    if as_ not in (None, 'html'):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="`as` may only be 'html'")
+    if as_ == 'html' and not name.lower().endswith(('.html', '.htm')):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail='Only an .html or .htm file opens as a document'
+        )
+    cap = HTML_MAX_BYTES if as_ == 'html' else browse.BROWSE_MAX_BYTES
+    too_large = (
+        f'The document is over the {_mib(cap)} limit for showing it'
+        if as_ == 'html'
+        else f'The file is over the {_mib(cap)} limit for downloading it'
+    )
+    data = await _in_workspace(
+        request, chat_id, user, lambda session: browse.read_file(session, target, cap), too_large
+    )
+    if data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Nothing is at that path')
+    if as_ == 'html':
+        return JSONResponse({'document': with_policy(decode_html(data))}, headers={'X-Content-Type-Options': 'nosniff'})
+    return _download(data, display_name(name), _download_type(name))
+
+
+@router.get('/chats/{chat_id}/zip')
+async def get_workspace_zip(request: Request, chat_id: str, path: str = '', user=Depends(get_verified_user)):
+    """A folder of the chat's /workspace, or all of it, as a zip of at most browse.BROWSE_MAX_BYTES (browse.zip_folder).
+
+    Named `<folder>.zip`, `workspace.zip` for the root. 413 past the cap; 503
+    when the sandbox runs the `web` image, which has no Python to zip with.
+    """
+    target = _browse_path(path)
+    cap = browse.BROWSE_MAX_BYTES
+    data = await _in_workspace(
+        request,
+        chat_id,
+        user,
+        lambda session: browse.zip_folder(session, target, cap),
+        f'The zip would be over the {_mib(cap)} limit; download a smaller folder',
+    )
+    if data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Nothing is at that path')
+    folder = 'workspace' if target == WORKSPACE else posixpath.basename(target)
+    return _download(data, display_name(f'{folder}.zip'), 'application/zip')
