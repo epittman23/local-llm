@@ -66,7 +66,9 @@ SEPARATORS = {';', '&&', '||', '|', '&', '(', ')', '\n'}
 # `<<WORD` or `<<-'WORD'`: a heredoc, whose body is data, not commands.
 # `-c`, or a cluster holding it (`-lc`, `-ec`).
 SHELL_C = re.compile(r'-[A-Za-z]*c[A-Za-z]*')
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+SHELLS = {'sh', 'bash', 'dash', 'zsh', 'ksh'}
+# `<<WORD`, `<<-WORD`, `<<'WORD'`, `<<\WORD`, but not the here-string `<<<`.
+HEREDOC = re.compile(r"(?<!<)<<(-?)(?!<)\s*\\?(['\"]?)([A-Za-z0-9_.-]+)\2")
 
 
 class AgentTokenError(Exception):
@@ -274,6 +276,9 @@ def start_backend(session: str, wait: float = BACKEND_START_SECONDS) -> str:
         write_private(backend_marker(), session)
         if _wait_for_backend(wait):
             return 'backend: taken over from the session before; `agent-token backend down` stops it'
+        raise AgentTokenError(
+            f'backend: {BACKEND_UNIT} was handed over but is not answering; `journalctl --user -u {BACKEND_UNIT}`'
+        )
     if backend_up():
         return 'backend: already up; using it and leaving it as it is'
     if state in UNIT_RUNNING:
@@ -332,30 +337,45 @@ def hook_session_end(event: dict) -> None:
     session = event.get('session_id')
     if not isinstance(session, str) or not SESSION_RE.match(session):
         return
+    # The backend first: a `--no-block` stop is quick, and a slow token service
+    # must not use up the hook's time before it.
+    if event.get('reason') in CONTINUING and _marker_owner() == session:
+        write_private(backend_marker(), HANDOFF)
+    else:
+        try:
+            stop_backend(session, block=False)
+        except (OSError, subprocess.CalledProcessError) as e:
+            print(f'agent-token: could not stop the backend: {e}', file=sys.stderr)
     if token_path(session).exists():
         try:
             revoke(session)
         except AgentTokenError as e:
             print(f'agent-token: {e}', file=sys.stderr)
-    if event.get('reason') in CONTINUING and _marker_owner() == session:
-        write_private(backend_marker(), HANDOFF)
-        return
-    try:
-        stop_backend(session, block=False)
-    except (OSError, subprocess.CalledProcessError) as e:
-        print(f'agent-token: could not stop the backend: {e}', file=sys.stderr)
 
 
 def _without_heredoc_bodies(command: str) -> str:
-    """Drop the body of each `<<WORD` heredoc: it is data (a file's text, a commit message), not commands."""
-    kept, ending = [], []
-    for line in command.split('\n'):
-        if ending:
-            if line.strip() == ending[0]:
-                ending.pop(0)
-            continue
-        kept.append(line)
-        ending = [match.group(2) for match in HEREDOC.finditer(line)]
+    """Drop the body of each `<<WORD` heredoc: it is data (a file's text, a commit message), not commands.
+
+    A `<<` with no line ending it (a shift, a `<<` inside quotes) drops nothing:
+    the lines stay and are matched.
+    """
+    lines = command.split('\n')
+    kept, i = [], 0
+    while i < len(lines):
+        kept.append(lines[i])
+        end = i
+        for match in HEREDOC.finditer(lines[i]):
+            tabs, word = match.group(1) == '-', match.group(3)
+            found = next(
+                (j for j in range(end + 1, len(lines)) if (lines[j].lstrip('\t') if tabs else lines[j]) == word),
+                None,
+            )
+            if found is None:
+                break
+            end = found
+        if end > i:
+            kept.append('')  # the terminator
+        i = end + 1
     return '\n'.join(kept)
 
 
@@ -372,8 +392,14 @@ def _words(command: str) -> list[str]:
 
 
 def _simple_commands(words: list[str]) -> list[list[str]]:
-    commands, current = [], []
+    commands, current, comment = [], [], False
     for word in words:
+        if comment and word != '\n':
+            continue
+        comment = False
+        if word.startswith('#'):  # a comment runs to the end of its line
+            comment = True
+            continue
         if word in SEPARATORS:
             commands.append(current)
             current = []
@@ -396,7 +422,10 @@ def main_agent_only(command: str, depth: int = 0) -> bool:
             if name in {'make', 'gmake'} and 'backend' in later:
                 return True
         # `bash -c '...'`, `sh -c "..."`: look inside the script too.
-        for flag, script in itertools.pairwise(words):
+        shell_at = next((i for i, name in enumerate(names) if name in SHELLS), None)
+        if shell_at is None:
+            continue
+        for flag, script in itertools.pairwise(words[shell_at + 1 :]):
             if SHELL_C.fullmatch(flag) and depth < 3 and main_agent_only(script, depth + 1):
                 return True
     return False

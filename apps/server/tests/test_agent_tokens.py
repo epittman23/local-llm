@@ -365,6 +365,25 @@ def test_commands_need_a_well_formed_session(runtime, monkeypatch, capsys):
         ('agent-token status\nmake backend', True),
         ("cat > notes.md <<'EOF'\nrun agent-token mint, then make backend\nEOF\nwc -l notes.md", False),
         ('git commit -F - <<EOF\nfix: agent-token mint docs\nEOF\nagent-token mint', True),
+        # Found in the third review: `-c` of a command that is not a shell is no script.
+        ("grep -c 'make backend' AGENTS.md", False),
+        ("grep -rnc 'agent-token mint' docs", False),
+        ("rg -c 'systemctl --user stop lllm-backend' .", False),
+        ('env bash -c "agent-token mint"', True),
+        ('docker exec box sh -c "make backend"', True),
+        # A trailing comment is no command; the next line is.
+        ('curl -s http://127.0.0.1:4000/health  # needs make backend running', False),
+        ('ls  # make backend\nagent-token mint', True),
+        # A here-string, a shift or a quoted `<<` hides nothing.
+        ('read a b <<< hi\nagent-token mint', True),
+        ('echo "a << b"\nagent-token mint', True),
+        ('echo $((1<<x))\nagent-token mint', True),
+        ("bash -c 'cat <<EOF\nx\nEOF'\nagent-token mint", True),
+        # Other heredoc delimiters and an indented `<<-` terminator.
+        ("cat <<'END-OF-DOC'\nIt's agent-token mint here\nEND-OF-DOC", False),
+        ('cat <<\\EOF\nmake backend\nEOF', False),
+        ('cat <<-EOF\n\tmake backend\n\tEOF\nwc -l x', False),
+        ('cat <<EOF\nmake backend\n  EOF\nEOF', False),
     ],
 )
 def test_subagents_may_not_mint_revoke_or_drive_the_backend(command, blocked, capsys):
@@ -575,3 +594,25 @@ def test_unit_state_gives_up_on_a_hung_systemctl(monkeypatch):
 
     monkeypatch.setattr(client.subprocess, 'run', hang)
     assert client.unit_state() == ''
+
+
+def test_a_handoff_that_never_answers_is_reported_once(runtime, monkeypatch):
+    waits = []
+    monkeypatch.setattr(client, 'unit_state', lambda: 'activating')
+    monkeypatch.setattr(client, '_wait_for_backend', lambda wait: waits.append(wait) or False)
+    client.write_private(client.backend_marker(), client.HANDOFF)
+    with pytest.raises(client.AgentTokenError, match='handed over but is not answering'):
+        client.start_backend('sess-6', wait=5)
+    assert waits == [5]
+
+
+def test_session_end_stops_the_backend_before_revoking(runtime, monkeypatch, redis):
+    order = []
+    _fake_service(monkeypatch, redis)
+    client.mint('sess-7')
+    client.write_private(client.backend_marker(), 'sess-7')
+    monkeypatch.setattr(client.subprocess, 'run', lambda command, check: order.append('stop'))
+    real_revoke = client.revoke
+    monkeypatch.setattr(client, 'revoke', lambda session: order.append('revoke') or real_revoke(session))
+    client.hook_session_end({'session_id': 'sess-7', 'reason': 'other'})
+    assert order == ['stop', 'revoke']
