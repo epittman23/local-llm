@@ -43,9 +43,15 @@ them has the rules (never the owner's ports, data or containers).
 ## Reviewer agent (`.claude/agents/reviewer.md`)
 
 A subagent that reviews the branch's diff
-against `main` before a PR is opened. It checks correctness, what the PR
-gate will trip on, the maintenance policy, serving-fingerprint safety, tests
-and the project's principles. Its tools are Read, Grep, Glob and Bash; it
+against `main` before a PR is opened. It checks what CI cannot judge:
+correctness, whether the tests assert the behaviour asked for, the
+maintenance policy, serving-fingerprint safety, the project's principles
+and the interface rules the ratchet does not count. Since 2026-12-13 it
+leaves to CI what CI enforces (the PR gate, lint, types, baselines, diff
+coverage and the ratchet), runs on Sonnet unless the brief passes another
+model, and is skipped for documentation that describes no code and no
+rule, such as a report (the `workflow` skill,
+step A.6). Its tools are Read, Grep, Glob and Bash; it
 is instructed not to edit anything, and Bash is there for `git`, but that
 is an instruction, not an enforced restriction. It reports findings in four groups: blocking,
 should fix, unverified, and checked and clean. Ask for it by name ("use the

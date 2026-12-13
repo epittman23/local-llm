@@ -7,6 +7,43 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-13**: **Agent work leans on CI for the full suite, and every
+  agent PR gets Auto-fix.** The owner found the workflow skill spent too
+  much time and too many tokens on checks CI repeats. The owner does not
+  read the code, so a review stays, but only for what CI cannot judge.
+  Section A of the workflow skill changed:
+  - Before pushing, an agent runs `make lint` and the tests its change
+    touches, not the whole of `make check`. CI runs all of it on every PR,
+    and auto-merge never merges a red one. The full local run stays for
+    changes to the Makefile's check targets or a test runner's
+    configuration.
+  - The `reviewer` agent no longer re-checks the PR gate, lint, types,
+    baselines, diff coverage or the UI ratchet. It checks correctness,
+    whether the tests assert what was asked, the docs, the serving
+    fingerprint and the project's principles. It runs on Sonnet, on Opus
+    for authentication, sessions, tokens, permissions, the sandbox, the
+    desktop bridge, migrations or the fingerprint. It is skipped for
+    documentation that describes no code and no rule (a report, the
+    decisions log, the roadmap); docs about how the code behaves or the
+    repo's rules, and plans, still get it.
+  - `make pr-gate PR=<n>` is no longer a step after opening a PR. The
+    gate is predicted from the diff before pushing, and CI's check judges
+    it.
+  - A red PR neither merges nor tells anyone, so relying on CI needs a
+    watcher. The owner required that a failed check never go unnoticed.
+    The session opening a PR (always the main session, never a subagent)
+    turns on the desktop app's Auto-fix and confirms it reads on for that
+    PR. Without the app's PR tools, it falls back to a Monitor on
+    `gh pr checks` and tells the owner. It no longer watches checks
+    itself while Auto-fix is on. What it cannot fix goes to the owner as a
+    push notification. An unattended run's cron also reads every open PR's
+    status, so a failure that came in while the session was rate-limited
+    is still caught. A session never archives itself or hands off while
+    its PR is open without notifying the owner, and a subagent never
+    opens a PR.
+  - A feature's approved plan now always lands first, in its own docs PR
+    with no code and with its own decisions entry, which merges before
+    phase 1's PR opens. Until now it could ride in phase 1's PR.
 - **2026-12-13**: **One chat sidebar replaces the Agents, Files and
   Controls buttons.** docs/plans/chat-sidebar.md, asked for and approved
   by the owner on 2026-12-12. One always-shown button in the chat header,

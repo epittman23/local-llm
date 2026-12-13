@@ -220,9 +220,10 @@ and `experiments/` holds one folder per experiment (report, scripts, output).
 - `make check`: everything CI runs (`make lint`, `make secrets`, then
   `make test`, which is `test-backend` + `test-types` + `test-web` +
   `test-e2e` + `test-desktop` + `test-boot`), with the same commands, so a green `make check` predicts
-  a green `CI passed`. Run it before opening a
-  PR. The pieces run on their own too; see
-  [docs/guides/testing.md](docs/guides/testing.md).
+  a green `CI passed`. CI runs it on every pull request, so agents run
+  only `make lint` and the tests their change touches before pushing, and
+  leave the rest to CI (the `workflow` skill). The pieces run on their own
+  too; see [docs/guides/testing.md](docs/guides/testing.md).
 - Lint and format: `make lint` (`pre-commit run --all-files`;
   `.pre-commit-config.yaml` is the only definition, and CI runs the same file).
   It lints the workflows too (actionlint, zizmor). `make secrets` runs
@@ -255,8 +256,12 @@ Use the one that matches the change. **Load the `workflow` skill before
 starting any change or opening a pull request**, including small fixes and
 dependency PRs, and again after a context compaction if the work is still
 in progress; it holds the order of work the others slot into. The
-`reviewer` subagent (`.claude/agents/`) reviews a branch before
-its PR. `.claude/settings.json` turns off Claude Code's attribution
+`reviewer` subagent (`.claude/agents/`, Sonnet by default) reviews a
+branch before its PR, for what CI cannot judge; documentation that
+describes no code and no rule (a report, the decisions log) skips it.
+Every agent PR gets the desktop app's Auto-fix, so a failed check wakes
+the session that opened it (the `workflow` skill, step A.8).
+`.claude/settings.json` turns off Claude Code's attribution
 defaults, which the commit policy below forbids, and holds the hooks of
 the **agent account**. Agents test on the owner's real stack as their own
 admin user, `lllm-test-agent`, with one-hour tokens per session from a
@@ -464,8 +469,8 @@ Dependabot's SHA bumps of the same actions are the only exemption.
    explicitly tell you to add it for that pull request.
 
 A push removes the label, so the owner approves again after any new commit.
-Check a pull request before opening it with
-`make pr-gate PR=<number>` (read-only).
+Predict its findings from the diff before pushing (the `pr-gate` skill);
+`make pr-gate PR=<number>` reruns it read-only on a pushed pull request.
 
 ## Commit policy
 
