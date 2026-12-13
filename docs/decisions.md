@@ -7,6 +7,24 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (Phase 4): **A chat's workspace is browsed in a Files
+  tab.** docs/plans/chat-visibility.md, Phase 4. The Workspace panel's
+  Files tab lists the chat's `/workspace` a folder at a time, opens a file
+  read only in the canvas, and downloads a file or a folder as a zip
+  (`GET /api/v1/sandbox/chats/{id}/tree`, `/file`, `/zip`;
+  `sandbox/browse.py`). The build settled what the plan left open:
+  - the zip is built in `/workspace/.lllm/zip` and removed after, not in
+    the guest's `/tmp`: the file reader reads only under `/workspace`,
+    and `/tmp` is a 256 MiB tmpfs, below the 500 MiB cap;
+  - it is made by a fixed Python script, not `python3 -m zipfile -c`,
+    which follows symlinks and opens FIFOs; only the data image has
+    Python, so a zip on the web image answers 503;
+  - the listing is read in 16 KiB pages under one hold of the lock, since
+    an exec's output is capped at 20,000 characters;
+  - a chat that never had a sandbox is not started: its root lists empty,
+    so opening the tab never creates a workspace against the owner's cap;
+  - any symlink on a path is refused, and a single file downloads up to
+    500 MiB, matching the zip.
 - **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
   can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
   The parent chat's Workspace panel (the side panel's third occupant) has

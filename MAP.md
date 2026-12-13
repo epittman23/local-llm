@@ -288,7 +288,9 @@ fork's pre-import history is kept read-only at
   message, renders PDF previews, and puts the policy in front of an HTML
   output for `routers/sandbox.py`'s `/outputs/{id}/html`, and writes a saved
   version back over its file in the workspace (`write_back`, behind
-  `/outputs/{id}/write-back`); and `runs.py`,
+  `/outputs/{id}/write-back`); `browse.py`, the Files tab's fixed listing
+  and zip scripts and path checks behind `routers/sandbox.py`'s
+  `/chats/{id}/tree`, `/file` and `/zip`; and `runs.py`,
   where the tag path's `<code_interpreter>` blocks and the Run endpoint's
   code are written, `/workspace/.runs/<n>.py`, before
   `tools/builtin.py`'s `run_code_in_sandbox` runs them; and
@@ -589,7 +591,10 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/routes/chat/WorkspacePanel.tsx` is the side panel's third occupant,
   whose Agents tab (`AgentsList.tsx`, data from `useSubagents.ts`, helpers
   in `src/lib/chat/subagents.ts`) lists a chat's sub-agents;
-  `SubagentBanner.tsx` heads a sub-agent's own chat.
+  `SubagentBanner.tsx` heads a sub-agent's own chat. Its Files tab
+  (`FilesList.tsx`, data from `useWorkspaceFiles.ts`, helpers in
+  `src/lib/chat/workspaceTree.ts`, downloads in `workspaceDownload.ts`)
+  browses the chat's sandbox workspace.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.
