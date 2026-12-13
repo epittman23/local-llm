@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellBarSlotContext } from '@/components/layout/ShellBarSlot';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { getChatById, updateChatById } from '@/lib/apis/chats';
+import { stopTasksByChatId } from '@/lib/apis';
+import { getChatById, getChatSubagents, updateChatById } from '@/lib/apis/chats';
 import { getFolderById } from '@/lib/apis/folders';
 import { getNoteById } from '@/lib/apis/notes';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -33,8 +34,11 @@ vi.mock('@/lib/apis/chats', async (orig) => ({
 	updateChatById: vi.fn(async () => ({})),
 	getChatListByFolderId: vi.fn(async () => []),
 	getPinnedChatList: vi.fn(async () => []),
-	getTagsById: vi.fn(async () => [])
+	getTagsById: vi.fn(async () => []),
+	getChatSubagents: vi.fn(async () => []),
+	sendSubagentMessage: vi.fn(async () => 'queued')
 }));
+vi.mock('@/lib/apis', async (orig) => ({ ...(await orig<object>()), stopTasksByChatId: vi.fn() }));
 vi.mock('@/lib/apis/folders', async (orig) => ({ ...(await orig<object>()), getFolderById: vi.fn() }));
 vi.mock('@/lib/apis/notes', async (orig) => ({ ...(await orig<object>()), getNoteById: vi.fn() }));
 
@@ -632,5 +636,117 @@ describe('ChatPage: ?note=<id> (#1135)', () => {
 		await waitFor(() =>
 			expect(screen.getByTestId('probe').textContent).toBe(JSON.stringify({ search: '', state: null }))
 		);
+	});
+});
+
+describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => {
+	const row = (id: string, state: string) => ({
+		id,
+		title: `Sub-agent: Task ${id}`,
+		task: `Task ${id}`,
+		mode: 'foreground',
+		state,
+		started_at: Math.floor(Date.now() / 1000) - 60,
+		duration: 60,
+		context: null,
+		last_step: null
+	});
+	afterEach(() => vi.mocked(getChatSubagents).mockResolvedValue([]));
+
+	it('says how many run in the header, and opens the Workspace panel on Agents in place of Controls', async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		vi.mocked(getChatSubagents).mockResolvedValue([row('s2', 'running'), row('s1', 'done')]);
+		useUIStore.setState({ controlsOpen: true });
+		showAt('/c/c1');
+		const button = await screen.findByRole('button', { name: '1 agent running' });
+		fireEvent.click(button);
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+		const panel = screen.getByRole('complementary', { name: 'Workspace' });
+		expect(useUIStore.getState().controlsOpen).toBe(false);
+		expect(screen.getByRole('tab', { name: 'Agents' }).getAttribute('aria-selected')).toBe('true');
+		expect(panel).toContainElement(screen.getByRole('button', { name: /^Task s2/ }));
+		// Opening Controls closes it: one occupant at a time (CNV-2).
+		fireEvent.click(screen.getByRole('button', { name: 'Controls' }));
+		expect(screen.queryByRole('complementary', { name: 'Workspace' })).toBeNull();
+		expect(screen.getByRole('complementary', { name: 'Controls' })).toBeInTheDocument();
+	});
+
+	it("says so when a sub-agent couldn't be stopped, and keeps its Stop", async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		vi.mocked(getChatSubagents).mockResolvedValue([row('s2', 'running')]);
+		vi.mocked(stopTasksByChatId).mockRejectedValueOnce('Task not found');
+		showAt('/c/c1');
+		fireEvent.click(await screen.findByRole('button', { name: '1 agent running' }));
+		const stop = screen.getByRole('button', { name: 'Stop Task s2' });
+		fireEvent.click(stop);
+		await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't stop the sub-agent", expect.anything()));
+		expect(stopTasksByChatId).toHaveBeenCalledWith('t', 's2');
+		await waitFor(() => expect(stop).not.toBeDisabled());
+	});
+
+	it('offers the panel when the list failed to load, which says so with Try again (STA-4)', async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		vi.mocked(getChatSubagents)
+			.mockRejectedValueOnce('Server error')
+			.mockResolvedValueOnce([row('s1', 'done')]);
+		showAt('/c/c1');
+		fireEvent.click(await screen.findByRole('button', { name: 'Agents' }));
+		expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the sub-agents");
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		expect(await screen.findByRole('button', { name: /^Task s1/ })).toBeInTheDocument();
+	});
+
+	it('has no Agents button when the list is not there for this account (an admin in another chat)', async () => {
+		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
+		vi.mocked(getChatSubagents).mockRejectedValueOnce("We could not find what you're looking for :/");
+		showAt('/c/c1');
+		await screen.findByRole('button', { name: 'Controls' });
+		await waitFor(() => expect(getChatSubagents).toHaveBeenCalled());
+		await new Promise((r) => setTimeout(r, 20));
+		expect(screen.queryByTestId('agents-button')).toBeNull();
+	});
+
+	it('reads "Agents" once none runs, and is not there for a chat without any', async () => {
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
+			chatId === 'c2' ? ({ ...SAVED, id: 'c2' } as never) : (SAVED as never)
+		);
+		vi.mocked(getChatSubagents).mockImplementation(async (_t, chatId) =>
+			chatId === 'c1' ? [row('s1', 'done'), row('s0', 'cancelled')] : []
+		);
+		showAt('/c/c1');
+		expect(await screen.findByRole('button', { name: 'Agents' })).toBeInTheDocument();
+		cleanup();
+		showAt('/c/c2');
+		await screen.findByRole('button', { name: 'Controls' });
+		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledWith('t', 'c2'));
+		expect(screen.queryByTestId('agents-button')).toBeNull();
+	});
+
+	it("shows a sub-agent's chat whose it is, with a link back, and that the parent is not told once it ends", async () => {
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
+			chatId === 'p1'
+				? ({ ...SAVED, id: 'p1', title: 'Survey analysis' } as never)
+				: ({
+						...SAVED,
+						id: 'c1',
+						meta: { internal: true, type: 'subagent', parent_chat_id: 'p1', mode: 'background' }
+					} as never)
+		);
+		showAt('/c/c1');
+		const banner = await screen.findByTestId('subagent-banner');
+		const link = await screen.findByRole('link', { name: 'Survey analysis' });
+		expect(link.getAttribute('href')).toBe('/c/p1');
+		expect(banner.textContent).toContain('Sub-agent of Survey analysis.');
+		expect(banner.textContent).toContain('Its parent chat is not told about messages you send here.');
+	});
+
+	it('names the parent "its parent chat" when its title cannot be read', async () => {
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) => {
+			if (chatId === 'p1') throw new Error('gone');
+			return { ...SAVED, id: 'c1', meta: { type: 'subagent', parent_chat_id: 'p1' } } as never;
+		});
+		showAt('/c/c1');
+		const banner = await screen.findByTestId('subagent-banner');
+		await waitFor(() => expect(banner.textContent).toContain('Sub-agent of its parent chat.'));
 	});
 });

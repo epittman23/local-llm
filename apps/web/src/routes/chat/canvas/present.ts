@@ -10,8 +10,13 @@ import { TEXT_MAX_BYTES } from './limits';
 export const contentUrl = (id: string, attachment = false) =>
 	`${WEBUI_API_BASE_URL}/files/${encodeURIComponent(id)}/content${attachment ? '?attachment=true' : ''}`;
 
-/** The file's id, or null for a fenced block, which has no file. */
-export const fileIdOf = (doc: CanvasDocument) => (doc.source.type === 'block' ? null : doc.source.fileId);
+/** The file's id, or null for a fenced block, which has no file, and a workspace file, which is read by its path. */
+export const fileIdOf = (doc: CanvasDocument) =>
+	doc.source.type === 'block' || doc.source.type === 'workspace' ? null : doc.source.fileId;
+
+/** Where a workspace file is, or null for any other document. */
+export const workspaceOf = (doc: CanvasDocument) =>
+	doc.source.type === 'workspace' ? { chatId: doc.source.chatId, path: doc.source.path } : null;
 
 /** The kind as a person says it, shown beside the name. */
 export function kindLabel(doc: CanvasDocument): string {

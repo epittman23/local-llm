@@ -1,6 +1,7 @@
 """The context meter's numbers: a request's size by part, against the window and the compaction threshold."""
 
 import asyncio
+from types import SimpleNamespace
 
 from local_llm.utils import context_compaction as cc
 from local_llm.utils import middleware
@@ -69,7 +70,7 @@ class _Reply:
     """Just what _emit_context and _emit_measured_context read."""
 
     def __init__(self, events):
-        self.request = None
+        self.request = SimpleNamespace(state=SimpleNamespace())
         self.model = {}
         self.metadata = {}
         self.form_data = {'messages': FORM['messages'][:4], 'tools': FORM['tools']}
@@ -85,6 +86,8 @@ class _Reply:
         return self.output
 
     _steps_summary_text = middleware._StreamingReply._steps_summary_text
+    _subagent_inbox = middleware._StreamingReply._subagent_inbox
+    _share_context_with_parent = middleware._StreamingReply._share_context_with_parent
     _emit_context = middleware._StreamingReply._emit_context
     _emit_measured_context = middleware._StreamingReply._emit_measured_context
 

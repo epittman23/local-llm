@@ -78,13 +78,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ServerUnreachableError } from '@/lib/apis/errors';
 import { parseContextReading } from '@/lib/chat/contextMeter';
 import type { History, Message } from '@/lib/chat/history';
+import { parseSubagents } from '@/lib/chat/subagents';
 import { parsePlan } from '@/lib/chat/tasks';
 import { THEMES, type ThemeId } from '@/lib/theme';
 import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
 import { SubTabs } from '@/routes/admin/AdminLayout';
+import { AgentsList } from '@/routes/chat/AgentsList';
 import { ResponseMessage } from '@/routes/chat/ChatMessages';
 import { ErrorReply } from '@/routes/chat/ErrorReply';
 import { ModelRow } from '@/routes/chat/ModelSelector';
+import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
 import {
 	ChartDemo,
@@ -95,6 +98,7 @@ import {
 	TallDialogDemo
 } from './adminDemos';
 import { OutcomeBadgesDemo, SparklineTileDemo, StickyTableDemo, WorkflowTabsDemo } from './benchmarksDemos';
+import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
 import { CodeEditorFieldDemo, FailedRowDemo, ListMatchCountDemo, RowStateDemo } from './workspaceDemos';
@@ -1247,13 +1251,91 @@ const SAMPLE_CONTEXT = [
 	{ used: 12345, window: null, threshold: null, breakdown: { system: 2100, messages: 10245 } }
 ].map(parseContextReading);
 
+/** Invented sub-agents, one in each state, as the Agents tab lists them. */
+const SAMPLE_AGENTS_AT = Math.floor(Date.now() / 1000);
+const SAMPLE_AGENTS = parseSubagents([
+	{
+		id: 'ui-agent-3',
+		task: 'Fit the regression and check its residuals',
+		mode: 'background',
+		state: 'running',
+		started_at: SAMPLE_AGENTS_AT - 140,
+		duration: 140,
+		context: { used: 24576, window: 65536, threshold: 52000, breakdown: { system: 2100, tools: 6300, steps: 16176 } },
+		last_step: {
+			type: 'function_call',
+			id: 'ui-call',
+			call_id: 'ui-call',
+			name: 'bash',
+			arguments: JSON.stringify({ command: 'python fit.py', description: 'Fit the model on the cleaned data' }),
+			status: 'in_progress'
+		}
+	},
+	{
+		id: 'ui-agent-2',
+		task: 'Load the survey data and check for missing values',
+		mode: 'foreground',
+		state: 'done',
+		started_at: SAMPLE_AGENTS_AT - 900,
+		duration: 192,
+		context: { used: 9800, window: 65536, threshold: 52000, breakdown: { system: 2100, messages: 7700 } },
+		last_step: {
+			type: 'message',
+			id: 'ui-text',
+			content: [{ type: 'output_text', text: '412 rows, 3 with a missing income; they are left out.' }]
+		}
+	},
+	{
+		id: 'ui-agent-1',
+		task: 'Plot the coefficients with their intervals',
+		mode: 'foreground',
+		state: 'failed',
+		started_at: SAMPLE_AGENTS_AT - 1500,
+		duration: 31
+	},
+	{
+		id: 'ui-agent-0',
+		task: 'Email the report',
+		mode: 'background',
+		state: 'cancelled',
+		started_at: SAMPLE_AGENTS_AT - 1800,
+		duration: 4
+	}
+]);
+
 export function ContentSection() {
 	return (
 		<Section
 			id="content"
 			title="Answers: prose, mathematics and code"
 			lead="What a model writes is the reason the app exists, so it gets the reading size, a measured line and one treatment wherever it appears: chat, notes, the playground, reports. Code takes its colours from the same tokens in both themes."
-			rules={['CNT-1', 'CNT-2', 'CNT-3', 'CNT-5', 'CNT-6', 'CNT-7', 'TYP-5', 'DAT-6', 'FBK-1', 'FBK-3', 'FBK-4']}
+			rules={[
+				'CNT-1',
+				'CNT-2',
+				'CNT-3',
+				'CNT-5',
+				'CNT-6',
+				'CNT-7',
+				'TYP-5',
+				'DAT-6',
+				'FBK-1',
+				'FBK-3',
+				'FBK-4',
+				'COL-3',
+				'ACT-5',
+				'ACT-7',
+				'TYP-6',
+				'DAT-5',
+				'STA-1',
+				'STA-2',
+				'STA-3',
+				'STA-4',
+				'ACT-4',
+				'TYP-7',
+				'LAY-3',
+				'CNV-2',
+				'CNV-4'
+			]}
 		>
 			<Example
 				title="A rendered answer: a wide table, a long equation, a task list and a long code block"
@@ -1303,6 +1385,38 @@ export function ContentSection() {
 					{SAMPLE_CONTEXT.map((reading) => (
 						<ContextMeter key={`${reading?.used}`} reading={reading} />
 					))}
+				</div>
+			</Example>
+			<Example
+				title="A chat's sub-agents, in the Workspace panel"
+				note="The Agents tab of the side panel's third occupant (CNV-2), opened from the chat header's 'N agents running'. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none it says what belongs here; a failed load says so in place, with Try again (STA-1)."
+			>
+				<Panel className="max-w-sm p-3">
+					<AgentsList
+						rows={SAMPLE_AGENTS}
+						loading={false}
+						failed={false}
+						onRetry={() => {}}
+						onOpen={said("Opened the sub-agent's chat")}
+						onStop={async () => {
+							toast.success('Stopped the sub-agent');
+						}}
+					/>
+				</Panel>
+			</Example>
+			<Example
+				title="A chat's workspace files, in the Workspace panel"
+				note="The Files tab of the same panel (CNV-2), opened by its tab, or by the chat header's Files when the chat has no sub-agents. It lists the workspace one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty workspace (STA-3), the agent holding the workspace (the warning colour, with Try again) and a server without a sandbox (STA-4)."
+			>
+				<FilesTabDemo />
+			</Example>
+			<Example
+				title="A sub-agent's chat says whose it is"
+				note="At the top of a sub-agent's chat: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the banner says the parent is not told about messages sent there."
+			>
+				<div className="flex max-w-3xl flex-col gap-3">
+					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running />
+					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running={false} />
 				</div>
 			</Example>
 			<Example

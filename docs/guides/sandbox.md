@@ -1394,6 +1394,124 @@ caps as `bash` (Q25), so the next `bash` call never attaches them again.
 `tests/test_sandbox_call_sites.py` covers all of these on the FakeBackend,
 including the `.runs` listing against the real script.
 
+## Browsing the workspace
+
+The chat's Files tab (docs/plans/chat-visibility.md, Phase 4) reads the
+chat's `/workspace` through three routes in `routers/sandbox.py`, which run
+`apps/server/local_llm/sandbox/browse.py`:
+
+- `GET /api/v1/sandbox/chats/{id}/tree?path=` lists one folder, one level
+  deep: `{"path", "entries": [{"name", "kind", "size", "mtime"}],
+  "truncated"}`, folders first, `kind` one of `dir`, `file`, `link`,
+  `other`.
+- `GET .../file?path=` serves one regular file as an attachment
+  (`filename*=UTF-8''...`), with `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; sandbox`. Its type comes
+  from its name, except that HTML, XHTML, XML, SVG and JavaScript are served
+  as `text/plain`. With `as=html`, an `.html` or `.htm` file comes back as
+  JSON `{"document": ...}` with the HTML policy in front, the same as
+  `GET /outputs/{id}/html` returns it (at most 5 MiB), for the canvas's
+  sandboxed frame.
+- `GET .../zip?path=` returns a folder, or the whole workspace, as
+  `<folder>.zip` (`workspace.zip` for the root).
+
+**Who may.** The chat's owner, or an admin while `ENABLE_ADMIN_CHAT_ACCESS`
+is on, which is the same rule as running code in another user's chat (Q14).
+Anyone else, a missing chat, and an unsaved (`temporary:`, `channel:`) or
+non-UUID id get 404. The owner's own sub-agent chat shows its parent's
+workspace, by the same rule `adopt_parent_sandbox` uses. The manager's
+session still checks that the user may use that chat. With no sandbox
+manager the routes answer 503.
+
+**Paths.** A path is `/workspace` or a path under it; a relative path is
+taken from `/workspace`, and an empty one is `/workspace`. It is checked on
+the host with `workspace.confine`'s rules before anything runs, so `..`
+escapes, absolute paths outside `/workspace`, NUL and newline are 422. In
+the guest, `lllm-path` must give back the same path: a path that is a
+symlink, or that goes through one, is 422 and is never followed. The
+daemon's stat then decides the kind, and the wrong kind is 422 (a file for
+`tree` or `zip`; a folder, link, FIFO or file UID 1000 cannot read for
+`file`). Nothing at the path is 404.
+
+**Starting, the lock and busy.** Each call is one `SandboxManager.session`,
+so it takes the chat's lock and, for a stopped sandbox, a slot and a start,
+the way a tool call does. The usual idle stop applies afterwards. The
+session waits at most 10 s for the lock (`BROWSE_LOCK_WAIT_S`, the
+session's `lock_wait_s`), which a reply's tool call holds. After that it
+answers 409 `The agent is using the workspace. Try again in a moment.`
+Only the lock is timed, not the start or the wait for a slot after it. A
+chat whose sandbox never ran (no workspace record,
+`SandboxManager.has_workspace`) lists an empty `/workspace`, and is 404 for
+anything else, without starting a sandbox. Opening the tab therefore never
+creates a volume or counts against `max_workspaces`. The disk image is
+never read on the host.
+
+**The listing** is a fixed script, given the folder as `"$1"` and the first
+record as `"$2"`:
+
+```sh
+/usr/bin/find -P "$1" -mindepth 1 -maxdepth 1 -printf '%y\t%s\t%T@\t%f\0' 2>/dev/null \
+  | /usr/bin/sort -z | /usr/bin/tail -z -n "+$2" | /usr/bin/head -c 16384
+```
+
+The script first refuses a folder UID 1000 cannot read and search. An
+exec's stdout is capped at 20,000 characters, so the listing is read in
+pages of 16 KiB. Each page starts from the record after the last whole
+record of the page before, and the sort keeps the order the same on every
+page. All pages run in the one session. Reading stops at 2,000 entries or
+64 KiB of records, and then the result is `truncated`. Records are parsed
+as untrusted, and one is dropped when it does not have four fields, its
+type is not one letter, its size or time is not a number, or its name is
+empty, `.`, `..` or holds `/`. Names may hold tabs and newlines. A name
+that is not UTF-8 is shown with U+FFFD; such a file cannot be downloaded by
+that name.
+
+**Downloads** read the file through the daemon (`get_files`), at most
+500 MiB (`BROWSE_MAX_BYTES`). A larger file is 413 before it is read. The
+file is held in the server's memory while it is served, so at most two file
+or zip reads run at once across the server (`BROWSE_READS`); a third waits.
+The canvas asks for at most its 10 MiB view limit (`?max_bytes=`), so a
+large file opened from an address is refused by its size, never read to
+show a part of it.
+
+**The zip** cannot go to the guest's `/tmp`, for two reasons:
+
+- `get_files` reads only under `/workspace`;
+- `/tmp` is a 256 MiB tmpfs, under the zip's cap.
+
+So the zip is built in `/workspace/.lllm/zip` instead, read back, and then
+removed by a second fixed script (`CLEAN_SCRIPT`). The lock is held the
+whole time, so no listing sees the zip. The script refuses a
+`/workspace/.lllm` that is a symlink or not a folder, and empties the zip
+folder before each zip, so a zip left by a failed removal goes then.
+
+The zip is built by a fixed Python script (stdlib `zipfile`) rather than
+`python3 -m zipfile -c`, which follows symlinks and would open a FIFO. The
+script:
+
+- walks without following symlinks;
+- adds regular files only, opened with `O_NOFOLLOW | O_NONBLOCK` and
+  checked with `fstat`, plus the folders themselves;
+- leaves the zip folder out;
+- exits 3 once the zip passes 500 MiB, which the route answers with 413.
+
+It may run for 120 s (`ZIP_TIMEOUT_S`), holding the chat's lock, so a
+reply's tool calls wait behind a large zip. The app's own scratch,
+`/workspace/.lllm`, is left out of it. Only the `data` image has Python, at
+`/opt/conda/bin/python3`, and it runs with `-I -S` so the image's
+sitecustomize telemetry hook does not run. A sandbox running the `web` image
+answers 503 with a message saying so; it is not switched to `data` behind
+the agent's back. Zipping the zip folder itself is 422.
+
+`tests/test_sandbox_browse.py` covers the routes on the FakeBackend, which
+emulates the listing, zip and cleanup scripts (`fake.py`). That includes
+hostile names, the paging and both caps, links, the headers, the zip and
+its cleanup, the busy answer, a slow start under the lock wait, who may,
+and the sub-agent's parent workspace. On 2026-12-12 the scripts were also
+run by hand in both images under runc (not Kata), with `find`, `sort`,
+`tail -z` and `head` from GNU or uutils. That run checked what the scripts
+print and what they leave out; it was not a full Files tab call.
+
 ## Workspace cap and deletion
 
 Owner decision Q15 (T24): each user keeps at most

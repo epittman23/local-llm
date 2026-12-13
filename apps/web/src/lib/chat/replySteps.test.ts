@@ -219,6 +219,38 @@ describe('replySegments', () => {
 		const [bare] = steps([{ type: 'open_webui:steps_summary' }]);
 		expect(bare).toMatchObject({ id: '', kind: 'summary', reasoning: undefined });
 	});
+	it('shows a message the owner sent a running sub-agent as its own step, titled with its first line', () => {
+		const message = 'Use the 2025 data instead\nThe 2024 file has gaps.';
+		const segments = replySegments([
+			call('a', 'bash', { command: 'ls' }),
+			result('a', { returncode: 0, stdout: 'x', stderr: '' }),
+			call('b', 'bash', { command: 'cat x' }),
+			result('b', { returncode: 0, stdout: 'y', stderr: '' }),
+			{ type: 'open_webui:owner_message', id: 'om_1', text: message, timestamp: 1_700_000_000 },
+			call('c', 'bash', { command: 'cat y' })
+		]);
+		// Never folded into the chain of the model's steps around it.
+		expect(segments.map((s) => (s.type === 'steps' ? s.steps.map((x) => x.kind) : s.type))).toEqual([
+			['command', 'command'],
+			['owner'],
+			['command']
+		]);
+		const owner = segments[1].type === 'steps' ? segments[1].steps[0] : null;
+		expect(owner).toMatchObject({
+			id: 'om_1',
+			kind: 'owner',
+			title: 'You: Use the 2025 data instead',
+			status: 'done',
+			input: message,
+			approvable: false
+		});
+		// A long first line is clipped; an empty message still shows.
+		const [long] = steps([{ type: 'open_webui:owner_message', id: 'om_2', text: 'x'.repeat(300) }]);
+		expect(long.title).toHaveLength('You: '.length + 100);
+		expect(long.title.endsWith('…')).toBe(true);
+		const [bare] = steps([{ type: 'open_webui:owner_message' }]);
+		expect(bare).toMatchObject({ kind: 'owner', title: 'You: a message', input: undefined });
+	});
 });
 
 describe('parseResult', () => {

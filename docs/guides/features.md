@@ -173,6 +173,40 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   stored on a reply that finishes, so a chat opened later shows it (a
   stopped, failed or paused reply keeps none); a sub-agent's chat
   shows its own.
+- **Sub-agents in the Agents tab.** A chat whose model delegated work has
+  a header button, "2 agents running" while any run, else "Agents" (on a
+  phone, its icon and the count), that opens the Workspace panel on its Agents tab (the side panel's third
+  occupant, beside the canvas and Controls). Each row is one sub-agent:
+  its task, foreground or background, its state in words (running, done,
+  failed, cancelled), when it started and for how long, its context meter
+  and its last step. The list follows `chat:subagents` events and, while
+  any runs, refreshes every 10 s (`GET /api/v1/chats/{id}/subagents`,
+  owner only). A row opens the sub-agent's chat, which says whose
+  sub-agent it is and links back. A running row has Stop, the same stop a
+  chat's own reply has; a foreground delegation then returns to the
+  parent as cancelled, and a background one posts its result as
+  interrupted.
+- **Writing to a sub-agent.** While a sub-agent runs, its chat's message
+  box sends to its inbox (`POST /api/v1/chats/{id}/subagent-messages`):
+  it reads the message before its next request, as a message from you,
+  and the message shows in its reply where it arrived. A message sent as
+  it finishes is still answered: its reply goes on once more (unless
+  that request fails, when the reply ends with the error). After it
+  ends, its chat takes messages as any chat does, working in the parent
+  chat's sandbox where its files are; the parent is not told about that
+  later conversation.
+- **The Files tab.** The Workspace panel's Files tab browses the chat's
+  `/workspace` (a sub-agent's chat shows its parent's): one folder at a
+  time, each opened on its first expand, with Refresh. A file opens read
+  only in the canvas with Back to files; one over 10 MiB, a PDF, a link
+  or a special file is offered as a download or not at all. Each file has
+  Download and each folder, and the root, Download as zip. A stopped
+  sandbox is started for it; while a reply holds the sandbox the tab says
+  the agent is using the workspace, with Try again. A chat that never had
+  a sandbox shows an empty workspace rather than starting one. A chat
+  without sub-agents gets a "Files" header button while code execution
+  is on. Uploading, deleting and renaming are not built. The routes,
+  scripts and caps are in sandbox.md, "Browsing the workspace".
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
   configured but has not yet been seen working end to end

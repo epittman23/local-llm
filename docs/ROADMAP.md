@@ -138,6 +138,8 @@ timeline
       2026-12-12 (later) : A command's step is titled by the model's one-sentence description : the command stays inside the step
       2026-12-12 (later) : A model that cannot take images gets a note in their place : llama-server without a projector no longer refuses a replay holding tool images
       2026-12-12 (Phase 2) : The chat shows how full the context window is : a ring beside Send with the compaction threshold
+      2026-12-12 (Phase 3) : A chat lists its sub-agents in an Agents tab : the owner can write to a running one, stop it, or continue it after it ends
+      2026-12-12 (Phase 4) : A chat's workspace in a Files tab : browse it, open a file read only in the canvas, download a file or a folder as a zip
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

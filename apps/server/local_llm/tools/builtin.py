@@ -690,6 +690,29 @@ def shares_parent_sandbox(request: Request | None) -> bool:
     return type(parent) is str and bool(parent)
 
 
+async def adopt_parent_sandbox(request: Request | None, chat_id: str | None, user: dict | None) -> None:
+    """A call from a finished sub-agent's chat works in its parent chat's sandbox, where its files are.
+
+    docs/plans/chat-visibility.md, Phase 3: continuing a sub-agent after it
+    ends. Only the owner's own sub-agent chat, looked up once per request at
+    its first sandbox call, so a chat that never uses the sandbox costs
+    nothing; the manager still checks the user may use the parent chat.
+    """
+    state = getattr(request, 'state', None)
+    if state is None or not chat_id or shares_parent_sandbox(request):
+        return
+    if getattr(state, 'parent_sandbox_checked', False):
+        return
+    state.parent_sandbox_checked = True
+    chat = await Chats.get_chat_by_id(chat_id)
+    meta = getattr(chat, 'meta', None) or {}
+    parent = meta.get('parent_chat_id')
+    if meta.get('type') != 'subagent' or not isinstance(parent, str) or not parent:
+        return
+    if user and getattr(chat, 'user_id', None) == user.get('id'):
+        state.sandbox_chat_id = parent
+
+
 async def configured_timeout() -> int:
     """The admin's default command timeout (`code_interpreter.sandbox.timeout`), clamped; TIMEOUT_DEFAULT_S when
     it is unset, stored as null (a cleared field) or not a valid value."""
@@ -763,6 +786,7 @@ async def _sandbox_session(
                 {'type': 'status', 'data': {'description': 'Waiting for a free sandbox', 'done': False}}
             )
 
+    await adopt_parent_sandbox(request, chat_id or (metadata or {}).get('chat_id'), user)
     chat = sandbox_chat(request, chat_id or (metadata or {}).get('chat_id'))
     if shares_parent_sandbox(request):
         upload_notes = None
@@ -1120,6 +1144,7 @@ async def bash(
         with _model_input():
             argv = wrap_command(command, timeout)
         notes: list[str] = []
+        await adopt_parent_sandbox(__request__, chat_id, __user__)
         packages = _Packages(__request__, sandbox_chat(__request__, chat_id), __user__)
         async with _sandbox_session(
             __request__, __user__, __chat_id__, __metadata__, __event_emitter__, image, upload_notes=notes
@@ -1211,6 +1236,7 @@ async def run_code_in_sandbox(
                 raise WorkspaceError(f'the code must be text, not {type(code).__name__}')
             data = code.encode('utf-8')
         timeout = await configured_timeout()
+        await adopt_parent_sandbox(request, chat_id or (metadata or {}).get('chat_id'), user)
         packages = _Packages(request, sandbox_chat(request, chat_id or (metadata or {}).get('chat_id')), user)
         async with _sandbox_session(
             request, user, chat_id, metadata, event_emitter, image='data', upload_notes=notes if sync else None

@@ -7,6 +7,50 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-12** (Phase 4): **A chat's workspace is browsed in a Files
+  tab.** docs/plans/chat-visibility.md, Phase 4. The Workspace panel's
+  Files tab lists the chat's `/workspace` a folder at a time, opens a file
+  read only in the canvas, and downloads a file or a folder as a zip
+  (`GET /api/v1/sandbox/chats/{id}/tree`, `/file`, `/zip`;
+  `sandbox/browse.py`). The build settled what the plan left open:
+  - the zip is built in `/workspace/.lllm/zip` and removed after, not in
+    the guest's `/tmp`: the file reader reads only under `/workspace`,
+    and `/tmp` is a 256 MiB tmpfs, below the 500 MiB cap;
+  - it is made by a fixed Python script, not `python3 -m zipfile -c`,
+    which follows symlinks and opens FIFOs; only the data image has
+    Python, so a zip on the web image answers 503;
+  - the listing is read in 16 KiB pages under one hold of the lock, since
+    an exec's output is capped at 20,000 characters;
+  - a chat that never had a sandbox is not started: its root lists empty,
+    so opening the tab never creates a workspace against the owner's cap;
+  - any symlink on a path is refused, and a single file downloads up to
+    500 MiB, matching the zip; since each is held in memory, at most two
+    such reads run at once across the server, and the canvas asks for at
+    most its 10 MiB view limit;
+  - a zip holds the chat's lock while it runs, up to 120 s, so a reply's
+    tool calls wait behind it;
+  - a sub-agent's chat shows its parent's workspace only when the parent
+    is the user's own chat.
+- **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
+  can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
+  The parent chat's Workspace panel (the side panel's third occupant) has
+  an Agents tab fed by `GET /api/v1/chats/{id}/subagents` and
+  `chat:subagents` events; Stop reuses the chat task-stop path, since a
+  sub-agent's task is registered under its chat id. Two choices the plan
+  did not settle in detail: (1) a message to a running sub-agent is kept
+  in its reply's output as an `open_webui:owner_message` item, turned
+  into a user message for the model, rather than as a user message in the
+  chat's message tree, which cannot take a new message in the middle of a
+  reply; (2) the inbox is a Redis list that the run opens as it starts
+  and a Lua step pushes to only while it is open, and the reply closes it
+  before its last look, so a message is either answered or refused (409,
+  after which the chat takes it as any chat does), never lost in between.
+  A message in a finished sub-agent's chat uses the parent's sandbox,
+  looked up at the request's first sandbox call rather than as it is
+  saved, so an ordinary chat makes no extra query. The
+  sub-agent delegation golden file was recorded again for the new event
+  and meta field, under the owner's pre-approval for fixture edits a new
+  event or field requires.
 - **2026-12-12** (Phase 2): **The chat shows how full the context window
   is.** docs/plans/chat-visibility.md, Phase 2. Before each model request
   the reply sends `chat:context` with the request's estimated size by part
