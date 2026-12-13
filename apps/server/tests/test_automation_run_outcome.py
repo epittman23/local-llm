@@ -24,11 +24,11 @@ from local_llm.utils import automations
 USER = SimpleNamespace(id='u1')
 
 
+METADATA = {'chat_id': 'c1', 'message_id': 'r1', 'automation_id': 'auto-1'}
+
+
 async def _async(value):
     return value
-
-
-METADATA = {'chat_id': 'c1', 'message_id': 'r1', 'automation_id': 'auto-1'}
 
 
 def _finish(monkeypatch, *, stored_message=None, error=None, history=None):

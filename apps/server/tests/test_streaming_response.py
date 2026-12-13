@@ -2159,6 +2159,44 @@ def test_a_continuation_stopped_again_is_saved_as_stopped(monkeypatch):
     assert (final['stopped'], final['finish_reason']) == (True, None)
 
 
+# The message as the `chat_message` table returns it: its stopped and cut-off marks live in the chat JSON only.
+TABLE_HEAD = {k: v for k, v in STOPPED_HEAD.items() if k not in ('stopped', 'finish_reason')} | {'done': True}
+
+
+def test_a_continued_reply_clears_marks_the_message_table_does_not_hold(monkeypatch):
+    """Continuing (stored output, `assistant_message_id`) clears the marks even though the stored copy has none."""
+    observed = _run(
+        [[chunk(' tail'), DONE]],
+        {'chat_id': SAVED_CHAT, 'assistant_message_id': 'a1'},
+        {'stored_message': TABLE_HEAD},
+        {},
+        None,
+        monkeypatch,
+    )
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]
+    assert (final['stopped'], final['finish_reason']) == (False, None)
+
+    observed = _run(
+        [[chunk(' tail'), 'CANCEL']],
+        {'chat_id': SAVED_CHAT, 'assistant_message_id': 'a1'},
+        {'stored_message': TABLE_HEAD},
+        {},
+        None,
+        monkeypatch,
+    )
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]
+    assert (final['stopped'], final['finish_reason']) == (True, None)
+
+
+def test_a_reply_that_is_not_a_continuation_writes_no_marks(monkeypatch):
+    observed = _run(
+        [[chunk('fresh'), DONE]], {'chat_id': SAVED_CHAT}, {'stored_message': TABLE_HEAD}, {}, None, monkeypatch
+    )
+    final = [s for s in _saved(observed) if s.get('done') is True][-1]
+    assert 'stopped' not in final
+    assert 'finish_reason' not in final
+
+
 def _cancel_during_background_tasks(monkeypatch, stream, world):
     """Run a reply to its end, then cancel the task while the follow-up, title, tags and memory tasks run."""
     log = []
