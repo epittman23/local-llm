@@ -180,7 +180,9 @@ setting, so moving to a remote server is one change in File > Settings
 
 To run everything CI runs before opening a pull request: `make check` (lint,
 backend pytest against a throwaway Postgres, web checks and build, and
-Playwright). It needs Docker, uv and Bun, like the app itself.
+Playwright). It needs Docker, uv and Bun, like the app itself. CI runs it on
+every pull request anyway, so it is optional; agents run only `make lint`
+and the tests their change touches (docs/guides/testing.md).
 
 The first account you create becomes the admin. Admin accounts also see a **Benchmarks** entry in the
 sidebar, at `/benchmarks` — serving, testing, comparison, reporting,
