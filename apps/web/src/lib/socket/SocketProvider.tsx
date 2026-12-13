@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
+import { endSessionIfRefused } from '@/lib/auth/session';
 import { WEBUI_BASE_URL } from '@/lib/constants';
 import { useConnectionStore } from '@/lib/socket/connectionStore';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -138,6 +139,15 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 			if (heartbeatInterval) {
 				clearInterval(heartbeatInterval);
 				heartbeatInterval = null;
+			}
+			// The server closed it: the token expired or was revoked, or the role changed.
+			// socket.io-client does not reconnect after that on its own, so either the
+			// session ends (the sign-in page says it expired) or the socket connects again.
+			if (reason === 'io server disconnect') {
+				void endSessionIfRefused().then((ended) => {
+					if (!ended && !closed.current.has(socket)) socket.connect();
+				});
+				return;
 			}
 			// A connection that dropped, not one this client closed (sign-out, a new token).
 			// Once per outage: a failed reconnect attempt can report another disconnect.

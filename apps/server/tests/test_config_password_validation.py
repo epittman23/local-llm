@@ -73,3 +73,13 @@ def test_a_visitor_does_not_get_it():
 
     assert 'enable_password_validation' not in features
     assert 'password_validation_hint' not in features
+
+
+def test_a_refused_token_gets_the_signed_out_config(monkeypatch):
+    """The same checks as every other route: an agent token living longer than an hour is not a session."""
+    from local_llm.utils.agent_account import AGENT_USER_ID
+
+    monkeypatch.setattr(main, 'decode_token', lambda token: {'id': AGENT_USER_ID, 'iat': 0, 'exp': 4 * 7 * 86400})
+    features = asyncio.run(main.get_app_config(_request('t')))['features']
+
+    assert 'enable_password_validation' not in features

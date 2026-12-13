@@ -19,6 +19,7 @@ import { resetPlaygroundStore } from '@/routes/playground/playgroundStore';
 
 const TOKEN_EXPIRY_BUFFER = 60; // seconds
 const TOKEN_CHECK_INTERVAL_MS = 15000;
+const SESSION_CHECK_TIMEOUT_MS = 10000;
 
 let tokenTimer: ReturnType<typeof setInterval> | null = null;
 let fetchGuardInstalled = false;
@@ -70,7 +71,9 @@ const isCurrentSessionUnauthorized = async (originalFetch: typeof fetch) => {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${localStorage.token}`
 		},
-		credentials: 'include'
+		credentials: 'include',
+		// A server that hangs is not a refusal: give up and keep the session.
+		signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS)
 	})
 		.then((res) => res.status === 401)
 		.catch(() => false);
@@ -107,6 +110,17 @@ export const clearExpiredSession = () => {
 	userSignOut({ keepDrafts: true }).catch((error) => {
 		console.error('Error signing out expired session:', error);
 	});
+};
+
+/**
+ * Ends the session if the server now refuses its token (expired, or revoked
+ * by a sign-out elsewhere); true when it did. Called when the server closes
+ * the socket, which it does for exactly those reasons and for a role change.
+ */
+export const endSessionIfRefused = async () => {
+	if (!localStorage.token || !(await isCurrentSessionUnauthorized(fetch))) return false;
+	clearExpiredSession();
+	return true;
 };
 
 /** A voluntary sign-out, as opposed to clearExpiredSession's involuntary one. */
