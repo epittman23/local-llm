@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,8 +52,11 @@ function show() {
 	);
 }
 
+const selectTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 });
+
 beforeEach(() => {
-	useUIStore.setState({ controlsOpen: false });
+	localStorage.removeItem('chatSidebar.tab');
+	useUIStore.setState({ chatPanel: { open: false, tab: null } });
 	useAuthStore.setState({
 		status: 'authenticated',
 		token: 't',
@@ -80,7 +83,7 @@ describe('ChatPage header', () => {
 
 	it('marks its model row as the top of the page, which toasts start below on a phone (FBK-2)', () => {
 		show();
-		const row = screen.getByRole('button', { name: 'Controls' }).closest('header');
+		const row = screen.getByRole('button', { name: 'Chat sidebar' }).closest('header');
 		expect(row?.hasAttribute('data-page-top')).toBe(true);
 	});
 
@@ -98,24 +101,55 @@ describe('ChatPage header', () => {
 		expect(screen.queryByText('Drop files to attach them to your message')).toBeNull();
 	});
 
-	it('toggles the Controls panel', () => {
+	it('toggles the chat sidebar from its one button, with no badge or dot on a new chat', () => {
 		show();
-		const controls = screen.getByRole('button', { name: 'Controls' });
-		expect(controls.getAttribute('aria-pressed')).toBe('false');
-		expect(controls.querySelector('[data-testid="controls-changed"]')).toBeNull();
-		fireEvent.click(controls);
-		expect(controls.getAttribute('aria-pressed')).toBe('true');
+		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		expect(button.getAttribute('aria-pressed')).toBe('false');
+		expect(button.querySelector('[data-testid="controls-changed"]')).toBeNull();
+		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
+		fireEvent.click(button);
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(button);
+		expect(button.getAttribute('aria-pressed')).toBe('false');
+		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
 	});
 
-	it('shows Controls in the side panel, which closes back to the chat (canvas C2)', () => {
+	it('shows Controls on its tab in the side panel, which closes back to the chat (canvas C2)', () => {
 		show();
-		fireEvent.click(screen.getByRole('button', { name: 'Controls' }));
-		const panel = screen.getByRole('complementary', { name: 'Controls' });
+		fireEvent.click(screen.getByRole('button', { name: 'Chat sidebar' }));
+		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
+		selectTab('Controls');
 		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
-		expect(screen.getByRole('heading', { level: 2, name: 'Controls' })).toBeInTheDocument();
-		fireEvent.click(screen.getByRole('button', { name: 'Close controls' }));
-		expect(screen.queryByRole('complementary', { name: 'Controls' })).toBeNull();
-		expect(useUIStore.getState().controlsOpen).toBe(false);
+		expect(screen.getByRole('heading', { level: 2, name: 'Chat sidebar' })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Close chat sidebar' }));
+		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(useUIStore.getState().chatPanel).toEqual({ open: false, tab: 'controls' });
+	});
+
+	it('opens on Plan the first time with no sub-agent running, then on the tab last shown, kept per browser', () => {
+		show();
+		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		fireEvent.click(button);
+		expect(screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected')).toBe('true');
+		// A new chat has no plan yet, and says what will be here.
+		expect(screen.getByRole('heading', { name: 'No plan yet' })).toBeInTheDocument();
+		// Not saved: no Files tab.
+		expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Plan', 'Agents', 'Context', 'Controls']);
+		selectTab('Context');
+		expect(localStorage.getItem('chatSidebar.tab')).toBe('context');
+		fireEvent.click(button);
+		fireEvent.click(button);
+		expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('heading', { name: 'Nothing measured yet' })).toBeInTheDocument();
+	});
+
+	it('opens on Controls from the store, as the Controls shortcut does, and closes from there', () => {
+		show();
+		act(() => useUIStore.getState().toggleChatPanel('controls'));
+		expect(screen.getByRole('tab', { name: 'Controls' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByTestId('controls-panel')).toBeInTheDocument();
+		act(() => useUIStore.getState().toggleChatPanel('controls'));
+		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
 	});
 });
 
@@ -240,16 +274,16 @@ describe('ChatPage: a saved chat', () => {
 		vi.mocked(getChatById).mockReset();
 	});
 
-	it('marks Controls with a dot while the chat has parameters of its own (#996)', async () => {
+	it('marks the sidebar button with a dot while the chat has parameters of its own (#996)', async () => {
 		vi.mocked(getChatById).mockResolvedValueOnce({
 			...SAVED,
 			chat: { ...SAVED.chat, params: { temperature: 0.2 } }
 		} as never);
 		showAt('/c/c1');
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
-		const controls = screen.getByRole('button', { name: 'Controls' });
-		expect(controls.querySelector('[data-testid="controls-changed"]')).not.toBeNull();
-		expect(controls.getAttribute('aria-description')).toBe('1 changed');
+		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		expect(button.querySelector('[data-testid="controls-changed"]')).not.toBeNull();
+		expect(button.getAttribute('aria-description')).toBe('Controls: 1 changed');
 	});
 
 	it('offers Jump to latest when scrolled up, which goes back to the end (#929)', async () => {
@@ -428,7 +462,7 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 describe('ChatPage on a phone (#1091)', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('has no header row of its own: Controls goes in the app bar, the model picker in the composer', () => {
+	it('has no header row of its own: the sidebar button goes in the app bar, the model picker in the composer', () => {
 		vi.stubGlobal(
 			'matchMedia',
 			vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
@@ -445,7 +479,7 @@ describe('ChatPage on a phone (#1091)', () => {
 			</QueryClientProvider>
 		);
 		expect(document.querySelector('header[data-page-top]')).toBeNull();
-		expect(slot).toContainElement(screen.getByRole('button', { name: 'Controls' }));
+		expect(slot).toContainElement(screen.getByRole('button', { name: 'Chat sidebar' }));
 		expect(slot).toContainElement(screen.getByRole('button', { name: 'Temporary chat' }));
 		// The compact picker, in the composer's toolbar.
 		const picker = screen.getByRole('button', { name: /^Model:/ });
@@ -653,22 +687,29 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 	});
 	afterEach(() => vi.mocked(getChatSubagents).mockResolvedValue([]));
 
-	it('says how many run in the header, and opens the Workspace panel on Agents in place of Controls', async () => {
+	it('counts the running ones on the button, and the first time opens the sidebar on Agents, Controls a tab of it', async () => {
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
 		vi.mocked(getChatSubagents).mockResolvedValue([row('s2', 'running'), row('s1', 'done')]);
-		useUIStore.setState({ controlsOpen: true });
 		showAt('/c/c1');
 		const button = await screen.findByRole('button', { name: '1 agent running' });
+		expect(screen.getByTestId('chat-sidebar-badge')).toHaveTextContent('1');
+		expect(button.classList.contains('tabular-nums')).toBe(true);
 		fireEvent.click(button);
 		expect(button.getAttribute('aria-pressed')).toBe('true');
-		const panel = screen.getByRole('complementary', { name: 'Workspace' });
-		expect(useUIStore.getState().controlsOpen).toBe(false);
+		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
 		expect(screen.getByRole('tab', { name: 'Agents' }).getAttribute('aria-selected')).toBe('true');
 		expect(panel).toContainElement(screen.getByRole('button', { name: /^Task s2/ }));
-		// Opening Controls closes it: one occupant at a time (CNV-2).
-		fireEvent.click(screen.getByRole('button', { name: 'Controls' }));
-		expect(screen.queryByRole('complementary', { name: 'Workspace' })).toBeNull();
-		expect(screen.getByRole('complementary', { name: 'Controls' })).toBeInTheDocument();
+		// A saved chat has all five tabs, in order; Controls is one of them, in the same panel (CNV-2).
+		expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+			'Plan',
+			'Agents',
+			'Files',
+			'Context',
+			'Controls'
+		]);
+		selectTab('Controls');
+		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
+		expect(screen.getAllByRole('complementary', { name: 'Chat sidebar' })).toHaveLength(1);
 	});
 
 	it("says so when a sub-agent couldn't be stopped, and keeps its Stop", async () => {
@@ -689,24 +730,25 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		vi.mocked(getChatSubagents)
 			.mockRejectedValueOnce('Server error')
 			.mockResolvedValueOnce([row('s1', 'done')]);
+		useUIStore.setState({ chatPanel: { open: false, tab: 'agents' } });
 		showAt('/c/c1');
-		fireEvent.click(await screen.findByRole('button', { name: 'Agents' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Chat sidebar' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the sub-agents");
 		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 		expect(await screen.findByRole('button', { name: /^Task s1/ })).toBeInTheDocument();
 	});
 
-	it('has no Agents button when the list is not there for this account (an admin in another chat)', async () => {
+	it('counts nothing when the list is not there for this account (an admin in another chat)', async () => {
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
 		vi.mocked(getChatSubagents).mockRejectedValueOnce("We could not find what you're looking for :/");
 		showAt('/c/c1');
-		await screen.findByRole('button', { name: 'Controls' });
+		await screen.findByRole('button', { name: 'Chat sidebar' });
 		await waitFor(() => expect(getChatSubagents).toHaveBeenCalled());
 		await new Promise((r) => setTimeout(r, 20));
-		expect(screen.queryByTestId('agents-button')).toBeNull();
+		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 	});
 
-	it('reads "Agents" once none runs, and is not there for a chat without any', async () => {
+	it('reads "Chat sidebar" with no badge once none runs, as on a chat without any', async () => {
 		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
 			chatId === 'c2' ? ({ ...SAVED, id: 'c2' } as never) : (SAVED as never)
 		);
@@ -714,12 +756,14 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 			chatId === 'c1' ? [row('s1', 'done'), row('s0', 'cancelled')] : []
 		);
 		showAt('/c/c1');
-		expect(await screen.findByRole('button', { name: 'Agents' })).toBeInTheDocument();
+		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledWith('t', 'c1'));
+		expect(await screen.findByRole('button', { name: 'Chat sidebar' })).toBeInTheDocument();
+		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 		cleanup();
 		showAt('/c/c2');
-		await screen.findByRole('button', { name: 'Controls' });
+		await screen.findByRole('button', { name: 'Chat sidebar' });
 		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledWith('t', 'c2'));
-		expect(screen.queryByTestId('agents-button')).toBeNull();
+		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 	});
 
 	it("shows a sub-agent's chat whose it is, with a link back, and that the parent is not told once it ends", async () => {

@@ -135,6 +135,9 @@ Start here for "how do I run/use this."
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
+  `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
+  Agents, Files, Context and Controls tabs, and the pinned plan restyled as
+  step lines; approved 2026-12-13; being built),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
@@ -584,14 +587,20 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   tool calls with their input and result), built by
   `src/lib/chat/replySteps.ts`.
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
-  message box (the `create_tasks` checklist), its state in
-  `src/lib/chat/tasks.ts`.
-  `src/components/chat/ContextMeter.tsx` is the context meter beside Send,
-  its arithmetic in `src/lib/chat/contextMeter.ts`.
-  `src/routes/chat/WorkspacePanel.tsx` is the side panel's third occupant,
-  whose Agents tab (`AgentsList.tsx`, data from `useSubagents.ts`, helpers
-  in `src/lib/chat/subagents.ts`) lists a chat's sub-agents;
-  `SubagentBanner.tsx` heads a sub-agent's own chat. Its Files tab
+  message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
+  also the chat sidebar's Plan tab), its state in `src/lib/chat/tasks.ts`.
+  `src/components/chat/ContextMeter.tsx` is the context meter beside Send
+  and the breakdown behind it (`ContextBreakdown`, the chat sidebar's
+  Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
+  `src/routes/chat/ChatSidebar.tsx` is the chat sidebar, the side panel's
+  occupant beside the canvas, and its one header button
+  (`ChatSidebarButton`); its open state and last tab are in
+  `src/lib/stores/uiStore.ts` (`chatPanel`), where the Controls shortcut
+  reaches them. Not to be confused with `src/routes/chat/sidebar/ChatSidebar.tsx`,
+  the app sidebar's chat list. Its tabs are Plan, Agents, Files, Context and
+  Controls (`ChatControls.tsx`). The Agents tab (`AgentsList.tsx`, data from
+  `useSubagents.ts`, helpers in `src/lib/chat/subagents.ts`) lists a chat's
+  sub-agents; `SubagentBanner.tsx` heads a sub-agent's own chat. The Files tab
   (`FilesList.tsx`, data from `useWorkspaceFiles.ts`, helpers in
   `src/lib/chat/workspaceTree.ts`, downloads in `workspaceDownload.ts`)
   browses the chat's sandbox workspace.
@@ -631,7 +640,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (A11Y-1) and `returnFocus.ts` returns focus to what opened a layer (NAV-4). **`src/routes/ui/`** is `/ui`, the
   standard's demo page (public, static); its `canvas.tsx` is a mock of
   the canvas's editor and its Changes view (`docs/plans/canvas.md`, Phases 3 and 4; the real one is in
-  `routes/chat/canvas/`), beside a demo of the real `SidePanel`.
+  `routes/chat/canvas/`), beside a demo of the real `SidePanel`; its
+  `chatSidebarDemo.tsx` shows the real chat sidebar with invented contents.
 - **`e2e/`** — Playwright, against the built app: `static-server.ts` serves
   the build (made into `.astro/e2e-dist/` by `playwright.config.ts`'s
   `webServer`) the way `main.py`'s `SPAStaticFiles` serves `dist/`, with a

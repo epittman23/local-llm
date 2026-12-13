@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shortcut } from '@/lib/shortcuts';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
+import { useUIStore } from '@/lib/stores/uiStore';
 import { useModelPickerStore } from '@/routes/chat/modelPickerStore';
 import { KEYBINDINGS_KEY, useShortcuts } from './useShortcuts';
 
@@ -69,5 +70,30 @@ describe('the Open model selector shortcut (NAV-5)', () => {
 		});
 		expect(useModelPickerStore.getState().request).toEqual({ index: 0, n: before + 1 });
 		expect(event.defaultPrevented).toBe(true);
+	});
+});
+
+describe('the Controls shortcut (docs/plans/chat-sidebar.md)', () => {
+	const press = () =>
+		act(() => {
+			document.body.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', altKey: true, bubbles: true, cancelable: true })
+			);
+		});
+	afterEach(() => {
+		localStorage.clear();
+		useUIStore.setState({ chatPanel: { open: false, tab: null } });
+	});
+
+	it('opens the chat sidebar on Controls, moves it there from another tab, and closes it when there', () => {
+		mount({ [Shortcut.TOGGLE_CONTROLS]: 'Alt+C' });
+		press();
+		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'controls' });
+		act(() => useUIStore.getState().openChatPanel('agents'));
+		press();
+		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'controls' });
+		press();
+		expect(useUIStore.getState().chatPanel).toEqual({ open: false, tab: 'controls' });
+		expect(localStorage.getItem('chatSidebar.tab')).toBe('controls');
 	});
 });

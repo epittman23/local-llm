@@ -263,7 +263,7 @@ export const shortcuts: ShortcutRegistry = {
 		configurable: true
 	},
 	[Shortcut.TOGGLE_CONTROLS]: {
-		name: 'Toggle controls',
+		name: 'Toggle controls in the chat sidebar',
 		keys: [],
 		category: 'Global',
 		configurable: true
