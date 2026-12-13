@@ -374,6 +374,13 @@ def test_commands_need_a_well_formed_session(runtime, monkeypatch, capsys):
         # A trailing comment is no command; the next line is.
         ('curl -s http://127.0.0.1:4000/health  # needs make backend running', False),
         ('ls  # make backend\nagent-token mint', True),
+        # A quoted `#` is no comment.
+        ("git commit -m '#123 fix' && make backend", True),
+        ("grep '#' f; make backend", True),
+        ('git log --grep "#1216" && agent-token mint', True),
+        ('echo "it\'s" # make backend', False),
+        ('echo "a \\" # b" && make backend', True),
+        ("su -c 'make backend'", True),
         # A here-string, a shift or a quoted `<<` hides nothing.
         ('read a b <<< hi\nagent-token mint', True),
         ('echo "a << b"\nagent-token mint', True),

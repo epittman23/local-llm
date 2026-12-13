@@ -66,7 +66,7 @@ SEPARATORS = {';', '&&', '||', '|', '&', '(', ')', '\n'}
 # `<<WORD` or `<<-'WORD'`: a heredoc, whose body is data, not commands.
 # `-c`, or a cluster holding it (`-lc`, `-ec`).
 SHELL_C = re.compile(r'-[A-Za-z]*c[A-Za-z]*')
-SHELLS = {'sh', 'bash', 'dash', 'zsh', 'ksh'}
+SHELLS = {'sh', 'bash', 'dash', 'zsh', 'ksh', 'su', 'runuser'}
 # `<<WORD`, `<<-WORD`, `<<'WORD'`, `<<\WORD`, but not the here-string `<<<`.
 HEREDOC = re.compile(r"(?<!<)<<(-?)(?!<)\s*\\?(['\"]?)([A-Za-z0-9_.-]+)\2")
 
@@ -379,8 +379,35 @@ def _without_heredoc_bodies(command: str) -> str:
     return '\n'.join(kept)
 
 
+def _without_comments(command: str) -> str:
+    """Drop each comment: an unquoted `#` that starts a word, up to the end of its line."""
+    out, quote, i = [], None, 0
+    while i < len(command):
+        char = command[i]
+        if quote:
+            if char == '\\' and quote == '"' and i + 1 < len(command):
+                out.append(command[i : i + 2])
+                i += 2
+                continue
+            if char == quote:
+                quote = None
+        elif char == '\\' and i + 1 < len(command):
+            out.append(command[i : i + 2])
+            i += 2
+            continue
+        elif char in '\'"':
+            quote = char
+        elif char == '#' and (i == 0 or command[i - 1] in ' \t\n;&|()'):
+            end = command.find('\n', i)
+            i = len(command) if end < 0 else end
+            continue
+        out.append(char)
+        i += 1
+    return ''.join(out)
+
+
 def _words(command: str) -> list[str]:
-    command = _without_heredoc_bodies(command)
+    command = _without_comments(_without_heredoc_bodies(command))
     lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|()\n')
     lexer.whitespace = ' \t\r'  # a newline ends a command, as `;` does
     lexer.whitespace_split = True
@@ -392,14 +419,8 @@ def _words(command: str) -> list[str]:
 
 
 def _simple_commands(words: list[str]) -> list[list[str]]:
-    commands, current, comment = [], [], False
+    commands, current = [], []
     for word in words:
-        if comment and word != '\n':
-            continue
-        comment = False
-        if word.startswith('#'):  # a comment runs to the end of its line
-            comment = True
-            continue
         if word in SEPARATORS:
             commands.append(current)
             current = []
