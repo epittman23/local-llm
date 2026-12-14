@@ -1,8 +1,8 @@
 # Skills: `/` in the chat box, folder skills, upload, and model-called skills
 
-> **Status: Phases 1-3 built (`/` offers skills, prompts in the `+`
-> menu; folder skills and upload; models load skills on their own);
-> Phase 4 planned.** The owner settled every decision below on
+> **Status: built, all four phases (`/` offers skills, prompts in the
+> `+` menu; folder skills and upload; models load skills on their own;
+> skill files read-only in the sandbox).** The owner settled every decision below on
 > 2026-12-13 and merged the plan as #1214; none is open. Four phases, one pull request each, built in
 > order with the owner present. The reference throughout is Claude Code's
 > skills (a folder holding a `SKILL.md` with `name`/`description`
