@@ -31,7 +31,7 @@ import { loadDraft, saveDraft } from '@/lib/chat/drafts';
 import type { ChatFile } from '@/lib/chat/history';
 import { PASTED_TEXT_LIMIT } from '@/lib/chat/prefs';
 import { promptVariables } from '@/lib/chat/request';
-import { type PickedSkill, skillTagPrefix } from '@/lib/chat/skillTags';
+import { type PickedSkill, skillTagPrefix, splitSkillTags } from '@/lib/chat/skillTags';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cn } from '@/lib/utils';
@@ -507,7 +507,7 @@ export const ChatInput = forwardRef<
 					{queued.map((qd) => (
 						<li key={qd.id} className="bg-muted/50 flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
 							<span className="text-muted-foreground">Queued</span>
-							<span className="truncate">{qd.prompt}</span>
+							<span className="truncate">{splitSkillTags(qd.prompt).text}</span>
 							<Button
 								type="button"
 								aria-label="Remove queued message"

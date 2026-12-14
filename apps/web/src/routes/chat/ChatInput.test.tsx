@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { getPrompts } from '@/lib/apis/prompts';
+import { getSkills } from '@/lib/apis/skills';
 import { loadDraft, saveDraft } from '@/lib/chat/drafts';
 import { ChatInput, type ChatInputHandle } from './ChatInput';
 
@@ -13,7 +13,7 @@ vi.mock('@/lib/apis/knowledge', () => ({
 	searchKnowledgeBases: vi.fn(async () => ({ items: [] })),
 	searchKnowledgeFiles: vi.fn(async () => ({ items: [] }))
 }));
-vi.mock('@/lib/apis/prompts', () => ({ getPrompts: vi.fn(async () => []) }));
+vi.mock('@/lib/apis/skills', () => ({ getSkills: vi.fn(async () => []) }));
 vi.mock('@/lib/settings/userSettings', () => ({ useUserSettings: () => ({ settings: {} }) }));
 const auth = vi.hoisted(() => ({ status: 'authenticated' }));
 vi.mock('@/lib/stores/authStore', () => ({
@@ -492,10 +492,10 @@ describe('ChatInput: placeholder and edge (#1083, FRM-1)', () => {
 	it('names the three triggers, shorter on a phone, and keeps the field named "Message"', () => {
 		media();
 		const wide = input();
-		expect(wide.box().placeholder).toBe('Message. Type / for prompts, # for files, @ for a model');
+		expect(wide.box().placeholder).toBe('Message. Type / for skills, # for files, @ for a model');
 		cleanup();
 		media('(max-width: 479px)');
-		expect(input().box().placeholder).toBe('Message. / prompts, # files, @ model');
+		expect(input().box().placeholder).toBe('Message. / skills, # files, @ model');
 		cleanup();
 		expect(input({ placeholder: 'New chat in Notes' }).box().placeholder).toBe('New chat in Notes');
 	});
@@ -511,25 +511,25 @@ describe('ChatInput: placeholder and edge (#1083, FRM-1)', () => {
 describe('ChatInput: a trigger with nothing to offer (#1083, STA-3)', () => {
 	afterEach(() => {
 		cleanup();
-		vi.mocked(getPrompts).mockResolvedValue([]);
+		vi.mocked(getSkills).mockResolvedValue([]);
 	});
 
-	it('"/" with no saved prompts says so and links to Workspace > Prompts; Escape closes it', async () => {
+	it('"/" with no skills says so and links to Workspace > Skills; Escape closes it', async () => {
 		const view = input();
 		view.box().focus();
 		type(view.box(), '/');
 		const row = await screen.findByRole('status');
-		expect(row.textContent).toBe('No saved prompts yet. Create one in Workspace > Prompts');
-		expect(screen.getByRole('link', { name: 'Create one in Workspace > Prompts' }).getAttribute('href')).toBe(
-			'/workspace/prompts'
+		expect(row.textContent).toBe('No skills yet. Create one in Workspace > Skills');
+		expect(screen.getByRole('link', { name: 'Create one in Workspace > Skills' }).getAttribute('href')).toBe(
+			'/workspace/skills'
 		);
 		fireEvent.keyDown(view.box(), { key: 'Escape' });
 		expect(screen.queryByRole('status')).toBeNull();
 	});
 
-	it('"/" with prompts that do not match names the search; Enter still sends', async () => {
-		vi.mocked(getPrompts).mockResolvedValue([
-			{ command: 'derive', content: 'Derive it', title: 'A very long prompt title that would push the command out' }
+	it('"/" with skills that do not match names the search; Enter still sends', async () => {
+		vi.mocked(getSkills).mockResolvedValue([
+			{ id: 'derive', name: 'Derive', description: 'A very long skill description that would push the command out' }
 		] as never);
 		const view = input();
 		view.box().focus();
@@ -538,7 +538,7 @@ describe('ChatInput: a trigger with nothing to offer (#1083, STA-3)', () => {
 		expect(option.firstElementChild?.className).toContain('shrink-0');
 		expect(option.lastElementChild?.className).toContain('truncate');
 		type(view.box(), '/zzz');
-		await waitFor(() => expect(screen.getByRole('status').textContent).toBe('No prompts match “zzz”'));
+		await waitFor(() => expect(screen.getByRole('status').textContent).toBe('No skills match “zzz”'));
 		fireEvent.keyDown(view.box(), { key: 'Enter' });
 		expect(view.onSubmit).toHaveBeenCalledWith('/zzz', []);
 	});
@@ -573,5 +573,78 @@ describe('ChatInput: a trigger with nothing to offer (#1083, STA-3)', () => {
 		expect(screen.getByRole('option').textContent).toBe('MMathqwen/qwen3.6-27b');
 		type(view.box(), '@zzz');
 		expect(screen.getByRole('status').textContent).toBe('No models match “zzz”');
+	});
+});
+
+describe('ChatInput: "/" picks skills for the next message (docs/plans/skills.md, Phase 1)', () => {
+	afterEach(() => {
+		cleanup();
+		vi.mocked(getSkills).mockResolvedValue([]);
+	});
+
+	const skills = [
+		{ id: 'code-review', name: 'Code Review', description: 'Review a diff\nsecond line', is_active: true },
+		{ id: 'off', name: 'Off', description: 'Disabled', is_active: false },
+		{ id: 'hidden', name: 'Hidden', description: 'Not for /', meta: { user_invocable: false } }
+	];
+
+	it('lists only enabled skills the user may invoke, with the first line of each description', async () => {
+		vi.mocked(getSkills).mockResolvedValue(skills as never);
+		const view = input();
+		view.box().focus();
+		type(view.box(), '/');
+		const options = await screen.findAllByRole('option');
+		expect(options.map((o) => o.textContent)).toEqual(['/code-reviewReview a diff']);
+	});
+
+	it('turns a picked skill into a chip, sends its tag before the text, and clears the chip', async () => {
+		vi.mocked(getSkills).mockResolvedValue(skills as never);
+		const view = input();
+		view.box().focus();
+		type(view.box(), '/code');
+		await screen.findByRole('option');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(view.box().value).toBe('');
+		expect(screen.getByTestId('input-skill').textContent).toContain('Code Review');
+		type(view.box(), 'look at this');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(view.onSubmit).toHaveBeenCalledWith('</code-review|Code Review> look at this', []);
+		expect(screen.queryByTestId('input-skill')).toBeNull();
+	});
+
+	it('takes a chip off with its remove button, and offers it again', async () => {
+		vi.mocked(getSkills).mockResolvedValue(skills as never);
+		const view = input();
+		view.box().focus();
+		type(view.box(), '/');
+		await screen.findByRole('option');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		type(view.box(), '/');
+		expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Every skill is already picked');
+		fireEvent.click(screen.getByRole('button', { name: 'Remove skill Code Review' }));
+		expect(screen.queryByTestId('input-skill')).toBeNull();
+		type(view.box(), 'plain');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(view.onSubmit).toHaveBeenCalledWith('plain', []);
+	});
+
+	it('shows a queued message without its skill tags', () => {
+		input({ queued: [{ id: 'q1', prompt: '</code-review|Code Review> queued text' }] });
+		expect(screen.getByRole('list', { name: 'Queued messages' }).textContent).toContain('queued text');
+		expect(screen.getByRole('list', { name: 'Queued messages' }).textContent).not.toContain('</code-review');
+	});
+});
+
+describe('ChatInput: insertPrompt (the + menu\'s Insert prompt)', () => {
+	afterEach(cleanup);
+
+	it('puts a prompt in at the caret with the user\'s details filled in', () => {
+		const view = input();
+		view.box().focus();
+		type(view.box(), 'Hi there');
+		view.box().setSelectionRange(3, 3);
+		act(() => view.ref.current?.insertPrompt({ command: 'greet', content: '{{USER_NAME}}, ' }));
+		expect(view.box().value).toBe('Hi Test User, there');
+		expect(view.box().selectionStart).toBe('Hi Test User, '.length);
 	});
 });
