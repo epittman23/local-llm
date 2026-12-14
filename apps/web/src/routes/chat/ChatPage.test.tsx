@@ -803,6 +803,36 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		expect(banner.textContent).toContain('Its parent chat is not told about messages you send here.');
 	});
 
+	it('puts the note just above the message box, and its close button hides it in that chat for the session', async () => {
+		sessionStorage.removeItem('subagent-banner-hidden:c1');
+		const subagentChat = (id: string) =>
+			({ ...SAVED, id, meta: { internal: true, type: 'subagent', parent_chat_id: 'p1' } }) as never;
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
+			chatId === 'p1' ? ({ ...SAVED, id: 'p1', title: 'Survey analysis' } as never) : subagentChat(chatId)
+		);
+		showAt('/c/c1');
+		const banner = await screen.findByTestId('subagent-banner');
+		// Below the conversation, right above the message box.
+		const box = screen.getByRole('textbox');
+		expect(banner.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const question = await screen.findByText('What is 2+2?');
+		expect(question.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+		fireEvent.click(within(banner).getByRole('button', { name: 'Close the sub-agent note' }));
+		expect(screen.queryByTestId('subagent-banner')).toBeNull();
+
+		// Closed stays closed when the chat opens again in this session; another sub-agent's chat still has its note.
+		cleanup();
+		showAt('/c/c1');
+		await screen.findByRole('button', { name: 'Chat sidebar' });
+		await waitFor(() => expect(getChatById).toHaveBeenCalledWith('t', 'c1'));
+		expect(screen.queryByTestId('subagent-banner')).toBeNull();
+		cleanup();
+		showAt('/c/c2');
+		expect(await screen.findByTestId('subagent-banner')).toBeInTheDocument();
+		sessionStorage.removeItem('subagent-banner-hidden:c1');
+	});
+
 	it('names the parent "its parent chat" when its title cannot be read', async () => {
 		vi.mocked(getChatById).mockImplementation(async (_t, chatId) => {
 			if (chatId === 'p1') throw new Error('gone');
