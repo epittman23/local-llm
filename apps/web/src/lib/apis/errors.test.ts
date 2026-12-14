@@ -120,7 +120,10 @@ describe('every API helper rejects on a failed request', () => {
 		'benchmarks.getAnswerOne': ['t', { run: 'r', benchmark: 'b', item_id: 'i' }],
 		'calendar.getCalendarEvents': ['t', '2026-10-01', '2026-10-31', ['c']],
 		'prompts.createNewPrompt': ['t', { command: 'x', name: 'x', content: 'x' }],
-		'openai.verifyOpenAIConnection': ['t', { url: 'http://provider.test/v1', key: 'k' }]
+		'openai.verifyOpenAIConnection': ['t', { url: 'http://provider.test/v1', key: 'k' }],
+		'skills.addSkillFiles': ['t', 'x', [new File(['x'], 'notes.md')]],
+		'skills.previewSkillUpload': ['t', [new File(['x'], 'skill.zip')]],
+		'skills.uploadSkills': ['t', [new File(['x'], 'skill.zip')], ['x']]
 	};
 
 	// Helpers that do not reject on a failed request, on purpose. Each says why.

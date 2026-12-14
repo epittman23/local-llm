@@ -51,6 +51,36 @@ async function mockSkillsApi(page: Page, initial: Skill[]) {
 			const items = state.skills.filter((s) => s.name.toLowerCase().includes(q));
 			return json({ items, total: items.length });
 		}
+		if (path === '/upload') {
+			const form = req.postData() ?? '';
+			if (/name="confirm"\r\n\r\nfalse/.test(form)) {
+				return json({
+					skills: [
+						{
+							id: 'skill-1',
+							name: 'Skill 1',
+							description: '',
+							files: 2,
+							size: 2048,
+							exists: true,
+							can_replace: true,
+							reason: null
+						},
+						{
+							id: 'fresh',
+							name: 'Fresh',
+							description: '',
+							files: 1,
+							size: 100,
+							exists: false,
+							can_replace: false,
+							reason: null
+						}
+					]
+				});
+			}
+			return json({ created: ['fresh'], replaced: ['skill-1'], skipped: [] });
+		}
 		if (path === '/create') {
 			const created = skill(state.skills.length + 1, body);
 			state.skills.unshift(created);
@@ -67,6 +97,11 @@ async function mockSkillsApi(page: Page, initial: Skill[]) {
 				state.skills = state.skills.filter((s) => s.id !== found.id);
 				return json(true);
 			}
+			if (rest === '/files')
+				return json([
+					{ path: 'scripts/run.py', size: 12595, sha256: 'x', updated_at: 1700000000 },
+					{ path: 'notes.md', size: 300, sha256: 'y', updated_at: 1700000000 }
+				]);
 			if (rest === '/update') return json({ ...found, ...body });
 			// Stored and answered with the item, as the backend does: the dialog shows the reply's grants (#676).
 			if (rest === '/access/update') return json(Object.assign(found, body));
@@ -244,5 +279,40 @@ test.describe('workspace skills', () => {
 		await expect(page.getByRole('heading', { name: 'This skill no longer exists.' })).toBeVisible();
 		await page.getByRole('link', { name: 'Skills', exact: true }).last().click();
 		await expect(page).toHaveURL(/\/workspace\/skills$/);
+	});
+
+	test('upload skill: preview names the clash, Replace, import, toast; the editor lists the files', async ({
+		page
+	}) => {
+		await mockWorkspaceBackend(page);
+		const { calls } = await mockSkillsApi(page, [skill(1)]);
+		await page.goto('/workspace/skills');
+
+		await page.getByRole('button', { name: 'Open create menu' }).click();
+		await page.getByRole('menuitem', { name: 'Upload skill' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Upload skill' });
+		await expect(dialog).toContainText('500 files, 10 MiB a file and 50 MiB a skill');
+		await dialog
+			.getByLabel('Choose a .zip or .md file')
+			.setInputFiles({ name: 'skills.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+
+		await expect(dialog.getByText(/“skill-1” already exists/)).toBeVisible();
+		await expect(dialog.getByText('/fresh, 1 file, 100 B')).toBeVisible();
+		await dialog
+			.getByRole('radiogroup', { name: 'What to do with skill-1' })
+			.getByRole('radio', { name: 'Replace' })
+			.click();
+		await dialog.getByRole('button', { name: 'Import 2 skills' }).click();
+
+		await expect(page.getByText('1 skill created, 1 skill replaced.')).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+		const confirm = calls.filter((c) => c.path === '/upload');
+		expect(confirm).toHaveLength(2);
+
+		await page.goto('/workspace/skills/edit?id=skill-1');
+		await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
+		await expect(page.getByText('scripts/run.py')).toBeVisible();
+		await expect(page.getByText('12.3 KiB')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Download as zip' })).toBeVisible();
 	});
 });
