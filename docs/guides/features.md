@@ -80,7 +80,8 @@ flowchart LR
 
   wsModels -. "picked in" .-> chatPick
   wsKnow -. "attached with #" .-> chatAttach
-  wsPrompts -. "inserted with /" .-> chatPick
+  wsPrompts -. "inserted from the + menu" .-> chatPick
+  wsSkills -. "picked with /" .-> chatPick
   wsSkills -. "set on an entry" .-> wsModels
   bServe -. "same OpenAI API on :8090" .-> setAdmin
   wsModels -. "harness_model" .-> bTests
@@ -247,8 +248,8 @@ Each section needs its permission; an admin sees all of them.
 |---|---|
 | Models | Model entries: base model, system prompt, params, default tools, skills, knowledge, capabilities |
 | Knowledge | Knowledge bases as file trees with uploads and folder sync, embedded with `BAAI/bge-m3` and searched hybrid (BM25 + vector) with a reranker ([assistant-tools.md](assistant-tools.md#knowledge-retrieval)) |
-| Prompts | Saved prompts with version history |
-| Skills | Instructions a model entry carries, loaded by the model when it needs them |
+| Prompts | Saved prompts with version history, inserted from Insert prompt in the chat box's `+` menu |
+| Skills | Instructions a model entry carries, loaded by the model when it needs them; `/` in the chat box picks one for a single message |
 | Tools | Python tool code; hidden when the backend has plugins off |
 
 ### Notes, calendar, automations, channels

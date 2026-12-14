@@ -1,8 +1,8 @@
 # Skills: `/` in the chat box, folder skills, upload, and model-called skills
 
-> **Status: planned, not built, awaiting the owner's approval.** The owner
-> settled every decision below on 2026-12-13; none is open. The plan lands
-> on its own, as a docs PR, for the owner to read before anything is built. Four phases, one pull request each, built in
+> **Status: Phase 1 built (`/` offers skills, prompts in the `+` menu);
+> Phases 2-4 planned.** The owner settled every decision below on
+> 2026-12-13 and merged the plan as #1214; none is open. Four phases, one pull request each, built in
 > order with the owner present. The reference throughout is Claude Code's
 > skills (a folder holding a `SKILL.md` with `name`/`description`
 > frontmatter, plus scripts and references), used where it fits this app.
@@ -55,10 +55,11 @@ On 2026-12-13 the owner asked for four changes to skills:
   turns it is only listed like any other skill (Phase 3). Today a tag in any
   earlier message would load the skill whole on every later turn.
 - **The user's message shows the chip.** The message renderer turns each
-  `</id|Name>` tag at the start of a user message into a small labelled chip
-  (the skill's name, linked to its editor when the user can open it). The
-  raw tag never shows. Editing the message keeps the tags; a deleted skill's
-  chip shows its label without a link.
+  `</id|Name>` tag at the start of a user message into a small label with
+  the skill's name. The raw tag never shows. Editing the message keeps the
+  tags out of the text box and puts them back in front on save. The label
+  is not a link (decided while building, 2026-12-14): the skill may since
+  have been deleted or unshared, and the label records what was used.
 - **Prompts leave the chat box's keys** (owner decision). The composer's `+`
   menu (`InputMenus.tsx`) gets an **Insert prompt** item that opens a
   searchable list of the user's prompts. Picking one inserts its text at

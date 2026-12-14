@@ -7,6 +7,38 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-14**: **`/` in the chat box offers skills; prompts move to
+  the `+` menu (skills plan, Phase 1).** Typing `/` lists the enabled
+  skills the user can read (less any whose `SKILL.md` will say
+  `user-invocable: false`, which Phase 2 parses). A picked skill becomes a
+  chip; on send the message carries one `</id|Name>` tag per chip in
+  front, which the backend already read and strips before the model sees
+  the text. Saved prompts are inserted from **Insert prompt** in the `+`
+  menu, with their `{{variables}}` filled as before. The backend now reads
+  skill tags from the latest user message only
+  (`extract_skill_ids_from_messages`): a skill picked in an earlier turn
+  had been put in whole again on every later one, and the owner chose
+  "that message only" (D6). A sent message, and its edit box, show the
+  skills as labels and never the tag. The labels are not links, a choice
+  made while building: the skill may since have been deleted or unshared,
+  and the label records what was used. The prompt pages' help text says
+  the `+` menu instead of `/`.
+- **2026-12-13**: **Skills plan: `/` for skills, folder skills with
+  upload, models that load skills on their own.** The owner asked for
+  four changes to skills and settled eight decisions (D1-D8 in
+  [docs/plans/skills.md](plans/skills.md)): prompts leave `/` for the
+  `+` menu; a skill's other files reach a model both through a read-only
+  `/workspace/skills/<id>/` sandbox mount and through `view_skill` by
+  path; a model sees every enabled skill the user can read unless its
+  `SKILL.md` sets `disable-model-invocation: true`, and `view_skill`
+  loads only what it was offered; upload takes a `.zip`, a folder or a
+  `.md` (500 files, 10 MiB a file, 50 MiB a skill) and asks Replace or
+  Cancel on a clash; a skill picked with `/` is for its own message; the
+  owner is present for the run; and re-recording a chat golden changed by
+  the manifest is pre-approved. Four phases, one PR each. The plan merged
+  as #1214 without its own decisions entry and roadmap line, which the
+  workflow (revised the same day) requires of a plan PR; this entry and
+  its timeline line, added with Phase 1, make up for it.
 - **2026-12-13**: **Agent work leans on CI for the full suite, and every
   agent PR gets Auto-fix.** The owner found the workflow skill spent too
   much time and too many tokens on checks CI repeats. The owner does not
