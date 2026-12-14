@@ -171,8 +171,9 @@ function PromptPicker({
 		queryKey: ['prompts-all'],
 		enabled: open,
 		staleTime: 60_000,
+		retry: false,
 		queryFn: async () => {
-			const res = await getPrompts(token).catch(() => null);
+			const res = await getPrompts(token);
 			return (Array.isArray(res) ? res : []) as Prompt[];
 		}
 	});
@@ -209,6 +210,13 @@ function PromptPicker({
 					{prompts.isLoading ? (
 						<div className="flex justify-center py-6">
 							<Spinner className="size-4" />
+						</div>
+					) : prompts.isError ? (
+						<div role="alert" className="flex flex-col items-center gap-2 py-6 text-center text-sm">
+							<p>Couldn&apos;t load your prompts.</p>
+							<Button type="button" variant="outline" size="sm" onClick={() => void prompts.refetch()}>
+								Try again
+							</Button>
 						</div>
 					) : !prompts.data?.length ? (
 						<p className="text-muted-foreground py-6 text-center text-sm">

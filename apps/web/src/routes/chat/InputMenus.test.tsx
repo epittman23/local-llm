@@ -134,6 +134,28 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 
+	it('says so in place when the prompts fail to load, and loads them again on Try again', async () => {
+		vi.mocked(getPrompts).mockRejectedValueOnce(new Error('offline'));
+		vi.mocked(getPrompts).mockResolvedValueOnce([{ command: 'summary', content: 'x', title: 'Summary' }] as never);
+		wrap(
+			<AttachMenu
+				onFiles={vi.fn()}
+				onWeb={vi.fn()}
+				onItem={vi.fn()}
+				canUpload
+				canWeb
+				notesEnabled={false}
+				onPrompt={vi.fn()}
+			/>
+		);
+		openMenu('Attach');
+		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
+		expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load your prompts.");
+		expect(screen.queryByText(/No saved prompts yet/)).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		expect(await screen.findByRole('option', { name: /summary/ })).toBeTruthy();
+	});
+
 	it('says when there are no prompts, with a way to make one, and when none match', async () => {
 		wrap(
 			<AttachMenu
