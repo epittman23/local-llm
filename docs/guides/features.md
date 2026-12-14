@@ -203,7 +203,10 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   its context meter (a glance; it opens nothing) and its last step. The list follows `chat:subagents` events and, while
   any runs, refreshes every 10 s (`GET /api/v1/chats/{id}/subagents`,
   owner only). A row opens the sub-agent's chat, which says whose
-  sub-agent it is and links back. A running row has Stop, the same stop a
+  sub-agent it is and links back, in a note just above its message box
+  (above the plan). Its close button hides the note in that chat for the
+  browser session (since 2026-12-14; before, it sat at the top of the
+  chat and could not be closed). A running row has Stop, the same stop a
   chat's own reply has; a foreground delegation then returns to the
   parent as cancelled, and a background one posts its result as
   interrupted. Its own chat then ends as any stopped reply does: the
