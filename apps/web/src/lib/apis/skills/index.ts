@@ -1,5 +1,5 @@
-import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { errorBody, errorDetail, requestError } from '@/lib/apis/errors';
+import { WEBUI_API_BASE_URL } from '@/lib/constants';
 
 export const createNewSkill = async (token: string, skill: object) => {
 	let error = null;
@@ -326,4 +326,90 @@ export const deleteSkillById = async (token: string, id: string) => {
 	}
 
 	return res;
+};
+
+export type SkillFileInfo = { path: string; size: number; sha256: string; updated_at: number };
+
+export type SkillUploadPreview = {
+	id: string;
+	name: string;
+	description: string;
+	files: number;
+	size: number;
+	exists: boolean;
+	can_replace: boolean;
+	reason: string | null;
+};
+
+export type SkillUploadResult = { created: string[]; replaced: string[]; skipped: string[] };
+
+/** Runs a skills request whose failure is thrown as the server's `detail` (never falsy). */
+async function skillsRequest<T>(path: string, init: RequestInit, token: string, read: (res: Response) => Promise<T>) {
+	let error = null;
+	const res = await fetch(`${WEBUI_API_BASE_URL}/skills${path}`, {
+		...init,
+		headers: { Accept: 'application/json', authorization: `Bearer ${token}`, ...init.headers }
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await errorBody(res);
+			return read(res);
+		})
+		.catch((err) => {
+			error = errorDetail(err);
+			console.error(err);
+			return null;
+		});
+	if (error) throw error;
+	return res as T;
+}
+
+/** Each path segment encoded, the slashes kept. */
+const filePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
+/** A multipart body: each file under `files`, named by its relative path (a picked folder keeps its structure). */
+const filesBody = (files: File[]) => {
+	const body = new FormData();
+	for (const file of files) body.append('files', file, file.webkitRelativePath || file.name);
+	return body;
+};
+
+export const getSkillFiles = (token: string, id: string) =>
+	skillsRequest<SkillFileInfo[]>(`/id/${encodeURIComponent(id)}/files`, { method: 'GET' }, token, (res) => res.json());
+
+export const getSkillFile = (token: string, id: string, path: string) =>
+	skillsRequest<Blob>(`/id/${encodeURIComponent(id)}/files/${filePath(path)}`, { method: 'GET' }, token, (res) =>
+		res.blob()
+	);
+
+export const addSkillFiles = (token: string, id: string, files: File[]) =>
+	skillsRequest<SkillFileInfo[]>(
+		`/id/${encodeURIComponent(id)}/files`,
+		{ method: 'POST', body: filesBody(files) },
+		token,
+		(res) => res.json()
+	);
+
+export const deleteSkillFile = (token: string, id: string, path: string) =>
+	skillsRequest<boolean>(`/id/${encodeURIComponent(id)}/files/${filePath(path)}`, { method: 'DELETE' }, token, (res) =>
+		res.json()
+	);
+
+export const downloadSkillZip = (token: string, id: string) =>
+	skillsRequest<Blob>(`/id/${encodeURIComponent(id)}/download`, { method: 'GET' }, token, (res) => res.blob());
+
+/** Checks an upload and says what it would create or replace; writes nothing. */
+export const previewSkillUpload = (token: string, files: File[]) => {
+	const body = filesBody(files);
+	body.append('confirm', 'false');
+	return skillsRequest<{ skills: SkillUploadPreview[] }>('/upload', { method: 'POST', body }, token, (res) =>
+		res.json()
+	);
+};
+
+/** Writes the upload; `replace` lists the ids of existing skills to overwrite. */
+export const uploadSkills = (token: string, files: File[], replace: string[]) => {
+	const body = filesBody(files);
+	body.append('confirm', 'true');
+	for (const id of replace) body.append('replace', id);
+	return skillsRequest<SkillUploadResult>('/upload', { method: 'POST', body }, token, (res) => res.json());
 };
