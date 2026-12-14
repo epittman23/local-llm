@@ -384,6 +384,36 @@ CASES_SPEC = [
         {'skills': ['sk-mention']},
     ),
     _case('empty_prompt_without_skills', {'messages': _messages(('user', '   '))}),
+    _case(
+        'skills_offered_wide',
+        {'messages': _messages(('user', 'Use <$sk-chip|Chip> please'))},
+        {'session_id': 's', 'params': NATIVE},
+        {
+            'skills': ['sk-a', 'sk-chip', 'sk-entry', 'sk-opt', 'sk-off'],
+            'opted_out_skills': ['sk-chip', 'sk-entry', 'sk-opt'],
+            'inactive_skills': ['sk-off'],
+            'builtin_tools': ['view_skill'],
+        },
+        {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-entry', 'sk-hidden']}}},
+    ),
+    _case(
+        'skills_with_payload_tools_go_in_whole',
+        {
+            'messages': CHAT,
+            'skill_ids': ['sk-a'],
+            'tools': [{'type': 'function', 'function': {'name': 'mine'}}],
+        },
+        {'session_id': 's', 'params': NATIVE},
+        {'skills': ['sk-a', 'sk-entry', 'sk-opt'], 'opted_out_skills': ['sk-entry'], 'builtin_tools': ['view_skill']},
+        {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-entry']}}},
+    ),
+    _case(
+        'skills_legacy_carried_ids_not_pasted',
+        {'messages': CHAT, 'skill_ids': ['sk-a', 'sk-opt']},
+        {'session_id': 's', 'params': LEGACY},
+        {'skills': ['sk-a', 'sk-entry', 'sk-opt'], 'opted_out_skills': ['sk-opt']},
+        {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-entry']}}},
+    ),
     # --- note chats
     _case(
         'note_chat_files',
@@ -580,13 +610,14 @@ class _MCPClient:
         return [{'type': 'text', 'text': f'{function_name} ran'}]
 
 
-def _skill(skill_id, active=True):
+def _skill(skill_id, active=True, opted_out=False):
     return SimpleNamespace(
         id=skill_id,
         name=skill_id.upper(),
         content=f'{skill_id} instructions',
         description=f'about {skill_id}',
         is_active=active,
+        meta=SimpleNamespace(disable_model_invocation=opted_out),
     )
 
 
@@ -640,7 +671,11 @@ def _install_reads(m, world, log, fake):
 
     def get_skills(user_id=None, ids=None):
         known = world.get('skills', [])
-        return [_skill(s, s not in world.get('inactive_skills', [])) for s in ids if s in known]
+        return [
+            _skill(s, s not in world.get('inactive_skills', []), s in world.get('opted_out_skills', []))
+            for s in (known if ids is None else ids)
+            if s in known
+        ]
 
     m.setattr(middleware.Config, 'get', config_get)
     m.setattr(
@@ -860,3 +895,113 @@ def test_record_golden(monkeypatch):
             golden[case_id] = _run(form, metadata, world, model, m)
     GOLDEN.parent.mkdir(exist_ok=True)
     GOLDEN.write_text(json.dumps(golden, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+# --- skills offered to the model (docs/plans/skills.md, Phase 3), asserted directly
+
+
+SKILLS_WORLD = {
+    'skills': ['sk-a', 'sk-chip', 'sk-entry', 'sk-opt', 'sk-off'],
+    'opted_out_skills': ['sk-chip', 'sk-entry', 'sk-opt'],
+    'inactive_skills': ['sk-off'],
+    'builtin_tools': ['view_skill'],
+}
+SKILLS_MODEL = {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-entry', 'sk-hidden']}}}
+
+
+def _system_text(observed):
+    return '\n'.join(m['content'] for m in observed['form_data']['messages'] if m['role'] == 'system')
+
+
+def _offered_to_tools(observed):
+    (call,) = [c for c in observed['calls'] if c[0] == 'get_builtin_tools']
+    return call[1][1]['__skill_ids__']
+
+
+def test_skills_offered_come_from_one_skills_query_and_no_chats_call(monkeypatch):
+    form = {'messages': _messages(('user', 'Use <$sk-chip|Chip> please'))}
+    observed = _run(form, {'session_id': 's', 'params': NATIVE}, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
+
+    # Opted out unless chosen (sk-chip by chip, sk-entry by the entry); disabled and unreadable never.
+    offered = ['sk-a', 'sk-chip', 'sk-entry']
+    assert _offered_to_tools(observed) == offered
+    assert observed['metadata']['skill_ids'] == offered
+    system = _system_text(observed)
+    assert '<skill id="sk-chip" name="SK-CHIP">\nsk-chip instructions\n</skill>' in system
+    assert '<id>sk-a</id>' in system
+    assert '<id>sk-entry</id>' in system
+    for absent in ('sk-opt', 'sk-off', 'sk-hidden'):
+        assert absent not in system
+
+    assert [c for c in observed['calls'] if c[0] == 'skills.get_skills'] == [
+        ['skills.get_skills', [], {'user_id': 'u1'}]
+    ]
+    assert not [c for c in observed['calls'] if c[0].startswith('chats.')]
+
+
+def test_without_builtin_tools_carried_ids_are_not_pasted_in_whole(monkeypatch):
+    form = {'messages': CHAT, 'skill_ids': ['sk-a', 'sk-opt']}
+    observed = _run(form, {'session_id': 's', 'params': LEGACY}, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
+
+    system = _system_text(observed)
+    assert 'sk-entry instructions' in system
+    assert 'sk-a' not in system
+    assert 'sk-opt' not in system
+    assert '<available_skills>' not in system
+    assert observed['metadata']['skill_ids'] == ['sk-entry']
+
+
+def test_a_caller_giving_its_own_tools_gets_no_manifest(monkeypatch):
+    # Its tools pass through unchanged, so view_skill is not among them: no list that points at it.
+    form = {'messages': CHAT, 'skill_ids': ['sk-a'], 'tools': [{'type': 'function', 'function': {'name': 'mine'}}]}
+    observed = _run(form, {'session_id': 's', 'params': NATIVE}, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
+
+    system = _system_text(observed)
+    assert '<available_skills>' not in system
+    assert 'sk-entry instructions' in system
+    assert 'sk-a' not in system
+    assert observed['metadata']['skill_ids'] == ['sk-entry']
+    assert [t['function']['name'] for t in observed['form_data']['tools']] == ['mine']
+
+
+def test_a_request_that_opts_out_of_all_skills_gets_the_entry_skills_in_whole(monkeypatch):
+    # The benchmark harness's request: builtin tools on, `offer_all_skills: False`.
+    form = {'messages': CHAT, 'skill_ids': ['sk-a']}
+    metadata = {'session_id': 's', 'params': NATIVE, 'offer_all_skills': False}
+    observed = _run(form, metadata, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
+
+    system = _system_text(observed)
+    assert '<available_skills>' not in system
+    assert '<skill id="sk-entry" name="SK-ENTRY">\nsk-entry instructions\n</skill>' in system
+    assert 'sk-a' not in system
+    assert observed['metadata']['skill_ids'] == ['sk-entry']
+    assert _offered_to_tools(observed) == ['sk-entry']
+
+
+def test_a_sub_agent_offers_the_skills_its_parent_offered(monkeypatch):
+    parent = _run(
+        {'messages': _messages(('user', 'Use <$sk-chip|Chip> please'))},
+        {'session_id': 's', 'params': NATIVE},
+        SKILLS_WORLD,
+        SKILLS_MODEL,
+        monkeypatch,
+    )
+    carried = parent['metadata']['skill_ids']
+
+    # A sub-agent's request: its own prompt (no chip) and the parent's skill_ids (utils/subagents.py).
+    with monkeypatch.context() as m:
+        child = _run(
+            {'messages': _messages(('system', 'You are a sub-agent.'), ('user', 'Do the part')), 'skill_ids': carried},
+            {'session_id': 'subagent:c', 'params': NATIVE},
+            SKILLS_WORLD,
+            SKILLS_MODEL,
+            m,
+        )
+
+    assert _offered_to_tools(child) == carried
+    assert child['metadata']['skill_ids'] == carried
+    # The parent's flagged chip stays offered to the sub-agent, listed rather than in whole.
+    system = _system_text(child)
+    for skill_id in carried:
+        assert f'<id>{skill_id}</id>' in system
+    assert 'sk-chip instructions' not in system

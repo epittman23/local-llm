@@ -6383,7 +6383,9 @@
     "builtin:view_skill",
     "builtin",
     [
+     "__code_interpreter__",
      "__request__",
+     "__skill_ids__",
      "__user__"
     ]
    ]
@@ -6396,7 +6398,11 @@
    },
    "__event_call__": "<call>",
    "__model_knowledge__": [],
-   "__chat_id__": null
+   "__chat_id__": null,
+   "__skill_ids__": [
+    "s1"
+   ],
+   "__code_interpreter__": false
   },
   "delegate_background": {
    "property": false,

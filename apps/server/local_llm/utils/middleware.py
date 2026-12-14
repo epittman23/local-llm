@@ -2941,40 +2941,67 @@ async def _note_chat_files(chat, user, files):
     return [*(files or []), *note_files] if note_files else files
 
 
-async def _apply_skills(form_data: dict, user, skill_ids: list, mentioned_skill_ids: set, use_builtin_tools: bool):
-    """Mentioned skills (or all, without builtin tools) go in whole; the rest are listed for view_skill.
+# A skill's description is cut to this many characters in the <available_skills> manifest.
+SKILL_MANIFEST_DESCRIPTION_CHARS = 300
 
-    Returns the available skills and the ids view_skill may load."""
+SKILL_MANIFEST_INSTRUCTION = (
+    "When a skill's description fits the task, load it with view_skill before starting, "
+    "and read the files it references with view_skill's path."
+)
+
+
+def _offered_skills(readable: list, chosen_ids: set, use_builtin_tools: bool) -> list:
+    """The skills this request offers, sorted by id, out of the ones the user can read.
+
+    Chosen ids (the model entry's skills, the latest message's chips and the ids the request carries) are offered
+    even when their SKILL.md sets `disable-model-invocation`. With builtin tools every other enabled skill without
+    that flag is offered too, for the model to load with view_skill. Without them the model cannot call view_skill,
+    so only the chosen ones are offered (and go in whole): the wide set is never pasted in whole.
+    """
+    return sorted(
+        (
+            skill
+            for skill in readable
+            if skill.is_active
+            and (skill.id in chosen_ids or (use_builtin_tools and not skill.meta.disable_model_invocation))
+        ),
+        key=lambda skill: skill.id,
+    )
+
+
+async def _apply_skills(form_data: dict, user, chosen_ids: set, mentioned_skill_ids: set, use_builtin_tools: bool):
+    """Offer the request's skills: mentioned ones (or all, without builtin tools) go in whole, the rest are listed.
+
+    Built from one access-filtered skills query (docs/plans/skills.md, Phase 3). Returns the chosen skills that
+    are available (for the empty-prompt fallback) and the ids offered, which view_skill may load and sub-agents
+    carry."""
     from local_llm.models.skills import Skills as SkillsModel
 
-    accessible_skills = {s.id: s for s in await SkillsModel.get_skills(user_id=user.id, ids=skill_ids)}
-    available_skills = [
-        accessible_skills[sid] for sid in skill_ids if sid in accessible_skills and accessible_skills[sid].is_active
-    ]
+    offered = _offered_skills(await SkillsModel.get_skills(user_id=user.id), chosen_ids, use_builtin_tools)
 
-    view_skill_ids = []
     skill_manifest = ''
-    for skill in available_skills:
+    for skill in offered:
         if skill.id in mentioned_skill_ids or not use_builtin_tools:
             form_data['messages'] = add_or_update_system_message(
-                f'<skill name="{skill.name}">\n{skill.content}\n</skill>',
+                f'<skill id="{skill.id}" name="{skill.name}">\n{skill.content}\n</skill>',
                 form_data['messages'],
                 append=True,
             )
         else:
-            view_skill_ids.append(skill.id)
+            description = (skill.description or '')[:SKILL_MANIFEST_DESCRIPTION_CHARS]
             skill_manifest += (
                 f'<skill>\n<id>{skill.id}</id>\n<name>{skill.name}</name>\n'
-                f'<description>{skill.description or ""}</description>\n</skill>\n'
+                f'<description>{description}</description>\n</skill>\n'
             )
 
     if skill_manifest:
         form_data['messages'] = add_or_update_system_message(
-            f'<available_skills>\n{skill_manifest}</available_skills>',
+            f'<available_skills>\n{SKILL_MANIFEST_INSTRUCTION}\n{skill_manifest}</available_skills>',
             form_data['messages'],
             append=True,
         )
-    return available_skills, view_skill_ids
+    chosen_skills = [skill for skill in offered if skill.id in chosen_ids]
+    return chosen_skills, [skill.id for skill in offered]
 
 
 def _mcp_tool_function(client, function_name: str):
@@ -3379,13 +3406,10 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     # Otherwise, save any tools that filter inlets added for merging later.
     inlet_filter_tools = None if payload_tools is not None else form_data.get('tools', None)
 
-    # Mentioned skills get full content; selected/default skills can be loaded through view_skill.
+    # Mentioned skills get full content; the other skills offered can be loaded through view_skill.
     mentioned_skill_ids = extract_skill_ids_from_messages(form_data.get('messages', []))
-    skill_ids = sorted(
-        set(form_data.pop('skill_ids', None) or [])
-        | set(model.get('info', {}).get('meta', {}).get('skillIds', []))
-        | mentioned_skill_ids
-    )
+    carried_skill_ids = set(form_data.pop('skill_ids', None) or [])
+    entry_skill_ids = set(model.get('info', {}).get('meta', {}).get('skillIds', []))
     chat = await Chats.get_chat_by_id(metadata['chat_id']) if is_saved_chat_id(metadata.get('chat_id')) else None
     is_note_chat = bool(chat and (chat.meta or {}).get('internal') is True and (chat.meta or {}).get('type') == 'note')
     if is_note_chat:
@@ -3397,11 +3421,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         and (model.get('info', {}).get('meta', {}).get('capabilities') or {}).get('builtin_tools', True)
     )
 
+    # view_skill is offered only with builtin tools, and not when the caller gave its own `tools`. A caller that
+    # sets `offer_all_skills: False` (the benchmark harness, which must not depend on the user's skill library and
+    # cuts view_skill from its tools) gets only the entry's skills and the chips, in whole.
+    offers_view_skill = use_builtin_tools and payload_tools is None and metadata.get('offer_all_skills') is not False
+    # The ids a request carries (a sub-agent's, a timer's, an approval's) are its parent's offered set. Without
+    # view_skill everything offered goes in whole, so then they don't count: only the entry's skills and the
+    # chips do, and a parent's wide set is never pasted in whole.
+    chosen_skill_ids = entry_skill_ids | mentioned_skill_ids | (carried_skill_ids if offers_view_skill else set())
     available_skills, view_skill_ids = [], []
-    if skill_ids:
+    if chosen_skill_ids or offers_view_skill:
         available_skills, view_skill_ids = await _apply_skills(
-            form_data, user, skill_ids, mentioned_skill_ids, use_builtin_tools
+            form_data, user, chosen_skill_ids, mentioned_skill_ids, offers_view_skill
         )
+    # What sub-agents, timers and approvals carry on: the offered set, so they offer the same skills.
+    skill_ids = view_skill_ids
 
     # Strip <$skillId|label> mention tags so the model doesn't see raw markup.
     strip_skill_mentions(form_data.get('messages', []))
