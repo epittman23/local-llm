@@ -14,7 +14,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   database). `SKILL.md` frontmatter is parsed on the server on every
   write: `disable-model-invocation` and `user-invocable` are stored in
   `meta` (Phase 3 reads the first; the `/` list already honours the
-  second). The skill editor lists a skill's files with Add, View,
+  second). Skills saved before this change carry no flags until they are
+  saved again; there is no backfill. The skill editor lists a skill's files with Add, View,
   Download, Delete and Download as zip, and Workspace > Skills gains
   Upload skill for a `.zip`, a folder or a `.md`, previewing what it
   would create and asking Replace or Cancel for an existing id (D4, D5).
