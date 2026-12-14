@@ -2953,6 +2953,22 @@ def test_create_empties_the_skills_left_without_a_container_but_keeps_them_acros
     assert docker_client.run_calls[-1]['mounts'][1]['Source'] == str(tmp_path / 'skills' / CID)
 
 
+@pytest.mark.parametrize('image', ['data', 'web'])
+def test_create_empties_the_skills_an_exited_container_left(
+    backend: KataDockerBackend, docker_client: FakeDocker, tmp_path: Path, image: str
+) -> None:
+    """A container that exited (a reboot, a daemon restart) is replaced with the skills directory emptied, the same
+    image or not: the manager holds no record for it, so old skills must not reach the new sandbox."""
+    create(backend)
+    asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'x')])]))
+    for container in list(docker_client.containers_by_name.values()):
+        container.status = 'exited'
+    asyncio.run(backend.create(CID, SandboxSpec(CID, image)))
+    assert skills_of(tmp_path) == {}
+    assert (tmp_path / 'skills' / CID).is_dir()
+    assert len(docker_client.run_calls) == 2
+
+
 def test_a_skills_directory_without_a_volume_is_listed_for_the_sweeps(
     backend: KataDockerBackend, tmp_path: Path
 ) -> None:

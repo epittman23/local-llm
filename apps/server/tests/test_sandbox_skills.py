@@ -490,6 +490,60 @@ def test_a_request_sharing_its_parents_sandbox_leaves_the_parents_skills(library
     assert rig.puts() == [['parent']]
 
 
+@pytest.mark.parametrize('how', ['sub-agent', 'finished sub-agent chat'])
+def test_view_skill_in_a_request_sharing_its_parents_sandbox_never_says_a_skill_is_mounted(library, monkeypatch, how):
+    """Such a request syncs no skills, so /workspace/skills holds what the parent's calls copied: view_skill says so,
+    and points at `ls`, rather than naming a folder that may not be there."""
+    rig = _Rig(monkeypatch)
+    library.add('child', {'scripts/run.py': b'print(1)'})
+    sub = '22222222-2222-4222-8222-222222222222'
+
+    async def get_skill_by_id(skill_id, db=None):
+        skill = library.skills.get(skill_id)
+        return None if skill is None else SimpleNamespace(**vars(skill), user_id='owner')
+
+    async def list_files(skill_id, db=None):
+        return [SimpleNamespace(path=p, size=len(d)) for p, d in sorted(library.files[skill_id].items())]
+
+    async def get_chat_by_id(chat_id, db=None):
+        if chat_id == sub:
+            return SimpleNamespace(id=sub, user_id='owner', meta={'type': 'subagent', 'parent_chat_id': CHAT})
+        return SimpleNamespace(id=CHAT, user_id='owner', meta={}) if chat_id == CHAT else None
+
+    monkeypatch.setattr(Skills, 'get_skill_by_id', get_skill_by_id)
+    monkeypatch.setattr(SkillFiles, 'list_files', list_files)
+    monkeypatch.setattr(Chats, 'get_chat_by_id', get_chat_by_id)
+    if how == 'sub-agent':
+        request = SimpleNamespace(
+            app=rig.request.app, state=SimpleNamespace(sandbox_chat_id=CHAT, parent_sandbox_checked=True)
+        )
+    else:
+        request = SimpleNamespace(app=rig.request.app, state=SimpleNamespace())
+
+    async def view_skill(request, chat_id):
+        out = await builtin.view_skill(
+            id='child',
+            __request__=request,
+            __user__={'id': 'owner', 'role': 'user'},
+            __chat_id__=chat_id,
+            __skill_ids__=['child'],
+            __sandbox_tools__=True,
+        )
+        return json.loads(out)
+
+    shared = asyncio.run(view_skill(request, sub))
+    assert shared['sandbox'] == (
+        "This request uses its parent chat's sandbox, whose /workspace/skills holds the skills the parent's calls"
+        ' copied; run `ls /workspace/skills` with bash to see what is there. Read its files with view_skill and path.'
+    )
+    assert '/workspace/skills/child' not in json.dumps(shared)
+    assert builtin.shares_parent_sandbox(request)
+    # The same skill in the parent's own request is named where the parent's next call puts it.
+    own = asyncio.run(view_skill(SimpleNamespace(app=rig.request.app, state=SimpleNamespace()), CHAT))
+    assert own['sandbox'].startswith('Its files, SKILL.md included, are at /workspace/skills/child/ in the sandbox')
+    assert rig.puts() == []
+
+
 # The fake's put_skills.
 
 

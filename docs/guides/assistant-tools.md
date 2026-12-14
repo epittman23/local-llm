@@ -278,4 +278,7 @@ request offers from one access-filtered skills query, with no chat lookup:
 - **Sub-agents** carry the offered set in their `skill_ids`, in its order,
   so they are offered the same skills and `view_skill` refuses the same ones.
   They share their parent's sandbox, so they see the parent's
-  `/workspace/skills` and copy nothing of their own.
+  `/workspace/skills` and copy nothing of their own; there, and in a
+  finished sub-agent's chat, `view_skill`'s `sandbox` line says the request
+  uses its parent's sandbox and to `ls /workspace/skills`, never that a
+  skill is mounted.

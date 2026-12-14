@@ -4279,6 +4279,7 @@ async def view_skill(
     path: str | None = None,
     __request__: Request = None,
     __user__: dict = None,
+    __chat_id__: str | None = None,
     __skill_ids__: list[str] | None = None,
     __sandbox_tools__: bool = False,
 ) -> str:
@@ -4328,9 +4329,15 @@ async def view_skill(
                 return JSONCodec.dumps({'error': 'Access denied'})
 
         # With the sandbox's tools, a skill the next bash or view call copies is in /workspace/skills/<id>/ (Phase 4,
-        # sandbox/skills.py); one left out by the cap is not. Without them nothing is mounted.
+        # sandbox/skills.py); one left out by the cap is not. Without them nothing is mounted. A request working in its
+        # parent's sandbox (a sub-agent, or a finished sub-agent's chat) syncs nothing, so it holds the parent's skills.
+        shared = False
+        if __sandbox_tools__ is True:
+            await adopt_parent_sandbox(__request__, __chat_id__, __user__)
+            shared = shares_parent_sandbox(__request__)
         mounted = (
             __sandbox_tools__ is True
+            and not shared
             and isinstance(user_id, str)
             and skill.id in await copied_skill_ids(__skill_ids__, user_id)
         )
@@ -4346,6 +4353,12 @@ async def view_skill(
             result['sandbox'] = (
                 f'Its files, SKILL.md included, are at {SKILLS_PATH}/{skill.id}/ in the sandbox, read-only;'
                 ' run its scripts from there with bash and write anything else elsewhere in /workspace.'
+            )
+        elif shared:
+            result['sandbox'] = (
+                f"This request uses its parent chat's sandbox, whose {SKILLS_PATH} holds the skills the parent's calls"
+                f' copied; run `ls {SKILLS_PATH}` with bash to see what is there.'
+                ' Read its files with view_skill and path.'
             )
         elif __sandbox_tools__ is True:
             result['sandbox'] = (

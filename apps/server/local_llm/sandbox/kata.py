@@ -1183,15 +1183,17 @@ class KataDockerBackend:
             if reason is not None:
                 raise SandboxUnavailable(reason, public=reason)
             container = self._container(key)
+            running = container is not None and container.status == 'running'
             if container is not None:
-                if container.status == 'running' and container.labels.get('lllm.image') == image:
+                if running and container.labels.get('lllm.image') == image:
                     return
                 container.remove(force=True)
             self._ensure_volume(key, ephemeral)
             uploads = self._ensure_uploads(key)
             # A sandbox starts with no skills (sandbox/skills.py: no record means an empty directory), unless it only
-            # changes image, when the manager keeps its record and the directory is kept with it.
-            skills = self._ensure_skills(key, empty=container is None)
+            # changes the image of a running one, when the manager keeps its record and the directory is kept with it.
+            # A container that is not running (exited after a reboot or a daemon restart) carries none into the new one.
+            skills = self._ensure_skills(key, empty=not running)
             if abandoned.is_set():
                 return
             started = self._docker().containers.run(

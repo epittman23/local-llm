@@ -23,7 +23,8 @@ skills (id, updated_at, and each file's path and sha256) are those of the last
 put on the running sandbox, a record the manager keeps per sandbox key
 (SandboxSession.synced_skills) and drops whenever it forgets the sandbox. A
 sandbox starts with the directory empty (the backend empties it at stop, and at
-a create that finds no container), so no record means an empty directory, and a
+every create but one that only changes a running sandbox's image, when the
+manager keeps the record), so no record means an empty directory, and a
 chat that offers no skills never puts. A put that fails or is cut short leaves
 a record that matches nothing, so the next call puts again, even an empty
 set. `view_skill` asks

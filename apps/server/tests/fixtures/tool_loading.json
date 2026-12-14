@@ -6383,6 +6383,7 @@
     "builtin:view_skill",
     "builtin",
     [
+     "__chat_id__",
      "__request__",
      "__sandbox_tools__",
      "__skill_ids__",

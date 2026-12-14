@@ -658,7 +658,9 @@ not write the directory the backend later handles. `put_uploads` removes
 stale files before it writes new ones, so a failed put leaves fewer files,
 never removed ones; `stop` empties the directory (every start puts the
 uploads again), so a stopped sandbox keeps none on the host's disk, outside
-the workspace's cap; `destroy` removes it. A workspace used before the
+the workspace's cap; `destroy` removes it. A running sandbox can hold up to
+2 × 200 MiB on the host's disk outside that cap: its uploads plus its
+skills (below). A workspace used before the
 mount existed can hold a symlink or file named `uploads` (UID 1000 cannot
 make one while the mount is there, a busy mount point): left alone, the
 guest mounted the uploads where such a symlink pointed (`/tmp`, `/etc`),
@@ -678,9 +680,11 @@ a mount point (checked on Kata, 2026-12-14), emptied by `stop`, removed by
 `destroy`, and a `skills` symlink or file left in an older workspace
 removed by `create`. Its host-side share is the same kind of read-only
 bind as the uploads' and is taken to be read-only the same way; it was not
-checked separately (the shim's mounts are not visible without root). A `create` that finds no container empties it too,
-since the sync takes no record to mean an empty directory; one that only
-changes the image keeps it. A folder named `skills` that an older workspace
+checked separately (the shim's mounts are not visible without root). A `create` empties it too unless it replaces a
+running container (a change of image, when the manager keeps its record),
+since the sync takes no record to mean an empty directory: a container
+that exited (after a reboot or a daemon restart) or none at all carries no
+skills into the new sandbox. A folder named `skills` that an older workspace
 holds is hidden under the mount while the sandbox runs and kept on the
 volume.
 
@@ -996,9 +1000,13 @@ whose skills (each one's id and `updated_at`, and each file's path and
 sha256, from the `skill_file` listing, never the files' bytes) are those of
 the last copy on the running sandbox copies nothing and reads nothing more.
 The record is kept per sandbox by the manager and dropped when the sandbox
-stops or is destroyed. A sandbox starts with the directory empty, so a chat
-that offers no skills never copies; a change hands the whole current set to
-`put_skills`, which keeps the unchanged skills as they are. A copy that
+stops or is destroyed. A sandbox starts with the directory empty (the
+backend empties it at `stop`, and at every `create` but one that only
+changes a running sandbox's image), so a chat that offers no skills never
+copies; a change hands the whole current set to `put_skills`, which keeps
+the unchanged skills as they are. A change to any one skill reads every
+copied skill's files from Postgres again (up to 200 MiB), not only the
+changed one's. A copy that
 fails never refuses the call: the stderr says the skills could not be
 copied (`view` adds it to its error, if it fails), and the next call copies
 again, an empty set included, since the failed copy may have left part of
@@ -1015,7 +1023,9 @@ the uploads. A model without the code interpreter has no sandbox, so
 nothing is mounted for it; `view_skill(id, path)` reads a skill's files
 either way. With the sandbox's tools offered, `view_skill` adds a
 `sandbox` line naming `/workspace/skills/<id>/`, or saying the skill is not
-in the sandbox when the cap left it out (docs/guides/assistant-tools.md).
+in the sandbox when the cap left it out (docs/guides/assistant-tools.md);
+in a request that shares its parent's sandbox it says so and points at
+`ls /workspace/skills` instead.
 In an admin's call in another user's chat, that line does not apply the
 owner check; the `bash` note does.
 
