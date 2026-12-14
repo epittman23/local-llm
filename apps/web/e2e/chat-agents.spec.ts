@@ -188,6 +188,26 @@ test.describe('the Agents tab, wide', () => {
 		expect(chat.seen.completions).toHaveLength(0);
 	});
 
+	test('a skill picked with / is left off a message steered to a sub-agent', async ({ page }) => {
+		const chat = await mockChat(page, {
+			chats: [savedChat('c1', 'Survey analysis', parentMessages), subagentChat('sub1', false)]
+		});
+		await page.route(/\/api\/v1\/skills\/(\?|$)/, (route) =>
+			route.fulfill({
+				json: [{ id: 'code-review', name: 'Code Review', description: 'Review a diff', is_active: true }]
+			})
+		);
+		await running(page, 'sub1');
+		await page.goto('/c/sub1');
+		await chat.socket.connected;
+		const box = page.getByRole('textbox', { name: 'Message' });
+		await box.pressSequentially('/');
+		await page.getByRole('option', { name: /code-review/ }).click();
+		await box.fill('Use the 2025 file instead');
+		await page.keyboard.press('Enter');
+		await expect.poll(() => chat.seen.steers).toEqual([{ id: 'sub1', content: 'Use the 2025 file instead' }]);
+	});
+
 	test('a message to a sub-agent that has just finished becomes a turn in its chat', async ({ page }) => {
 		const chat = await mockChat(page, {
 			chats: [savedChat('c1', 'Survey analysis', parentMessages), subagentChat('sub1', false)],

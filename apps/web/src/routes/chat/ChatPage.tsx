@@ -35,6 +35,7 @@ import { draftKeyFor } from '@/lib/chat/drafts';
 import { type ChatFile, type History, messagesList } from '@/lib/chat/history';
 import { cssUrl } from '@/lib/chat/prefs';
 import { isTemporaryChatId, needsWebSearchConfirm, newChatTemporary, webSearchConfirmText } from '@/lib/chat/request';
+import { splitSkillTags } from '@/lib/chat/skillTags';
 import { type Citation, citationIndex, citationsOf } from '@/lib/chat/sources';
 import { subagentOf } from '@/lib/chat/subagents';
 import { workspaceCanvasId, workspacePathOf } from '@/lib/chat/workspaceTree';
@@ -457,9 +458,11 @@ export function ChatPage() {
 	const sendNow = useRef(heldSend.send);
 	sendNow.current = heldSend.send;
 	const submitMessage = (text: string, files: ChatFile[]) => {
-		if (!steering || !id || files.length || !text.trim()) return heldSend.send(text, files);
+		// A sub-agent takes plain text: skills picked with `/` cannot go with a steer, so their tags are left off it.
+		const plain = splitSkillTags(text).text.trim();
+		if (!steering || !id || files.length || !plain) return heldSend.send(text, files);
 		const chatId = id;
-		sendSubagentMessage(token, chatId, text.trim())
+		sendSubagentMessage(token, chatId, plain)
 			.then((result) => {
 				if (result === 'queued') return void toast.success('Sent. The sub-agent reads it before its next step.');
 				if (chatNow.current !== chatId) {
@@ -467,11 +470,11 @@ export function ChatPage() {
 					return;
 				}
 				if (sendNow.current(text, [])) toast.info('The sub-agent had finished, so your message starts a new turn.');
-				else input.current?.setText(text);
+				else input.current?.setText(plain);
 			})
 			.catch((error) => {
 				toastFailure("Couldn't send your message to the sub-agent", error);
-				if (chatNow.current === chatId) input.current?.setText(text);
+				if (chatNow.current === chatId) input.current?.setText(plain);
 			});
 		return true;
 	};
@@ -949,6 +952,7 @@ export function ChatPage() {
 									canUpload={canUploadFiles(user)}
 									canWeb={canUploadWeb(user)}
 									notesEnabled={notesEnabled}
+									onPrompt={(prompt) => input.current?.insertPrompt(prompt)}
 								/>
 								<IntegrationsMenu
 									tools={tools.data ?? []}

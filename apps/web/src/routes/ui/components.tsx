@@ -1087,7 +1087,7 @@ export function StatesSection() {
 					{state !== 'loading' && state !== 'error' && (
 						<ListEmptyState
 							title="No prompts yet"
-							description="A prompt is text you reuse. Save one and type / in a chat to insert it."
+							description="A prompt is text you reuse. Save one and insert it from the + menu in a chat."
 							action={
 								<Button>
 									<PlusIcon aria-hidden />

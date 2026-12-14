@@ -80,7 +80,8 @@ flowchart LR
 
   wsModels -. "picked in" .-> chatPick
   wsKnow -. "attached with #" .-> chatAttach
-  wsPrompts -. "inserted with /" .-> chatPick
+  wsPrompts -. "inserted from the + menu" .-> chatPick
+  wsSkills -. "picked with /" .-> chatPick
   wsSkills -. "set on an entry" .-> wsModels
   bServe -. "same OpenAI API on :8090" .-> setAdmin
   wsModels -. "harness_model" .-> bTests
@@ -95,8 +96,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   entry. Each entry wraps one connection model with its own system prompt
   and params; the entries in use are in
   [README.md's Model setup](../../README.md#model-setup).
-- **Context.** Upload files, attach a knowledge base with `#`, insert a
-  saved prompt with `/`, or open a chat with `?load-url=` or `?youtube=`.
+- **Context.** Upload files, attach a knowledge base with `#`, pick a
+  skill for one message with `/`, insert a saved prompt from the `+`
+  menu's Insert prompt, or open a chat with `?load-url=` or `?youtube=`.
 - **Tools.** Per-chat toggles for web search, image generation and the code
   interpreter, and the tools to offer. A saved chat keeps its own: a change
   is saved in the chat's record (`features`, `tool_ids`), so reopening the
@@ -250,8 +252,8 @@ Each section needs its permission; an admin sees all of them.
 |---|---|
 | Models | Model entries: base model, system prompt, params, default tools, skills, knowledge, capabilities |
 | Knowledge | Knowledge bases as file trees with uploads and folder sync, embedded with `BAAI/bge-m3` and searched hybrid (BM25 + vector) with a reranker ([assistant-tools.md](assistant-tools.md#knowledge-retrieval)) |
-| Prompts | Saved prompts with version history |
-| Skills | Instructions a model entry carries, loaded by the model when it needs them |
+| Prompts | Saved prompts with version history, inserted from Insert prompt in the chat box's `+` menu |
+| Skills | Instructions a model entry carries, loaded by the model when it needs them; `/` in the chat box picks one for a single message |
 | Tools | Python tool code; hidden when the backend has plugins off |
 
 ### Notes, calendar, automations, channels

@@ -10,10 +10,12 @@ import {
 	Plus,
 	Search,
 	Settings2,
+	SquareSlash,
 	Upload,
 	Wrench
 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
+import { Link as RouterLink } from 'react-router';
 import { AttachWebpageDialog } from '@/components/common/AttachWebpageDialog';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
@@ -33,10 +35,13 @@ import { Switch } from '@/components/ui/switch';
 import { getChatListBySearchText } from '@/lib/apis/chats';
 import { searchKnowledgeBases, searchKnowledgeFiles } from '@/lib/apis/knowledge';
 import { searchNotes } from '@/lib/apis/notes';
+import { getPrompts } from '@/lib/apis/prompts';
 import type { FeatureButtons } from '@/lib/chat/attachments';
 import type { ChatFile } from '@/lib/chat/history';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useDebouncedValue } from '@/lib/utils/useDebouncedValue';
+import { routePaths } from '@/routes/routePaths';
+import type { Prompt } from './ChatInput';
 
 type PickKind = 'knowledge' | 'notes' | 'chats';
 
@@ -146,6 +151,107 @@ function AttachPicker({
 	);
 }
 
+/**
+ * The user's saved prompts, searchable by title or command (docs/plans/skills.md,
+ * Phase 1): `/` in the chat box offers skills now, so a prompt is picked here,
+ * and the chat box puts its text in at the caret (`ChatInputHandle.insertPrompt`).
+ */
+function PromptPicker({
+	open,
+	onClose,
+	onPick
+}: {
+	open: boolean;
+	onClose: () => void;
+	onPick: (prompt: Prompt) => void;
+}) {
+	const token = useAuthStore((s) => s.token) ?? '';
+	const [query, setQuery] = useState('');
+	const prompts = useQuery({
+		queryKey: ['prompts-all'],
+		enabled: open,
+		staleTime: 60_000,
+		retry: false,
+		queryFn: async () => {
+			const res = await getPrompts(token);
+			return (Array.isArray(res) ? res : []) as Prompt[];
+		}
+	});
+	const q = query.trim().toLowerCase();
+	const command = (p: Prompt) => p.command.replace(/^\//, '');
+	const shown = (prompts.data ?? []).filter(
+		(p) => command(p).toLowerCase().includes(q) || (p.title ?? p.name ?? '').toLowerCase().includes(q)
+	);
+	const close = () => {
+		setQuery('');
+		onClose();
+	};
+	return (
+		<Dialog open={open} onOpenChange={(o) => !o && close()}>
+			<DialogContent className="max-w-md p-3">
+				<DialogHeader>
+					<DialogTitle>Insert prompt</DialogTitle>
+					<DialogDescription className="sr-only">
+						Search your saved prompts and put one in the message
+					</DialogDescription>
+				</DialogHeader>
+				<div className="relative">
+					<Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
+					<Input
+						autoFocus
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+						placeholder="Search"
+						aria-label="Search prompts"
+						className="pl-8"
+					/>
+				</div>
+				<div className="max-h-80 overflow-y-auto" role="listbox" aria-label="Prompts">
+					{prompts.isLoading ? (
+						<div className="flex justify-center py-6">
+							<Spinner className="size-4" />
+						</div>
+					) : prompts.isError ? (
+						<div role="alert" className="flex flex-col items-center gap-2 py-6 text-center text-sm">
+							<p>Couldn&apos;t load your prompts.</p>
+							<Button type="button" variant="outline" size="sm" onClick={() => void prompts.refetch()}>
+								Try again
+							</Button>
+						</div>
+					) : !prompts.data?.length ? (
+						<p className="text-muted-foreground py-6 text-center text-sm">
+							No saved prompts yet.{' '}
+							<RouterLink to={routePaths.workspacePrompts} className="text-brand underline underline-offset-2">
+								Create one in Workspace &gt; Prompts
+							</RouterLink>
+						</p>
+					) : !shown.length ? (
+						<p className="text-muted-foreground py-6 text-center text-sm">No prompts match “{query.trim()}”</p>
+					) : (
+						shown.map((p) => (
+							<Button
+								key={p.command}
+								type="button"
+								role="option"
+								aria-selected={false}
+								variant="ghost"
+								className="w-full justify-start gap-2"
+								onClick={() => {
+									close();
+									onPick(p);
+								}}
+							>
+								<span className="shrink-0 font-mono">/{command(p)}</span>
+								<span className="text-muted-foreground min-w-0 truncate">{p.title ?? p.name ?? ''}</span>
+							</Button>
+						))
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 /** Ports MessageInput/InputMenu.svelte: upload files, attach a web page, knowledge, notes or chats. */
 export function AttachMenu({
 	onFiles,
@@ -153,7 +259,8 @@ export function AttachMenu({
 	onItem,
 	canUpload,
 	canWeb,
-	notesEnabled
+	notesEnabled,
+	onPrompt
 }: {
 	onFiles: (files: File[]) => void;
 	onWeb: (urls: string[]) => void;
@@ -161,9 +268,12 @@ export function AttachMenu({
 	canUpload: boolean;
 	canWeb: boolean;
 	notesEnabled: boolean;
+	/** Insert prompt: a saved prompt picked here goes into the message. Left out, the item is not shown. */
+	onPrompt?: (prompt: Prompt) => void;
 }) {
 	const input = useRef<HTMLInputElement>(null);
 	const [web, setWeb] = useState(false);
+	const [prompting, setPrompting] = useState(false);
 	const [picker, setPicker] = useState<PickKind | null>(null);
 	return (
 		<>
@@ -205,9 +315,18 @@ export function AttachMenu({
 					<DropdownMenuItem onSelect={() => setPicker('chats')}>
 						<MessageSquare /> Reference chats
 					</DropdownMenuItem>
+					{onPrompt && (
+						<>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem onSelect={() => setPrompting(true)}>
+								<SquareSlash /> Insert prompt
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<AttachWebpageDialog open={web} onOpenChange={setWeb} onSubmit={onWeb} />
+			{onPrompt && <PromptPicker open={prompting} onClose={() => setPrompting(false)} onPick={onPrompt} />}
 			<AttachPicker kind={picker} onClose={() => setPicker(null)} onPick={onItem} />
 		</>
 	);

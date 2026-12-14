@@ -34,12 +34,14 @@ import type { FeedbackDetails } from '@/lib/chat/feedback';
 import { canContinue, type History, type Message, siblingsOf, visibleText } from '@/lib/chat/history';
 import { canChat } from '@/lib/chat/permissions';
 import { isTemporaryChatId } from '@/lib/chat/request';
+import { skillTagPrefix, splitSkillTags } from '@/lib/chat/skillTags';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { cn } from '@/lib/utils';
 import type { ExtraActionsContext, MessageHandlers } from './ChatMessages';
 import { GenerationInfo } from './GenerationInfo';
 import { SaveToNoteDialog } from './SaveToNoteDialog';
+import { SkillChips } from './SkillChips';
 import { useChatPrefs } from './useChatPrefs';
 import { useModels } from './useModels';
 import { useReadAloud } from './useReadAloud';
@@ -62,14 +64,19 @@ type Session = {
 
 /** An inline editor for a message (UserMessage/ResponseMessage.svelte's edit mode). */
 function EditBox({ message, onDone, session }: { message: Message; onDone: () => void; session: Session }) {
-	const [text, setText] = useState(message.content);
 	const user = message.role === 'user';
+	// A user message's skill tags stay out of the text box and go back on in front when it is saved.
+	const [{ skills, text: initial }] = useState(() =>
+		user ? splitSkillTags(message.content) : { skills: [], text: message.content }
+	);
+	const [text, setText] = useState(initial);
 	const run = async (mode: 'save' | 'resend' | 'copy') => {
 		onDone();
-		await session.editMessage(message, text, mode);
+		await session.editMessage(message, skillTagPrefix(skills) + text, mode);
 	};
 	return (
 		<div className="bg-muted/40 w-full rounded-2xl p-3" data-testid="message-editor">
+			<SkillChips skills={skills} />
 			<Textarea
 				autoFocus
 				aria-label="Edit message"
