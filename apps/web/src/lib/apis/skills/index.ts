@@ -343,13 +343,10 @@ export type SkillUploadPreview = {
 
 export type SkillUploadResult = { created: string[]; replaced: string[]; skipped: string[] };
 
-/** Runs a skills request whose failure is thrown as the server's `detail` (never falsy). */
-async function skillsRequest<T>(path: string, init: RequestInit, token: string, read: (res: Response) => Promise<T>) {
+/** Reads a skills response, throwing the server's `detail` on failure (never falsy). */
+async function settle<T>(request: Promise<Response>, read: (res: Response) => Promise<T>): Promise<T> {
 	let error = null;
-	const res = await fetch(`${WEBUI_API_BASE_URL}/skills${path}`, {
-		...init,
-		headers: { Accept: 'application/json', authorization: `Bearer ${token}`, ...init.headers }
-	})
+	const res = await request
 		.then(async (res) => {
 			if (!res.ok) throw await errorBody(res);
 			return read(res);
@@ -363,6 +360,8 @@ async function skillsRequest<T>(path: string, init: RequestInit, token: string, 
 	return res as T;
 }
 
+const headers = (token: string) => ({ Accept: 'application/json', authorization: `Bearer ${token}` });
+
 /** Each path segment encoded, the slashes kept. */
 const filePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
@@ -374,35 +373,51 @@ const filesBody = (files: File[]) => {
 };
 
 export const getSkillFiles = (token: string, id: string) =>
-	skillsRequest<SkillFileInfo[]>(`/id/${encodeURIComponent(id)}/files`, { method: 'GET' }, token, (res) => res.json());
+	settle<SkillFileInfo[]>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}/files`, { headers: headers(token) }),
+		(res) => res.json()
+	);
 
 export const getSkillFile = (token: string, id: string, path: string) =>
-	skillsRequest<Blob>(`/id/${encodeURIComponent(id)}/files/${filePath(path)}`, { method: 'GET' }, token, (res) =>
-		res.blob()
+	settle<Blob>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}/files/${filePath(path)}`, {
+			headers: headers(token)
+		}),
+		(res) => res.blob()
 	);
 
 export const addSkillFiles = (token: string, id: string, files: File[]) =>
-	skillsRequest<SkillFileInfo[]>(
-		`/id/${encodeURIComponent(id)}/files`,
-		{ method: 'POST', body: filesBody(files) },
-		token,
+	settle<SkillFileInfo[]>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}/files`, {
+			method: 'POST',
+			headers: headers(token),
+			body: filesBody(files)
+		}),
 		(res) => res.json()
 	);
 
 export const deleteSkillFile = (token: string, id: string, path: string) =>
-	skillsRequest<boolean>(`/id/${encodeURIComponent(id)}/files/${filePath(path)}`, { method: 'DELETE' }, token, (res) =>
-		res.json()
+	settle<boolean>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}/files/${filePath(path)}`, {
+			method: 'DELETE',
+			headers: headers(token)
+		}),
+		(res) => res.json()
 	);
 
 export const downloadSkillZip = (token: string, id: string) =>
-	skillsRequest<Blob>(`/id/${encodeURIComponent(id)}/download`, { method: 'GET' }, token, (res) => res.blob());
+	settle<Blob>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}/download`, { headers: headers(token) }),
+		(res) => res.blob()
+	);
 
 /** Checks an upload and says what it would create or replace; writes nothing. */
 export const previewSkillUpload = (token: string, files: File[]) => {
 	const body = filesBody(files);
 	body.append('confirm', 'false');
-	return skillsRequest<{ skills: SkillUploadPreview[] }>('/upload', { method: 'POST', body }, token, (res) =>
-		res.json()
+	return settle<{ skills: SkillUploadPreview[] }>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/upload`, { method: 'POST', headers: headers(token), body }),
+		(res) => res.json()
 	);
 };
 
@@ -411,5 +426,8 @@ export const uploadSkills = (token: string, files: File[], replace: string[]) =>
 	const body = filesBody(files);
 	body.append('confirm', 'true');
 	for (const id of replace) body.append('replace', id);
-	return skillsRequest<SkillUploadResult>('/upload', { method: 'POST', body }, token, (res) => res.json());
+	return settle<SkillUploadResult>(
+		fetch(`${WEBUI_API_BASE_URL}/skills/upload`, { method: 'POST', headers: headers(token), body }),
+		(res) => res.json()
+	);
 };
