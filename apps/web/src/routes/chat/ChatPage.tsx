@@ -921,6 +921,8 @@ export function ChatPage() {
 										onClose={() => {
 											hideSubagentBanner(id);
 											setHiddenBanner(id);
+											// The button goes with the note: focus moves to the message box below it, not to the page.
+											input.current?.focus();
 										}}
 									/>
 								)}

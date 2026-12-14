@@ -75,6 +75,7 @@ const selectTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', 
 
 beforeEach(() => {
 	localStorage.removeItem('chatSidebar.tab');
+	sessionStorage.removeItem('subagent-banner-hidden:c1');
 	useUIStore.setState({ chatPanel: { open: false, tab: null } });
 	useAuthStore.setState({
 		status: 'authenticated',
@@ -804,7 +805,6 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 	});
 
 	it('puts the note just above the message box, and its close button hides it in that chat for the session', async () => {
-		sessionStorage.removeItem('subagent-banner-hidden:c1');
 		const subagentChat = (id: string) =>
 			({ ...SAVED, id, meta: { internal: true, type: 'subagent', parent_chat_id: 'p1' } }) as never;
 		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
@@ -820,6 +820,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 
 		fireEvent.click(within(banner).getByRole('button', { name: 'Close the sub-agent note' }));
 		expect(screen.queryByTestId('subagent-banner')).toBeNull();
+		expect(document.activeElement).toBe(box);
 
 		// Closed stays closed when the chat opens again in this session; another sub-agent's chat still has its note.
 		cleanup();
@@ -830,7 +831,6 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		cleanup();
 		showAt('/c/c2');
 		expect(await screen.findByTestId('subagent-banner')).toBeInTheDocument();
-		sessionStorage.removeItem('subagent-banner-hidden:c1');
 	});
 
 	it('names the parent "its parent chat" when its title cannot be read', async () => {

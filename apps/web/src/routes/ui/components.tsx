@@ -1438,7 +1438,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="A sub-agent's chat says whose it is"
-				note="Just above a sub-agent's message box, above its plan: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the note says the parent is not told about messages sent there. Its close button is named (ACT-4) and 44 px on touch (LAY-3); closed, the note stays hidden in that chat for the browser session. Close one here and Show again brings it back."
+				note="Just above a sub-agent's message box, above its plan: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the note says the parent is not told about messages sent there. Its close button is named (ACT-4) and 44 px on touch (LAY-3); closing it moves focus to the message box, and closed, the note stays hidden in that chat for the browser session. Close one here and Show again brings it back."
 			>
 				<SubagentBannerDemo />
 			</Example>

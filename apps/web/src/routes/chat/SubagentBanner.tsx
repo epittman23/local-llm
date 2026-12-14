@@ -64,7 +64,7 @@ export function SubagentBanner({
 				aria-label="Close the sub-agent note"
 				variant="ghost"
 				size="icon-xs"
-				className="text-foreground-muted shrink-0 max-md:size-11"
+				className="text-foreground-muted shrink-0"
 				onClick={onClose}
 			>
 				<X className="size-3.5" />
