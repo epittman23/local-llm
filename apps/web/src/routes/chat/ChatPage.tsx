@@ -67,7 +67,7 @@ import { useMessageActions } from './MessageActions';
 import { ModelSelector } from './ModelSelector';
 import { openModelPicker } from './modelPickerStore';
 import { ServerDialogs } from './ServerDialogs';
-import { SubagentBanner } from './SubagentBanner';
+import { hideSubagentBanner, SubagentBanner, subagentBannerHidden } from './SubagentBanner';
 import { TemporaryNotice, TemporaryToggle, useLeaveWarning } from './TemporaryNotice';
 import { uploadCountLimit, useAttachments } from './useAttachments';
 import { useChatPrefs } from './useChatPrefs';
@@ -195,6 +195,9 @@ export function ChatPage() {
 	const agents = useSubagents(session.chatId);
 	// A sub-agent's own chat says whose it is, and while it runs the message box writes to it.
 	const subagent = id && session.chat?.id === id ? subagentOf(session.chat) : null;
+	// Its note sits above the message box until it is closed, which holds in that chat for the browser session.
+	const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
+	const bannerHidden = Boolean(id) && (hiddenBanner === id || subagentBannerHidden(id ?? ''));
 	const parentChat = useQuery({
 		queryKey: ['chat-title', subagent?.parentChatId],
 		enabled: Boolean(subagent),
@@ -828,15 +831,6 @@ export function ChatPage() {
 						/>
 					)}
 
-					{subagent && (
-						<div className={`mx-auto w-full max-w-3xl px-4 pt-2 ${SHORT_PHONE_TOP}`}>
-							<SubagentBanner
-								parentChatId={subagent.parentChatId}
-								parentTitle={parentChat.data ?? null}
-								running={session.generating}
-							/>
-						</div>
-					)}
 					{session.loading ? (
 						<div className="flex flex-1 items-center justify-center">
 							<Spinner className="size-5" />
@@ -921,7 +915,22 @@ export function ChatPage() {
 						atModel={atModel}
 						onAtModel={setAtModel}
 						above={
-							<PlanList chatId={session.chatId} plan={session.plan} generating={session.generating} phone={!isMd} />
+							<>
+								{subagent && id && !bannerHidden && (
+									<SubagentBanner
+										parentChatId={subagent.parentChatId}
+										parentTitle={parentChat.data ?? null}
+										running={session.generating}
+										onClose={() => {
+											hideSubagentBanner(id);
+											setHiddenBanner(id);
+											// The button goes with the note: focus moves to the message box below it, not to the page.
+											input.current?.focus();
+										}}
+									/>
+								)}
+								<PlanList chatId={session.chatId} plan={session.plan} generating={session.generating} phone={!isMd} />
+							</>
 						}
 						toolbar={
 							<>
