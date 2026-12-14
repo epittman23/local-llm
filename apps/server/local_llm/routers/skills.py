@@ -9,6 +9,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.config import BYPASS_ADMIN_ACCESS_CONTROL
@@ -29,7 +30,9 @@ from local_llm.models.skills import (
     SkillModel,
     SkillResponse,
     Skills,
+    SkillSaveError,
     SkillUserResponse,
+    UploadWrite,
 )
 from local_llm.sandbox.outputs import SERVED_POLICY
 from local_llm.utils import skill_files
@@ -688,6 +691,8 @@ async def add_skill_files(
         kept = {path: size for path, size in existing.items() if path not in paths}
         # A sent path may replace a stored one only byte for byte, never as its NFC twin.
         skill_files.check_distinct([*kept, *paths])
+        # Nor may one be a folder of another (`a` stored, `a/b` sent, or the other way round).
+        skill_files.check_no_nesting([*kept, *paths])
         content_size = len(skill.content.encode('utf-8'))
         skill_files.check_limits([content_size, *kept.values(), *(0 for _ in paths)], id)
         budget = skill_files.MAX_SKILL_BYTES - content_size - sum(kept.values())
@@ -699,7 +704,13 @@ async def add_skill_files(
     except SkillFileError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
 
-    listed = await SkillFiles.put_files(id, written, db=db)
+    try:
+        listed = await SkillFiles.put_files(id, written, db=db)
+    except IntegrityError:
+        # Another request wrote one of these paths between our delete and insert.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Someone else changed this skill's files; try again"
+        ) from None
     await publish_event(
         request, EVENTS.SKILL_UPDATED, actor=user, subject_id=id, data={'name': skill.name, 'files': paths}
     )
@@ -798,55 +809,55 @@ async def upload_skills(
             ]
         }
 
-    # Every refusal before any write, so a refused upload leaves nothing half done.
+    # Every refusal before any write, so a refused upload leaves nothing half done. A replace that can't
+    # happen is refused outright, since the user asked for it; a new skill that can't be created (its name
+    # is held by another id) is skipped, and the rest go ahead.
     to_replace = set(replace)
     for uploaded, existing, writable, reason in plans:
         if existing is not None and uploaded.id in to_replace and not writable:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f'{uploaded.id}: {reason}')
-        if reason and (existing is None or uploaded.id in to_replace):
+        if reason and existing is not None and uploaded.id in to_replace:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'{uploaded.id}: {reason}')
 
-    created: list[str] = []
-    replaced: list[str] = []
+    writes: list[UploadWrite] = []
     skipped: list[str] = []
-    for uploaded, existing, _writable, _reason in plans:
+    for uploaded, existing, _writable, reason in plans:
         flags = {
             'disable_model_invocation': uploaded.frontmatter.disable_model_invocation,
             'user_invocable': uploaded.frontmatter.user_invocable,
         }
-        try:
-            if existing is None:
-                form = SkillForm(
-                    id=uploaded.id,
-                    name=uploaded.name,
-                    description=uploaded.description,
-                    content=uploaded.content,
-                    meta=SkillMeta(tags=[], **flags),
-                )
-                await SkillFiles.create_skill_with_files(user.id, form, uploaded.files, db=db)
-                created.append(uploaded.id)
-                event = EVENTS.SKILL_CREATED
-            elif uploaded.id in to_replace:
-                await SkillFiles.replace_skill(
-                    uploaded.id,
-                    name=uploaded.name,
-                    description=uploaded.description,
-                    content=uploaded.content,
-                    meta={**existing.meta.model_dump(), **flags},
-                    files=uploaded.files,
-                    db=db,
-                )
-                replaced.append(uploaded.id)
-                event = EVENTS.SKILL_UPDATED
-            else:
-                skipped.append(uploaded.id)
-                continue
-        except Exception as exc:
-            log.exception('Failed to save the uploaded skill %s', uploaded.id)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f'{uploaded.id}: could not be saved ({exc.__class__.__name__}); saved before it: '
-                f'{", ".join(created + replaced) or "none"}',
-            ) from None
-        await publish_event(request, event, actor=user, subject_id=uploaded.id, data={'name': uploaded.name})
+        if reason is None and existing is None:
+            meta = SkillMeta(tags=[], **flags).model_dump()
+        elif reason is None and uploaded.id in to_replace and existing is not None:
+            meta = {**existing.meta.model_dump(), **flags}
+        else:
+            skipped.append(uploaded.id)
+            continue
+        writes.append(
+            UploadWrite(
+                id=uploaded.id,
+                name=uploaded.name,
+                description=uploaded.description,
+                content=uploaded.content,
+                meta=meta,
+                files=uploaded.files,
+                replace=existing is not None,
+            )
+        )
+
+    # One transaction for the whole upload: a failure part way stores nothing.
+    try:
+        await SkillFiles.save_upload(user.id, writes, db=db)
+    except SkillSaveError as exc:
+        log.exception('Failed to save the uploaded skill %s', exc.skill_id)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f'{exc.skill_id}: could not be saved ({exc.cause.__class__.__name__}); nothing was saved',
+        ) from None
+
+    created = [write.id for write in writes if not write.replace]
+    replaced = [write.id for write in writes if write.replace]
+    for write in writes:
+        event = EVENTS.SKILL_UPDATED if write.replace else EVENTS.SKILL_CREATED
+        await publish_event(request, event, actor=user, subject_id=write.id, data={'name': write.name})
     return {'created': created, 'replaced': replaced, 'skipped': skipped}

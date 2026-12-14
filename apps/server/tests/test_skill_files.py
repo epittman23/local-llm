@@ -39,16 +39,18 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from local_llm.config import DEFAULT_USER_PERMISSIONS
 from local_llm.internal.db import get_async_db
+from local_llm.models import skills as skills_model
 from local_llm.models.access_grants import AccessGrants
 from local_llm.models.config import Config
 from local_llm.models.groups import GroupForm, Groups
 from local_llm.models.skills import SkillFile, SkillFiles, SkillForm, Skills
 from local_llm.models.users import Users
 from local_llm.routers import skills as skills_router
-from local_llm.utils import skill_files
+from local_llm.utils import skill_files, user_purge
 from local_llm.utils.auth import create_token
 from local_llm.utils.skill_files import SkillFileError
 
@@ -613,9 +615,29 @@ def test_a_name_held_by_a_different_id_is_refused(client, owner):
     assert (row['exists'], row['can_replace']) == (False, False)
     assert row['reason'] == f'Another skill is already named {skill_files.readable_name(f"taken-{u}")}'
 
-    r = _upload(client, owner, files, confirm=True)
-    assert r.status_code == 400
+    # On confirm it is skipped, not created, and the rest of the upload goes ahead.
+    clean = _skill_md(f'clean-{u}')
+    data = _zip({f'taken-{u}/SKILL.md': files[0][1], f'clean-{u}/SKILL.md': clean})
+    r = _upload(client, owner, [('mixed.zip', data)], confirm=True)
+    assert r.status_code == 200, r.text
+    assert r.json() == {'created': [f'clean-{u}'], 'replaced': [], 'skipped': [f'taken-{u}']}
     assert _run(Skills.get_skill_by_id(f'taken-{u}')) is None
+    assert _run(Skills.get_skill_by_id(f'clean-{u}')).content == clean.decode()
+
+
+def test_a_replace_that_would_take_a_name_held_by_another_id_is_refused(client, owner):
+    u = _uid()
+    skill_id = _new_skill(owner, id=f'mover-{u}', name=f'Before {u}')
+    _new_skill(owner, id=f'holder-{u}', name=skill_files.readable_name(skill_id))
+    files = [(f'{skill_id}/SKILL.md', _skill_md(skill_id))]
+
+    row = _upload(client, owner, files).json()['skills'][0]
+    assert (row['exists'], row['can_replace']) == (True, False)
+
+    r = _upload(client, owner, files, confirm=True, replace=[skill_id])
+    assert r.status_code == 400
+    assert r.json()['detail'].startswith(f'{skill_id}: Another skill is already named')
+    assert _run(Skills.get_skill_by_id(skill_id)).name == f'Before {u}'
 
 
 def test_upload_needs_the_create_or_import_permission(client, owner, monkeypatch):
@@ -814,14 +836,30 @@ def test_upload_payload_edges():
 
 
 def test_a_failed_save_says_what_was_saved_before_it(client, owner, monkeypatch):
-    async def boom(*_a, **_k):
-        raise RuntimeError('database went away')
-
-    monkeypatch.setattr(SkillFiles, 'create_skill_with_files', boom)
+    # The whole upload is one transaction: the second skill failing leaves the first unsaved too.
     u = _uid()
-    r = _upload(client, owner, [(f'fail-{u}.md', _skill_md(f'fail-{u}'))], confirm=True)
+    real_row = skills_model._file_row
+
+    def row(skill_id, path, data, now):
+        if skill_id == f'second-{u}':
+            raise RuntimeError('database went away')
+        return real_row(skill_id, path, data, now)
+
+    monkeypatch.setattr(skills_model, '_file_row', row)
+    data = _zip(
+        {
+            f'first-{u}/SKILL.md': _skill_md(f'first-{u}'),
+            f'first-{u}/a.txt': b'a',
+            f'second-{u}/SKILL.md': _skill_md(f'second-{u}'),
+            f'second-{u}/b.txt': b'b',
+        }
+    )
+    r = _upload(client, owner, [('pair.zip', data)], confirm=True)
     assert r.status_code == 400
-    assert r.json()['detail'] == f'fail-{u}: could not be saved (RuntimeError); saved before it: none'
+    assert r.json()['detail'] == f'second-{u}: could not be saved (RuntimeError); nothing was saved'
+    assert _run(Skills.get_skill_by_id(f'first-{u}')) is None
+    assert _run(Skills.get_skill_by_id(f'second-{u}')) is None
+    assert _run(_rows(f'first-{u}')) == 0
 
 
 def test_served_types():
@@ -870,3 +908,98 @@ def test_an_upload_of_several_skills_is_held_to_one_skills_limits(client, owner,
     assert r.status_code == 400, r.text
     assert 'more than' in r.json()['detail']
     assert _stored_files(f'a-{u}') == [] and _stored_files(f'b-{u}') == []
+
+
+####################
+# Review fixes
+####################
+
+
+def test_a_file_and_a_folder_of_the_same_name_are_refused_in_an_upload(client, owner):
+    u = _uid()
+    files = [(f'nest-{u}/SKILL.md', _skill_md(f'nest-{u}')), (f'nest-{u}/a', b'file'), (f'nest-{u}/a/b', b'in folder')]
+    r = _upload(client, owner, files)
+    assert r.status_code == 400
+    assert r.json()['detail'] == 'a: a file, but a/b needs it to be a folder'
+
+
+@pytest.mark.parametrize(
+    ('stored', 'sent'),
+    [('a', 'a/b'), ('a/b', 'a'), ('caf\u00e9', 'cafe\u0301/x')],
+    ids=['file-then-folder', 'folder-then-file', 'nfc'],
+)
+def test_adding_a_file_where_a_folder_is_or_the_other_way_is_refused(client, owner, stored, sent):
+    skill_id = _new_skill(owner)
+    _run(SkillFiles.put_files(skill_id, [(stored, b'x')]))
+    r = client.post(f'/skills/id/{skill_id}/files', files=[('files', (sent, b'y'))], headers=owner.headers)
+    assert r.status_code == 400
+    assert stored in r.json()['detail'] or sent in r.json()['detail']
+    assert 'needs it to be a folder' in r.json()['detail']
+    assert _stored_files(skill_id) == [stored]
+
+
+def test_a_sent_zip_larger_than_a_skill_could_be_is_refused_unopened(client, owner, monkeypatch):
+    monkeypatch.setattr(skill_files, 'MAX_SKILL_BYTES', 100)
+    monkeypatch.setattr(skill_files, 'ZIP_SLACK_BYTES', 10)
+
+    def never(*_a, **_k):
+        raise AssertionError('the zip was opened')
+
+    monkeypatch.setattr(skill_files.zipfile, 'ZipFile', never)
+    u = _uid()
+    r = _upload(client, owner, [(f'huge-{u}.zip', b'P' * 111)])
+    assert r.status_code == 400
+    assert r.json()['detail'] == f'huge-{u}.zip: larger than {110 / (1024 * 1024):g} MiB as a zip'
+
+
+def test_a_reader_may_read_files_but_not_change_them(client, owner, stranger):
+    skill_id = _new_skill(
+        owner, access_grants=[{'principal_type': 'user', 'principal_id': stranger.id, 'permission': 'read'}]
+    )
+    _run(SkillFiles.put_files(skill_id, [('a.txt', b'a')]))
+
+    assert [f['path'] for f in client.get(f'/skills/id/{skill_id}/files', headers=stranger.headers).json()] == ['a.txt']
+    assert client.get(f'/skills/id/{skill_id}/files/a.txt', headers=stranger.headers).content == b'a'
+    assert client.get(f'/skills/id/{skill_id}/download', headers=stranger.headers).status_code == 200
+
+    r = client.post(f'/skills/id/{skill_id}/files', files=[('files', ('b.txt', b'b'))], headers=stranger.headers)
+    assert r.status_code == 401
+    assert client.delete(f'/skills/id/{skill_id}/files/a.txt', headers=stranger.headers).status_code == 401
+
+    files = [(f'{skill_id}/SKILL.md', _skill_md(skill_id))]
+    row = _upload(client, stranger, files).json()['skills'][0]
+    assert (row['exists'], row['can_replace'], row['reason']) == (True, False, "You can't change this skill")
+    assert _upload(client, stranger, files, confirm=True, replace=[skill_id]).status_code == 403
+    assert _stored_files(skill_id) == ['a.txt']
+    assert _run(Skills.get_skill_by_id(skill_id)).content == 'old instructions'
+
+
+def test_a_skills_files_survive_its_owner_being_purged(monkeypatch):
+    leaving = _user('skill-files-leaving')
+    admin = _user('skill-files-admin')
+    _run(Users.update_user_role_by_id(admin.id, 'admin'))
+
+    async def no_stored_data(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(user_purge, '_remove_stored_data', no_stored_data)
+    skill_id = _new_skill(leaving)
+    _run(SkillFiles.put_files(skill_id, [('a.txt', b'a'), ('b/c.txt', b'c')]))
+
+    assert _run(user_purge.purge_user(leaving.id)) is True
+    skill = _run(Skills.get_skill_by_id(skill_id))
+    assert skill is not None
+    assert skill.user_id not in (leaving.id, None)
+    assert _stored_files(skill_id) == ['a.txt', 'b/c.txt']
+    assert _run(SkillFiles.get_file_data(skill_id, 'b/c.txt')) == b'c'
+
+
+def test_a_concurrent_write_of_the_same_path_is_a_409(client, owner, monkeypatch):
+    async def clash(*_a, **_k):
+        raise IntegrityError('INSERT INTO skill_file', {}, Exception('duplicate key'))
+
+    monkeypatch.setattr(SkillFiles, 'put_files', clash)
+    skill_id = _new_skill(owner)
+    r = client.post(f'/skills/id/{skill_id}/files', files=[('files', ('a.txt', b'a'))], headers=owner.headers)
+    assert r.status_code == 409
+    assert r.json()['detail'] == "Someone else changed this skill's files; try again"

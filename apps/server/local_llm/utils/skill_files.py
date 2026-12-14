@@ -21,6 +21,7 @@ so a test can lower them.
 
 from __future__ import annotations
 
+import os
 import re
 import stat
 import unicodedata
@@ -41,6 +42,8 @@ MAX_FILES = 500
 MAX_FILE_BYTES = 10 * 1024 * 1024
 #: At most this many bytes a skill uncompressed, `SKILL.md` included.
 MAX_SKILL_BYTES = 50 * 1024 * 1024
+#: What a sent zip may hold beyond `MAX_SKILL_BYTES`: its own headers and directory.
+ZIP_SLACK_BYTES = 1024 * 1024
 MAX_COMPONENT_BYTES = 255
 MAX_PATH_BYTES = 1024
 
@@ -110,6 +113,17 @@ def check_distinct(paths: Iterable[str]) -> None:
         if key in seen:
             raise SkillFileError(f'{path}: the path appears twice (as {seen[key]} too)')
         seen[key] = path
+
+
+def check_no_nesting(paths: Iterable[str]) -> None:
+    """Refuse a path that is a folder of another (`a` beside `a/b`), compared after NFC: one name, file and folder."""
+    keys = {unicodedata.normalize('NFC', path): path for path in paths}
+    for key, path in keys.items():
+        parts = key.split('/')
+        for depth in range(1, len(parts)):
+            other = keys.get('/'.join(parts[:depth]))
+            if other is not None:
+                raise SkillFileError(f'{other}: a file, but {path} needs it to be a folder')
 
 
 def check_limits(sizes: Iterable[int], label: str) -> None:
@@ -296,6 +310,7 @@ def _read_skill(folder: str, members: list[tuple[str, _Entry]], left: int) -> Up
     prefix = skill_md.path[: -len(SKILL_MD)]
     label = prefix.rstrip('/') or folder
     check_distinct(path for path, _ in members)
+    check_no_nesting(path for path, _ in members)
     for path, _ in members:
         if path != SKILL_MD:
             check_path(path)
@@ -353,6 +368,12 @@ def read_upload(files: list[tuple[str, IO[bytes]]]) -> list[UploadedSkill]:
         raise SkillFileError('No files were sent')
     if len(files) == 1 and files[0][0].lower().endswith('.zip'):
         name, stream = files[0]
+        # Refused unopened when larger than a skill could be compressed (plus slack for the zip's own
+        # headers), so a zip with a huge central directory is never parsed.
+        sent = stream.seek(0, os.SEEK_END)
+        stream.seek(0)
+        if sent > MAX_SKILL_BYTES + ZIP_SLACK_BYTES:
+            raise SkillFileError(f'{name}: larger than {_mib(MAX_SKILL_BYTES + ZIP_SLACK_BYTES)} as a zip')
         try:
             archive = zipfile.ZipFile(stream)
         except (zipfile.BadZipFile, OSError, EOFError) as exc:

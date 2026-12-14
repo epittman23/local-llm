@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import time
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import (
@@ -64,6 +65,7 @@ class SkillFile(Base):
 class SkillMeta(BaseModel):
     tags: list[str] | None = []
     # From SKILL.md's frontmatter (`disable-model-invocation`, `user-invocable`), set whenever content is written.
+    # Skills saved before Phase 2 carry no flags until saved again (no backfill), so they read as these defaults.
     disable_model_invocation: bool = False
     user_invocable: bool = True
 
@@ -419,6 +421,28 @@ def _file_row(skill_id: str, path: str, data: bytes, now: int) -> SkillFile:
     )
 
 
+@dataclass
+class UploadWrite:
+    """One skill of a confirmed upload: created, or (`replace`) put in place of the stored one."""
+
+    id: str
+    name: str
+    description: str
+    content: str
+    meta: dict
+    files: list[tuple[str, bytes]]
+    replace: bool = False
+
+
+class SkillSaveError(Exception):
+    """Saving an upload failed at `skill_id`; the transaction was rolled back, so nothing was stored."""
+
+    def __init__(self, skill_id: str, cause: Exception):
+        super().__init__(f'{skill_id}: {cause.__class__.__name__}')
+        self.skill_id = skill_id
+        self.cause = cause
+
+
 _LISTED = (SkillFile.path, SkillFile.size, SkillFile.sha256, SkillFile.updated_at)
 
 
@@ -479,45 +503,52 @@ class SkillFilesTable:
             await db.commit()
             return True
 
-    async def create_skill_with_files(
-        self, user_id: str, form_data: SkillForm, files: list[tuple[str, bytes]], db: AsyncSession | None = None
-    ) -> None:
-        """A new private skill and its files, in one transaction. No grants: an upload is never shared."""
-        now = int(time.time())
-        async with get_async_db_context(db) as db:
-            db.add(
-                Skill(
-                    **form_data.model_dump(exclude={'access_grants'}),
-                    user_id=user_id,
-                    updated_at=now,
-                    created_at=now,
-                )
-            )
-            # The skill row first: the files' foreign key needs it.
-            await db.flush()
-            db.add_all(_file_row(form_data.id, path, data, now) for path, data in files)
-            await db.commit()
+    async def save_upload(self, user_id: str, writes: list[UploadWrite], db: AsyncSession | None = None) -> None:
+        """Create and replace an upload's skills in one transaction, so a failure part way stores nothing.
 
-    async def replace_skill(
-        self,
-        skill_id: str,
-        name: str,
-        description: str,
-        content: str,
-        meta: dict,
-        files: list[tuple[str, bytes]],
-        db: AsyncSession | None = None,
-    ) -> None:
-        """Swap a skill's SKILL.md and its whole file set in one transaction; id, grants and is_active stay."""
+        A new skill is private (no grants: an upload is never shared). A replaced
+        one swaps its SKILL.md and whole file set; its id, owner, grants and
+        is_active stay. A failure is raised as `SkillSaveError` naming the skill.
+        """
         now = int(time.time())
         async with get_async_db_context(db) as db:
-            await db.execute(
-                update(Skill)
-                .filter_by(id=skill_id)
-                .values(name=name, description=description, content=content, meta=meta, updated_at=now)
-            )
-            await db.execute(delete(SkillFile).filter_by(skill_id=skill_id))
-            db.add_all(_file_row(skill_id, path, data, now) for path, data in files)
+            for write in writes:
+                try:
+                    if write.replace:
+                        await db.execute(
+                            update(Skill)
+                            .filter_by(id=write.id)
+                            .values(
+                                name=write.name,
+                                description=write.description,
+                                content=write.content,
+                                meta=write.meta,
+                                updated_at=now,
+                            )
+                        )
+                        await db.execute(delete(SkillFile).filter_by(skill_id=write.id))
+                    else:
+                        db.add(
+                            Skill(
+                                id=write.id,
+                                user_id=user_id,
+                                name=write.name,
+                                description=write.description,
+                                content=write.content,
+                                meta=write.meta,
+                                is_active=True,
+                                updated_at=now,
+                                created_at=now,
+                            )
+                        )
+                        # The skill row first: the files' foreign key needs it.
+                        await db.flush()
+                    db.add_all(_file_row(write.id, path, data, now) for path, data in write.files)
+                    # Flushed per skill, so a failure is pinned on the skill that caused it.
+                    await db.flush()
+                except Exception as exc:
+                    await db.rollback()
+                    raise SkillSaveError(write.id, exc) from exc
             await db.commit()
 
 
