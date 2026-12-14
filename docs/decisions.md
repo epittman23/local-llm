@@ -14,8 +14,10 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   skill's scripts run with `bash` and write only to the rest of
   `/workspace`. The copy is skipped when no skill or file changed, is
   dropped when the sandbox stops, and stops at the uploads' 200 MiB:
-  the latest message's chips first, then the entry's skills, then the
-  rest by name; a skill left out gets a note in `bash`'s stderr, and
+  the latest message's chips first, then the ids a sub-agent, timer or
+  approval carries from its parent (so a sub-agent keeps its parent's
+  order; the plan named only chips, entry and the rest), then the
+  entry's skills, then the rest by name; a skill left out gets a note in `bash`'s stderr, and
   `view_skill` says it is not in the sandbox. `view_skill` names the
   folder again, only for a skill that was copied. Sub-agents share the
   parent's sandbox and its mount. Checked on this host with the Kata
@@ -26,7 +28,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   read-only is assumed from the uploads mount, since it cannot be seen
   without root; and an admin in another user's chat may be told a skill
   is in the sandbox when the owner check left it out (the `bash` note is
-  right).
+  right). A sub-agent, which uses its parent's sandbox and copies
+  nothing itself, is told to look in `/workspace/skills` rather than
+  that a skill is there.
 - **2026-12-14**: **Models see the available skills and load one on
   their own (skills plan, Phase 3).** With builtin tools on, a chat now
   offers the model every enabled skill the user owns or was granted,
