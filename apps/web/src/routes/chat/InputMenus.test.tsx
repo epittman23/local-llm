@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { getPrompts } from '@/lib/apis/prompts';
 import { AttachMenu, IntegrationsMenu } from './InputMenus';
 
 vi.mock('@/lib/apis/knowledge', () => ({
@@ -11,6 +13,7 @@ vi.mock('@/lib/apis/knowledge', () => ({
 }));
 vi.mock('@/lib/apis/notes', () => ({ searchNotes: vi.fn(async () => ({ items: [] })) }));
 vi.mock('@/lib/apis/chats', () => ({ getChatListBySearchText: vi.fn(async () => []) }));
+vi.mock('@/lib/apis/prompts', () => ({ getPrompts: vi.fn(async () => []) }));
 vi.mock('@/lib/stores/authStore', () => ({
 	useAuthStore: (sel: (s: unknown) => unknown) => sel({ token: 't', user: { id: 'u1' } })
 }));
@@ -18,7 +21,9 @@ vi.mock('@/lib/stores/authStore', () => ({
 const wrap = (ui: React.ReactNode) =>
 	render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-			<TooltipProvider>{ui}</TooltipProvider>
+			<MemoryRouter>
+				<TooltipProvider>{ui}</TooltipProvider>
+			</MemoryRouter>
 		</QueryClientProvider>
 	);
 
@@ -87,5 +92,81 @@ describe('IntegrationsMenu (the Tools menu, #1083)', () => {
 	it('counts what is on, tools and switched-on features, on the Tools button', () => {
 		wrap(<IntegrationsMenu {...props} tools={[{ id: 't1', name: 'Calc' }]} toolIds={['t1']} onToggles={vi.fn()} />);
 		expect(screen.getByRole('button', { name: 'Tools (2 on)' }).textContent).toBe('2');
+	});
+});
+
+describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
+	afterEach(() => vi.mocked(getPrompts).mockResolvedValue([]));
+
+	it('is left out when nothing takes a prompt', async () => {
+		wrap(<AttachMenu onFiles={vi.fn()} onWeb={vi.fn()} onItem={vi.fn()} canUpload canWeb notesEnabled={false} />);
+		openMenu('Attach');
+		await screen.findByRole('menuitem', { name: /Attach knowledge/ });
+		expect(screen.queryByRole('menuitem', { name: /Insert prompt/ })).toBeNull();
+	});
+
+	it('searches the saved prompts by command or title and hands over the one pressed', async () => {
+		vi.mocked(getPrompts).mockResolvedValue([
+			{ command: 'summary', content: 'Summarize this', title: 'Summary' },
+			{ command: '/derive', content: 'Derive it', title: 'Derivation' }
+		] as never);
+		const onPrompt = vi.fn();
+		wrap(
+			<AttachMenu
+				onFiles={vi.fn()}
+				onWeb={vi.fn()}
+				onItem={vi.fn()}
+				canUpload
+				canWeb
+				notesEnabled={false}
+				onPrompt={onPrompt}
+			/>
+		);
+		openMenu('Attach');
+		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
+		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+			'/summarySummary',
+			'/deriveDerivation'
+		]);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Search prompts' }), { target: { value: 'deriv' } });
+		fireEvent.click(screen.getByRole('option', { name: /derive/ }));
+		expect(onPrompt).toHaveBeenCalledWith(expect.objectContaining({ command: '/derive', content: 'Derive it' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+
+	it('says when there are no prompts, with a way to make one, and when none match', async () => {
+		wrap(
+			<AttachMenu
+				onFiles={vi.fn()}
+				onWeb={vi.fn()}
+				onItem={vi.fn()}
+				canUpload
+				canWeb
+				notesEnabled={false}
+				onPrompt={vi.fn()}
+			/>
+		);
+		openMenu('Attach');
+		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
+		const link = await screen.findByRole('link', { name: 'Create one in Workspace > Prompts' });
+		expect(link.getAttribute('href')).toBe('/workspace/prompts');
+		cleanup();
+		vi.mocked(getPrompts).mockResolvedValue([{ command: 'summary', content: 'x', title: 'Summary' }] as never);
+		wrap(
+			<AttachMenu
+				onFiles={vi.fn()}
+				onWeb={vi.fn()}
+				onItem={vi.fn()}
+				canUpload
+				canWeb
+				notesEnabled={false}
+				onPrompt={vi.fn()}
+			/>
+		);
+		openMenu('Attach');
+		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
+		await screen.findByRole('option');
+		fireEvent.change(screen.getByRole('textbox', { name: 'Search prompts' }), { target: { value: 'zzz' } });
+		expect(screen.getByText('No prompts match “zzz”')).toBeTruthy();
 	});
 });

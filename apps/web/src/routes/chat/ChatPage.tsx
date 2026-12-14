@@ -940,6 +940,7 @@ export function ChatPage() {
 									canUpload={canUploadFiles(user)}
 									canWeb={canUploadWeb(user)}
 									notesEnabled={notesEnabled}
+									onPrompt={(prompt) => input.current?.insertPrompt(prompt)}
 								/>
 								<IntegrationsMenu
 									tools={tools.data ?? []}
