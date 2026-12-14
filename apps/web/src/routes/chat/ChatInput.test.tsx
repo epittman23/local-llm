@@ -628,6 +628,30 @@ describe('ChatInput: "/" picks skills for the next message (docs/plans/skills.md
 		expect(view.onSubmit).toHaveBeenCalledWith('plain', []);
 	});
 
+	it('sends a chip on its own, with no text', async () => {
+		vi.mocked(getSkills).mockResolvedValue(skills as never);
+		const view = input();
+		view.box().focus();
+		type(view.box(), '/');
+		await screen.findByRole('option');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect((screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement).disabled).toBe(false);
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(view.onSubmit).toHaveBeenCalledWith('</code-review|Code Review> ', []);
+	});
+
+	it('drops the chips when the box moves to another chat', async () => {
+		vi.mocked(getSkills).mockResolvedValue(skills as never);
+		const view = input({ draftKey: 'chat-a' });
+		view.box().focus();
+		type(view.box(), '/');
+		await screen.findByRole('option');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(screen.getByTestId('input-skill')).toBeTruthy();
+		view.rerender({ draftKey: 'chat-b' });
+		expect(screen.queryByTestId('input-skill')).toBeNull();
+	});
+
 	it('shows a queued message without its skill tags', () => {
 		input({ queued: [{ id: 'q1', prompt: '</code-review|Code Review> queued text' }] });
 		expect(screen.getByRole('list', { name: 'Queued messages' }).textContent).toContain('queued text');

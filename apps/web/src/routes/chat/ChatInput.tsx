@@ -237,6 +237,12 @@ export const ChatInput = forwardRef<
 	const [dismissed, setDismissed] = useState<string | null>(null);
 	const [variables, setVariables] = useState<{ vars: Record<string, any>; text: string } | null>(null);
 	const [picked, setPicked] = useState<PickedSkill[]>([]);
+	// Skills are picked for one message in one chat: another chat's box starts without them.
+	const [pickedFor, setPickedFor] = useState(draftKey);
+	if (pickedFor !== draftKey) {
+		setPickedFor(draftKey);
+		setPicked([]);
+	}
 	const area = useRef<HTMLTextAreaElement>(null);
 	const { settings } = useUserSettings();
 	const ctrlEnter = Boolean((settings as Record<string, unknown> | null)?.ctrlEnterToSend);
@@ -252,7 +258,7 @@ export const ChatInput = forwardRef<
 		},
 		submit: () => {
 			// Nothing to send (the box was emptied meanwhile): nothing to refuse either.
-			if (text.trim() || files.length) submit();
+			if (text.trim() || files.length || picked.length) submit();
 		},
 		restoreDraft: () => {
 			// A draft sent and not yet answered stays out of the box (back in this chat mid-reply).
@@ -694,7 +700,7 @@ export const ChatInput = forwardRef<
 								<Button
 									type="button"
 									aria-label="Send message"
-									disabled={disabled || uploading || (!text.trim() && !files.length)}
+									disabled={disabled || uploading || (!text.trim() && !files.length && !picked.length)}
 									onClick={submit}
 									size="icon-sm"
 								>

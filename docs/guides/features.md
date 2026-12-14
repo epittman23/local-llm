@@ -96,8 +96,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   entry. Each entry wraps one connection model with its own system prompt
   and params; the entries in use are in
   [README.md's Model setup](../../README.md#model-setup).
-- **Context.** Upload files, attach a knowledge base with `#`, insert a
-  saved prompt with `/`, or open a chat with `?load-url=` or `?youtube=`.
+- **Context.** Upload files, attach a knowledge base with `#`, pick a
+  skill for one message with `/`, insert a saved prompt from the `+`
+  menu's Insert prompt, or open a chat with `?load-url=` or `?youtube=`.
 - **Tools.** Per-chat toggles for web search, image generation and the code
   interpreter, and the tools to offer. A saved chat keeps its own: a change
   is saved in the chat's record (`features`, `tool_ids`), so reopening the
