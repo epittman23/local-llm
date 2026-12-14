@@ -231,3 +231,39 @@ to know:
   carrying the last 16 messages.
 - **Not yet seen working end to end.** The setting is stored, but no
   ten-turn chat has run since.
+
+## Skills: `view_skill`
+
+Since Phase 3 of [the skills plan](../plans/skills.md), a model finds
+skills on its own. `_apply_skills` (`utils/middleware.py`) builds what a
+request offers from one access-filtered skills query, with no chat lookup:
+
+- **Offered**: every enabled skill the user can read whose `SKILL.md` does
+  not set `disable-model-invocation: true`, plus the model entry's skills,
+  the latest message's `/` chips and the ids a sub-agent, timer or tool
+  approval carries (those even when they set the flag). A chip goes in
+  whole (`<skill id=… name=…>`); the rest are listed in
+  `<available_skills>` by id, name and description, the description cut to
+  its first 300 characters, under one line telling the model to load a
+  skill with `view_skill` when its description fits the task, before
+  starting, and to read the files it references with `path`.
+- **Without builtin tools** (legacy function calling, a model with builtin
+  tools off, or an API caller without a socket session) the model cannot
+  call `view_skill`, so only the entry's skills and the chips are offered,
+  in whole. Ids a request carries do not count then, so the wide set is
+  never pasted in whole. The same holds for a request that sends its own
+  `tools`, and for one whose metadata sets `offer_all_skills: False`: the
+  benchmark harness does, so a run never depends on the user's skill
+  library.
+- **`view_skill(id, path?)`** loads only what this request offered: any
+  other id is "not available in this chat", and the read access check still
+  applies. Without `path` it returns the name, the `SKILL.md` text and the
+  skill's files (path and size), and, when the sandbox's tools are offered,
+  that they are at `/workspace/skills/<id>/` in the sandbox (planned: the
+  copy into the sandbox is Phase 4, so until it lands that folder does not
+  exist). With `path` it
+  returns that file's text, at most 256 KiB of it (`truncated` when cut); a
+  file that is not UTF-8 text returns its size and a note that only the
+  sandbox reaches it.
+- **Sub-agents** carry the offered set in their `skill_ids`, so they are
+  offered the same skills and `view_skill` refuses the same ones.

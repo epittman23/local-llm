@@ -7,6 +7,26 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-14**: **Models see the available skills and load one on
+  their own (skills plan, Phase 3).** With builtin tools on, a chat now
+  offers the model every enabled skill the user owns or was granted,
+  less any whose `SKILL.md` sets `disable-model-invocation: true`, plus
+  the model entry's skills and the message's chips even if flagged (D3).
+  The manifest lists id, name and a description cut to 300 characters,
+  with one line telling the model to load a fitting skill with
+  `view_skill` before starting. `view_skill(id, path)` refuses an id that
+  was not offered, returns `SKILL.md` with the skill's file list, and
+  reads one file by path (text up to 256 KiB). Sub-agents, timers and
+  approvals carry the same set. Without builtin tools nothing changes:
+  only the entry's skills and the chips go in whole. Three choices made
+  while building: an admin is offered the skills they own or were
+  granted, not every skill the `/` menu shows them, so one admin's chats
+  never carry every user's library; a request that sends its own `tools`
+  gets no manifest, since `view_skill` is not among them; and the
+  benchmark harness opts out of the wide set, so a measured configuration
+  never depends on whose skills exist. The chat goldens
+  (`chat_payload.json`, `tool_loading.json`) were re-recorded for the
+  manifest, as D8 pre-approved.
 - **2026-12-14**: **A skill is a folder, and skills can be uploaded
   (skills plan, Phase 2).** A skill keeps its `SKILL.md` in
   `skill.content` and now holds other files in a new `skill_file` table

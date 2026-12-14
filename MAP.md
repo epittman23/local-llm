@@ -150,8 +150,8 @@ Start here for "how do I run/use this."
   `skills.md` (`/` in the chat box offers skills and prompts move to the
   `+` menu, a skill as a folder with an upload, models loading skills on
   their own, and skill files at `/workspace/skills` in the sandbox, in four
-  phases; decisions settled 2026-12-13; Phases 1-2 built 2026-12-14,
-  Phases 3-4 planned),
+  phases; decisions settled 2026-12-13; Phases 1-3 built 2026-12-14,
+  Phase 4 planned),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
