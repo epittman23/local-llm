@@ -665,6 +665,25 @@ guest mounted the uploads where such a symlink pointed (`/tmp`, `/etc`),
 and a file made the create fail, so `create` removes such an entry first,
 with debugfs on the unmounted, detached image.
 
+The skills a chat offers are a second mount beside it: `/workspace/skills`
+is a read-only bind of `DATA_DIR/sandbox/skills/<key>`, made at create and
+filled by `put_skills` (see "Skills"). Each skill is a folder of its own
+(`SKILL.md` and its files, files `0444`, folders `0755`); a skill whose
+folder already holds exactly its files is kept, and a changed one is built
+beside the directory (`.<key>.staging`) and swapped in whole as a new
+folder, so the wait for the guest compares the skills' folder names and
+inodes at the top only, however many files they hold. What is said above
+of the uploads mount holds for it too: read-only in the guest and busy as
+a mount point (checked on Kata, 2026-12-14), emptied by `stop`, removed by
+`destroy`, and a `skills` symlink or file left in an older workspace
+removed by `create`. Its host-side share is the same kind of read-only
+bind as the uploads' and is taken to be read-only the same way; it was not
+checked separately (the shim's mounts are not visible without root). A `create` that finds no container empties it too,
+since the sync takes no record to mean an empty directory; one that only
+changes the image keeps it. A folder named `skills` that an older workspace
+holds is hidden under the mount while the sandbox runs and kept on the
+volume.
+
 `put_files` writes through Docker's archive API as root, then waits until
 the guest sees the new directory, root-owned `0555` with exactly the files
 written: the guest reaches `/workspace` through
@@ -752,7 +771,7 @@ mirror, which only `pip install` uses.
 SDK, and covers `kata.py` and `lifespan.py` completely.
 `tests/test_sandbox_kata.py` runs the acceptance tests that need a real
 sandbox (VM boundary, network fence, cross-chat isolation, persistence and
-image switching, read-only uploads, timeout and background children,
+image switching, read-only uploads and skills, timeout and background children,
 cancellation, output flood, memory, fork bomb, PID 1, path confinement
 against a real symlink, restart sweep, the fixed-size volume, and the
 keep-or-remove dialog's listing of a stopped and of a running workspace
@@ -790,6 +809,7 @@ each persistent key to its owner and chat (`key`, `user_id`, `chat_id`).
 | Container | `lllm-sandbox-<key>`, labels `lllm.chat=<key>`, `lllm.scope`, `lllm.image` (and `lllm.ephemeral=1` for an unsaved chat) |
 | Workspace volume | Docker volume `lllm-sandbox-<key>` over the image file `DATA_DIR/sandbox/volumes/<key>.img`, attached to a loop device |
 | Uploads | `DATA_DIR/sandbox/uploads/<key>`, bound read-only at `/workspace/uploads` |
+| Skills | `DATA_DIR/sandbox/skills/<key>`, bound read-only at `/workspace/skills` |
 | Listing helper | `lllm-sandbox-list-<key>`, label `lllm.helper=list`, alive only while the keep-or-remove dialog lists a workspace |
 | Scope id | `DATA_DIR/sandbox/volumes/scope`; another app instance on the same daemon has its own |
 | Images and mirror | `local-llm/sandbox-data:<TAG>`, `local-llm/sandbox-web:<TAG>`; the `local-llm-sandbox-mirror` container |
@@ -943,6 +963,80 @@ cd apps/server
 LLLM_TEST_KATA=1 LLLM_SECRET_KEY=$(python3 -c 'print("x"*40)') \
   uv run --frozen python -m pytest tests/test_sandbox_uploads_kata.py -v -s
 ```
+
+## Skills
+
+`apps/server/local_llm/sandbox/skills.py` (docs/plans/skills.md, Phase 4).
+Before every `bash` and `view` call, inside the call's session and right
+after the uploads, the skills the request offers (`metadata['skill_ids']`,
+the set `view_skill` may load) are copied into `/workspace/skills/<id>/`:
+`SKILL.md` and every file of the skill at its relative path. A script runs
+from there (`python /workspace/skills/<id>/scripts/x.py`); the folder is
+read-only, so whatever it writes goes elsewhere in `/workspace`. Files are
+`0444`, so a script runs through its interpreter, not as `./x.py`.
+
+Which skills: the offered ids that are still enabled and that the calling
+user may read, checked again on every call; for an admin in another user's
+chat (Q14), only those the chat's owner may read too (a note names each one
+left out), and none when the owner cannot be looked up. They are copied in
+a fixed order, the order of `metadata['skill_ids']`, which
+`_apply_skills` (`utils/middleware.py`) sets: the latest message's chips,
+then the ids a sub-agent carries from its parent (already in this order),
+then the model entry's skills, then the rest by name. In that order each is
+kept while the skills come to at most 200 MiB together (`uploads.py`'s
+`MAX_TOTAL_BYTES`, the uploads' total); a skill that does not fit is left
+out, the ones after it are still tried, and each one left out gets a note
+in the `bash` result's stderr, repeated on every call while it applies. A
+skill holding a name the sandbox cannot take as a file name is left out
+the same way (the skill editor refuses such names, so only a skill written
+another way could hold one).
+
+How: `put_skills` on the backend (see "What each sandbox gets"). A call
+whose skills (each one's id and `updated_at`, and each file's path and
+sha256, from the `skill_file` listing, never the files' bytes) are those of
+the last copy on the running sandbox copies nothing and reads nothing more.
+The record is kept per sandbox by the manager and dropped when the sandbox
+stops or is destroyed. A sandbox starts with the directory empty, so a chat
+that offers no skills never copies; a change hands the whole current set to
+`put_skills`, which keeps the unchanged skills as they are. A copy that
+fails never refuses the call: the stderr says the skills could not be
+copied (`view` adds it to its error, if it fails), and the next call copies
+again, an empty set included, since the failed copy may have left part of
+its set.
+
+The Run endpoint, which does not know the request's skills, copies none
+and leaves the directory as the chat's last call left it, as it does the
+uploads; the tag path's code blocks copy them as `bash` does.
+
+Sub-agents share their parent's sandbox (`_share_parent_sandbox` in
+`utils/subagents.py`), so they
+see the parent's `/workspace/skills`; their own calls copy nothing, as with
+the uploads. A model without the code interpreter has no sandbox, so
+nothing is mounted for it; `view_skill(id, path)` reads a skill's files
+either way. With the sandbox's tools offered, `view_skill` adds a
+`sandbox` line naming `/workspace/skills/<id>/`, or saying the skill is not
+in the sandbox when the cap left it out (docs/guides/assistant-tools.md).
+In an admin's call in another user's chat, that line does not apply the
+owner check; the `bash` note does.
+
+`tests/test_sandbox_skills.py` runs everywhere, against the FakeBackend.
+`tests/test_sandbox_skills_kata.py` is its acceptance test through the
+manager and the real `bash` tool: the directory is mounted `ro` beside the
+uploads; files are `0444` and folders `0755`; a script in a skill runs as
+UID 1000 and writes to the rest of `/workspace`; writing, deleting,
+renaming, `chmod`, creating a file or folder in it, and moving or removing
+the mount itself all fail; an unchanged set is copied once, a changed skill
+shows its new files and one no longer offered goes. It needs and skips like
+`tests/test_sandbox_kata.py`:
+
+```sh
+cd apps/server
+LLLM_TEST_KATA=1 LLLM_SECRET_KEY=$(python3 -c 'print("x"*40)') \
+  uv run --frozen python -m pytest tests/test_sandbox_skills_kata.py -v -s
+```
+
+It passed on the laptop on 2026-12-14 (Ubuntu 26.04, Kata 4.3.1 `kata-clh`,
+images `2026-11-12.1`), in 16 s.
 
 ## Outputs
 

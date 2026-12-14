@@ -84,6 +84,7 @@ from local_llm.sandbox.workspaces import MemoryWorkspaces
 CID = '0b9a5f3e-6c1d-4f7a-9e2b-3c4d5e6f7a8b'
 SCOPE = '0123456789abcdef'
 UPLOADS = Path('/srv/lllm/sandbox/uploads') / CID
+SKILLS = Path('/srv/lllm/sandbox/skills') / CID
 OTHER = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
 REPO = Path(__file__).resolve().parents[3]
 
@@ -212,8 +213,9 @@ class FakeAPI:
         self.kill_seen_main_running = False
         # The guest's view after a put: what the stat exec prints, in turn; None is the true view of the last put.
         self.guest_views: list[bytes | None] = [None]
-        # The host directory a guest's /workspace/uploads shows (set by the backend fixture).
+        # The host directories a guest's /workspace/uploads and /workspace/skills show (set by the backend fixture).
         self.uploads_host: Path | None = None
+        self.skills_host: Path | None = None
         # Errors to raise from a method, by name.
         self.errors: dict[str, Exception] = {}
         self.inspect_errors: dict[str, Exception] = {}
@@ -273,13 +275,16 @@ class FakeAPI:
             view = self.guest_views.pop(0) if len(self.guest_views) > 1 else self.guest_views[0]
             if view is not None:
                 return view
-            return self._uploads_view() if record.argv[-1] == '%f/%i\\0' else self._true_view()
+            if record.argv[-1] != '%f/%i\\0':
+                return self._true_view()
+            return self._uploads_view(self.skills_host if record.argv[-2] == '/workspace/skills' else None)
         assert detach
         return b''
 
-    def _uploads_view(self) -> bytes:
-        """What a guest sees of the uploads mount: the host directory as it is, owner, mode, names and inodes."""
-        top = self.uploads_host
+    def _uploads_view(self, host: Path | None = None) -> bytes:
+        """What a guest sees of the uploads mount (or of `host`, the skills one): the host directory as it is, owner,
+        mode, names and inodes."""
+        top = self.uploads_host if host is None else host
         assert top is not None
         info = top.stat()
         names = b''.join(f'{e.name}/{e.inode()}'.encode() + b'\0' for e in os.scandir(top))
@@ -565,6 +570,7 @@ class Host:
         self.attach_works = True
         # What the workspace image's root holds under `uploads`, as debugfs's stat reports it.
         self.uploads_entry: str | None = 'directory'
+        self.skills_entry: str | None = None
         self.rm_fails = False
         self.link_appears = True
         self.loops = 0
@@ -605,18 +611,20 @@ class Host:
         if tool == 'udisksctl' and argv[1] == 'loop-delete':
             loop = argv[-1].rsplit('/', 1)[1]
             (self.sys_block / loop / 'loop' / 'backing_file').write_text('\n')
-        if tool == 'debugfs' and argv[1:3] == ['-R', 'stat uploads']:
-            if self.uploads_entry is None:
-                return SimpleNamespace(stdout='', stderr='stat: File not found by ext2_lookup while doing stat\n')
-            return SimpleNamespace(stdout=f'Inode: 12   Type: {self.uploads_entry}    Mode:  0777\n', stderr='')
-        if tool == 'debugfs' and argv[1:4] == ['-w', '-R', 'rm uploads'] and not self.rm_fails:
-            self.uploads_entry = None
+        for name in ('uploads', 'skills'):
+            if tool == 'debugfs' and argv[1:3] == ['-R', f'stat {name}']:
+                entry = getattr(self, f'{name}_entry')
+                if entry is None:
+                    return SimpleNamespace(stdout='', stderr='stat: File not found by ext2_lookup while doing stat\n')
+                return SimpleNamespace(stdout=f'Inode: 12   Type: {entry}    Mode:  0777\n', stderr='')
+            if tool == 'debugfs' and argv[1:4] == ['-w', '-R', f'rm {name}'] and not self.rm_fails:
+                setattr(self, f'{name}_entry', None)
         return SimpleNamespace(stdout='', stderr='')
 
 
 def acted(host: Host) -> list[list[str]]:
-    """The host tools run, without the read-only check of the workspace's uploads entry."""
-    return [argv for argv in host.runs if argv[1:3] != ['-R', 'stat uploads']]
+    """The host tools run, without the read-only checks of the workspace's uploads and skills entries."""
+    return [argv for argv in host.runs if argv[1:3] not in (['-R', 'stat uploads'], ['-R', 'stat skills'])]
 
 
 @pytest.fixture
@@ -654,6 +662,7 @@ def fast(monkeypatch: pytest.MonkeyPatch) -> None:
 def backend(docker_client: FakeDocker, host: Host, tmp_path: Path, fast: None) -> KataDockerBackend:
     docker_client.scope = kata.scope_of(tmp_path / 'volumes')
     docker_client.api.uploads_host = tmp_path / 'uploads' / CID
+    docker_client.api.skills_host = tmp_path / 'skills' / CID
     return KataDockerBackend(
         tmp_path / 'volumes', client_factory=lambda: docker_client, workspace_bytes=16 * 1024 * 1024
     )
@@ -700,7 +709,7 @@ def test_workspace_bytes_is_the_limit() -> None:
 
 
 def test_container_options_are_fixed() -> None:
-    options = container_options(CID, 'data', ephemeral=False, scope=SCOPE, uploads=UPLOADS)
+    options = container_options(CID, 'data', ephemeral=False, scope=SCOPE, uploads=UPLOADS, skills=SKILLS)
     ulimits = options.pop('ulimits')
     assert [(u.name, u.soft, u.hard) for u in ulimits] == [('nproc', 512, 512)]
     assert all(isinstance(u, docker.types.Ulimit) for u in ulimits)
@@ -729,7 +738,13 @@ def test_container_options_are_fixed() -> None:
                 'Source': str(UPLOADS),
                 'Type': 'bind',
                 'ReadOnly': True,
-            }
+            },
+            {
+                'Target': '/workspace/skills',
+                'Source': str(SKILLS),
+                'Type': 'bind',
+                'ReadOnly': True,
+            },
         ],
         'working_dir': '/workspace',
         'healthcheck': {'test': ['NONE']},
@@ -737,7 +752,7 @@ def test_container_options_are_fixed() -> None:
         'auto_remove': False,
     }
     assert type(options['nano_cpus']) is int
-    ephemeral = container_options(CID, 'web', ephemeral=True, scope=SCOPE, uploads=UPLOADS)
+    ephemeral = container_options(CID, 'web', ephemeral=True, scope=SCOPE, uploads=UPLOADS, skills=SKILLS)
     assert ephemeral['labels'] == {'lllm.chat': CID, 'lllm.scope': SCOPE, 'lllm.image': 'web', 'lllm.ephemeral': '1'}
     assert ephemeral['image'] == f'local-llm/sandbox-web:{kata.SANDBOX_IMAGE_TAG}'
 
@@ -745,7 +760,7 @@ def test_container_options_are_fixed() -> None:
 @pytest.mark.parametrize('key', [CID.upper(), 'not-a-uuid', f'{CID} ', '../etc', ''])
 def test_container_options_refuse_a_key_that_is_not_a_canonical_uuid(key: str) -> None:
     with pytest.raises(ValueError):
-        container_options(key, 'data', ephemeral=False, scope=SCOPE, uploads=UPLOADS)
+        container_options(key, 'data', ephemeral=False, scope=SCOPE, uploads=UPLOADS, skills=SKILLS)
     with pytest.raises(ValueError):
         kata.volume_options(key)
     with pytest.raises(ValueError):
@@ -754,19 +769,25 @@ def test_container_options_refuse_a_key_that_is_not_a_canonical_uuid(key: str) -
 
 def test_container_options_refuse_an_unknown_image() -> None:
     with pytest.raises(ValueError, match='image'):
-        container_options(CID, cast(Any, 'gpu'), ephemeral=False, scope=SCOPE, uploads=UPLOADS)
+        container_options(CID, cast(Any, 'gpu'), ephemeral=False, scope=SCOPE, uploads=UPLOADS, skills=SKILLS)
 
 
 @pytest.mark.parametrize('scope', ['0123456789ABCDEF', '0123', '0123456789abcdeg', 1234])
 def test_container_options_refuse_a_scope_scope_of_would_not_make(scope: Any) -> None:
     with pytest.raises(ValueError, match='scope'):
-        container_options(CID, 'data', ephemeral=False, scope=scope, uploads=UPLOADS)
+        container_options(CID, 'data', ephemeral=False, scope=scope, uploads=UPLOADS, skills=SKILLS)
 
 
 @pytest.mark.parametrize('uploads', [Path('relative') / CID, Path('/srv/uploads') / OTHER, Path('/srv/uploads')])
 def test_container_options_refuse_an_uploads_directory_not_of_the_key(uploads: Path) -> None:
     with pytest.raises(ValueError, match='uploads'):
-        container_options(CID, 'data', ephemeral=False, scope=SCOPE, uploads=uploads)
+        container_options(CID, 'data', ephemeral=False, scope=SCOPE, uploads=uploads, skills=SKILLS)
+
+
+@pytest.mark.parametrize('skills', [Path('relative') / CID, Path('/srv/skills') / OTHER, Path('/srv/skills')])
+def test_container_options_refuse_a_skills_directory_not_of_the_key(skills: Path) -> None:
+    with pytest.raises(ValueError, match='skills'):
+        container_options(CID, 'data', ephemeral=False, scope=SCOPE, uploads=UPLOADS, skills=skills)
 
 
 def test_scope_of_is_per_volume_directory(tmp_path: Path) -> None:
@@ -1007,7 +1028,14 @@ def test_create_makes_the_volume_then_runs_the_container(
         }
     ]
     assert docker_client.run_calls == [
-        container_options(CID, 'data', ephemeral=True, scope=docker_client.scope, uploads=tmp_path / 'uploads' / CID)
+        container_options(
+            CID,
+            'data',
+            ephemeral=True,
+            scope=docker_client.scope,
+            uploads=tmp_path / 'uploads' / CID,
+            skills=tmp_path / 'skills' / CID,
+        )
     ]
     assert (tmp_path / 'uploads' / CID).is_dir()
     assert set(backend.image_ids) == {'data'}
@@ -1060,6 +1088,7 @@ def test_create_attaches_an_existing_volume_after_a_reboot(
     create(backend)
     assert host.runs == [
         ['/usr/sbin/debugfs', '-R', 'stat uploads', str(image)],
+        ['/usr/sbin/debugfs', '-R', 'stat skills', str(image)],
         ['/usr/sbin/udisksctl', 'loop-setup', '--no-user-interaction', '--no-partition-scan', '-f', str(image)],
     ]
     assert image.read_bytes() == b'kept'
@@ -2767,6 +2796,202 @@ def test_stop_empties_the_uploads_directory(
     (tmp_path / 'uploads' / CID).symlink_to(tmp_path / 'volumes')
     asyncio.run(backend.stop(CID))
     assert (tmp_path / 'volumes' / 'scope').exists()
+
+
+# put_skills: the read-only skills mount (docs/plans/skills.md, Phase 4).
+
+
+def skills_of(tmp_path: Path) -> dict[str, tuple[bytes | None, int]]:
+    """Everything under the skills directory: relative path -> (content, or None for a folder; mode)."""
+    top = tmp_path / 'skills' / CID
+    found: dict[str, tuple[bytes | None, int]] = {}
+    for path in sorted(top.rglob('*')):
+        mode = path.lstat().st_mode & 0o7777
+        found[str(path.relative_to(top))] = (None if path.is_dir() else path.read_bytes(), mode)
+    return found
+
+
+def test_put_skills_makes_the_directory_hold_exactly_the_skills(
+    backend: KataDockerBackend, docker_client: FakeDocker, tmp_path: Path
+) -> None:
+    create(backend)
+    top = tmp_path / 'skills' / CID
+    assert top.is_dir() and oct(top.stat().st_mode & 0o7777) == oct(0o755)
+    # A staging directory left by a call cut short is cleared first.
+    (tmp_path / 'skills' / f'.{CID}.staging' / 'new').mkdir(parents=True)
+    asyncio.run(
+        backend.put_skills(
+            CID, [('pdf', [('SKILL.md', b'P'), ('scripts/run.py', b'print(1)')]), ('csv', [('SKILL.md', b'C')])]
+        )
+    )
+    assert skills_of(tmp_path) == {
+        'csv': (None, 0o755),
+        'csv/SKILL.md': (b'C', 0o444),
+        'pdf': (None, 0o755),
+        'pdf/SKILL.md': (b'P', 0o444),
+        'pdf/scripts': (None, 0o755),
+        'pdf/scripts/run.py': (b'print(1)', 0o444),
+    }
+    kept, changed = (top / 'pdf').stat().st_ino, (top / 'csv').stat().st_ino
+    # An unchanged skill keeps its folder; a changed one gets a new folder, swapped in whole; one not asked for goes.
+    asyncio.run(
+        backend.put_skills(
+            CID, [('pdf', [('SKILL.md', b'P'), ('scripts/run.py', b'print(1)')]), ('csv', [('SKILL.md', b'C2')])]
+        )
+    )
+    assert (top / 'pdf').stat().st_ino == kept
+    assert (top / 'csv').stat().st_ino != changed
+    assert skills_of(tmp_path)['csv/SKILL.md'] == (b'C2', 0o444)
+    (top / 'stray').mkdir()
+    (top / 'link').symlink_to('/etc')
+    asyncio.run(backend.put_skills(CID, [('csv', [('SKILL.md', b'C2')])]))
+    assert list(skills_of(tmp_path)) == ['csv', 'csv/SKILL.md']
+    asyncio.run(backend.put_skills(CID, []))
+    assert skills_of(tmp_path) == {}
+    assert not (tmp_path / 'skills' / f'.{CID}.staging').exists()
+    views = [e for e in docker_client.api.execs.values() if e.kind == 'stat']
+    assert [v.argv[-2:] for v in views] == [['/workspace/skills', '%f/%i\\0']] * 4
+    assert all(v.kwargs['user'] == '1000:1000' for v in views)
+
+
+@pytest.mark.parametrize(
+    'tamper',
+    [
+        lambda d: (d / 'SKILL.md').chmod(0o644),
+        lambda d: (d / 'extra').write_bytes(b''),
+        lambda d: (d / 'sub').mkdir(),
+        lambda d: (d / 'scripts').chmod(0o700),
+        lambda d: (d / 'scripts' / 'run.py').unlink() or (d / 'scripts' / 'run.py').symlink_to('/etc/passwd'),
+    ],
+)
+def test_put_skills_replaces_a_folder_that_does_not_hold_exactly_the_files(
+    backend: KataDockerBackend, tmp_path: Path, tamper: Callable[[Path], object]
+) -> None:
+    create(backend)
+    files = [('SKILL.md', b'P'), ('scripts/run.py', b'x')]
+    asyncio.run(backend.put_skills(CID, [('pdf', files)]))
+    folder = tmp_path / 'skills' / CID / 'pdf'
+    before = folder.stat().st_ino
+    tamper(folder)
+    asyncio.run(backend.put_skills(CID, [('pdf', files)]))
+    assert folder.stat().st_ino != before
+    assert skills_of(tmp_path) == {
+        'pdf': (None, 0o755),
+        'pdf/SKILL.md': (b'P', 0o444),
+        'pdf/scripts': (None, 0o755),
+        'pdf/scripts/run.py': (b'x', 0o444),
+    }
+
+
+def test_put_skills_waits_for_the_guest(backend: KataDockerBackend, docker_client: FakeDocker) -> None:
+    create(backend)
+    docker_client.api.guest_views = [b'1000 755\n', None]
+    asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'x')])]))
+    assert len([e for e in docker_client.api.execs.values() if e.kind == 'stat']) == 2
+    docker_client.api.guest_views = [b'1000 755\n']
+    with pytest.raises(SandboxError, match='did not see the copied files in time'):
+        asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'y')])]))
+
+
+def test_put_skills_refuses_bad_arguments_and_a_missing_directory(
+    backend: KataDockerBackend, docker_client: FakeDocker, tmp_path: Path
+) -> None:
+    for bad in ([('..', [])], [('a', [('x/../y', b'')])], [('a', [('x', b''), ('x/y', b'')])]):
+        with pytest.raises(ValueError):
+            asyncio.run(backend.put_skills(CID, bad))
+    with pytest.raises(TypeError):
+        asyncio.run(backend.put_skills(CID, cast(Any, [('a', [('x', 'text')])])))
+    with pytest.raises(SandboxNotRunning):
+        asyncio.run(backend.put_skills(CID, []))
+    docker_client.add_container()
+    with pytest.raises(SandboxError, match='no skills directory'):
+        asyncio.run(backend.put_skills(CID, []))
+    (tmp_path / 'skills').mkdir()
+    (tmp_path / 'skills' / CID).symlink_to(tmp_path)
+    with pytest.raises(SandboxError, match='no skills directory'):
+        asyncio.run(backend.put_skills(CID, []))
+
+
+def test_put_skills_wraps_a_host_error_and_leaves_no_staging(
+    backend: KataDockerBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create(backend)
+
+    def full(*args: Any) -> None:
+        raise OSError(28, 'No space left on device: /home/someone/secret')
+
+    monkeypatch.setattr(kata.os, 'rename', full)
+    with pytest.raises(SandboxError) as raised:
+        asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'x')])]))
+    assert str(raised.value) == 'the sandbox backend could not copy the skills into the sandbox'
+    assert not (tmp_path / 'skills' / f'.{CID}.staging').exists()
+
+
+def test_stop_empties_the_skills_directory_and_destroy_removes_it(backend: KataDockerBackend, tmp_path: Path) -> None:
+    create(backend)
+    asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'x'), ('d/f', b'y')])]))
+    asyncio.run(backend.stop(CID))
+    assert (tmp_path / 'skills' / CID).is_dir() and skills_of(tmp_path) == {}
+    (tmp_path / 'skills' / f'.{CID}.staging').mkdir()
+    asyncio.run(backend.destroy(CID))
+    assert not (tmp_path / 'skills' / CID).exists()
+    assert not (tmp_path / 'skills' / f'.{CID}.staging').exists()
+
+
+def test_create_empties_the_skills_left_without_a_container_but_keeps_them_across_an_image_change(
+    backend: KataDockerBackend, docker_client: FakeDocker, tmp_path: Path
+) -> None:
+    """sandbox/skills.py takes no record for an empty directory: a new container starts with none, but a change of
+    image (the manager keeps its record) keeps them."""
+    left = tmp_path / 'skills' / CID / 'left'
+    left.mkdir(parents=True)
+    create(backend)
+    assert skills_of(tmp_path) == {}
+    asyncio.run(backend.put_skills(CID, [('a', [('SKILL.md', b'x')])]))
+    asyncio.run(backend.create(CID, SandboxSpec(CID, 'web')))
+    assert list(skills_of(tmp_path)) == ['a', 'a/SKILL.md']
+    assert docker_client.run_calls[-1]['mounts'][1]['Source'] == str(tmp_path / 'skills' / CID)
+
+
+def test_a_skills_directory_without_a_volume_is_listed_for_the_sweeps(
+    backend: KataDockerBackend, tmp_path: Path
+) -> None:
+    (tmp_path / 'skills' / OTHER).mkdir(parents=True)
+    (tmp_path / 'skills' / f'.{OTHER}.staging').mkdir()
+    (info,) = asyncio.run(backend.list_sandboxes())
+    assert (info.chat_id, info.ephemeral, info.running) == (OTHER, True, False)
+
+
+@pytest.mark.parametrize('planted', ['symlink', 'regular', 'fifo'])
+def test_create_removes_a_skills_entry_that_is_not_a_directory(
+    backend: KataDockerBackend, docker_client: FakeDocker, host: Host, tmp_path: Path, planted: str
+) -> None:
+    """A workspace used before Phase 4 can hold a symlink or file named `skills`: on Kata the skills mount would then
+    land where the symlink points, or the create fail. It is removed as an `uploads` one is."""
+    docker_client.add_volume()
+    image = tmp_path / 'volumes' / f'{CID}.img'
+    image.write_bytes(b'kept')
+    loop = host.attach(str(image), CID)
+    host.skills_entry = planted
+    create(backend)
+    assert acted(host)[:2] == [
+        ['/usr/sbin/udisksctl', 'loop-delete', '--no-user-interaction', '-b', f'/dev/{loop}'],
+        ['/usr/sbin/debugfs', '-w', '-R', 'rm skills', str(image)],
+    ]
+    assert acted(host)[2][:2] == ['/usr/sbin/udisksctl', 'loop-setup']
+    assert host.skills_entry is None and len(docker_client.run_calls) == 1
+
+
+def test_create_refuses_when_the_skills_entry_cannot_be_removed(
+    backend: KataDockerBackend, docker_client: FakeDocker, host: Host, tmp_path: Path
+) -> None:
+    docker_client.add_volume()
+    (tmp_path / 'volumes' / f'{CID}.img').write_bytes(b'')
+    host.skills_entry = 'symlink'
+    host.rm_fails = True
+    with pytest.raises(SandboxError, match='still has a skills entry'):
+        create(backend)
+    assert docker_client.run_calls == []
 
 
 @pytest.mark.parametrize('planted', ['symlink', 'regular', 'fifo'])

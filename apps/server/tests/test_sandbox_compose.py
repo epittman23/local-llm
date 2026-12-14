@@ -70,6 +70,7 @@ def test_the_sandboxes_get_the_mirror_as_the_extra_host():
         ephemeral=False,
         scope='0' * 16,
         uploads=Path('/x/11111111-1111-4111-8111-111111111111'),
+        skills=Path('/y/11111111-1111-4111-8111-111111111111'),
     )
     assert options['extra_hosts'] == {'sandbox-mirror': kata.SANDBOX_MIRROR_ADDRESS}
     assert options['network'] == kata.SANDBOX_NETWORK

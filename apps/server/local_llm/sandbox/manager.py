@@ -83,6 +83,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, get_args
 
 from local_llm.sandbox.backend import SandboxBackend
 from local_llm.sandbox.limits import CANCEL_WAIT_S, LIST_MAX_ENTRIES, TIMEOUT_MAX_S, TIMEOUT_MIN_S
+from local_llm.sandbox.skills import SyncedSkills
 from local_llm.sandbox.types import (
     ExecResult,
     FileStat,
@@ -403,13 +404,16 @@ class SandboxSession:
         uploads: dict[str, SyncedUploads] | None = None,
         outputs: dict[str, OutputsMemory] | None = None,
         image: ImageKey | None = None,
+        skills: dict[str, SyncedSkills] | None = None,
     ) -> None:
-        """Open a session on `key`; only the manager makes one, passing its per-key records `uploads` and `outputs`."""
+        """Open a session on `key`; only the manager makes one, passing its per-key records `uploads`, `skills` and
+        `outputs`."""
         self.key = key
         self.image: ImageKey | None = image
         self._backend = backend
         self._cancel_wait_s = cancel_wait_s
         self._uploads: dict[str, SyncedUploads] = {} if uploads is None else uploads
+        self._skills: dict[str, SyncedSkills] = {} if skills is None else skills
         self._outputs: dict[str, OutputsMemory] = {} if outputs is None else outputs
         self._open = True
         self._died = False
@@ -426,6 +430,19 @@ class SandboxSession:
             self._uploads.pop(self.key, None)
         else:
             self._uploads[self.key] = value
+
+    @property
+    def synced_skills(self) -> SyncedSkills | None:
+        """What the last skills sync put into this sandbox (sandbox/skills.py), kept by the manager per key."""
+        return self._skills.get(self.key)
+
+    @synced_skills.setter
+    def synced_skills(self, value: SyncedSkills | None) -> None:
+        self._check()
+        if value is None:
+            self._skills.pop(self.key, None)
+        else:
+            self._skills[self.key] = value
 
     @property
     def outputs_memory(self) -> OutputsMemory:
@@ -532,6 +549,11 @@ class SandboxSession:
         """Make the read-only `/workspace/uploads` hold exactly `files` (SandboxBackend.put_uploads), to its end."""
         self._check()
         await self._complete(self._backend.put_uploads(self.key, files))
+
+    async def put_skills(self, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        """Make the read-only `/workspace/skills` hold exactly `skills` (SandboxBackend.put_skills), to its end."""
+        self._check()
+        await self._complete(self._backend.put_skills(self.key, skills))
 
     async def get_files(self, paths: list[str], max_bytes: int) -> dict[str, bytes]:
         """Read regular files of at most `max_bytes` (SandboxBackend.get_files), to its end."""
@@ -661,6 +683,8 @@ class SandboxManager:
         self._unsaved_by_key: dict[str, tuple[str, str]] = {}
         # What the last upload sync put into each running sandbox (sandbox/uploads.py); dropped when it is forgotten.
         self._uploads: dict[str, SyncedUploads] = {}
+        # What the last skills sync put into each running sandbox (sandbox/skills.py); dropped when it is forgotten.
+        self._skills: dict[str, SyncedSkills] = {}
         # What the `bash` tool keeps about each running sandbox's /workspace/outputs (sandbox/outputs.py); dropped when
         # it is forgotten.
         self._outputs: dict[str, OutputsMemory] = {}
@@ -752,6 +776,7 @@ class SandboxManager:
                         key,
                         cancel_wait_s=self._cancel_wait_s,
                         uploads=self._uploads,
+                        skills=self._skills,
                         outputs=self._outputs,
                         image=None if tracked is None else tracked.image,
                     )
@@ -1126,8 +1151,10 @@ class SandboxManager:
         """Record that `key`'s sandbox no longer runs, freeing its slot."""
         self._close_window(key)
         # No await, so a cancellation can neither lose the slot nor keep the waiters from being woken.
-        # A container started again, or a new volume, gets a full upload sync, and lists its outputs afresh.
+        # A container started again, or a new volume, gets a full upload sync, starts with no skills (the backend
+        # empties them), and lists its outputs afresh.
         self._uploads.pop(key, None)
+        self._skills.pop(key, None)
         self._outputs.pop(key, None)
         if self._tracked.pop(key, None) is not None:
             self._free_slot()

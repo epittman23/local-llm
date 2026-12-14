@@ -2987,12 +2987,34 @@ def _offered_skills(readable: list, chosen_ids: set, use_builtin_tools: bool) ->
     )
 
 
-async def _apply_skills(form_data: dict, user, chosen_ids: set, mentioned_skill_ids: set, use_builtin_tools: bool):
+def _copy_order(offered: list, mentioned_skill_ids: set, entry_ids, carried) -> list[str]:
+    """The offered ids in the order the sandbox copies them (docs/plans/skills.md, Phase 4): the latest message's
+    chips, then the ids the request carries in their order (a sub-agent's are its parent's, already in this order),
+    then the model entry's skills, then the rest by name."""
+    names = {skill.id: (skill.name or '', skill.id) for skill in offered}
+    ordered = sorted((i for i in names if i in mentioned_skill_ids), key=names.__getitem__)
+    for skill_id in [*carried, *entry_ids]:
+        if skill_id in names and skill_id not in ordered:
+            ordered.append(skill_id)
+    return ordered + sorted((i for i in names if i not in ordered), key=names.__getitem__)
+
+
+async def _apply_skills(
+    form_data: dict,
+    user,
+    chosen_ids: set,
+    mentioned_skill_ids: set,
+    use_builtin_tools: bool,
+    *,
+    entry_ids=(),
+    carried=(),
+):
     """Offer the request's skills: mentioned ones (or all, without builtin tools) go in whole, the rest are listed.
 
     Built from one access-filtered skills query (docs/plans/skills.md, Phase 3). Ids, names and descriptions are
     escaped, so a skill's text cannot close the tags around it. Returns the chosen skills that are available (for
-    the empty-prompt fallback) and the ids offered, which view_skill may load and sub-agents carry."""
+    the empty-prompt fallback) and the ids offered, which view_skill may load and sub-agents carry, in the order
+    the sandbox copies them (_copy_order; the prompt lists them by id)."""
     from html import escape
 
     from local_llm.models.skills import Skills as SkillsModel
@@ -3023,7 +3045,7 @@ async def _apply_skills(form_data: dict, user, chosen_ids: set, mentioned_skill_
             append=True,
         )
     chosen_skills = [skill for skill in offered if skill.id in chosen_ids]
-    return chosen_skills, [skill.id for skill in offered]
+    return chosen_skills, _copy_order(offered, mentioned_skill_ids, entry_ids, carried)
 
 
 def _mcp_tool_function(client, function_name: str):
@@ -3430,8 +3452,11 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
     # Mentioned skills get full content; the other skills offered can be loaded through view_skill.
     mentioned_skill_ids = extract_skill_ids_from_messages(form_data.get('messages', []))
-    carried_skill_ids = set(form_data.pop('skill_ids', None) or [])
-    entry_skill_ids = set(model.get('info', {}).get('meta', {}).get('skillIds', []))
+    # Lists, in order: the sandbox copies skills in an order they set (_copy_order).
+    carried_skill_list = list(form_data.pop('skill_ids', None) or [])
+    entry_skill_list = list(model.get('info', {}).get('meta', {}).get('skillIds', []))
+    carried_skill_ids = set(carried_skill_list)
+    entry_skill_ids = set(entry_skill_list)
     chat = await Chats.get_chat_by_id(metadata['chat_id']) if is_saved_chat_id(metadata.get('chat_id')) else None
     is_note_chat = bool(chat and (chat.meta or {}).get('internal') is True and (chat.meta or {}).get('type') == 'note')
     if is_note_chat:
@@ -3454,7 +3479,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     available_skills, view_skill_ids = [], []
     if chosen_skill_ids or offers_view_skill:
         available_skills, view_skill_ids = await _apply_skills(
-            form_data, user, chosen_skill_ids, mentioned_skill_ids, offers_view_skill
+            form_data,
+            user,
+            chosen_skill_ids,
+            mentioned_skill_ids,
+            offers_view_skill,
+            entry_ids=entry_skill_list,
+            carried=carried_skill_list if offers_view_skill else (),
         )
     # What sub-agents, timers and approvals carry on: the offered set, so they offer the same skills.
     skill_ids = view_skill_ids

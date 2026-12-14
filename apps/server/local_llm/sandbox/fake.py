@@ -9,7 +9,7 @@ validators every backend calls; `put_files` leaves exactly the given root-owned
 files, so UID 1000 cannot change them or keep a planted one; every
 container has its uploads at `/workspace/uploads`, a read-only mount that
 `put_uploads` fills, which nothing in the guest can change, rename or
-remove; a stopped
+remove, and its skills likewise at `/workspace/skills` (`put_skills`); a stopped
 sandbox keeps its volume and a destroyed one loses it; a chat with no
 running sandbox cannot run anything, and one that stops during a command
 raises SandboxNotRunning instead of returning a result; and output goes
@@ -63,6 +63,7 @@ from local_llm.sandbox.backend import (
     validate_list_workspace,
     validate_mirror_log,
     validate_put_files,
+    validate_put_skills,
     validate_put_uploads,
     validate_sandbox_path,
 )
@@ -87,6 +88,8 @@ from local_llm.sandbox.types import (
 TMP = '/tmp'
 #: Where every container mounts its chat's uploads, read-only (SandboxBackend.put_uploads).
 UPLOADS = f'{WORKSPACE}/uploads'
+#: Where every container mounts the skills its chat offers, read-only (SandboxBackend.put_skills).
+SKILLS = f'{WORKSPACE}/skills'
 
 
 def _error(code: int, path: str) -> OSError:
@@ -590,10 +593,14 @@ class FakeSandbox:
     #: container, keyed by guest path, UPLOADS itself included; emptied by `stop` (every start puts again), as
     #: the Kata backend does, and gone with `destroy`.
     uploads: dict[str, FakeFile] = field(default_factory=lambda: {UPLOADS: _uploads_root()})
+    #: The skills directory, mounted read-only at SKILLS as the uploads are at UPLOADS, and emptied by `stop` too.
+    skills: dict[str, FakeFile] = field(default_factory=lambda: {SKILLS: _uploads_root()})
 
     def entry(self, path: str) -> FakeFile | None:
-        """What the daemon finds at `path` in the running container: the uploads mount's entry, else the volume's."""
-        return (self.uploads if _under(path, UPLOADS) else self.files).get(path)
+        """What the daemon finds at `path` in the running container: a mount's entry, else the volume's."""
+        if _under(path, UPLOADS):
+            return self.uploads.get(path)
+        return (self.skills if _under(path, SKILLS) else self.files).get(path)
 
 
 def _uploads_root() -> FakeFile:
@@ -718,7 +725,7 @@ class FakeBackend:
         chat_id = validate_chat_id(chat_id)
         require_wrapped(argv, timeout_s)
         box = self._running(chat_id)
-        workspace = FakeWorkspace(box.files, box.rootfs, mounts={UPLOADS: box.uploads})
+        workspace = FakeWorkspace(box.files, box.rootfs, mounts={UPLOADS: box.uploads, SKILLS: box.skills})
         # The command runs on in the guest whatever happens to the caller, as T14's exec in a thread does, until it
         # ends or the kill ends it.
         command = asyncio.ensure_future(self.script(FakeExecRequest(chat_id, list(argv), timeout_s, stdin, workspace)))
@@ -795,6 +802,31 @@ class FakeBackend:
             path = f'{UPLOADS}/{name}'
             if (kept := box.uploads.get(path)) is None or kept.content != content:
                 box.uploads[path] = FakeFile(content=content, uid=SANDBOX_UID, mode=0o444)
+
+    async def put_skills(self, chat_id: str, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        self.calls.append(('put_skills', {'chat_id': chat_id, 'skills': _copy(skills)}))
+        chat_id = validate_chat_id(chat_id)
+        validate_put_skills(skills)
+        box = self._running(chat_id)
+        # Each skill's folder holds exactly its files (0444, folders 0755); one that does not is replaced whole, as
+        # Kata swaps in a new folder; folders not asked for go.
+        table = {SKILLS: box.skills[SKILLS]}
+        for name, files in skills:
+            top = f'{SKILLS}/{name}'
+            wanted = {f'{top}/{path}': content for path, content in files}
+            kept = {p: e for p, e in box.skills.items() if _under(p, top)}
+            if {p: e.content for p, e in kept.items() if e.content is not None} == wanted:
+                table.update(kept)
+                continue
+            table[top] = _uploads_root()
+            for path, content in wanted.items():
+                parent = posixpath.dirname(path)
+                while parent != top and parent not in table:
+                    table[parent] = _uploads_root()
+                    parent = posixpath.dirname(parent)
+                table[path] = FakeFile(content=content, uid=SANDBOX_UID, mode=0o444)
+        box.skills.clear()
+        box.skills.update(table)
 
     async def get_files(self, chat_id: str, paths: list[str], max_bytes: int) -> dict[str, bytes]:
         self.calls.append(('get_files', {'chat_id': chat_id, 'paths': _copy(paths), 'max_bytes': max_bytes}))
@@ -874,6 +906,8 @@ class FakeBackend:
             box.running = False
             box.ip = None
             box.uploads = {UPLOADS: _uploads_root()}
+            box.skills.clear()
+            box.skills[SKILLS] = _uploads_root()
 
     async def destroy(self, chat_id: str) -> None:
         self.calls.append(('destroy', {'chat_id': chat_id}))

@@ -6384,6 +6384,7 @@
     "builtin",
     [
      "__request__",
+     "__sandbox_tools__",
      "__skill_ids__",
      "__user__"
     ]
@@ -6400,7 +6401,8 @@
    "__chat_id__": null,
    "__skill_ids__": [
     "s1"
-   ]
+   ],
+   "__sandbox_tools__": false
   },
   "delegate_background": {
    "property": false,

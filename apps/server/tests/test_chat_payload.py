@@ -929,8 +929,9 @@ def test_skills_offered_come_from_one_skills_query_and_no_chats_call(monkeypatch
     form = {'messages': _messages(('user', 'Use <$sk-chip|Chip> please'))}
     observed = _run(form, {'session_id': 's', 'params': NATIVE}, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
 
-    # Opted out unless chosen (sk-chip by chip, sk-entry by the entry); disabled and unreadable never.
-    offered = ['sk-a', 'sk-chip', 'sk-entry']
+    # Opted out unless chosen (sk-chip by chip, sk-entry by the entry); disabled and unreadable never. In the order
+    # the sandbox copies them (Phase 4): the chip, then the entry's skill, then the rest by name.
+    offered = ['sk-chip', 'sk-entry', 'sk-a']
     assert _offered_to_tools(observed) == offered
     assert observed['metadata']['skill_ids'] == offered
     system = _system_text(observed)

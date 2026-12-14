@@ -260,11 +260,22 @@ request offers from one access-filtered skills query, with no chat lookup:
 - **`view_skill(id, path?)`** loads only what this request offered: any
   other id is "not available in this chat", and the read access check still
   applies. Without `path` it returns the name, the `SKILL.md` text and the
-  skill's files (path and size). Phase 4 will also put them at
-  `/workspace/skills/<id>/` in the sandbox; until then nothing is there, and
-  `view_skill` does not say otherwise. With `path` it returns that file's
-  text, at most 256 KiB of it (`truncated` when cut); a file that is not
-  UTF-8 text returns its size and a note that it is a binary file that
-  cannot be shown here.
-- **Sub-agents** carry the offered set in their `skill_ids`, so they are
-  offered the same skills and `view_skill` refuses the same ones.
+  skill's files (path and size). When the request offers the code
+  interpreter's sandbox tools, the offered skills are also copied,
+  read-only, to `/workspace/skills/<id>/` before every `bash` and `view`
+  call (docs/guides/sandbox.md, "Skills"), and the result's `sandbox` line
+  says so, naming that folder; a skill left out of the copy (the offered
+  skills come to more than 200 MiB together, filled in the order chips,
+  carried ids, the entry's skills, the rest by name) gets a `sandbox` line
+  saying it is not in the sandbox, and `bash` notes why in its stderr.
+  Without the sandbox tools nothing is mounted and there is no `sandbox`
+  line. With `path` it returns that file's text, at most 256 KiB of it
+  (`truncated` when cut); a file that is not UTF-8 text returns its size
+  and a note that it is a binary file that cannot be shown here, which adds
+  where the sandbox has it when the skill is there.
+- **The offered ids' order** is the copy order above; the prompt still
+  lists the skills by id.
+- **Sub-agents** carry the offered set in their `skill_ids`, in its order,
+  so they are offered the same skills and `view_skill` refuses the same ones.
+  They share their parent's sandbox, so they see the parent's
+  `/workspace/skills` and copy nothing of their own.

@@ -14,9 +14,13 @@ in test_chat_payload.py. Pinned:
 - a skill saved before Phase 2 (no flag in meta) read from its SKILL.md;
 - the manifest: its instruction line, descriptions cut at 300 characters,
   names at 64, and names and descriptions escaped;
+- the offered ids in the sandbox's copy order (Phase 4): chips, carried ids,
+  the entry's skills, then the rest by name;
 - view_skill: an un-offered id refused, the file list (and no sandbox claim
-  until Phase 4 mounts the files), a file's text, a file cut at 256 KiB, a
-  binary file, an unknown path.
+  without the code interpreter's tools; with them, where the skill's files
+  are in /workspace/skills, or that it was left out), a file's text, a file
+  cut at 256 KiB, a binary file (and where the sandbox has it), an unknown
+  path.
 
 Run from apps/server:
 
@@ -133,6 +137,33 @@ def test_entry_skills_and_chips_are_offered_even_if_flagged(world):
     assert chosen_ids == [s['opted']]
 
 
+def test_the_offered_ids_come_in_the_order_the_sandbox_copies_them(world):
+    s = world.skills
+    form_data = {'messages': [{'role': 'user', 'content': 'hi'}]}
+    chosen = {s['opted'], s['shared'], s['long']}
+    _, offered = _run(
+        middleware._apply_skills(
+            form_data,
+            world.owner,
+            chosen,
+            {s['long']},
+            True,
+            entry_ids=[s['opted']],
+            carried=[s['shared'], 'not-offered'],
+        )
+    )
+
+    # The chip, then the carried ids in their order, then the entry's, then the rest by name (here `Skill <id>`;
+    # other tests of this module may have added more of the owner's skills).
+    assert offered[:3] == [s['long'], s['shared'], s['opted']]
+    assert s['plain'] in offered[3:]
+    assert offered[3:] == sorted(offered[3:])
+    # The prompt still lists them by id.
+    system = form_data['messages'][0]['content']
+    assert system.index(f'<id>{s["opted"]}</id>') < system.index(f'<id>{s["plain"]}</id>')
+    assert system.index(f'<id>{s["plain"]}</id>') < system.index(f'<id>{s["shared"]}</id>')
+
+
 def test_without_builtin_tools_only_the_chosen_skills_go_in_whole(world):
     s = world.skills
     chosen_ids, offered, system = _apply(world.owner, chosen={s['opted']}, builtin_tools=False)
@@ -201,7 +232,9 @@ def test_names_and_descriptions_are_escaped_and_names_cut(world):
 ####################
 
 
-def _view(user, skill_id, offered, path=None):
+def _view(user, skill_id, offered, path=None, sandbox=None):
+    # `sandbox` is __sandbox_tools__ (get_builtin_tools: the code interpreter's tools are offered); left out, as
+    # before Phase 4.
     return json.loads(
         _run(
             builtin.view_skill(
@@ -210,6 +243,7 @@ def _view(user, skill_id, offered, path=None):
                 __request__=SimpleNamespace(),
                 __user__={'id': user.id, 'role': 'user'},
                 __skill_ids__=offered,
+                **({} if sandbox is None else {'__sandbox_tools__': sandbox}),
             )
         )
     )
@@ -263,13 +297,50 @@ def test_view_skill_returns_the_instructions_and_the_file_list(world, folder_ski
     assert 'sandbox' not in result
 
 
-def test_view_skill_does_not_say_the_files_are_in_the_sandbox_before_phase_4(world, folder_skill):
-    # Nothing copies a skill into /workspace/skills until Phase 4, so view_skill must not send the model there.
+def test_view_skill_does_not_say_the_files_are_in_the_sandbox_without_the_code_interpreter(world, folder_skill):
+    # Without the sandbox's tools nothing copies a skill into /workspace/skills, so view_skill must not send the
+    # model there.
     for skill_id in (folder_skill, world.skills['plain']):
-        result = _view(world.owner, skill_id, offered=[skill_id])
-        assert 'sandbox' not in result
-        assert '/workspace' not in json.dumps(result)
+        for sandbox in (None, False):
+            result = _view(world.owner, skill_id, offered=[skill_id], sandbox=sandbox)
+            assert 'sandbox' not in result
+            assert '/workspace' not in json.dumps(result)
     assert _view(world.owner, world.skills['plain'], offered=[world.skills['plain']])['files'] == []
+
+
+def test_view_skill_says_where_the_files_are_in_the_sandbox(world, folder_skill):
+    plain = world.skills['plain']
+    result = _view(world.owner, folder_skill, offered=[plain, folder_skill], sandbox=True)
+
+    assert result['sandbox'] == (
+        f'Its files, SKILL.md included, are at /workspace/skills/{folder_skill}/ in the sandbox, read-only;'
+        ' run its scripts from there with bash and write anything else elsewhere in /workspace.'
+    )
+    assert result['content'] == 'folder instructions'
+    # A binary file says where the sandbox has it.
+    assert _view(world.owner, folder_skill, offered=[folder_skill], path='logo.png', sandbox=True)['note'] == (
+        f'A binary file; it cannot be shown here. It is at /workspace/skills/{folder_skill}/logo.png in the sandbox.'
+    )
+
+
+def test_view_skill_says_a_skill_left_out_by_the_cap_is_not_in_the_sandbox(world, folder_skill, monkeypatch):
+    from local_llm.sandbox import uploads
+
+    plain = world.skills['plain']
+    # The folder skill is over 556 KiB: after `plain` in the copy order, it does not fit in 512 KiB.
+    monkeypatch.setattr(uploads, 'MAX_TOTAL_BYTES', 512 * 1024)
+    left_out = _view(world.owner, folder_skill, offered=[plain, folder_skill], sandbox=True)
+    assert left_out['sandbox'] == (
+        'This skill is not in the sandbox (/workspace/skills); a bash call says why.'
+        ' Read its files with view_skill and path.'
+    )
+    assert _view(world.owner, folder_skill, offered=[folder_skill], path='logo.png', sandbox=True)['note'] == (
+        'A binary file; it cannot be shown here.'
+    )
+    # `plain`, first in the order, fits.
+    assert _view(world.owner, plain, offered=[plain, folder_skill], sandbox=True)['sandbox'].startswith(
+        f'Its files, SKILL.md included, are at /workspace/skills/{plain}/'
+    )
 
 
 def test_view_skill_reads_a_file_by_path(world, folder_skill):

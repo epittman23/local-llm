@@ -130,9 +130,13 @@ class Rig:
         return sum(1 for name, args in self.backend.calls if name == 'exec' and script in args['argv'])
 
 
+MOUNTS = ('uploads', 'skills')
+
+
 def _names(tree: dict) -> list[tuple[str, str]]:
-    # Every sandbox has the read-only uploads mount at /workspace/uploads; it is listed like any folder.
-    return [(e['name'], e['kind']) for e in tree['entries'] if tree['path'] != W or e['name'] != 'uploads']
+    # Every sandbox has the read-only uploads and skills mounts at /workspace/uploads and /workspace/skills; they are
+    # listed like any folder.
+    return [(e['name'], e['kind']) for e in tree['entries'] if tree['path'] != W or e['name'] not in MOUNTS]
 
 
 # Parsing what the guest prints.
@@ -210,7 +214,7 @@ def test_the_listing_shows_one_folder_folders_first_with_kinds_and_never_follows
     tree = rig.call('tree')
 
     assert tree['path'] == W and tree['truncated'] is False
-    assert tree['entries'][1]['name'] == 'uploads'
+    assert [e['name'] for e in tree['entries'][:3]] == ['skills', 'sub', 'uploads']
     assert _names(tree) == [
         ('sub', 'dir'),
         ('A.txt', 'file'),
@@ -302,15 +306,15 @@ def test_the_listing_stops_at_the_entry_cap(monkeypatch):
     rig.start()
     for n in range(10):
         rig.put(f'{W}/f{n}', b'1')
-    # Eleven entries with the uploads folder, which sorts first as a folder.
-    monkeypatch.setattr(browse, 'TREE_MAX_ENTRIES', 11)
+    # Twelve entries with the skills and uploads folders, which sort first as folders.
+    monkeypatch.setattr(browse, 'TREE_MAX_ENTRIES', 12)
     assert rig.call('tree')['truncated'] is False
     monkeypatch.setattr(browse, 'TREE_MAX_ENTRIES', 5)
 
     tree = rig.call('tree')
 
     assert tree['truncated'] is True
-    assert [e['name'] for e in tree['entries']] == ['uploads', 'f0', 'f1', 'f2', 'f3']
+    assert [e['name'] for e in tree['entries']] == ['skills', 'uploads', 'f0', 'f1', 'f2']
 
 
 def test_the_listing_stops_at_the_byte_cap(monkeypatch):
@@ -318,7 +322,8 @@ def test_the_listing_stops_at_the_byte_cap(monkeypatch):
     rig.start()
     for n in range(10):
         rig.put(f'{W}/{n}{"y" * 60}', b'1')
-    monkeypatch.setattr(browse, 'TREE_MAX_BYTES', 250)
+    # About 250 bytes before the skills folder's record (some 35 bytes) was listed beside the uploads folder's.
+    monkeypatch.setattr(browse, 'TREE_MAX_BYTES', 215)
 
     tree = rig.call('tree')
 

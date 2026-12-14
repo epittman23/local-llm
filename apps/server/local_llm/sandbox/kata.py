@@ -59,7 +59,7 @@ import tarfile
 import threading
 import time
 import tomllib
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Container, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,6 +79,7 @@ from local_llm.sandbox.backend import (
     validate_list_workspace,
     validate_mirror_log,
     validate_put_files,
+    validate_put_skills,
     validate_put_uploads,
     validate_sandbox_path,
 )
@@ -142,6 +143,8 @@ SANDBOX_IP_RANGE: Final = '10.231.0.128/25'
 SANDBOX_MIRROR_ADDRESS: Final = '10.231.0.2'
 #: Where a sandbox's uploads appear: a read-only bind of the backend's per-key host directory (put_uploads).
 UPLOADS: Final = f'{WORKSPACE}/uploads'
+#: Where a sandbox's skills appear: a second read-only bind, of the backend's per-key skills directory (put_skills).
+SKILLS: Final = f'{WORKSPACE}/skills'
 #: The pip mirror's container name (T16).
 MIRROR_CONTAINER: Final = 'local-llm-sandbox-mirror'
 #: The container's own user, PID 1 and its keep-alive: `nobody`, which UID 1000 cannot signal (owner decision Q16).
@@ -444,18 +447,21 @@ def _check_scope(scope: str) -> str:
     return scope
 
 
-def container_options(key: str, image: ImageKey, *, ephemeral: bool, scope: str, uploads: Path) -> dict[str, Any]:
+def container_options(
+    key: str, image: ImageKey, *, ephemeral: bool, scope: str, uploads: Path, skills: Path
+) -> dict[str, Any]:
     """The keyword arguments for `containers.run`: fixed, apart from the validated key, image key, flag and scope,
-    and the host directory of the key's uploads, which the backend derives from the key alone.
+    and the host directories of the key's uploads and skills, which the backend derives from the key alone.
 
     Raises:
         ValueError: `key` is not a canonical UUID, `image` is not an ImageKey,
-            `scope` is not what scope_of makes, or `uploads` is not an
-            absolute path whose last component is the key.
+            `scope` is not what scope_of makes, or `uploads` or `skills` is
+            not an absolute path whose last component is the key.
     """
     key = validate_chat_id(key)
-    if not uploads.is_absolute() or uploads.name != key:
-        raise ValueError(f'uploads directory {uploads} is not an absolute path ending in the key')
+    for what, directory in (('uploads', uploads), ('skills', skills)):
+        if not directory.is_absolute() or directory.name != key:
+            raise ValueError(f'{what} directory {directory} is not an absolute path ending in the key')
     if image not in IMAGES:
         raise ValueError(f'image {image!r} is not one of {tuple(IMAGES)}')
     labels = {'lllm.chat': key, 'lllm.scope': _check_scope(scope), 'lllm.image': image}
@@ -485,7 +491,10 @@ def container_options(key: str, image: ImageKey, *, ephemeral: bool, scope: str,
         'volumes': {volume_name(key): {'bind': WORKSPACE, 'mode': 'rw'}},
         # Read-only in the guest itself (checked on Kata: write, chmod, unlink, create fail with EROFS; rename and
         # rmdir with EBUSY; root without capabilities cannot remount it).
-        'mounts': [docker.types.Mount(target=UPLOADS, source=str(uploads), type='bind', read_only=True)],
+        'mounts': [
+            docker.types.Mount(target=UPLOADS, source=str(uploads), type='bind', read_only=True),
+            docker.types.Mount(target=SKILLS, source=str(skills), type='bind', read_only=True),
+        ],
         'working_dir': WORKSPACE,
         # The data image inherits Jupyter's health check, which would run an exec in the guest every few seconds.
         'healthcheck': {'test': ['NONE']},
@@ -876,6 +885,7 @@ class KataDockerBackend:
         client_factory: Callable[[], docker.DockerClient] = _default_client,
         workspace_bytes: int = WORKSPACE_BYTES,
         uploads_dir: Path | None = None,
+        skills_dir: Path | None = None,
         kata_config: Path | None = None,
         bridge_ipv6: Path | None = None,
     ) -> None:
@@ -892,10 +902,16 @@ class KataDockerBackend:
             uploads_dir: Where each sandbox's uploads live on the host
                 (`<key>/`), mounted read-only at /workspace/uploads; beside
                 `volume_dir` (`../uploads`) unless given.
+            skills_dir: Where each sandbox's skills live on the host (`<key>/`),
+                mounted read-only at /workspace/skills; beside `volume_dir`
+                (`../skills`) unless given.
         """
         self._volume_dir = Path(volume_dir).resolve()
         self._uploads_dir = (
             Path(uploads_dir) if uploads_dir is not None else self._volume_dir.parent / 'uploads'
+        ).resolve()
+        self._skills_dir = (
+            Path(skills_dir) if skills_dir is not None else self._volume_dir.parent / 'skills'
         ).resolve()
         self._scope_value: str | None = None
         self._kata_config = kata_config
@@ -1001,6 +1017,25 @@ class KataDockerBackend:
     def _staging_path(self, key: str) -> Path:
         # Beside the mounted directory, on the same filesystem, so a rename from it into the directory is atomic.
         return self._uploads_dir / f'.{validate_chat_id(key)}.staging'
+
+    def _skills_path(self, key: str) -> Path:
+        return self._skills_dir / validate_chat_id(key)
+
+    def _skills_staging_path(self, key: str) -> Path:
+        # Beside the mounted directory, on the same filesystem, so a skill's folder renames into it.
+        return self._skills_dir / f'.{validate_chat_id(key)}.staging'
+
+    def _ensure_skills(self, key: str, *, empty: bool) -> Path:
+        """The key's skills directory, made if missing (mode 0755, the backend's user), emptied when `empty`."""
+        path = self._skills_path(key)
+        self._skills_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            path.unlink()
+        path.mkdir(mode=0o755, exist_ok=True)
+        path.chmod(0o755)
+        if empty:
+            _remove_except(path, {})
+        return path
 
     def _ensure_uploads(self, key: str) -> Path:
         """The key's uploads directory, made if missing (mode 0755, the backend's user); never a symlink."""
@@ -1154,10 +1189,13 @@ class KataDockerBackend:
                 container.remove(force=True)
             self._ensure_volume(key, ephemeral)
             uploads = self._ensure_uploads(key)
+            # A sandbox starts with no skills (sandbox/skills.py: no record means an empty directory), unless it only
+            # changes image, when the manager keeps its record and the directory is kept with it.
+            skills = self._ensure_skills(key, empty=container is None)
             if abandoned.is_set():
                 return
             started = self._docker().containers.run(
-                **container_options(key, image, ephemeral=ephemeral, scope=self._scope, uploads=uploads)
+                **container_options(key, image, ephemeral=ephemeral, scope=self._scope, uploads=uploads, skills=skills)
             )
             if abandoned.is_set():
                 # Given up on while it started: nothing may run that the manager does not know of.
@@ -1230,11 +1268,12 @@ class KataDockerBackend:
         return f'The sandbox cannot run: {reason}'
 
     def _clear_mount_point(self, path: Path) -> None:
-        """Remove an `uploads` entry from the workspace's root that is not a directory, before the uploads mount.
+        """Remove an `uploads` or `skills` entry from the workspace's root that is not a directory, before the
+        mounts.
 
-        While a sandbox runs, UID 1000 cannot touch the mount point (EBUSY),
-        but a workspace used without the mount (before it existed) can hold a
-        symlink or file named `uploads`. Checked on Kata: the guest then
+        While a sandbox runs, UID 1000 cannot touch the mount points (EBUSY),
+        but a workspace used without a mount (before it existed) can hold a
+        symlink or file named `uploads` or `skills`. Checked on Kata: the guest then
         mounts the uploads where a symlink points (`/tmp`, `/etc`), and a
         file makes the create fail. So it is removed with debugfs on the
         image file, which only the backend's user can write. The image must
@@ -1246,15 +1285,18 @@ class KataDockerBackend:
             SandboxError: The image is still mounted, or the entry is still
                 there afterwards.
         """
-        if _entry_type(self._host_debugfs(path, 'stat uploads')) in (None, 'directory'):
-            return
-        for loop, _ in self._loops(path):
-            if _is_mounted(loop):
-                raise SandboxError('the workspace is still mounted, so its uploads mount point cannot be fixed')
-        self._detach(path)
-        self._host([self._tool('debugfs'), '-w', '-R', 'rm uploads', str(path)])
-        if _entry_type(self._host_debugfs(path, 'stat uploads')) is not None:
-            raise SandboxError('the workspace still has an uploads entry that is not a directory')
+        for name in ('uploads', 'skills'):
+            if _entry_type(self._host_debugfs(path, f'stat {name}')) in (None, 'directory'):
+                continue
+            for loop, _ in self._loops(path):
+                if _is_mounted(loop):
+                    raise SandboxError(f'the workspace is still mounted, so its {name} mount point cannot be fixed')
+            self._detach(path)
+            self._host([self._tool('debugfs'), '-w', '-R', f'rm {name}', str(path)])
+            if _entry_type(self._host_debugfs(path, f'stat {name}')) is not None:
+                raise SandboxError(
+                    f'the workspace still has {"an" if name == "uploads" else "a"} {name} entry that is not a directory'
+                )
 
     def _host_debugfs(self, path: Path, request: str) -> str:
         """debugfs's read-only answer to `request` on the image (its stdout and stderr: a missing entry is told on
@@ -1389,9 +1431,9 @@ class KataDockerBackend:
             self._remove_helper(key)
             # Uploads are put again at every start, so a stopped sandbox keeps none on the host's disk, outside the
             # workspace's cap (T13's security re-review, N-b).
-            uploads = self._uploads_path(key)
-            if uploads.is_dir() and not uploads.is_symlink():
-                _remove_except(uploads, {})
+            for directory in (self._uploads_path(key), self._skills_path(key)):
+                if directory.is_dir() and not directory.is_symlink():
+                    _remove_except(directory, {})
 
     async def destroy(self, chat_id: str) -> None:
         """Remove the chat's container and volume, detach its image file and delete it; a no-op when none exist."""
@@ -1405,7 +1447,12 @@ class KataDockerBackend:
             path = self._image_path(key)
             self._detach(path)
             path.unlink(missing_ok=True)
-            for directory in (self._uploads_path(key), self._staging_path(key)):
+            for directory in (
+                self._uploads_path(key),
+                self._staging_path(key),
+                self._skills_path(key),
+                self._skills_staging_path(key),
+            ):
                 if directory.is_symlink():
                     directory.unlink()
                 elif directory.exists():
@@ -1491,13 +1538,14 @@ class KataDockerBackend:
                     last_used=_time((container.attrs.get('State') or {}).get('StartedAt')),
                     ip=(networks.get(SANDBOX_NETWORK) or {}).get('IPAddress') or None,
                 )
-        # An image file or uploads directory with no volume is left from a create or destroy cut short: no files
-        # of the workspace are in it. Listed as a stopped ephemeral sandbox, so the sweeps destroy it.
+        # An image file, uploads or skills directory with no volume is left from a create or destroy cut short: no
+        # files of the workspace are in it. Listed as a stopped ephemeral sandbox, so the sweeps destroy it.
         leftovers = [(image.stem, image) for image in self._volume_dir.glob('*.img')]
-        if self._uploads_dir.is_dir():
-            leftovers += [(entry.name, entry) for entry in self._uploads_dir.iterdir()]
+        for directory in (self._uploads_dir, self._skills_dir):
+            if directory.is_dir():
+                leftovers += [(entry.name, entry) for entry in directory.iterdir()]
         for name, leftover in sorted(leftovers):
-            # `.<key>.staging` is put_uploads's scratch directory, left by a call cut short (N5).
+            # `.<key>.staging` is put_uploads's or put_skills's scratch directory, left by a call cut short (N5).
             key = _key_of({'lllm.chat': name.removeprefix('.').removesuffix('.staging'), 'lllm.scope': scope}, scope)
             if key is None or key in found:
                 continue
@@ -1943,6 +1991,57 @@ class KataDockerBackend:
             entries = [f'{name}/{(top / name).stat().st_ino}' for name in wanted]
             self._await_guest_view(container.id, UPLOADS, header, entries, '%f/%i\\0')
 
+    async def put_skills(self, chat_id: str, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        """Make /workspace/skills (a read-only mount of the key's host directory) hold exactly `skills`
+        (SandboxBackend.put_skills), and wait until the guest sees exactly their folders."""
+        key = validate_chat_id(chat_id)
+        validate_put_skills(skills)
+        await self._call(
+            'copy the skills into the sandbox',
+            self._put_skills,
+            key,
+            [(name, list(files)) for name, files in skills],
+            limit_s=FILES_TIMEOUT_S,
+        )
+
+    def _put_skills(self, key: str, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        with self._key_lock(key):
+            container = self._running(key)
+            top = self._skills_path(key)
+            if top.is_symlink() or not top.is_dir():
+                # Made by create, and mounted: never made here, since a new directory would not be the mounted one.
+                raise SandboxError('the sandbox has no skills directory')
+            staging = self._skills_staging_path(key)
+            if staging.exists():
+                shutil.rmtree(staging)
+            staging.mkdir(mode=0o700)
+            staging.chmod(0o700)
+            built, replaced = staging / 'new', staging / 'old'
+            built.mkdir(mode=0o700)
+            replaced.mkdir(mode=0o700)
+            wanted = dict(skills)
+            # Folders not asked for go first, so a put that fails part way leaves fewer skills, never removed ones.
+            _remove_except(top, wanted)
+            try:
+                for name, files in skills:
+                    target = top / name
+                    if _holds_tree(target, files):
+                        continue
+                    # Built whole beside the mount, then swapped in: a changed skill is a new folder, so the guest's
+                    # cache of the old one cannot show a mix (_await_guest_view compares the folders' inodes).
+                    _write_tree(built / name, files)
+                    if target.is_dir() and not target.is_symlink():
+                        os.rename(target, replaced / name)
+                    elif target.is_symlink() or target.exists():
+                        target.unlink()
+                    os.rename(built / name, target)
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+            info = top.stat()
+            header = f'{info.st_uid} {info.st_mode & 0o7777:o}'
+            entries = [f'{name}/{(top / name).stat().st_ino}' for name in wanted]
+            self._await_guest_view(container.id, SKILLS, header, entries, '%f/%i\\0')
+
     async def get_files(self, chat_id: str, paths: list[str], max_bytes: int) -> dict[str, bytes]:
         """Regular files of at most `max_bytes`, keyed by path (SandboxBackend.get_files).
 
@@ -2124,7 +2223,7 @@ def _is_mounted(loop: str) -> bool:
         return any(line.split()[2] == number for line in mounts)
 
 
-def _remove_except(top: Path, keep: Mapping[str, bytes]) -> None:
+def _remove_except(top: Path, keep: Container[str]) -> None:
     """Remove every entry of `top` not named in `keep`, never following a symlink."""
     for entry in os.scandir(top):
         if entry.name not in keep:
@@ -2143,6 +2242,58 @@ def _holds(path: Path, content: bytes) -> bool:
     if not stat_module.S_ISREG(info.st_mode) or info.st_mode & 0o7777 != 0o444 or info.st_size != len(content):
         return False
     return path.read_bytes() == content
+
+
+def _folders(paths: Iterable[str]) -> set[str]:
+    """Every folder the relative `paths` need, `` (the top) included."""
+    folders = {''}
+    for path in paths:
+        parts = path.split('/')
+        folders.update('/'.join(parts[:depth]) for depth in range(1, len(parts)))
+    return folders
+
+
+def _holds_tree(top: Path, files: list[tuple[str, bytes]]) -> bool:
+    """Whether `top` is already a folder (0755, never a symlink) holding exactly `files`, each as _holds wants it, in
+    folders of mode 0755 and nothing else."""
+    try:
+        info = top.lstat()
+    except FileNotFoundError:
+        return False
+    if not stat_module.S_ISDIR(info.st_mode):
+        return False
+    wanted = dict(files)
+    folders = _folders(wanted)
+    found_files: set[str] = set()
+    found_folders: set[str] = set()
+    for root, dirs, names in os.walk(top):
+        relative = os.path.relpath(root, top)
+        relative = '' if relative == '.' else relative
+        if os.lstat(root).st_mode & 0o7777 != 0o755:
+            return False
+        found_folders.add(relative)
+        for name in [*dirs, *names]:
+            entry = os.path.join(relative, name) if relative else name
+            if os.path.islink(os.path.join(root, name)):
+                return False
+            if name in names:
+                found_files.add(entry)
+    if found_folders != folders or found_files != set(wanted):
+        return False
+    return all(_holds(top / path, content) for path, content in wanted.items())
+
+
+def _write_tree(top: Path, files: list[tuple[str, bytes]]) -> None:
+    """Write `files` under the new folder `top`: folders 0755, files 0444, whatever the umask (R3)."""
+    for folder in sorted(_folders(path for path, _ in files)):
+        directory = top / folder if folder else top
+        directory.mkdir(mode=0o755)
+        directory.chmod(0o755)
+    for path, content in files:
+        fd = os.open(top / path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
+        with os.fdopen(fd, 'wb') as handle:
+            os.fchmod(handle.fileno(), 0o444)
+            handle.write(content)
 
 
 def _key_of(labels: Mapping[str, str], scope: str) -> str | None:
