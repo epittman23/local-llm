@@ -17,14 +17,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   `view_skill` before starting. `view_skill(id, path)` refuses an id that
   was not offered, returns `SKILL.md` with the skill's file list, and
   reads one file by path (text up to 256 KiB). Sub-agents, timers and
-  approvals carry the same set. Without builtin tools nothing changes:
-  only the entry's skills and the chips go in whole. Three choices made
+  approvals carry the same set. Without builtin tools, only the entry's
+  skills and the chips go in whole; `skill_ids` a request sends itself
+  no longer go in whole then (the web app and the desktop app never send
+  them), so an API caller without a session that sent them now gets
+  none. A skill saved before Phase 2, whose `meta` has no flags, is read
+  from its `SKILL.md` frontmatter instead. `view_skill` does not mention
+  the sandbox until Phase 4 puts the files there. Three choices made
   while building: an admin is offered the skills they own or were
   granted, not every skill the `/` menu shows them, so one admin's chats
   never carry every user's library; a request that sends its own `tools`
   gets no manifest, since `view_skill` is not among them; and the
   benchmark harness opts out of the wide set, so a measured configuration
-  never depends on whose skills exist. The chat goldens
+  never depends on whose skills exist. For an entry with skills, harness
+  runs now get those skills in whole instead of a manifest whose
+  `view_skill` the harness removed, which changes the system prompt's
+  sha: runs either side of this change are not comparable for such an
+  entry, and the spec sha keeps them apart. The chat goldens
   (`chat_payload.json`, `tool_loading.json`) were re-recorded for the
   manifest, as D8 pre-approved.
 - **2026-12-14**: **A skill is a folder, and skills can be uploaded
