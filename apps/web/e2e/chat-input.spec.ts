@@ -39,6 +39,12 @@ async function mockExtras(page: Page) {
 			}
 		])
 	);
+	await page.route(/\/api\/v1\/skills\/(\?|$)/, (route) =>
+		json(route, [
+			{ id: 'code-review', name: 'Code Review', description: 'Review a diff for bugs', is_active: true },
+			{ id: 'paused', name: 'Paused', description: 'Switched off', is_active: false }
+		])
+	);
 	await page.route(/\/api\/v1\/knowledge\/search/, (route) =>
 		json(route, { items: [{ id: 'kb1', name: 'Handbook', description: 'Company handbook' }], total: 1 })
 	);
@@ -169,7 +175,7 @@ test('a held send is let go when its upload fails: the message does not go witho
 	await expect(box).toHaveValue('read this');
 });
 
-test('# offers knowledge, / inserts a prompt and asks for its variables, @ picks a model for one message', async ({
+test('# offers knowledge, + inserts a prompt and asks for its variables, @ picks a model for one message', async ({
 	page
 }) => {
 	const chat = await mockChat(page);
@@ -181,11 +187,9 @@ test('# offers knowledge, / inserts a prompt and asks for its variables, @ picks
 	await page.getByRole('option', { name: /Handbook/ }).click();
 	await expect(page.getByTestId('input-file')).toContainText('Handbook');
 
-	await box.pressSequentially('/sum');
-	// Enter picks the highlighted suggestion only once the prompt list has loaded;
-	// pressing it sooner sends "/sum" as a message, which is also what a user would get.
-	await expect(page.getByRole('option', { name: /Summarize/ })).toBeVisible();
-	await page.keyboard.press('Enter');
+	await page.getByRole('button', { name: 'Attach' }).click();
+	await page.getByRole('menuitem', { name: 'Insert prompt' }).click();
+	await page.getByRole('dialog', { name: 'Insert prompt' }).getByRole('option', { name: /Summarize/ }).click();
 	const dialog = page.getByRole('dialog', { name: 'Input Variables' });
 	await dialog.getByLabel('tone').selectOption('short');
 	await dialog.getByRole('button', { name: 'Save' }).click();
@@ -246,4 +250,28 @@ test.describe('on a touch screen', () => {
 		await expect.poll(() => chat.seen.completions.length).toBe(1);
 		expect(chat.seen.completions[0].user_message.content).toBe('first line\nsecond line');
 	});
+});
+
+test('/ picks a skill as a chip, and the message goes with its tag in front', async ({ page }) => {
+	const chat = await mockChat(page);
+	await mockExtras(page);
+	await page.goto('/');
+	await chat.socket.connected;
+	const box = page.getByRole('textbox', { name: 'Message' });
+	await expect(box).toHaveAttribute('placeholder', /Type \/ for skills/);
+	await box.pressSequentially('/');
+	// Only enabled skills are offered.
+	await expect(page.getByRole('option')).toHaveCount(1);
+	await page.getByRole('option', { name: /code-review/ }).click();
+	await expect(page.getByTestId('input-skill')).toContainText('Code Review');
+	await expect(box).toHaveValue('');
+	await box.pressSequentially('check this diff');
+	await page.keyboard.press('Enter');
+	await expect.poll(() => chat.seen.completions.length).toBe(1);
+	expect(chat.seen.completions[0].user_message.content).toBe('</code-review|Code Review> check this diff');
+	await expect(page.getByTestId('input-skill')).toHaveCount(0);
+	// The sent message shows the skill as a label, never the tag.
+	const sent = page.getByTestId('user-message').last();
+	await expect(sent.getByTestId('message-skill')).toHaveText('Code Review');
+	await expect(sent).not.toContainText('</code-review');
 });
