@@ -48,9 +48,13 @@ export function UploadSkillDialog({
 	const [preview, setPreview] = useState<SkillUploadPreview[] | null>(null);
 	const [choices, setChoices] = useState<Record<string, Choice>>({});
 	const [busy, setBusy] = useState(false);
+	const [importing, setImporting] = useState(false);
+	// Counts previews asked for: one that returns after a newer pick or a close is ignored.
+	const latest = useRef(0);
 	const [problem, setProblem] = useState<string | null>(null);
 
 	const reset = () => {
+		latest.current++;
 		setFiles([]);
 		setPreview(null);
 		setChoices({});
@@ -58,6 +62,8 @@ export function UploadSkillDialog({
 		setBusy(false);
 	};
 	const close = (next: boolean) => {
+		// An import in progress finishes first; the dialog stays open until it settles.
+		if (importing) return;
 		if (!next) reset();
 		onOpenChange(next);
 	};
@@ -68,14 +74,17 @@ export function UploadSkillDialog({
 		setPreview(null);
 		setProblem(null);
 		setBusy(true);
+		const mine = ++latest.current;
 		try {
 			const res = await previewSkillUpload(token, picked);
+			if (mine !== latest.current) return;
 			setPreview(res.skills);
 			setChoices({});
 		} catch (error) {
+			if (mine !== latest.current) return;
 			setProblem(errorText(error) ?? "The server couldn't check that upload.");
 		} finally {
-			setBusy(false);
+			if (mine === latest.current) setBusy(false);
 		}
 	};
 	const pick = (input: HTMLInputElement | null) => {
@@ -90,9 +99,11 @@ export function UploadSkillDialog({
 		.map((s) => s.id);
 	const creates = (preview ?? []).filter((s) => !s.exists && !s.reason);
 	const toImport = creates.length + replaceIds.length;
+	const refused = (preview ?? []).filter((s) => !s.exists && s.reason).length;
 
 	const confirm = async () => {
 		setBusy(true);
+		setImporting(true);
 		setProblem(null);
 		try {
 			const res = await uploadSkills(token, files, replaceIds);
@@ -103,16 +114,19 @@ export function UploadSkillDialog({
 			].filter(Boolean);
 			toast.success(parts.length ? `${parts.join(', ')}.` : 'Nothing was imported.');
 			onDone();
-			close(false);
+			setImporting(false);
+			reset();
+			onOpenChange(false);
 		} catch (error) {
 			setProblem(errorText(error) ?? "The server couldn't import that upload.");
 			setBusy(false);
+			setImporting(false);
 		}
 	};
 
 	return (
 		<Dialog open={open} onOpenChange={close}>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" showCloseButton={!importing}>
 				<DialogHeader>
 					<DialogTitle>Upload skill</DialogTitle>
 					<DialogDescription>
@@ -207,8 +221,15 @@ export function UploadSkillDialog({
 							</ul>
 						))}
 				</DialogBody>
+				{refused > 0 && (
+					<p className="text-foreground-muted text-dense">
+						{refused === 1
+							? "1 skill can't be imported and will be left out."
+							: `${refused} skills can't be imported and will be left out.`}
+					</p>
+				)}
 				<DialogFooter>
-					<Button type="button" variant="outline" onClick={() => close(false)}>
+					<Button type="button" variant="outline" disabled={importing} onClick={() => close(false)}>
 						Cancel
 					</Button>
 					<Button type="button" disabled={busy || preview === null || toImport === 0} onClick={confirm}>

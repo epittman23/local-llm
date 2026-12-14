@@ -110,4 +110,47 @@ describe('UploadSkillDialog', () => {
 		expect(previewSkillUpload).toHaveBeenCalledWith('t', [picked]);
 		expect(screen.getByLabelText('Choose a folder')).toHaveAttribute('webkitdirectory');
 	});
+
+	it('keeps Import enabled when one new skill is refused, says so, and asks for no replace of it', async () => {
+		vi.mocked(uploadSkills).mockResolvedValue({ created: ['fine'], replaced: [], skipped: ['clash'] });
+		await open([skill('fine'), skill('clash', { reason: 'Its name is used by another skill.' })]);
+		expect(screen.getByText("1 skill can't be imported and will be left out.")).toBeInTheDocument();
+		expect(screen.getByText(/Its name is used by another skill\./)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Import skill' }));
+		await waitFor(() => expect(uploadSkills).toHaveBeenCalledWith('t', [zip], []));
+		expect(toast.success).toHaveBeenCalledWith('1 skill created, 1 skill skipped.');
+	});
+
+	it('ignores a preview that arrives after the dialog was closed and reopened', async () => {
+		let release: (v: { skills: SkillUploadPreview[] }) => void = () => {};
+		vi.mocked(previewSkillUpload).mockReturnValue(new Promise((r) => (release = r)));
+		const view = (isOpen: boolean) => <UploadSkillDialog open={isOpen} onOpenChange={vi.fn()} onDone={vi.fn()} />;
+		const { rerender } = render(view(true));
+		fireEvent.change(screen.getByLabelText('Choose a .zip or .md file'), { target: { files: [zip] } });
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		rerender(view(false));
+		rerender(view(true));
+		release({ skills: [skill('stale')] });
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Choose .zip or .md' })).toBeEnabled());
+		expect(screen.queryByRole('list', { name: 'Skills in this upload' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Import skill' })).toBeDisabled();
+	});
+
+	it('disables Cancel, Close and the choosers while importing, and stays open until it settles', async () => {
+		let release: (v: { created: string[]; replaced: string[]; skipped: string[] }) => void = () => {};
+		vi.mocked(uploadSkills).mockReturnValue(new Promise((r) => (release = r)));
+		const { onOpenChange } = await open([skill('alpha')]);
+		fireEvent.click(screen.getByRole('button', { name: 'Import skill' }));
+		const importing = await screen.findByRole('button', { name: 'Importing…' });
+		expect(importing).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+		expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Choose .zip or .md' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Choose folder' })).toBeDisabled();
+		fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		release({ created: ['alpha'], replaced: [], skipped: [] });
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
 });
