@@ -371,3 +371,20 @@ describe('documents in the chat (canvas)', () => {
 		expect(screen.getByText('remote.png')).toBeTruthy();
 	});
 });
+
+describe('a user message sent with skills (docs/plans/skills.md, Phase 1)', () => {
+	it('shows each skill as a label and never the raw tag', () => {
+		const message: Message = {
+			id: 'u1',
+			parentId: null,
+			childrenIds: [],
+			role: 'user',
+			content: '</code-review|Code Review></stats|Stats> check this diff'
+		};
+		render(wrap(<ChatMessages history={{ messages: { u1: message }, currentId: 'u1' }} h={handlers()} chatId="c1" />));
+		const turn = screen.getByTestId('user-message');
+		expect(within(turn).getAllByTestId('message-skill').map((c) => c.textContent)).toEqual(['Code Review', 'Stats']);
+		expect(turn.textContent).toContain('check this diff');
+		expect(turn.textContent).not.toContain('</code-review');
+	});
+});
