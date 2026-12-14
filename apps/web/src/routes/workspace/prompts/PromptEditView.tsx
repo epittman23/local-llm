@@ -516,8 +516,8 @@ export function PromptEditView({
 						error={commandError}
 						help={
 							disabled
-								? `Type /${command} in a chat to use it.`
-								: `Type /${command} in a chat to use it. The name, command and tags save as you change them.`
+								? `Find it as /${command} under Insert prompt in a chat’s + menu.`
+								: `Find it as /${command} under Insert prompt in a chat’s + menu. The name, command and tags save as you change them.`
 						}
 					/>
 				</div>
