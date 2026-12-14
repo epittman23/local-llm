@@ -904,9 +904,8 @@ async def get_builtin_tools(
         '__chat_id__': extra_params.get('__chat_id__'),
         '__message_id__': extra_params.get('__message_id__'),
         '__model_knowledge__': ctx.model_knowledge,
-        # view_skill: the skills this request offers, and whether the sandbox's tools are offered with it.
+        # view_skill: the skills this request offers.
         '__skill_ids__': extra_params.get('__skill_ids__') or [],
-        '__code_interpreter__': any(func.__name__ == 'bash' for func in builtin_functions),
     }
     tools_dict = {}
     for func in builtin_functions:

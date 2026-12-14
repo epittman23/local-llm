@@ -368,7 +368,8 @@ CASES_SPEC = [
         'skills_legacy_full_content',
         {'messages': CHAT, 'skill_ids': ['sk-sel']},
         {'params': LEGACY},
-        {'skills': ['sk-sel']},
+        {'skills': ['sk-sel', 'sk-model']},
+        {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-model']}}},
     ),
     _case(
         'skill_only_prompt_falls_back',
@@ -376,7 +377,13 @@ CASES_SPEC = [
         {'params': LEGACY},
         {'skills': ['sk-mention']},
     ),
-    _case('skills_not_accessible', {'messages': CHAT, 'skill_ids': ['sk-hidden']}),
+    _case(
+        'skills_not_accessible',
+        {'messages': CHAT, 'skill_ids': ['sk-hidden']},
+        {},
+        {},
+        {'id': 'm1', 'info': {'meta': {'skillIds': ['sk-hidden']}}},
+    ),
     _case(
         'skill_mention_without_label',
         {'messages': _messages(('user', '<$sk-mention>'))},

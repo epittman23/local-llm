@@ -21690,7 +21690,7 @@
    "messages": [
     {
      "role": "system",
-     "content": "Be brief.\n[templated Be brief.]"
+     "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>\n[templated Be brief.]"
     },
     {
      "role": "user",
@@ -21706,11 +21706,13 @@
     "chat_id": "",
     "model_id": "m1",
     "tool_ids": null,
-    "skill_ids": [],
+    "skill_ids": [
+     "sk-model"
+    ],
     "terminal_id": null,
     "files": null,
     "features": {},
-    "system_prompt": "Be brief.",
+    "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
     "user_prompt": "What is 2+2?",
     "sources": []
    },
@@ -21724,11 +21726,13 @@
    "chat_id": "",
    "model_id": "m1",
    "tool_ids": null,
-   "skill_ids": [],
+   "skill_ids": [
+    "sk-model"
+   ],
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "Be brief.",
+   "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
    "user_prompt": "What is 2+2?",
    "sources": []
   },
@@ -21741,11 +21745,13 @@
    "chat_id": "",
    "model_id": "m1",
    "tool_ids": null,
-   "skill_ids": [],
+   "skill_ids": [
+    "sk-model"
+   ],
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "Be brief.",
+   "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
    "user_prompt": "What is 2+2?",
    "sources": []
   },
@@ -21887,7 +21893,11 @@
      {
       "id": "m1",
       "info": {
-       "meta": {}
+       "meta": {
+        "skillIds": [
+         "sk-model"
+        ]
+       }
       }
      },
      []
@@ -21927,6 +21937,13 @@
     }
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "chat_completion_files_handler",
     [
      "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
@@ -21935,7 +21952,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "Be brief."
+        "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>"
        },
        {
         "role": "user",
@@ -21955,7 +21972,9 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [],
+       "skill_ids": [
+        "sk-model"
+       ],
        "terminal_id": null,
        "files": null,
        "features": {}
@@ -21996,7 +22015,9 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [],
+       "skill_ids": [
+        "sk-model"
+       ],
        "terminal_id": null,
        "files": null,
        "features": {}
@@ -22008,7 +22029,11 @@
       "__model__": {
        "id": "m1",
        "info": {
-        "meta": {}
+        "meta": {
+         "skillIds": [
+          "sk-model"
+         ]
+        }
        }
       },
       "__chat_id__": "",
@@ -22031,7 +22056,9 @@
       "chat_id": "",
       "model_id": "m1",
       "tool_ids": null,
-      "skill_ids": [],
+      "skill_ids": [
+       "sk-model"
+      ],
       "terminal_id": null,
       "files": null,
       "features": {}
@@ -22055,7 +22082,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "Be brief."
+        "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>"
        },
        {
         "role": "user",
@@ -22075,11 +22102,13 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [],
+       "skill_ids": [
+        "sk-model"
+       ],
        "terminal_id": null,
        "files": null,
        "features": {},
-       "system_prompt": "Be brief.",
+       "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
        "user_prompt": "What is 2+2?",
        "sources": []
       }
@@ -22633,7 +22662,11 @@
      {
       "id": "m1",
       "info": {
-       "meta": {}
+       "meta": {
+        "skillIds": [
+         "sk-hidden"
+        ]
+       }
       }
      },
      []
@@ -22670,6 +22703,13 @@
        "sk-hidden"
       ]
      }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
     }
    ],
    [
@@ -22748,7 +22788,11 @@
       "__model__": {
        "id": "m1",
        "info": {
-        "meta": {}
+        "meta": {
+         "skillIds": [
+          "sk-hidden"
+         ]
+        }
        }
       },
       "__chat_id__": "",

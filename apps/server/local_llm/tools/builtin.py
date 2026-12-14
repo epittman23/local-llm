@@ -4242,7 +4242,7 @@ async def _skill_file_text(skill_id: str, path: str) -> dict:
         return {
             'path': path,
             'size': len(data),
-            'note': 'Not UTF-8 text, so it cannot be shown here; it can be reached only through the sandbox.',
+            'note': 'A binary file; it cannot be shown here.',
         }
     cut = len(data) > VIEW_SKILL_FILE_MAX_BYTES
     result = {'path': path, 'size': len(data), 'content': data[:VIEW_SKILL_FILE_MAX_BYTES].decode('utf-8', 'ignore')}
@@ -4258,7 +4258,6 @@ async def view_skill(
     __request__: Request = None,
     __user__: dict = None,
     __skill_ids__: list[str] | None = None,
-    __code_interpreter__: bool = False,
 ) -> str:
     """
     Load a skill listed in <available_skills>: its full instructions and the list of its files, or one of its
@@ -4313,8 +4312,6 @@ async def view_skill(
             'content': skill.content,
             'files': [{'path': f.path, 'size': f.size} for f in await SkillFiles.list_files(skill.id)],
         }
-        if __code_interpreter__:
-            result['sandbox'] = f'Its SKILL.md and files are at /workspace/skills/{skill.id}/ in the sandbox.'
         return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
         log.exception(f'view_skill error: {e}')

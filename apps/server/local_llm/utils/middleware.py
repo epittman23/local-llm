@@ -2941,13 +2941,32 @@ async def _note_chat_files(chat, user, files):
     return [*(files or []), *note_files] if note_files else files
 
 
-# A skill's description is cut to this many characters in the <available_skills> manifest.
+# A skill's description is cut to this many characters in the <available_skills> manifest, and its name to this many
+# wherever the chat names it.
 SKILL_MANIFEST_DESCRIPTION_CHARS = 300
+SKILL_NAME_CHARS = 64
 
 SKILL_MANIFEST_INSTRUCTION = (
     "When a skill's description fits the task, load it with view_skill before starting, "
     "and read the files it references with view_skill's path."
 )
+
+
+def _skill_opted_out(skill) -> bool:
+    """Whether a skill's SKILL.md sets `disable-model-invocation: true`.
+
+    Every write since Phase 2 stores the flag in meta from the content's frontmatter, so meta saying it is set is
+    enough. A skill saved before then has no flag in meta (it reads as False), so its content is read too: the same
+    parser, and frontmatter that does not parse counts as not set.
+    """
+    from local_llm.utils.skill_files import SkillFileError, parse_frontmatter
+
+    if skill.meta.disable_model_invocation:
+        return True
+    try:
+        return parse_frontmatter(skill.content or '').disable_model_invocation
+    except SkillFileError:
+        return False
 
 
 def _offered_skills(readable: list, chosen_ids: set, use_builtin_tools: bool) -> list:
@@ -2962,8 +2981,7 @@ def _offered_skills(readable: list, chosen_ids: set, use_builtin_tools: bool) ->
         (
             skill
             for skill in readable
-            if skill.is_active
-            and (skill.id in chosen_ids or (use_builtin_tools and not skill.meta.disable_model_invocation))
+            if skill.is_active and (skill.id in chosen_ids or (use_builtin_tools and not _skill_opted_out(skill)))
         ),
         key=lambda skill: skill.id,
     )
@@ -2972,25 +2990,29 @@ def _offered_skills(readable: list, chosen_ids: set, use_builtin_tools: bool) ->
 async def _apply_skills(form_data: dict, user, chosen_ids: set, mentioned_skill_ids: set, use_builtin_tools: bool):
     """Offer the request's skills: mentioned ones (or all, without builtin tools) go in whole, the rest are listed.
 
-    Built from one access-filtered skills query (docs/plans/skills.md, Phase 3). Returns the chosen skills that
-    are available (for the empty-prompt fallback) and the ids offered, which view_skill may load and sub-agents
-    carry."""
+    Built from one access-filtered skills query (docs/plans/skills.md, Phase 3). Ids, names and descriptions are
+    escaped, so a skill's text cannot close the tags around it. Returns the chosen skills that are available (for
+    the empty-prompt fallback) and the ids offered, which view_skill may load and sub-agents carry."""
+    from html import escape
+
     from local_llm.models.skills import Skills as SkillsModel
 
     offered = _offered_skills(await SkillsModel.get_skills(user_id=user.id), chosen_ids, use_builtin_tools)
 
     skill_manifest = ''
     for skill in offered:
+        skill_id = escape(skill.id, quote=True)
+        name = escape((skill.name or '')[:SKILL_NAME_CHARS], quote=True)
         if skill.id in mentioned_skill_ids or not use_builtin_tools:
             form_data['messages'] = add_or_update_system_message(
-                f'<skill id="{skill.id}" name="{skill.name}">\n{skill.content}\n</skill>',
+                f'<skill id="{skill_id}" name="{name}">\n{skill.content}\n</skill>',
                 form_data['messages'],
                 append=True,
             )
         else:
-            description = (skill.description or '')[:SKILL_MANIFEST_DESCRIPTION_CHARS]
+            description = escape((skill.description or '')[:SKILL_MANIFEST_DESCRIPTION_CHARS], quote=True)
             skill_manifest += (
-                f'<skill>\n<id>{skill.id}</id>\n<name>{skill.name}</name>\n'
+                f'<skill>\n<id>{skill_id}</id>\n<name>{name}</name>\n'
                 f'<description>{description}</description>\n</skill>\n'
             )
 
