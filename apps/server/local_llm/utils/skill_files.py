@@ -299,7 +299,7 @@ def _read_skill(folder: str, members: list[tuple[str, _Entry]], left: int) -> Up
     for path, _ in members:
         if path != SKILL_MD:
             check_path(path)
-    for path, entry in members:
+    for _, entry in members:
         if entry.declared is not None and entry.declared > MAX_FILE_BYTES:
             raise SkillFileError(f'{entry.label}: larger than {_mib(MAX_FILE_BYTES)}, the most a file may be')
     check_limits([entry.declared or 0 for _, entry in members], label)
@@ -328,7 +328,9 @@ def _read_skill(folder: str, members: list[tuple[str, _Entry]], left: int) -> Up
     source = fm.name or folder
     skill_id = slugify(source)
     if not skill_id:
-        raise SkillFileError(f'{skill_md.label}: no skill id can be made from "{source}"; give it a name in the frontmatter')
+        raise SkillFileError(
+            f'{skill_md.label}: no skill id can be made from "{source}"; give it a name in the frontmatter'
+        )
     return UploadedSkill(
         id=skill_id,
         name=readable_name(fm.name or folder),

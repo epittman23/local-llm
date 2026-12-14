@@ -279,7 +279,9 @@ def test_create_stores_the_flags_and_fills_a_blank_name(client, owner):
 def test_malformed_yaml_on_create_and_update_is_a_400_with_the_line(client, owner):
     u = _uid()
     bad = '---\nname: x\ndescription: [unclosed\n---\nbody'
-    r = client.post('/skills/create', json={'id': f'bad-{u}', 'name': f'Bad {u}', 'content': bad}, headers=owner.headers)
+    r = client.post(
+        '/skills/create', json={'id': f'bad-{u}', 'name': f'Bad {u}', 'content': bad}, headers=owner.headers
+    )
     assert r.status_code == 400
     assert 'line 3' in r.json()['detail']
     assert _run(Skills.get_skill_by_id(f'bad-{u}')) is None
@@ -752,7 +754,9 @@ def test_skill_md_counts_toward_the_limits_on_create_and_update(client, owner, m
     monkeypatch.setattr(skill_files, 'MAX_SKILL_BYTES', 120)
 
     u = _uid()
-    r = client.post('/skills/create', json={'id': f'big-{u}', 'name': f'Big {u}', 'content': 'x' * 101}, headers=owner.headers)
+    r = client.post(
+        '/skills/create', json={'id': f'big-{u}', 'name': f'Big {u}', 'content': 'x' * 101}, headers=owner.headers
+    )
     assert r.status_code == 400
     assert r.json()['detail'].startswith('SKILL.md: larger than')
 
