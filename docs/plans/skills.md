@@ -1,7 +1,7 @@
 # Skills: `/` in the chat box, folder skills, upload, and model-called skills
 
-> **Status: Phase 1 built (`/` offers skills, prompts in the `+` menu);
-> Phases 2-4 planned.** The owner settled every decision below on
+> **Status: Phases 1-2 built (`/` offers skills, prompts in the `+`
+> menu; folder skills and upload); Phases 3-4 planned.** The owner settled every decision below on
 > 2026-12-13 and merged the plan as #1214; none is open. Four phases, one pull request each, built in
 > order with the owner present. The reference throughout is Claude Code's
 > skills (a folder holding a `SKILL.md` with `name`/`description`
@@ -120,7 +120,11 @@ On 2026-12-13 the owner asked for four changes to skills:
   its root, or in exactly one top-level folder (the usual shape of a zipped
   skill folder). A zip that holds several skill folders, each with its own
   `SKILL.md`, imports each one; the dialog lists them before anything is
-  written. Files outside any skill folder are refused, by name.
+  written. Files outside any skill folder are refused, by name, except
+  what an operating system adds (`__MACOSX/`, `.DS_Store`, `Thumbs.db`,
+  `desktop.ini`), which is ignored (decided while building, 2026-12-14).
+  A whole upload is held to one skill's limits, so a set of skills larger
+  than 50 MiB is uploaded in parts.
 - **The id** is the frontmatter `name` made into a slug, else the folder's
   name, else the file's. The **name** is the frontmatter `name`, made
   readable as today (`formatSkillName`).

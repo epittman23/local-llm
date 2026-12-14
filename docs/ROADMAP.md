@@ -146,6 +146,7 @@ timeline
       2026-12-13 (later) : Skills plan settled : / offers skills and prompts move to the + menu, a skill becomes a folder that can be uploaded, models load skills on their own, skill files appear in the sandbox
       2026-12-14 : Sub-agent note by the message box : a sub-agent's chat names its parent just above the message box, and the note can be closed
       2026-12-14 : / in the chat box offers skills : a picked skill is a chip for that message only, prompts are inserted from the + menu : Phase 1 of the skills plan
+      2026-12-14 (later) : A skill is a folder : its files are kept in Postgres, listed in the editor and downloaded as a zip, and Workspace > Skills uploads a zip, a folder or a .md : Phase 2 of the skills plan
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

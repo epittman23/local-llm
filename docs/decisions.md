@@ -7,6 +7,24 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-14**: **A skill is a folder, and skills can be uploaded
+  (skills plan, Phase 2).** A skill keeps its `SKILL.md` in
+  `skill.content` and now holds other files in a new `skill_file` table
+  (bytea in Postgres, so a skill lives and is backed up with the
+  database). `SKILL.md` frontmatter is parsed on the server on every
+  write: `disable-model-invocation` and `user-invocable` are stored in
+  `meta` (Phase 3 reads the first; the `/` list already honours the
+  second). The skill editor lists a skill's files with Add, View,
+  Download, Delete and Download as zip, and Workspace > Skills gains
+  Upload skill for a `.zip`, a folder or a `.md`, previewing what it
+  would create and asking Replace or Cancel for an existing id (D4, D5).
+  Two choices were made while building. macOS Finder's `__MACOSX/` and
+  `.DS_Store` (and Windows' `Thumbs.db`, `desktop.ini`) are ignored in an
+  upload rather than refused as files outside a skill folder, since a zip
+  made by Finder always holds them. And a whole upload is held to one
+  skill's limits (500 files, 50 MiB), so a zip of many skills cannot make
+  one request hold several times 50 MiB in memory; a larger set is
+  uploaded in parts.
 - **2026-12-14**: **`/` in the chat box offers skills; prompts move to
   the `+` menu (skills plan, Phase 1).** Typing `/` lists the enabled
   skills the user can read (less any whose `SKILL.md` will say
