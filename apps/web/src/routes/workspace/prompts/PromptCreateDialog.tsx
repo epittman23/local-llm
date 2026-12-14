@@ -242,7 +242,11 @@ function CreateForm({
 						<FieldMessage
 							id={ids.commandMsg}
 							error={commandMessage}
-							help={command ? `Find it as /${command} under Insert prompt in a chat’s + menu.` : 'Letters, numbers, hyphens and underscores.'}
+							help={
+								command
+									? `Find it as /${command} under Insert prompt in a chat’s + menu.`
+									: 'Letters, numbers, hyphens and underscores.'
+							}
 						/>
 					</div>
 					{!singleUser && (

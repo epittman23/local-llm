@@ -409,7 +409,12 @@ describe('regenerating', () => {
 
 describe('editing a prompt sent with skills (docs/plans/skills.md, Phase 1)', () => {
 	it('keeps the skills out of the text box and puts them back in front on Send', async () => {
-		const session = show({ ...user, content: '</code-review|Code Review> old text', childrenIds: [], parentId: 'root' });
+		const session = show({
+			...user,
+			content: '</code-review|Code Review> old text',
+			childrenIds: [],
+			parentId: 'root'
+		});
 		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 		const box = (await screen.findByRole('textbox', { name: 'Edit message' })) as HTMLTextAreaElement;
 		expect(box.value).toBe('old text');

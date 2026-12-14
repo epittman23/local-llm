@@ -122,7 +122,7 @@ function FileChip({ file, onRemove }: { file: ChatFile; onRemove: () => void }) 
 
 function SkillChip({ skill, onRemove }: { skill: PickedSkill; onRemove: () => void }) {
 	return (
-		<div
+		<li
 			className="bg-muted/50 flex max-w-56 items-center gap-1.5 rounded-xl border px-2 py-1 text-xs"
 			data-testid="input-skill"
 		>
@@ -131,7 +131,7 @@ function SkillChip({ skill, onRemove }: { skill: PickedSkill; onRemove: () => vo
 			<Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove skill ${skill.name}`} onClick={onRemove}>
 				<X className="size-3" />
 			</Button>
-		</div>
+		</li>
 	);
 }
 
@@ -605,15 +605,11 @@ export const ChatInput = forwardRef<
 						</div>
 					)}
 					{picked.length > 0 && (
-						<div className="mb-1 flex flex-wrap gap-1.5" aria-label="Skills for this message">
+						<ul className="mb-1 flex flex-wrap gap-1.5" aria-label="Skills for this message">
 							{picked.map((sk) => (
-								<SkillChip
-									key={sk.id}
-									skill={sk}
-									onRemove={() => setPicked((p) => p.filter((x) => x.id !== sk.id))}
-								/>
+								<SkillChip key={sk.id} skill={sk} onRemove={() => setPicked((p) => p.filter((x) => x.id !== sk.id))} />
 							))}
-						</div>
+						</ul>
 					)}
 					{files.length > 0 && (
 						<div className="mb-1 flex flex-wrap gap-1.5" aria-label="Attachments">

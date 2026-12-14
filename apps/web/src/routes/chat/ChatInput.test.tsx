@@ -635,10 +635,10 @@ describe('ChatInput: "/" picks skills for the next message (docs/plans/skills.md
 	});
 });
 
-describe('ChatInput: insertPrompt (the + menu\'s Insert prompt)', () => {
+describe("ChatInput: insertPrompt (the + menu's Insert prompt)", () => {
 	afterEach(cleanup);
 
-	it('puts a prompt in at the caret with the user\'s details filled in', () => {
+	it("puts a prompt in at the caret with the user's details filled in", () => {
 		const view = input();
 		view.box().focus();
 		type(view.box(), 'Hi there');

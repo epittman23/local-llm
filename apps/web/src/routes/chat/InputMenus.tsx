@@ -190,7 +190,9 @@ function PromptPicker({
 			<DialogContent className="max-w-md p-3">
 				<DialogHeader>
 					<DialogTitle>Insert prompt</DialogTitle>
-					<DialogDescription className="sr-only">Search your saved prompts and put one in the message</DialogDescription>
+					<DialogDescription className="sr-only">
+						Search your saved prompts and put one in the message
+					</DialogDescription>
 				</DialogHeader>
 				<div className="relative">
 					<Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />

@@ -189,7 +189,10 @@ test('# offers knowledge, + inserts a prompt and asks for its variables, @ picks
 
 	await page.getByRole('button', { name: 'Attach' }).click();
 	await page.getByRole('menuitem', { name: 'Insert prompt' }).click();
-	await page.getByRole('dialog', { name: 'Insert prompt' }).getByRole('option', { name: /Summarize/ }).click();
+	await page
+		.getByRole('dialog', { name: 'Insert prompt' })
+		.getByRole('option', { name: /Summarize/ })
+		.click();
 	const dialog = page.getByRole('dialog', { name: 'Input Variables' });
 	await dialog.getByLabel('tone').selectOption('short');
 	await dialog.getByRole('button', { name: 'Save' }).click();
