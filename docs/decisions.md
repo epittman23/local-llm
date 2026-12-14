@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-14**: **A sub-agent's note sits above its message box and
+  can be closed.** The owner asked for it, after the chat-visibility plan
+  (Phase 3) had put it at the top of a sub-agent's chat, where it sat
+  between the header and the conversation and could not be dismissed.
+  It now goes in the message box's top slot, above the plan, with a close
+  button. Closing it holds in that chat for the browser session
+  (`sessionStorage`, as the plan's collapse choice is kept), so a later
+  session shows the link back to the parent again.
 - **2026-12-13**: **Agent work leans on CI for the full suite, and every
   agent PR gets Auto-fix.** The owner found the workflow skill spent too
   much time and too many tokens on checks CI repeats. The owner does not

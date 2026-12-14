@@ -1438,12 +1438,9 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="A sub-agent's chat says whose it is"
-				note="At the top of a sub-agent's chat: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the banner says the parent is not told about messages sent there."
+				note="Just above a sub-agent's message box, above its plan: a link back to the chat that started it. While it runs, a message sent there reaches it before its next step; once it has ended, the note says the parent is not told about messages sent there. Its close button is named (ACT-4) and 44 px on touch (LAY-3); closing it moves focus to the message box, and closed, the note stays hidden in that chat for the browser session. Close one here and Show again brings it back."
 			>
-				<div className="flex max-w-3xl flex-col gap-3">
-					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running />
-					<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running={false} />
-				</div>
+				<SubagentBannerDemo />
 			</Example>
 			<Example
 				title="The code editor is a field"
@@ -1537,3 +1534,35 @@ const SAMPLE_STEPS = [
 		status: 'in_progress'
 	}
 ];
+
+/** The two sub-agent notes, each closable, with a way to bring them back. */
+function SubagentBannerDemo() {
+	const [closed, setClosed] = useState<boolean[]>([false, false]);
+	const close = (i: number) => setClosed((c) => c.map((v, j) => (j === i ? true : v)));
+	return (
+		<div className="flex max-w-3xl flex-col gap-3">
+			{!closed[0] && (
+				<SubagentBanner parentChatId="ui-parent" parentTitle="Survey analysis" running onClose={() => close(0)} />
+			)}
+			{!closed[1] && (
+				<SubagentBanner
+					parentChatId="ui-parent"
+					parentTitle="Survey analysis"
+					running={false}
+					onClose={() => close(1)}
+				/>
+			)}
+			{closed.some(Boolean) && (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="self-start"
+					onClick={() => setClosed([false, false])}
+				>
+					Show again
+				</Button>
+			)}
+		</div>
+	);
+}
