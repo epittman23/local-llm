@@ -62,7 +62,11 @@ LLLM_BACKEND_HOST ?= 127.0.0.1
 # place of the default gives a backend that doesn't reload and whose shutdown
 # can't hang: without a timeout, uvicorn waits on every open request first,
 # and a page streaming a log never finishes one. The desktop app runs it so.
-LLLM_UVICORN_FLAGS ?= --reload
+# The default reloads only on changes under local_llm/ (uvicorn runs from
+# apps/server): watching all of apps/server also watched DATA_DIR, so a `.py`
+# file written there (a skill's script copied for the sandbox, an upload)
+# restarted the backend in the middle of the reply that wrote it.
+LLLM_UVICORN_FLAGS ?= --reload --reload-dir local_llm
 # Keep in sync with PRE_COMMIT_VERSION in .github/workflows/ci.yml.
 PRE_COMMIT_VERSION := 4.6.2
 # Keep in sync with DIFF_COVER_VERSION and DIFF_COVER_FAIL_UNDER in
