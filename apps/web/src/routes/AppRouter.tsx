@@ -21,6 +21,11 @@ import { ReportPage } from '@/routes/benchmarks/ReportPage';
 import { ServePage } from '@/routes/benchmarks/ServePage';
 import { TestsPage } from '@/routes/benchmarks/TestsPage';
 import { TunePage } from '@/routes/benchmarks/TunePage';
+import { NextLayout } from '@/routes/benchmarks-next/NextLayout';
+import { OverviewPage } from '@/routes/benchmarks-next/OverviewPage';
+import { ResultsPage } from '@/routes/benchmarks-next/ResultsPage';
+import { RunPage } from '@/routes/benchmarks-next/RunPage';
+import { TunePage as NextTunePage } from '@/routes/benchmarks-next/TunePage';
 import { CalendarPage } from '@/routes/calendar/CalendarPage';
 import { ChannelPage } from '@/routes/channels/ChannelPage';
 import { ChannelsPage } from '@/routes/channels/ChannelsPage';
@@ -198,6 +203,18 @@ const router = createBrowserRouter(
 								{ path: routePaths.benchmarksReport, element: <ReportPage />, handle: layout('Report') },
 								{ path: routePaths.benchmarksTune, element: <TunePage />, handle: layout('Tune') },
 								{ path: routePaths.benchmarksPrescreen, element: <PrescreenPage />, handle: layout('Pre-screen') }
+							]
+						},
+						{
+							// Phase 3 mockup of docs/plans/benchmarks-rework.md: invented data, never merged.
+							path: '/benchmarks-next',
+							element: <NextLayout />,
+							handle: folds,
+							children: [
+								{ index: true, element: <OverviewPage />, handle: layout('Overview (mockup)') },
+								{ path: 'run', element: <RunPage />, handle: layout('Run (mockup)') },
+								{ path: 'tune', element: <NextTunePage />, handle: layout('Tune (mockup)') },
+								{ path: 'results', element: <ResultsPage />, handle: layout('Results (mockup)') }
 							]
 						},
 						{ path: '*', element: <NotFound />, handle: page('Page not found') }
