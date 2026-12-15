@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { type QueryKey, useQuery } from '@tanstack/react-query';
 import { ArrowLeftIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Markdown } from '@/components/chat/markdown/Markdown';
+import { UserBubble } from '@/components/chat/UserBubble';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { TableSkeleton } from '@/components/common/TableSkeleton';
 import { Button } from '@/components/ui/button';
@@ -11,8 +12,9 @@ import { Label } from '@/components/ui/label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { getAnswerOne, getAnswerRuns, getAnswers, type SuiteRun } from '@/lib/apis/benchmarks';
+import { getAnswerOne, getAnswerRuns, getAnswers, getTestsStatus, type SuiteRun } from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { cn } from '@/lib/utils';
 import { OutcomeBadge } from './OutcomeBadge';
 
 type AnswerRow = {
@@ -28,6 +30,12 @@ const FILTERS: { value: Filter; label: string }[] = [
 	{ value: 'all', label: 'All outcomes' },
 	{ value: 'pass', label: 'Passed' }
 ];
+
+/** How often a run being graded is read again, and the status otherwise. */
+const LIVE_POLL_MS = 5_000;
+const STATUS_POLL_MS = 10_000;
+/** Thinking longer than this many lines starts collapsed to it, with Show all. */
+const THINKING_LINES = 24;
 
 /** A record's time, absolute (DAT-5): `2026-11-14 22:46`, in local time. */
 export const recordTime = (epochSeconds: number): string => {
@@ -62,24 +70,39 @@ export const timingText = (t: Record<string, number> | null | undefined): string
 const sameItem = (a: { benchmark: string; item_id: string } | null, b: AnswerRow) =>
 	!!a && a.benchmark === b.benchmark && a.item_id === b.item_id;
 
+/** Whether an answer query's key is for this run's item, whatever its thinking flag. */
+const sameAnswer = (key: QueryKey, run: string | null, item: { benchmark: string; item_id: string } | null) =>
+	!!item && key[1] === run && key[2] === item.benchmark && key[3] === item.item_id;
+
+/**
+ * Thinking past this many lines starts collapsed to them, with Show all. A
+ * line is a written one, so a few long paragraphs that wrap are not clamped.
+ */
+const longThinking = (text: string) => text.split('\n').length > THINKING_LINES;
+
 /**
  * Ports Answers.svelte's run picker, filterable results and answer detail,
  * as a list and the answer beside it (#1046): on a wide screen the answer
  * stays in view while the list scrolls; on a phone the answer replaces the
  * list, with a way back. Every choice is in the address (NAV-1):
- * `?run=&filter=&benchmark=&item=`; opening an answer adds a history entry,
- * the rest replace it. The answer is rendered with the chat's own Markdown
- * (CNT-1, CNT-2), with the raw text a click away, since graded code is
- * whitespace-exact.
+ * `?run=&filter=&benchmark=&item=&thinking=0`; opening an answer adds a
+ * history entry, the rest replace it. The prompt is shown as the chat shows a
+ * user's message and the answer with the chat's own Markdown (CNT-1, CNT-2),
+ * with the raw text of both a click away, since graded code is
+ * whitespace-exact. Thinking shows unless turned off. While Tests grades the
+ * run shown, its answers are read again every few seconds, so they appear
+ * without a reload.
  */
 export function AnswersPage() {
 	const token = useAuthStore((state) => state.token) ?? '';
 	const [params, setParams] = useSearchParams();
-	const [thinking, setThinking] = useState(false);
 	const [view, setView] = useState<'rendered' | 'raw'>('rendered');
+	const [allThinking, setAllThinking] = useState(false);
 
 	const filterParam = params.get('filter');
 	const filter: Filter = filterParam === 'all' || filterParam === 'pass' ? filterParam : 'failures';
+	// On unless the address says off, so a reload or a shared link keeps it (NAV-1).
+	const thinking = params.get('thinking') !== '0';
 	const benchmarkParam = params.get('benchmark');
 	const itemParam = params.get('item');
 	const selected = benchmarkParam && itemParam ? { benchmark: benchmarkParam, item_id: itemParam } : null;
@@ -97,16 +120,44 @@ export function AnswersPage() {
 			{ replace: !push }
 		);
 
+	// The Tests job, shared with the section's chip: read faster while one is running.
+	const statusQuery = useQuery({
+		queryKey: ['tests-status'],
+		queryFn: () => getTestsStatus(token),
+		enabled: !!token,
+		refetchInterval: (query) => (query.state.data?.active ? LIVE_POLL_MS : STATUS_POLL_MS),
+		retry: false
+	});
+	const status = statusQuery.data;
+	const gradingRun = status?.active ? status.suite_run_id : null;
+
 	const runsQuery = useQuery({
 		queryKey: ['answer-runs'],
 		queryFn: () => getAnswerRuns(token, 50),
-		enabled: !!token
+		enabled: !!token,
+		refetchOnWindowFocus: true,
+		// A run joins the list with its first answer: look again until the one being graded is there.
+		refetchInterval: (query) =>
+			gradingRun && !query.state.data?.runs.some((r) => r.suite_run_id === gradingRun) ? LIVE_POLL_MS : false
 	});
 	const runs = runsQuery.data?.runs ?? [];
-	const effectiveRun = params.get('run') ?? runs[0]?.suite_run_id ?? null;
+	// When a job starts or ends, the list (a run's score, a new run) has changed.
+	const refetchRuns = runsQuery.refetch;
+	const jobKey = status ? `${status.active}:${status.suite_run_id ?? ''}` : '';
+	const lastJobKey = useRef('');
+	useEffect(() => {
+		if (!jobKey) return;
+		if (lastJobKey.current && lastJobKey.current !== jobKey) void refetchRuns();
+		lastJobKey.current = jobKey;
+	}, [jobKey, refetchRuns]);
+	// With no run in the address, the run Tests is grading comes first, even
+	// before its first answer puts it in the list; then the newest run. Wait for
+	// the status, or the newest run would be pinned before the graded one is known.
+	const runParam = params.get('run');
+	const statusKnown = !statusQuery.isPending;
+	const effectiveRun = runParam ?? (statusKnown ? (gradingRun ?? runs[0]?.suite_run_id ?? null) : null);
 	// The newest run is a default, not a place: once shown, its id goes in the
 	// address, so a reload or a shared link stays on it after a newer run (NAV-1).
-	const runParam = params.get('run');
 	useEffect(() => {
 		if (runParam || !effectiveRun) return;
 		setParams(
@@ -119,11 +170,23 @@ export function AnswersPage() {
 		);
 	}, [runParam, effectiveRun, setParams]);
 
+	const live = !!effectiveRun && effectiveRun === gradingRun;
+	// The run being graded before its first answer puts it in the list: the picker still names it.
+	const unlistedRun = live && !runs.some((r) => r.suite_run_id === effectiveRun) ? effectiveRun : null;
 	const rowsQuery = useQuery({
 		queryKey: ['answers', effectiveRun, filter],
 		queryFn: () => getAnswers(token, effectiveRun as string, filter),
-		enabled: !!token && !!effectiveRun
+		enabled: !!token && !!effectiveRun,
+		refetchOnWindowFocus: true,
+		refetchInterval: live ? LIVE_POLL_MS : false
 	});
+	// The last answers land as the run ends: read once more when it stops being live.
+	const wasLive = useRef(false);
+	const refetchRows = rowsQuery.refetch;
+	useEffect(() => {
+		if (wasLive.current && !live) void refetchRows();
+		wasLive.current = live;
+	}, [live, refetchRows]);
 	const rows: AnswerRow[] = rowsQuery.data?.rows ?? [];
 	const index = rows.findIndex((row) => sameItem(selected, row));
 
@@ -136,7 +199,10 @@ export function AnswersPage() {
 				item_id: (selected as AnswerRow).item_id,
 				thinking
 			}),
-		enabled: !!token && !!effectiveRun && !!selected
+		enabled: !!token && !!effectiveRun && !!selected,
+		// Turning thinking on or off keeps the same answer on screen while it is read again.
+		placeholderData: (previous, previousQuery) =>
+			previousQuery && sameAnswer(previousQuery.queryKey, effectiveRun, selected) ? previous : undefined
 	});
 	const answer = answerQuery.data;
 
@@ -160,6 +226,12 @@ export function AnswersPage() {
 	// and when it closes, give focus back to the row it came from (NAV-4).
 	const selectedKey = selected ? `${selected.benchmark}::${selected.item_id}` : '';
 	const returnTo = useRef('');
+	// Each answer's thinking starts collapsed again.
+	const [thinkingFor, setThinkingFor] = useState(selectedKey);
+	if (thinkingFor !== selectedKey) {
+		setThinkingFor(selectedKey);
+		setAllThinking(false);
+	}
 	useEffect(() => {
 		if (!selectedKey) {
 			const key = returnTo.current;
@@ -188,6 +260,7 @@ export function AnswersPage() {
 	};
 
 	const filterLabel = FILTERS.find((f) => f.value === filter)?.label ?? '';
+	const countNoun = filter === 'all' ? 'answers' : filterLabel.toLowerCase();
 
 	return (
 		// min-w-0: a long answer or row scrolls in its own box instead of widening the page.
@@ -207,13 +280,16 @@ export function AnswersPage() {
 					) : (
 						<Select
 							value={effectiveRun ?? undefined}
-							disabled={!runs.length}
+							disabled={!runs.length && !unlistedRun}
 							onValueChange={(v) => update({ run: v, benchmark: null, item: null })}
 						>
 							<SelectTrigger id="answers-run" className="w-full max-w-full sm:w-fit">
 								<SelectValue placeholder="No runs" />
 							</SelectTrigger>
 							<SelectContent>
+								{unlistedRun && (
+									<SelectItem value={unlistedRun}>{`${unlistedRun} · being graded, no answers yet`}</SelectItem>
+								)}
 								{runs.map((run) => (
 									<SelectItem key={run.suite_run_id} value={run.suite_run_id}>
 										{formatRunLabel(run)}
@@ -242,7 +318,11 @@ export function AnswersPage() {
 					</Select>
 				</div>
 				<div className="flex items-center gap-2 pb-1.5">
-					<Checkbox id="answers-thinking" checked={thinking} onCheckedChange={(c) => setThinking(c === true)} />
+					<Checkbox
+						id="answers-thinking"
+						checked={thinking}
+						onCheckedChange={(c) => update({ thinking: c === true ? null : '0' })}
+					/>
 					<Label htmlFor="answers-thinking" className="font-normal">
 						Show thinking
 					</Label>
@@ -256,7 +336,7 @@ export function AnswersPage() {
 					onRetry={() => void runsQuery.refetch()}
 					retrying={runsQuery.isFetching}
 				/>
-			) : !runsQuery.isLoading && runs.length === 0 ? (
+			) : !runsQuery.isLoading && runs.length === 0 && !gradingRun ? (
 				<div className="mx-auto flex max-w-sm flex-col items-center gap-2 py-16 text-center">
 					<p className="text-title font-title">No runs yet</p>
 					<p className="text-foreground-muted">A run on Tests records every answer, and they can be read here.</p>
@@ -278,16 +358,23 @@ export function AnswersPage() {
 							/>
 						) : rows.length === 0 ? (
 							<p className="text-foreground-muted py-8 text-center">
-								{filter === 'failures'
-									? 'No failures in this run.'
-									: filter === 'pass'
-										? 'Nothing passed in this run.'
-										: 'This run has no answers.'}
+								{live
+									? filter === 'failures'
+										? 'No failures so far. Answers appear here as the run grades them.'
+										: filter === 'pass'
+											? 'Nothing has passed so far. Answers appear here as the run grades them.'
+											: 'No answers yet. They appear here as the run grades them.'
+									: filter === 'failures'
+										? 'No failures in this run.'
+										: filter === 'pass'
+											? 'Nothing passed in this run.'
+											: 'This run has no answers.'}
 							</p>
 						) : (
 							<>
 								<p className="text-foreground-muted text-dense mb-1 tabular-nums">
-									{rows.length} {filterLabel.toLowerCase()}
+									{rows.length} {countNoun}
+									{live && ' so far'}
 								</p>
 								<Table aria-label="Answers">
 									<TableHeader>
@@ -438,30 +525,62 @@ export function AnswersPage() {
 											)}
 										</dl>
 
-										<SegmentedControl
-											aria-label="Show the answer as"
-											value={view}
-											onValueChange={setView}
-											options={[
-												{ value: 'rendered', label: 'Rendered' },
-												{ value: 'raw', label: 'Raw text' }
-											]}
-											className="w-fit"
-										/>
+										<div className="flex flex-wrap items-center gap-2">
+											<span id="answers-view-label" className="text-foreground-muted text-dense">
+												Show the prompt and answer as
+											</span>
+											<SegmentedControl
+												aria-labelledby="answers-view-label"
+												value={view}
+												onValueChange={setView}
+												options={[
+													{ value: 'rendered', label: 'Rendered' },
+													{ value: 'raw', label: 'Raw text' }
+												]}
+												className="w-fit"
+											/>
+										</div>
 
 										<div>
 											<h4 className="text-foreground-muted mb-1 text-dense font-strong">Prompt</h4>
-											{/* The prompt is what was sent, often a code stub: always its exact text. */}
-											<pre className="bg-surface-1 overflow-x-auto rounded-lg border p-2.5 text-dense whitespace-pre-wrap">
-												{answer.prompt}
-											</pre>
+											{view === 'raw' ? (
+												<pre className="bg-surface-1 overflow-x-auto rounded-lg border p-2.5 text-dense whitespace-pre-wrap">
+													{answer.prompt}
+												</pre>
+											) : (
+												// As the chat shows a message the user wrote (CNT-1).
+												<div className="flex flex-col items-end" data-testid="answer-prompt">
+													<UserBubble>
+														<Markdown id={`answer-prompt-${selectedKey}`} content={answer.prompt ?? ''} />
+													</UserBubble>
+												</div>
+											)}
 										</div>
 										{thinking && answer.reasoning && (
 											<div>
-												<h4 className="text-foreground-muted mb-1 text-dense font-strong">
-													Thinking ({answer.reasoning_chars.toLocaleString('en')} characters)
-												</h4>
-												<pre className="bg-surface-1 max-h-96 overflow-auto rounded-lg border p-2.5 text-dense whitespace-pre-wrap">
+												<div className="mb-1 flex items-center gap-2">
+													<h4 className="text-foreground-muted text-dense font-strong">
+														Thinking ({answer.reasoning_chars.toLocaleString('en')} characters)
+													</h4>
+													{longThinking(answer.reasoning) && (
+														<Button
+															variant="ghost"
+															size="xs"
+															aria-expanded={allThinking}
+															aria-controls="answers-thinking-text"
+															onClick={() => setAllThinking((all) => !all)}
+														>
+															{allThinking ? 'Show less' : 'Show all'}
+														</Button>
+													)}
+												</div>
+												<pre
+													id="answers-thinking-text"
+													className={cn(
+														'bg-surface-1 overflow-auto rounded-lg border p-2.5 text-dense whitespace-pre-wrap',
+														!allThinking && longThinking(answer.reasoning) && 'max-h-[24lh]'
+													)}
+												>
 													{answer.reasoning}
 												</pre>
 											</div>

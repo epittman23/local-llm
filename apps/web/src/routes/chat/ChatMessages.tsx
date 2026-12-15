@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useContext, useState } from 'react';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { ReplyOrb, ReplySteps } from '@/components/chat/ReplySteps';
+import { UserBubble } from '@/components/chat/UserBubble';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
 import { type CanvasDocument, messageDocuments, UUID } from '@/lib/chat/documents';
 import type { CodeRunner } from '@/lib/chat/codeRun';
+
 import {
 	canContinue,
 	cutOffReason,
@@ -284,11 +286,7 @@ function UserMessage({
 	return (
 		<div className="group flex w-full flex-col items-end gap-1" data-testid="user-message" id={`message-${message.id}`}>
 			{message.files?.length ? <Attachments files={message.files} documents={messageDocuments(message)} /> : null}
-			{edit ?? (
-				<div className="bg-muted max-w-[90%] rounded-3xl px-4 py-2" dir="auto">
-					{body}
-				</div>
-			)}
+			{edit ?? <UserBubble>{body}</UserBubble>}
 			{actions}
 		</div>
 	);

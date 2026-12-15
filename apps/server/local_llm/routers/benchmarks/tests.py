@@ -577,3 +577,25 @@ async def stream_run(user=Depends(get_admin_user)):
             yield f'data: {json.dumps(message)}\n\n'
 
     return StreamingResponse(event_stream(), media_type='text/event-stream')
+
+
+@router.get('/status')
+async def tests_status(user=Depends(get_admin_user)):
+    """The current or last Tests job, read from its log without following it.
+
+    `{active, job, suite_run_id, started_at}`: the section's status chip names
+    a running job from it, and Answers refreshes the run being graded. Unlike
+    /stream it holds nothing open, so it is cheap to poll. `suite_run_id` is
+    null until a run has prepared its suite, and always for the other jobs.
+    """
+    log = _log
+    if log is None:
+        return {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None}
+    first = log.events[0]
+    start = next((e for e in log.events if e['type'] == 'start'), None)
+    return {
+        'active': active(),
+        'job': first['job'],
+        'suite_run_id': (start or {}).get('suite_run_id'),
+        'started_at': first['started_at'],
+    }

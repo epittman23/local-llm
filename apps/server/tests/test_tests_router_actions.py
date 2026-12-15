@@ -385,6 +385,50 @@ async def _collect(log) -> list[dict]:
     return [e async for e in log.follow()]
 
 
+# --- status: what the job is doing, without following it -------------------------------------
+
+
+def test_the_status_is_idle_before_any_job_and_names_a_finished_one(data_dir):
+    idle = {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None}
+    with _client() as client:
+        assert client.get('/tests/status').json() == idle
+        client.post('/tests/fetch', json={'benchmarks': ['sample']})
+        _replay(client)
+        after = client.get('/tests/status').json()
+    assert after['active'] is False
+    assert after['job'] == 'fetch'
+    assert after['suite_run_id'] is None
+    assert isinstance(after['started_at'], int)
+
+
+def test_the_status_names_a_running_run_and_its_suite_run_once_it_has_one(monkeypatch):
+    monkeypatch.setattr(tests_router, '_task', None)
+    monkeypatch.setattr(tests_router, '_log', None)
+    monkeypatch.setattr(tests_router, '_cancel', False)
+
+    async def scenario():
+        started = asyncio.Event()
+        go_on = asyncio.Event()
+
+        async def run(log) -> None:
+            await started.wait()
+            await log.put({'type': 'start', 'suite_run_id': 'S1', 'total': 1, 'skipped': 0})
+            await go_on.wait()
+
+        tests_router._start('run', run)
+        await asyncio.sleep(0)
+        before = await tests_router.tests_status(user=ADMIN)
+        started.set()
+        await asyncio.sleep(0.01)
+        during = await tests_router.tests_status(user=ADMIN)
+        await tests_router.shutdown()
+        return before, during
+
+    before, during = asyncio.run(scenario())
+    assert (before['active'], before['job'], before['suite_run_id']) == (True, 'run', None)
+    assert (during['active'], during['suite_run_id']) == (True, 'S1')
+
+
 # --- one item -------------------------------------------------------------------------------
 
 
