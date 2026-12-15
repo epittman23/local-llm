@@ -78,7 +78,13 @@ describe('only what the app does is offered (docs/history/code-review.md M7)', (
 			.filter(([path]) => !path.includes('/components/settings/') && !/\.test\.tsx?$/.test(path))
 			.map(([, text]) => text)
 			.join('\n');
-		const offered = allRows.filter((r) => r.kind === 'custom' || !r.unported).map(keyOf);
+		// Read by the backend instead, with its own tests there: the default upload mode is
+		// resolved per model when a message is sent (utils/middleware.py, default_upload_context).
+		const readByBackend = ['defaultUploadContext'];
+		const offered = allRows
+			.filter((r) => r.kind === 'custom' || !r.unported)
+			.map(keyOf)
+			.filter((key) => !readByBackend.includes(key));
 		// `title.auto` is read as `settings?.title?.auto`.
 		const unread = offered.filter(
 			(key) => !new RegExp(key.includes('.') ? key.replace('.', '\\??\\.') : `\\b${key}\\b`).test(app)

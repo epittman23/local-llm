@@ -1,0 +1,50 @@
+user-msg / all tools / no sentence | turn 1 run 1: calls=- words=303 markup=False prompt=9728
+user-msg / all tools / no sentence | turn 1 run 2: calls=- words=231 markup=False prompt=9728
+user-msg / all tools / no sentence | turn 1 run 3: calls=- words=297 markup=False prompt=9728
+user-msg / all tools / no sentence | turn 2 run 1: calls=- words=219 markup=False prompt=10684
+user-msg / all tools / no sentence | turn 2 run 2: calls=- words=300 markup=False prompt=10684
+user-msg / all tools / no sentence | turn 2 run 3: calls=- words=243 markup=False prompt=10684
+user-msg / all tools / sentence | turn 1 run 1: calls=- words=416 markup=False prompt=9784
+user-msg / all tools / sentence | turn 1 run 2: calls=['bash'] words=0 markup=False prompt=9784
+user-msg / all tools / sentence | turn 1 run 3: calls=['bash'] words=0 markup=False prompt=9784
+user-msg / all tools / sentence | turn 2 run 1: calls=- words=348 markup=False prompt=10740
+user-msg / all tools / sentence | turn 2 run 2: calls=- words=277 markup=False prompt=10740
+user-msg / all tools / sentence | turn 2 run 3: calls=- words=438 markup=False prompt=10740
+system-msg / all tools / no sentence | turn 1 run 1: calls=['bash'] words=0 markup=False prompt=9728
+system-msg / all tools / no sentence | turn 1 run 2: calls=['search_knowledge_bases', 'list_memories'] words=17 markup=False prompt=9728
+system-msg / all tools / no sentence | turn 1 run 3: calls=['search_knowledge_bases', 'list_knowledge_bases'] words=0 markup=False prompt=9728
+system-msg / all tools / no sentence | turn 2 run 1: calls=- words=423 markup=False prompt=10686
+system-msg / all tools / no sentence | turn 2 run 2: calls=- words=192 markup=False prompt=10686
+system-msg / all tools / no sentence | turn 2 run 3: calls=- words=385 markup=False prompt=10686
+system-msg / all tools / sentence | turn 1 run 1: calls=['bash', 'search_knowledge_bases'] words=21 markup=False prompt=9784
+system-msg / all tools / sentence | turn 1 run 2: calls=['view_knowledge_file'] words=0 markup=False prompt=9784
+system-msg / all tools / sentence | turn 1 run 3: calls=['view'] words=0 markup=False prompt=9784
+system-msg / all tools / sentence | turn 2 run 1: calls=- words=339 markup=False prompt=10742
+system-msg / all tools / sentence | turn 2 run 2: calls=- words=428 markup=False prompt=10742
+system-msg / all tools / sentence | turn 2 run 3: calls=- words=355 markup=False prompt=10742
+user-msg / short tools / no sentence | turn 1 run 1: calls=['bash'] words=0 markup=False prompt=3052
+user-msg / short tools / no sentence | turn 1 run 2: calls=- words=279 markup=False prompt=3052
+user-msg / short tools / no sentence | turn 1 run 3: calls=- words=293 markup=False prompt=3052
+user-msg / short tools / no sentence | turn 2 run 1: calls=- words=162 markup=False prompt=4008
+user-msg / short tools / no sentence | turn 2 run 2: calls=- words=300 markup=False prompt=4008
+user-msg / short tools / no sentence | turn 2 run 3: calls=- words=359 markup=False prompt=4008
+user-msg / short tools / sentence | turn 1 run 1: calls=- words=309 markup=False prompt=3108
+user-msg / short tools / sentence | turn 1 run 2: calls=['bash'] words=0 markup=False prompt=3108
+user-msg / short tools / sentence | turn 1 run 3: calls=- words=305 markup=False prompt=3108
+user-msg / short tools / sentence | turn 2 run 1: calls=- words=141 markup=False prompt=4064
+user-msg / short tools / sentence | turn 2 run 2: calls=- words=274 markup=False prompt=4064
+user-msg / short tools / sentence | turn 2 run 3: calls=- words=231 markup=False prompt=4064
+
+SUMMARY (runs with a tool call, of 3 )
+  user-msg / all tools / no sentence         turn 1: 0/3
+  user-msg / all tools / no sentence         turn 2: 0/3
+  user-msg / all tools / sentence            turn 1: 2/3
+  user-msg / all tools / sentence            turn 2: 0/3
+  system-msg / all tools / no sentence       turn 1: 3/3
+  system-msg / all tools / no sentence       turn 2: 0/3
+  system-msg / all tools / sentence          turn 1: 3/3
+  system-msg / all tools / sentence          turn 2: 0/3
+  user-msg / short tools / no sentence       turn 1: 1/3
+  user-msg / short tools / no sentence       turn 2: 0/3
+  user-msg / short tools / sentence          turn 1: 1/3
+  user-msg / short tools / sentence          turn 2: 0/3

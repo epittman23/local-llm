@@ -66,6 +66,9 @@ const asArray = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T
 
 const PICTURE_TYPES = ['image/gif', 'image/jpeg', 'image/png', 'image/webp'];
 const NO_TERMINAL = 'none';
+const SERVER_DEFAULT = 'default';
+const ACCOUNT_DEFAULT = 'account';
+const CONTEXT_HELP = 'In tokens. A file that would not fit whole is searched instead. Leave empty if unknown.';
 
 /** Resizes a picked image to a 250px square (cover-cropped) WebP data URL; animated formats are kept as they are. */
 function readProfileImage(file: File): Promise<string> {
@@ -242,6 +245,7 @@ function EditorForm({
 	const idField = useRef<HTMLInputElement>(null);
 	const baseField = useRef<HTMLButtonElement>(null);
 	const knowledgeField = useRef<HTMLDivElement>(null);
+	const contextField = useRef<HTMLInputElement>(null);
 	// Switching suggestions to Default and back keeps what was written.
 	const lastSuggestions = useRef<PromptSuggestion[] | null>(null);
 
@@ -310,7 +314,13 @@ function EditorForm({
 	};
 
 	const focusField = (field: EditorField) => {
-		const target = { name: nameField, id: idField, base: baseField, knowledge: knowledgeField }[field].current;
+		const target = {
+			name: nameField,
+			id: idField,
+			base: baseField,
+			knowledge: knowledgeField,
+			contextLength: contextField
+		}[field].current;
 		target?.scrollIntoView?.({ block: 'nearest' });
 		target?.focus();
 	};
@@ -760,6 +770,82 @@ function EditorForm({
 											))}
 										</SelectContent>
 									</Select>
+								</div>
+							)}
+							{state.capabilities.file_upload && state.capabilities.file_context && (
+								<div>
+									<FieldLabel id={fieldId('upload-context')}>Attached files</FieldLabel>
+									<Select
+										value={state.defaultUploadContext || ACCOUNT_DEFAULT}
+										onValueChange={(v) => patch({ defaultUploadContext: v === 'full' || v === 'focused' ? v : '' })}
+									>
+										<SelectTrigger
+											aria-labelledby={fieldId('upload-context')}
+											aria-describedby={fieldId('upload-context-note')}
+											className="w-full sm:w-80"
+										>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value={ACCOUNT_DEFAULT}>Account default</SelectItem>
+											<SelectItem value="focused">Focused retrieval</SelectItem>
+											<SelectItem value="full">Entire document</SelectItem>
+										</SelectContent>
+									</Select>
+									<FieldMessage
+										id={fieldId('upload-context-note')}
+										help="How a file attached in a chat with this model is sent: the parts that match the question, or all of it. Takes precedence over each person's Default Upload Mode."
+									/>
+								</div>
+							)}
+							{state.capabilities.file_upload && state.capabilities.file_context && (
+								<div>
+									<FieldLabel htmlFor={fieldId('context-length')}>Context window</FieldLabel>
+									<Input
+										ref={contextField}
+										id={fieldId('context-length')}
+										className="w-full sm:w-80"
+										inputMode="numeric"
+										placeholder="e.g. 131072"
+										value={state.contextLength}
+										{...fieldProps(fieldId('context-length-note'), {
+											error: errors.contextLength,
+											help: CONTEXT_HELP
+										})}
+										onBlur={() => check('contextLength')}
+										onChange={(e) => {
+											const next = { ...state, contextLength: e.target.value };
+											setState(next);
+											check('contextLength', next, false);
+										}}
+									/>
+									<FieldMessage id={fieldId('context-length-note')} error={errors.contextLength} help={CONTEXT_HELP} />
+								</div>
+							)}
+							{state.capabilities.file_upload && state.capabilities.file_context && (
+								<div>
+									<FieldLabel id={fieldId('rag-placement')}>Retrieved text goes in</FieldLabel>
+									<Select
+										value={state.ragPlacement || SERVER_DEFAULT}
+										onValueChange={(v) => patch({ ragPlacement: v === 'system' || v === 'user' ? v : '' })}
+									>
+										<SelectTrigger
+											aria-labelledby={fieldId('rag-placement')}
+											aria-describedby={fieldId('rag-placement-note')}
+											className="w-full sm:w-80"
+										>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value={SERVER_DEFAULT}>Server default</SelectItem>
+											<SelectItem value="system">System message</SelectItem>
+											<SelectItem value="user">User message</SelectItem>
+										</SelectContent>
+									</Select>
+									<FieldMessage
+										id={fieldId('rag-placement-note')}
+										help="Where text from attached files and knowledge goes. Some models read the system message more reliably; the user message keeps the prompt cache when excerpts change each turn."
+									/>
 								</div>
 							)}
 						</Section>

@@ -839,8 +839,21 @@ _BUILTIN_TOOL_SELECTORS = [
 ]
 
 
+# Arguments the schema tells the model to give although the function has a default for them: models leave out
+# optional arguments far more often, and a call that lacks one should still run rather than fail. The server does
+# not enforce these; a missing one takes the function's default.
+_SCHEMA_REQUIRED = {'bash': ('description',)}
+
+
 def _builtin_tool_spec(func: Callable, ctx: _BuiltinToolContext) -> dict:
     spec = get_builtin_tool_spec(func)
+    if func.__name__ in _SCHEMA_REQUIRED:
+        parameters = spec.setdefault('parameters', {})
+        required = parameters.get('required') if isinstance(parameters.get('required'), list) else []
+        named = [
+            n for n in _SCHEMA_REQUIRED[func.__name__] if n in parameters.get('properties', {}) and n not in required
+        ]
+        parameters['required'] = [*required, *named]
     if func.__name__ == 'delegate_task' and not ctx.config.get('subagents.background_enabled'):
         parameters = spec.get('parameters', {})
         parameters.get('properties', {}).pop('background', None)
@@ -891,6 +904,10 @@ async def get_builtin_tools(
         '__chat_id__': extra_params.get('__chat_id__'),
         '__message_id__': extra_params.get('__message_id__'),
         '__model_knowledge__': ctx.model_knowledge,
+        # view_skill: the skills this request offers, and whether the sandbox's tools are offered too, so the
+        # skills are copied into /workspace/skills (sandbox/skills.py).
+        '__skill_ids__': extra_params.get('__skill_ids__') or [],
+        '__sandbox_tools__': bash in builtin_functions,
     }
     tools_dict = {}
     for func in builtin_functions:

@@ -52,23 +52,28 @@ def test_a_44_character_secret_that_is_not_a_fernet_key_is_hashed(secret):
     assert _hashed(secret).decrypt(token) == b'x'
 
 
+_GENERATED = Fernet.generate_key()
+_RAW = bytes(range(200, 232))
+
+
 @pytest.mark.parametrize(
-    'key',
+    ('key', 'raw'),
     [
-        Fernet.generate_key().decode(),
-        # `openssl rand -base64 32`: the standard alphabet, which Fernet accepts too.
-        base64.b64encode(bytes(range(200, 232))).decode(),
+        (_GENERATED.decode(), base64.urlsafe_b64decode(_GENERATED)),
+        # `openssl rand -base64 32`: the standard alphabet, which cryptography 50
+        # took as a Fernet key and 51 refuses. It must still give the same key.
+        (base64.b64encode(_RAW).decode(), _RAW),
     ],
     # Fixed ids: a generated key differs per process, and pytest-xdist needs
     # every worker to collect the same test ids.
     ids=['generated', 'standard-alphabet'],
 )
-def test_a_real_fernet_key_is_used_as_it_is(key):
+def test_a_real_fernet_key_is_used_as_it_is(key, raw):
     assert len(key) == 44
 
     token = fernet_from_secret(key).encrypt(b'x')
 
-    assert Fernet(key.encode()).decrypt(token) == b'x'
+    assert Fernet(base64.urlsafe_b64encode(raw)).decrypt(token) == b'x'
 
 
 @pytest.mark.parametrize('secret', ['short', 'x' * 43, 'x' * 45, 'test-only-not-a-secret-' + '0' * 40])

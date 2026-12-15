@@ -1,0 +1,20 @@
+# The test agents' token service (apps/server/local_llm/utils/agent_tokens.py).
+# A systemd user unit; install.sh fills in @REPO@. It reads the signing key
+# from infra/.env so that agents need not. REDIS_URL is set on the command
+# line, after the file, so a REDIS_URL in infra/.env cannot point it at
+# another Redis than the one `make backend` uses (revocations would then go
+# nowhere).
+[Unit]
+Description=local-llm agent token service (one-hour tokens per agent session)
+
+[Service]
+Type=simple
+EnvironmentFile=@REPO@/infra/.env
+WorkingDirectory=@REPO@/apps/server
+ExecStart=/usr/bin/env REDIS_URL=redis://127.0.0.1:6379/0 @REPO@/apps/server/.venv/bin/python -m local_llm.utils.agent_tokens serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

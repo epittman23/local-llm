@@ -11615,6 +11615,13 @@
     }
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "add_file_context",
     [
      [
@@ -21026,7 +21033,7 @@
    "messages": [
     {
      "role": "system",
-     "content": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>\n[templated S]\n[files]"
+     "content": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>\n[templated S]\n[files]"
     },
     {
      "role": "user",
@@ -21045,9 +21052,8 @@
     "tool_ids": null,
     "skill_ids": [
      "sk-mention",
-     "sk-model",
-     "sk-off",
-     "sk-sel"
+     "sk-sel",
+     "sk-model"
     ],
     "terminal_id": null,
     "files": null,
@@ -21060,7 +21066,7 @@
       "type": "builtin"
      }
     },
-    "system_prompt": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
+    "system_prompt": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
     "user_prompt": "Use Mention please",
     "sources": []
    },
@@ -21085,9 +21091,8 @@
    "tool_ids": null,
    "skill_ids": [
     "sk-mention",
-    "sk-model",
-    "sk-off",
-    "sk-sel"
+    "sk-sel",
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
@@ -21100,7 +21105,7 @@
      "type": "builtin"
     }
    },
-   "system_prompt": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
+   "system_prompt": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
    "user_prompt": "Use Mention please",
    "sources": []
   },
@@ -21116,9 +21121,8 @@
    "tool_ids": null,
    "skill_ids": [
     "sk-mention",
-    "sk-model",
-    "sk-off",
-    "sk-sel"
+    "sk-sel",
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
@@ -21131,7 +21135,7 @@
      "type": "builtin"
     }
    },
-   "system_prompt": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
+   "system_prompt": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
    "user_prompt": "Use Mention please",
    "sources": []
   },
@@ -21325,13 +21329,7 @@
     "skills.get_skills",
     [],
     {
-     "user_id": "u1",
-     "ids": [
-      "sk-mention",
-      "sk-model",
-      "sk-off",
-      "sk-sel"
-     ]
+     "user_id": "u1"
     }
    ],
    [
@@ -21340,7 +21338,7 @@
      [
       {
        "role": "system",
-       "content": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
+       "content": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
       },
       {
        "role": "user",
@@ -21398,9 +21396,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-off",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21424,8 +21421,9 @@
       "__message_id__": "a1",
       "__features__": {},
       "__skill_ids__": [
-       "sk-model",
-       "sk-sel"
+       "sk-mention",
+       "sk-sel",
+       "sk-model"
       ]
      },
      {},
@@ -21453,7 +21451,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
+        "content": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
        },
        {
         "role": "user",
@@ -21480,9 +21478,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-off",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21543,9 +21540,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-off",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21596,9 +21592,8 @@
       "tool_ids": null,
       "skill_ids": [
        "sk-mention",
-       "sk-model",
-       "sk-off",
-       "sk-sel"
+       "sk-sel",
+       "sk-model"
       ],
       "terminal_id": null,
       "files": null,
@@ -21631,7 +21626,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
+        "content": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>"
        },
        {
         "role": "user",
@@ -21658,9 +21653,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-off",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21673,7 +21667,7 @@
          "type": "builtin"
         }
        },
-       "system_prompt": "S\n<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
+       "system_prompt": "S\n<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-model</id>\n<name>SK-MODEL</name>\n<description>about sk-model</description>\n</skill>\n<skill>\n<id>sk-sel</id>\n<name>SK-SEL</name>\n<description>about sk-sel</description>\n</skill>\n</available_skills>",
        "user_prompt": "Use Mention please",
        "sources": []
       },
@@ -21696,7 +21690,7 @@
    "messages": [
     {
      "role": "system",
-     "content": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>\n[templated Be brief.]"
+     "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>\n[templated Be brief.]"
     },
     {
      "role": "user",
@@ -21713,12 +21707,12 @@
     "model_id": "m1",
     "tool_ids": null,
     "skill_ids": [
-     "sk-sel"
+     "sk-model"
     ],
     "terminal_id": null,
     "files": null,
     "features": {},
-    "system_prompt": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>",
+    "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
     "user_prompt": "What is 2+2?",
     "sources": []
    },
@@ -21733,12 +21727,12 @@
    "model_id": "m1",
    "tool_ids": null,
    "skill_ids": [
-    "sk-sel"
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>",
+   "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
    "user_prompt": "What is 2+2?",
    "sources": []
   },
@@ -21752,12 +21746,12 @@
    "model_id": "m1",
    "tool_ids": null,
    "skill_ids": [
-    "sk-sel"
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>",
+   "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
    "user_prompt": "What is 2+2?",
    "sources": []
   },
@@ -21899,7 +21893,11 @@
      {
       "id": "m1",
       "info": {
-       "meta": {}
+       "meta": {
+        "skillIds": [
+         "sk-model"
+        ]
+       }
       }
      },
      []
@@ -21942,10 +21940,7 @@
     "skills.get_skills",
     [],
     {
-     "user_id": "u1",
-     "ids": [
-      "sk-sel"
-     ]
+     "user_id": "u1"
     }
    ],
    [
@@ -21957,7 +21952,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>"
+        "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>"
        },
        {
         "role": "user",
@@ -21978,7 +21973,7 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-sel"
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -22021,7 +22016,7 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-sel"
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -22034,7 +22029,11 @@
       "__model__": {
        "id": "m1",
        "info": {
-        "meta": {}
+        "meta": {
+         "skillIds": [
+          "sk-model"
+         ]
+        }
        }
       },
       "__chat_id__": "",
@@ -22058,7 +22057,7 @@
       "model_id": "m1",
       "tool_ids": null,
       "skill_ids": [
-       "sk-sel"
+       "sk-model"
       ],
       "terminal_id": null,
       "files": null,
@@ -22083,7 +22082,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>"
+        "content": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>"
        },
        {
         "role": "user",
@@ -22104,12 +22103,12 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-sel"
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
        "features": {},
-       "system_prompt": "Be brief.\n<skill name=\"SK-SEL\">\nsk-sel instructions\n</skill>",
+       "system_prompt": "Be brief.\n<skill id=\"sk-model\" name=\"SK-MODEL\">\nsk-model instructions\n</skill>",
        "user_prompt": "What is 2+2?",
        "sources": []
       }
@@ -22124,7 +22123,7 @@
    "messages": [
     {
      "role": "system",
-     "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+     "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
     },
     {
      "role": "user",
@@ -22146,7 +22145,7 @@
     "terminal_id": null,
     "files": null,
     "features": {},
-    "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+    "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
     "user_prompt": "Mention",
     "sources": []
    },
@@ -22166,7 +22165,7 @@
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+   "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
    "user_prompt": "Mention",
    "sources": []
   },
@@ -22185,7 +22184,7 @@
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+   "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
    "user_prompt": "Mention",
    "sources": []
   },
@@ -22307,10 +22306,7 @@
     "skills.get_skills",
     [],
     {
-     "user_id": "u1",
-     "ids": [
-      "sk-mention"
-     ]
+     "user_id": "u1"
     }
    ],
    [
@@ -22322,7 +22318,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+        "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
        },
        {
         "role": "user",
@@ -22444,7 +22440,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+        "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
        },
        {
         "role": "user",
@@ -22466,7 +22462,7 @@
        "terminal_id": null,
        "files": null,
        "features": {},
-       "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+       "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
        "user_prompt": "Mention",
        "sources": []
       }
@@ -22494,9 +22490,7 @@
     "chat_id": "",
     "model_id": "m1",
     "tool_ids": null,
-    "skill_ids": [
-     "sk-hidden"
-    ],
+    "skill_ids": [],
     "terminal_id": null,
     "files": null,
     "features": {},
@@ -22511,9 +22505,7 @@
    "chat_id": "",
    "model_id": "m1",
    "tool_ids": null,
-   "skill_ids": [
-    "sk-hidden"
-   ],
+   "skill_ids": [],
    "terminal_id": null,
    "files": null,
    "features": {},
@@ -22527,9 +22519,7 @@
    "chat_id": "",
    "model_id": "m1",
    "tool_ids": null,
-   "skill_ids": [
-    "sk-hidden"
-   ],
+   "skill_ids": [],
    "terminal_id": null,
    "files": null,
    "features": {},
@@ -22672,7 +22662,11 @@
      {
       "id": "m1",
       "info": {
-       "meta": {}
+       "meta": {
+        "skillIds": [
+         "sk-hidden"
+        ]
+       }
       }
      },
      []
@@ -22715,10 +22709,7 @@
     "skills.get_skills",
     [],
     {
-     "user_id": "u1",
-     "ids": [
-      "sk-hidden"
-     ]
+     "user_id": "u1"
     }
    ],
    [
@@ -22747,9 +22738,7 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [
-        "sk-hidden"
-       ],
+       "skill_ids": [],
        "terminal_id": null,
        "files": null,
        "features": {}
@@ -22787,9 +22776,7 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [
-        "sk-hidden"
-       ],
+       "skill_ids": [],
        "terminal_id": null,
        "files": null,
        "features": {}
@@ -22801,7 +22788,11 @@
       "__model__": {
        "id": "m1",
        "info": {
-        "meta": {}
+        "meta": {
+         "skillIds": [
+          "sk-hidden"
+         ]
+        }
        }
       },
       "__chat_id__": "",
@@ -22821,9 +22812,7 @@
       "chat_id": "",
       "model_id": "m1",
       "tool_ids": null,
-      "skill_ids": [
-       "sk-hidden"
-      ],
+      "skill_ids": [],
       "terminal_id": null,
       "files": null,
       "features": {}
@@ -22864,9 +22853,7 @@
        "chat_id": "",
        "model_id": "m1",
        "tool_ids": null,
-       "skill_ids": [
-        "sk-hidden"
-       ],
+       "skill_ids": [],
        "terminal_id": null,
        "files": null,
        "features": {},
@@ -22885,7 +22872,7 @@
    "messages": [
     {
      "role": "system",
-     "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+     "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
     },
     {
      "role": "user",
@@ -22907,7 +22894,7 @@
     "terminal_id": null,
     "files": null,
     "features": {},
-    "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+    "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
     "user_prompt": "SK-MENTION",
     "sources": []
    },
@@ -22927,7 +22914,7 @@
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+   "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
    "user_prompt": "SK-MENTION",
    "sources": []
   },
@@ -22946,7 +22933,7 @@
    "terminal_id": null,
    "files": null,
    "features": {},
-   "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+   "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
    "user_prompt": "SK-MENTION",
    "sources": []
   },
@@ -23065,10 +23052,7 @@
     "skills.get_skills",
     [],
     {
-     "user_id": "u1",
-     "ids": [
-      "sk-mention"
-     ]
+     "user_id": "u1"
     }
    ],
    [
@@ -23080,7 +23064,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+        "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
        },
        {
         "role": "user",
@@ -23202,7 +23186,7 @@
       "messages": [
        {
         "role": "system",
-        "content": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
+        "content": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>"
        },
        {
         "role": "user",
@@ -23224,7 +23208,7 @@
        "terminal_id": null,
        "files": null,
        "features": {},
-       "system_prompt": "<skill name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
+       "system_prompt": "<skill id=\"sk-mention\" name=\"SK-MENTION\">\nsk-mention instructions\n</skill>",
        "user_prompt": "SK-MENTION",
        "sources": []
       }
@@ -23523,6 +23507,1526 @@
        "features": {},
        "system_prompt": null,
        "user_prompt": "   ",
+       "sources": []
+      }
+     }
+    }
+   ]
+  ]
+ },
+ "payload:skills_offered_wide": {
+  "form_data": {
+   "model": "m1",
+   "messages": [
+    {
+     "role": "system",
+     "content": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>\n[files]"
+    },
+    {
+     "role": "user",
+     "content": "Use Chip please"
+    }
+   ],
+   "inlet_filtered": true,
+   "metadata": {
+    "message_id": "a1",
+    "session_id": "s",
+    "params": {
+     "function_calling": "native"
+    },
+    "chat_id": "",
+    "model_id": "m1",
+    "tool_ids": null,
+    "skill_ids": [
+     "sk-chip",
+     "sk-entry",
+     "sk-a"
+    ],
+    "terminal_id": null,
+    "files": null,
+    "features": {},
+    "tools": {
+     "view_skill": {
+      "spec": {
+       "name": "view_skill"
+      },
+      "type": "builtin"
+     }
+    },
+    "system_prompt": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>",
+    "user_prompt": "Use Chip please",
+    "sources": []
+   },
+   "tools": [
+    {
+     "type": "function",
+     "function": {
+      "name": "view_skill"
+     }
+    }
+   ],
+   "request_filtered": true
+  },
+  "metadata": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "native"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-chip",
+    "sk-entry",
+    "sk-a"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "tools": {
+    "view_skill": {
+     "spec": {
+      "name": "view_skill"
+     },
+     "type": "builtin"
+    }
+   },
+   "system_prompt": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>",
+   "user_prompt": "Use Chip please",
+   "sources": []
+  },
+  "events": [],
+  "metadata_given_after": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "native"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-chip",
+    "sk-entry",
+    "sk-a"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "tools": {
+    "view_skill": {
+     "spec": {
+      "name": "view_skill"
+     },
+     "type": "builtin"
+    }
+   },
+   "system_prompt": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>",
+   "user_prompt": "Use Chip please",
+   "sources": []
+  },
+  "calls": [
+   [
+    "convert_url_images_to_base64",
+    [
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "user",
+        "content": "Use <$sk-chip|Chip> please"
+       }
+      ]
+     }
+    ],
+    {
+     "user": "<user u1>"
+    }
+   ],
+   [
+    "get_event_emitter",
+    "a1"
+   ],
+   [
+    "get_system_oauth_token",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "config_get",
+    "task.model.default"
+   ],
+   [
+    "config_get",
+    "task.model.external"
+   ],
+   [
+    "process_pipeline_inlet_filter",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "user",
+        "content": "Use <$sk-chip|Chip> please"
+       }
+      ]
+     },
+     "<user u1>",
+     {
+      "m1": {
+       "id": "m1",
+       "info": {
+        "meta": {}
+       }
+      },
+      "m2": {
+       "id": "m2",
+       "info": {
+        "meta": {}
+       }
+      },
+      "arena": {
+       "id": "arena",
+       "owned_by": "arena"
+      },
+      "task-model": {
+       "id": "task-model"
+      }
+     }
+    ],
+    {}
+   ],
+   [
+    "get_filter_functions",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "id": "m1",
+      "info": {
+       "meta": {
+        "skillIds": [
+         "sk-entry",
+         "sk-hidden"
+        ]
+       }
+      }
+     },
+     []
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "inlet",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "user",
+        "content": "Use <$sk-chip|Chip> please"
+       }
+      ]
+     }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
+    "add_file_context",
+    [
+     [
+      {
+       "role": "system",
+       "content": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>"
+      },
+      {
+       "role": "user",
+       "content": "Use Chip please"
+      }
+     ],
+     "",
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "get_builtin_tools",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "__event_emitter__": "<callable emitter>",
+      "__event_call__": "<event_call>",
+      "__user__": {
+       "id": "u1",
+       "email": "ada@example.com",
+       "username": null,
+       "role": "user",
+       "name": "Ada",
+       "profile_image_url": "/api/v1/users/u1/profile/image",
+       "profile_banner_image_url": null,
+       "bio": null,
+       "gender": null,
+       "date_of_birth": null,
+       "timezone": null,
+       "presence_state": null,
+       "status_emoji": null,
+       "status_message": null,
+       "status_expires_at": null,
+       "info": null,
+       "settings": null,
+       "oauth": null,
+       "scim": null,
+       "last_active_at": 1,
+       "updated_at": 1,
+       "created_at": 1
+      },
+      "__metadata__": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-chip",
+        "sk-entry",
+        "sk-a"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {}
+      },
+      "__oauth_token__": {
+       "access_token": "sys"
+      },
+      "__request__": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+      "__model__": {
+       "id": "m1",
+       "info": {
+        "meta": {
+         "skillIds": [
+          "sk-entry",
+          "sk-hidden"
+         ]
+        }
+       }
+      },
+      "__chat_id__": "",
+      "__message_id__": "a1",
+      "__features__": {},
+      "__skill_ids__": [
+       "sk-chip",
+       "sk-entry",
+       "sk-a"
+      ]
+     },
+     {},
+     {
+      "id": "m1",
+      "info": {
+       "meta": {
+        "skillIds": [
+         "sk-entry",
+         "sk-hidden"
+        ]
+       }
+      }
+     }
+    ],
+    {
+     "is_note_chat": false
+    }
+   ],
+   [
+    "chat_completion_files_handler",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>"
+       },
+       {
+        "role": "user",
+        "content": "Use Chip please"
+       },
+       {
+        "role": "system",
+        "content": "[files]"
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-chip",
+        "sk-entry",
+        "sk-a"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {},
+       "tools": {
+        "view_skill": {
+         "spec": {
+          "name": "view_skill"
+         },
+         "type": "builtin"
+        }
+       }
+      },
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "view_skill"
+        }
+       }
+      ]
+     },
+     {
+      "__event_emitter__": "<callable emitter>",
+      "__event_call__": "<event_call>",
+      "__user__": {
+       "id": "u1",
+       "email": "ada@example.com",
+       "username": null,
+       "role": "user",
+       "name": "Ada",
+       "profile_image_url": "/api/v1/users/u1/profile/image",
+       "profile_banner_image_url": null,
+       "bio": null,
+       "gender": null,
+       "date_of_birth": null,
+       "timezone": null,
+       "presence_state": null,
+       "status_emoji": null,
+       "status_message": null,
+       "status_expires_at": null,
+       "info": null,
+       "settings": null,
+       "oauth": null,
+       "scim": null,
+       "last_active_at": 1,
+       "updated_at": 1,
+       "created_at": 1
+      },
+      "__metadata__": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-chip",
+        "sk-entry",
+        "sk-a"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {},
+       "tools": {
+        "view_skill": {
+         "spec": {
+          "name": "view_skill"
+         },
+         "type": "builtin"
+        }
+       }
+      },
+      "__oauth_token__": {
+       "access_token": "sys"
+      },
+      "__request__": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+      "__model__": {
+       "id": "m1",
+       "info": {
+        "meta": {
+         "skillIds": [
+          "sk-entry",
+          "sk-hidden"
+         ]
+        }
+       }
+      },
+      "__chat_id__": "",
+      "__message_id__": "a1",
+      "__features__": {}
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "resolve_system_prompt",
+    [
+     null,
+     {
+      "message_id": "a1",
+      "session_id": "s",
+      "params": {
+       "function_calling": "native"
+      },
+      "chat_id": "",
+      "model_id": "m1",
+      "tool_ids": null,
+      "skill_ids": [
+       "sk-chip",
+       "sk-entry",
+       "sk-a"
+      ],
+      "terminal_id": null,
+      "files": null,
+      "features": {},
+      "tools": {
+       "view_skill": {
+        "spec": {
+         "name": "view_skill"
+        },
+        "type": "builtin"
+       }
+      }
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "request",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>"
+       },
+       {
+        "role": "user",
+        "content": "Use Chip please"
+       },
+       {
+        "role": "system",
+        "content": "[files]"
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-chip",
+        "sk-entry",
+        "sk-a"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {},
+       "tools": {
+        "view_skill": {
+         "spec": {
+          "name": "view_skill"
+         },
+         "type": "builtin"
+        }
+       },
+       "system_prompt": "<skill id=\"sk-chip\" name=\"SK-CHIP\">\nsk-chip instructions\n</skill>\n<available_skills>\nWhen a skill's description fits the task, load it with view_skill before starting, and read the files it references with view_skill's path.\n<skill>\n<id>sk-a</id>\n<name>SK-A</name>\n<description>about sk-a</description>\n</skill>\n<skill>\n<id>sk-entry</id>\n<name>SK-ENTRY</name>\n<description>about sk-entry</description>\n</skill>\n</available_skills>",
+       "user_prompt": "Use Chip please",
+       "sources": []
+      },
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "view_skill"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  ]
+ },
+ "payload:skills_with_payload_tools_go_in_whole": {
+  "form_data": {
+   "model": "m1",
+   "messages": [
+    {
+     "role": "system",
+     "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>\n[templated Be brief.]"
+    },
+    {
+     "role": "user",
+     "content": "What is 2+2?"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "function": {
+      "name": "mine"
+     }
+    }
+   ],
+   "inlet_filtered": true,
+   "metadata": {
+    "message_id": "a1",
+    "session_id": "s",
+    "params": {
+     "function_calling": "native"
+    },
+    "chat_id": "",
+    "model_id": "m1",
+    "tool_ids": null,
+    "skill_ids": [
+     "sk-entry"
+    ],
+    "terminal_id": null,
+    "files": null,
+    "features": {},
+    "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+    "user_prompt": "What is 2+2?",
+    "sources": []
+   },
+   "request_filtered": true
+  },
+  "metadata": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "native"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-entry"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+   "user_prompt": "What is 2+2?",
+   "sources": []
+  },
+  "events": [],
+  "metadata_given_after": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "native"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-entry"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+   "user_prompt": "What is 2+2?",
+   "sources": []
+  },
+  "calls": [
+   [
+    "apply_system_prompt_to_body",
+    [
+     "Be brief.",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       }
+      ],
+      "skill_ids": [
+       "sk-a"
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ]
+     },
+     {
+      "message_id": "a1",
+      "session_id": "s",
+      "params": {
+       "function_calling": "native"
+      },
+      "chat_id": ""
+     },
+     "<user u1>"
+    ],
+    {
+     "replace": true
+    }
+   ],
+   [
+    "convert_url_images_to_base64",
+    [
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a"
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ]
+     }
+    ],
+    {
+     "user": "<user u1>"
+    }
+   ],
+   [
+    "get_event_emitter",
+    "a1"
+   ],
+   [
+    "get_system_oauth_token",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "config_get",
+    "task.model.default"
+   ],
+   [
+    "config_get",
+    "task.model.external"
+   ],
+   [
+    "process_pipeline_inlet_filter",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a"
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ]
+     },
+     "<user u1>",
+     {
+      "m1": {
+       "id": "m1",
+       "info": {
+        "meta": {}
+       }
+      },
+      "m2": {
+       "id": "m2",
+       "info": {
+        "meta": {}
+       }
+      },
+      "arena": {
+       "id": "arena",
+       "owned_by": "arena"
+      },
+      "task-model": {
+       "id": "task-model"
+      }
+     }
+    ],
+    {}
+   ],
+   [
+    "get_filter_functions",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "id": "m1",
+      "info": {
+       "meta": {
+        "skillIds": [
+         "sk-entry"
+        ]
+       }
+      }
+     },
+     []
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "inlet",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a"
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
+    "chat_completion_files_handler",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>"
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {}
+      }
+     },
+     {
+      "__event_emitter__": "<callable emitter>",
+      "__event_call__": "<event_call>",
+      "__user__": {
+       "id": "u1",
+       "email": "ada@example.com",
+       "username": null,
+       "role": "user",
+       "name": "Ada",
+       "profile_image_url": "/api/v1/users/u1/profile/image",
+       "profile_banner_image_url": null,
+       "bio": null,
+       "gender": null,
+       "date_of_birth": null,
+       "timezone": null,
+       "presence_state": null,
+       "status_emoji": null,
+       "status_message": null,
+       "status_expires_at": null,
+       "info": null,
+       "settings": null,
+       "oauth": null,
+       "scim": null,
+       "last_active_at": 1,
+       "updated_at": 1,
+       "created_at": 1
+      },
+      "__metadata__": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {}
+      },
+      "__oauth_token__": {
+       "access_token": "sys"
+      },
+      "__request__": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+      "__model__": {
+       "id": "m1",
+       "info": {
+        "meta": {
+         "skillIds": [
+          "sk-entry"
+         ]
+        }
+       }
+      },
+      "__chat_id__": "",
+      "__message_id__": "a1",
+      "__features__": {}
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "resolve_system_prompt",
+    [
+     null,
+     {
+      "message_id": "a1",
+      "session_id": "s",
+      "params": {
+       "function_calling": "native"
+      },
+      "chat_id": "",
+      "model_id": "m1",
+      "tool_ids": null,
+      "skill_ids": [
+       "sk-entry"
+      ],
+      "terminal_id": null,
+      "files": null,
+      "features": {}
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "request",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>"
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "mine"
+        }
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "native"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {},
+       "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+       "user_prompt": "What is 2+2?",
+       "sources": []
+      }
+     }
+    }
+   ]
+  ]
+ },
+ "payload:skills_legacy_carried_ids_not_pasted": {
+  "form_data": {
+   "model": "m1",
+   "messages": [
+    {
+     "role": "system",
+     "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>\n[templated Be brief.]"
+    },
+    {
+     "role": "user",
+     "content": "What is 2+2?"
+    }
+   ],
+   "inlet_filtered": true,
+   "metadata": {
+    "message_id": "a1",
+    "session_id": "s",
+    "params": {
+     "function_calling": "legacy"
+    },
+    "chat_id": "",
+    "model_id": "m1",
+    "tool_ids": null,
+    "skill_ids": [
+     "sk-entry"
+    ],
+    "terminal_id": null,
+    "files": null,
+    "features": {},
+    "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+    "user_prompt": "What is 2+2?",
+    "sources": []
+   },
+   "request_filtered": true
+  },
+  "metadata": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "legacy"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-entry"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+   "user_prompt": "What is 2+2?",
+   "sources": []
+  },
+  "events": [],
+  "metadata_given_after": {
+   "message_id": "a1",
+   "session_id": "s",
+   "params": {
+    "function_calling": "legacy"
+   },
+   "chat_id": "",
+   "model_id": "m1",
+   "tool_ids": null,
+   "skill_ids": [
+    "sk-entry"
+   ],
+   "terminal_id": null,
+   "files": null,
+   "features": {},
+   "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+   "user_prompt": "What is 2+2?",
+   "sources": []
+  },
+  "calls": [
+   [
+    "apply_system_prompt_to_body",
+    [
+     "Be brief.",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       }
+      ],
+      "skill_ids": [
+       "sk-a",
+       "sk-opt"
+      ]
+     },
+     {
+      "message_id": "a1",
+      "session_id": "s",
+      "params": {
+       "function_calling": "legacy"
+      },
+      "chat_id": ""
+     },
+     "<user u1>"
+    ],
+    {
+     "replace": true
+    }
+   ],
+   [
+    "convert_url_images_to_base64",
+    [
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a",
+       "sk-opt"
+      ]
+     }
+    ],
+    {
+     "user": "<user u1>"
+    }
+   ],
+   [
+    "get_event_emitter",
+    "a1"
+   ],
+   [
+    "get_system_oauth_token",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "config_get",
+    "task.model.default"
+   ],
+   [
+    "config_get",
+    "task.model.external"
+   ],
+   [
+    "process_pipeline_inlet_filter",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a",
+       "sk-opt"
+      ]
+     },
+     "<user u1>",
+     {
+      "m1": {
+       "id": "m1",
+       "info": {
+        "meta": {}
+       }
+      },
+      "m2": {
+       "id": "m2",
+       "info": {
+        "meta": {}
+       }
+      },
+      "arena": {
+       "id": "arena",
+       "owned_by": "arena"
+      },
+      "task-model": {
+       "id": "task-model"
+      }
+     }
+    ],
+    {}
+   ],
+   [
+    "get_filter_functions",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "id": "m1",
+      "info": {
+       "meta": {
+        "skillIds": [
+         "sk-entry"
+        ]
+       }
+      }
+     },
+     []
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "inlet",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief."
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "skill_ids": [
+       "sk-a",
+       "sk-opt"
+      ]
+     }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
+    "chat_completion_files_handler",
+    [
+     "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>"
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "legacy"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {}
+      }
+     },
+     {
+      "__event_emitter__": "<callable emitter>",
+      "__event_call__": "<event_call>",
+      "__user__": {
+       "id": "u1",
+       "email": "ada@example.com",
+       "username": null,
+       "role": "user",
+       "name": "Ada",
+       "profile_image_url": "/api/v1/users/u1/profile/image",
+       "profile_banner_image_url": null,
+       "bio": null,
+       "gender": null,
+       "date_of_birth": null,
+       "timezone": null,
+       "presence_state": null,
+       "status_emoji": null,
+       "status_message": null,
+       "status_expires_at": null,
+       "info": null,
+       "settings": null,
+       "oauth": null,
+       "scim": null,
+       "last_active_at": 1,
+       "updated_at": 1,
+       "created_at": 1
+      },
+      "__metadata__": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "legacy"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {}
+      },
+      "__oauth_token__": {
+       "access_token": "sys"
+      },
+      "__request__": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+      "__model__": {
+       "id": "m1",
+       "info": {
+        "meta": {
+         "skillIds": [
+          "sk-entry"
+         ]
+        }
+       }
+      },
+      "__chat_id__": "",
+      "__message_id__": "a1",
+      "__features__": {}
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "resolve_system_prompt",
+    [
+     null,
+     {
+      "message_id": "a1",
+      "session_id": "s",
+      "params": {
+       "function_calling": "legacy"
+      },
+      "chat_id": "",
+      "model_id": "m1",
+      "tool_ids": null,
+      "skill_ids": [
+       "sk-entry"
+      ],
+      "terminal_id": null,
+      "files": null,
+      "features": {}
+     },
+     "<user u1>"
+    ],
+    {}
+   ],
+   [
+    "process_filter_functions",
+    [],
+    {
+     "request": "namespace(app=namespace(state=namespace(MODELS={'m1': {'id': 'm1', 'info': {'meta': {}}}, 'm2': {'id': 'm2', 'info': {'meta': {}}}, 'arena': {'id': 'arena', 'owned_by': 'arena'}, 'task-model': {'id': 'task-model'}})), state=namespace())",
+     "filter_context": "<filter_context>",
+     "filter_functions": [
+      "<filter>"
+     ],
+     "filter_type": "request",
+     "form_data": {
+      "model": "m1",
+      "messages": [
+       {
+        "role": "system",
+        "content": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>"
+       },
+       {
+        "role": "user",
+        "content": "What is 2+2?"
+       },
+       {
+        "role": "system",
+        "content": "[templated Be brief.]"
+       }
+      ],
+      "inlet_filtered": true,
+      "metadata": {
+       "message_id": "a1",
+       "session_id": "s",
+       "params": {
+        "function_calling": "legacy"
+       },
+       "chat_id": "",
+       "model_id": "m1",
+       "tool_ids": null,
+       "skill_ids": [
+        "sk-entry"
+       ],
+       "terminal_id": null,
+       "files": null,
+       "features": {},
+       "system_prompt": "Be brief.\n<skill id=\"sk-entry\" name=\"SK-ENTRY\">\nsk-entry instructions\n</skill>",
+       "user_prompt": "What is 2+2?",
        "sources": []
       }
      }
@@ -23842,6 +25346,13 @@
      "n1"
     ],
     {}
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
    ],
    [
     "add_file_context",
@@ -24437,6 +25948,13 @@
     }
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "add_file_context",
     [
      [
@@ -24955,6 +26473,13 @@
     }
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "add_file_context",
     [
      [
@@ -25443,6 +26968,13 @@
     {}
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "add_file_context",
     [
      [
@@ -25922,6 +27454,13 @@
      "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10"
     ],
     {}
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
    ],
    [
     "add_file_context",
@@ -27164,6 +28703,13 @@
        }
       ]
      }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
     }
    ],
    [
@@ -31800,7 +33346,14 @@
      ],
      "What is 2+2?"
     ],
-    {}
+    {
+     "model": {
+      "id": "m1",
+      "info": {
+       "meta": {}
+      }
+     }
+    }
    ],
    [
     "process_filter_functions",
@@ -33717,6 +35270,13 @@
     }
    ],
    [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
+    }
+   ],
+   [
     "add_file_context",
     [
      [
@@ -34258,6 +35818,13 @@
        }
       ]
      }
+    }
+   ],
+   [
+    "skills.get_skills",
+    [],
+    {
+     "user_id": "u1"
     }
    ],
    [
@@ -34991,7 +36558,14 @@
      ],
      "What is 2+2?"
     ],
-    {}
+    {
+     "model": {
+      "id": "m1",
+      "info": {
+       "meta": {}
+      }
+     }
+    }
    ],
    [
     "process_filter_functions",

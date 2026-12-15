@@ -41,8 +41,20 @@ import { useDebouncedValue } from '@/lib/utils/useDebouncedValue';
 import { routePaths } from '@/routes/routePaths';
 import { useSingleUser } from '@/routes/workspace/workspaceAccess';
 import { parseSkillImport, type SkillListItem } from './skillTypes';
+import { UploadSkillDialog } from './UploadSkillDialog';
 
 const PER_PAGE = 30;
+
+/** JSON carries `SKILL.md` only: says how many files an export left out, and where they can be had (D4). */
+export function toastLeftOutFiles(skills: { file_count?: number }[]) {
+	const left = skills.reduce((n, s) => n + (s.file_count ?? 0), 0);
+	if (left === 0) return;
+	const withFiles = skills.filter((s) => (s.file_count ?? 0) > 0).length;
+	toast.info(
+		`${left} ${left === 1 ? 'file' : 'files'} in ${withFiles} ${withFiles === 1 ? 'skill' : 'skills'} left out of the JSON.`,
+		{ description: "Use Download as zip in a skill's editor to keep its files." }
+	);
+}
 
 /**
  * Ports workspace/Skills.svelte. Same shape as the Prompts list (search, view
@@ -75,6 +87,7 @@ export function SkillsPage() {
 	const [deleting, setDeleting] = useState<SkillListItem | null>(null);
 	const [activeOverride, setActiveOverride] = useState<Record<string, boolean>>({});
 	const importInput = useRef<HTMLInputElement>(null);
+	const [uploading, setUploading] = useState(false);
 
 	const isAdmin = user?.role === 'admin';
 	const can = (key: string) => isAdmin || Boolean(user?.permissions?.workspace?.[key]);
@@ -113,6 +126,12 @@ export function SkillsPage() {
 				visible: canImport
 			},
 			{
+				id: 'skills-upload',
+				label: 'Upload skill',
+				onClick: () => setUploading(true),
+				visible: canImport
+			},
+			{
 				id: 'skills-export',
 				label: 'Export JSON',
 				onClick: async () => {
@@ -120,8 +139,10 @@ export function SkillsPage() {
 						toastFailure("Couldn't export the skills.", error);
 						return null;
 					});
-					if (all)
+					if (all) {
 						saveAs(new Blob([JSON.stringify(all)], { type: 'application/json' }), `skills-export-${Date.now()}.json`);
+						toastLeftOutFiles(all);
+					}
 				},
 				visible: canExport
 			}
@@ -172,6 +193,7 @@ export function SkillsPage() {
 				new Blob([JSON.stringify([full])], { type: 'application/json' }),
 				`skill-${full.id}-export-${Date.now()}.json`
 			);
+			toastLeftOutFiles([full]);
 		}
 	};
 
@@ -246,6 +268,15 @@ export function SkillsPage() {
 			>
 				Models that use it lose it. It can't be undone.
 			</ConfirmDialog>
+
+			<UploadSkillDialog
+				open={uploading}
+				onOpenChange={setUploading}
+				onDone={() => {
+					setPage(1);
+					refetchList();
+				}}
+			/>
 
 			<input
 				ref={importInput}

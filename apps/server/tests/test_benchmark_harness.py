@@ -570,6 +570,22 @@ def test_the_steps_run_in_order_with_only_the_sandbox_tools_and_a_capturing_emit
     assert assistant == {'output': [_message('done')]}
 
 
+def test_a_harness_request_opts_out_of_the_wide_skill_set(pipeline_steps, monkeypatch):
+    # A run must not depend on the user's skill library, and view_skill is cut from its tools (skills Phase 3).
+    from local_llm.utils import middleware
+
+    seen = []
+    fake_payload = middleware.process_chat_payload
+
+    async def payload(request, form_data, user, metadata, model):
+        seen.append(metadata.get('offer_all_skills'))
+        return await fake_payload(request, form_data, user, metadata, model)
+
+    monkeypatch.setattr(middleware, 'process_chat_payload', payload)
+    asyncio.run(harness._run_pipeline(_hctx(), 'item', []))
+    assert seen == [False]
+
+
 def test_a_model_not_offered_a_sandbox_tool_is_refused_and_cleaned_up(pipeline_steps):
     calls, offered = pipeline_steps
     del offered['bash']

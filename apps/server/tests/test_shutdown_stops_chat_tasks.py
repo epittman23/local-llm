@@ -98,6 +98,7 @@ def test_shutdown_stops_the_chat_tasks_before_closing_the_pool(monkeypatch):
     state = SimpleNamespace(
         periodic_usage_pool_cleanup=background,
         periodic_session_pool_cleanup=background,
+        periodic_token_sweep=background,
         scheduler_worker_loop=background,
     )
 

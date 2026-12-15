@@ -8,6 +8,8 @@ import { useConnectionStore } from './connectionStore';
 import { SocketProvider, useSocket, useSocketReady } from './SocketProvider';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
+const endSessionIfRefused = vi.fn(async () => false);
+vi.mock('@/lib/auth/session', () => ({ endSessionIfRefused: () => endSessionIfRefused() }));
 
 let queryClient = new QueryClient();
 const render = (ui: React.ReactElement) =>
@@ -311,5 +313,41 @@ describe('SocketProvider', () => {
 		act(() => made[0].fire('disconnect', 'io client disconnect'));
 		act(() => vi.advanceTimersByTime(5000));
 		expect(useConnectionStore.getState().lost).toBe(false);
+	});
+
+	it('ends the session, without the banner, when the server closed the socket over its token', async () => {
+		endSessionIfRefused.mockResolvedValueOnce(true);
+		render(
+			<SocketProvider>
+				<Shell />
+			</SocketProvider>
+		);
+		await waitFor(() => expect(made[0]?.connected).toBe(true));
+		act(() => {
+			made[0].connected = false;
+			made[0].fire('disconnect', 'io server disconnect');
+		});
+		await waitFor(() => expect(endSessionIfRefused).toHaveBeenCalledTimes(1));
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 2500));
+		});
+		expect(made[0].connects).toBe(1);
+		expect(useConnectionStore.getState().lost).toBe(false);
+	});
+
+	it('connects again when the server closed the socket but the session still holds (a role change)', async () => {
+		endSessionIfRefused.mockResolvedValueOnce(false);
+		render(
+			<SocketProvider>
+				<Shell />
+			</SocketProvider>
+		);
+		await waitFor(() => expect(made[0]?.connected).toBe(true));
+		act(() => {
+			made[0].connected = false;
+			made[0].fire('disconnect', 'io server disconnect');
+		});
+		await waitFor(() => expect(made[0].connects).toBe(2));
+		expect(made[0].connected).toBe(true);
 	});
 });

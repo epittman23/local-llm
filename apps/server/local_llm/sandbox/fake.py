@@ -9,7 +9,7 @@ validators every backend calls; `put_files` leaves exactly the given root-owned
 files, so UID 1000 cannot change them or keep a planted one; every
 container has its uploads at `/workspace/uploads`, a read-only mount that
 `put_uploads` fills, which nothing in the guest can change, rename or
-remove; a stopped
+remove, and its skills likewise at `/workspace/skills` (`put_skills`); a stopped
 sandbox keeps its volume and a destroyed one loses it; a chat with no
 running sandbox cannot run anything, and one that stops during a command
 raises SandboxNotRunning instead of returning a result; and output goes
@@ -31,8 +31,9 @@ bash for `cat`, `ls`, `printf`, `sleep`, `ln -s`, `chmod`, `mkdir`, `mv`,
 `rm` and `rmdir` that honours the timeout without sleeping, and that runs the guest
 helpers the file tools use (sandbox/workspace.py: lllm-path, the listing and
 the write), the `bash` tool's listing of `/workspace/outputs`
-(sandbox/outputs.py) and the package telemetry's emptying of its events
-file (sandbox/telemetry.py) with their guest semantics; the PDF preview helpers are
+(sandbox/outputs.py), the package telemetry's emptying of its events
+file (sandbox/telemetry.py) and the Files tab's folder listing, zip and
+zip cleanup (sandbox/browse.py) with their guest semantics; the PDF preview helpers are
 not emulated, so they exit 127 and no previews are made. It is test support, not a shell.
 Every call is recorded in `FakeBackend.calls`, so a test can assert what the
 manager asked for, including the `('kill_uid_1000', ...)` entry that stands
@@ -42,17 +43,19 @@ for the kill every backend runs after every exec.
 import asyncio
 import datetime as dt
 import errno
+import io
 import itertools
 import os
 import posixpath
 import re
 import shlex
 import time
+import zipfile
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import NoReturn
 
-from local_llm.sandbox import outputs, runs, telemetry
+from local_llm.sandbox import browse, outputs, runs, telemetry
 from local_llm.sandbox import workspace as guest
 from local_llm.sandbox.backend import (
     validate_create,
@@ -60,6 +63,7 @@ from local_llm.sandbox.backend import (
     validate_list_workspace,
     validate_mirror_log,
     validate_put_files,
+    validate_put_skills,
     validate_put_uploads,
     validate_sandbox_path,
 )
@@ -84,6 +88,8 @@ from local_llm.sandbox.types import (
 TMP = '/tmp'
 #: Where every container mounts its chat's uploads, read-only (SandboxBackend.put_uploads).
 UPLOADS = f'{WORKSPACE}/uploads'
+#: Where every container mounts the skills its chat offers, read-only (SandboxBackend.put_skills).
+SKILLS = f'{WORKSPACE}/skills'
 
 
 def _error(code: int, path: str) -> OSError:
@@ -587,10 +593,14 @@ class FakeSandbox:
     #: container, keyed by guest path, UPLOADS itself included; emptied by `stop` (every start puts again), as
     #: the Kata backend does, and gone with `destroy`.
     uploads: dict[str, FakeFile] = field(default_factory=lambda: {UPLOADS: _uploads_root()})
+    #: The skills directory, mounted read-only at SKILLS as the uploads are at UPLOADS, and emptied by `stop` too.
+    skills: dict[str, FakeFile] = field(default_factory=lambda: {SKILLS: _uploads_root()})
 
     def entry(self, path: str) -> FakeFile | None:
-        """What the daemon finds at `path` in the running container: the uploads mount's entry, else the volume's."""
-        return (self.uploads if _under(path, UPLOADS) else self.files).get(path)
+        """What the daemon finds at `path` in the running container: a mount's entry, else the volume's."""
+        if _under(path, UPLOADS):
+            return self.uploads.get(path)
+        return (self.skills if _under(path, SKILLS) else self.files).get(path)
 
 
 def _uploads_root() -> FakeFile:
@@ -715,7 +725,7 @@ class FakeBackend:
         chat_id = validate_chat_id(chat_id)
         require_wrapped(argv, timeout_s)
         box = self._running(chat_id)
-        workspace = FakeWorkspace(box.files, box.rootfs, mounts={UPLOADS: box.uploads})
+        workspace = FakeWorkspace(box.files, box.rootfs, mounts={UPLOADS: box.uploads, SKILLS: box.skills})
         # The command runs on in the guest whatever happens to the caller, as T14's exec in a thread does, until it
         # ends or the kill ends it.
         command = asyncio.ensure_future(self.script(FakeExecRequest(chat_id, list(argv), timeout_s, stdin, workspace)))
@@ -792,6 +802,31 @@ class FakeBackend:
             path = f'{UPLOADS}/{name}'
             if (kept := box.uploads.get(path)) is None or kept.content != content:
                 box.uploads[path] = FakeFile(content=content, uid=SANDBOX_UID, mode=0o444)
+
+    async def put_skills(self, chat_id: str, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        self.calls.append(('put_skills', {'chat_id': chat_id, 'skills': _copy(skills)}))
+        chat_id = validate_chat_id(chat_id)
+        validate_put_skills(skills)
+        box = self._running(chat_id)
+        # Each skill's folder holds exactly its files (0444, folders 0755); one that does not is replaced whole, as
+        # Kata swaps in a new folder; folders not asked for go.
+        table = {SKILLS: box.skills[SKILLS]}
+        for name, files in skills:
+            top = f'{SKILLS}/{name}'
+            wanted = {f'{top}/{path}': content for path, content in files}
+            kept = {p: e for p, e in box.skills.items() if _under(p, top)}
+            if {p: e.content for p, e in kept.items() if e.content is not None} == wanted:
+                table.update(kept)
+                continue
+            table[top] = _uploads_root()
+            for path, content in wanted.items():
+                parent = posixpath.dirname(path)
+                while parent != top and parent not in table:
+                    table[parent] = _uploads_root()
+                    parent = posixpath.dirname(parent)
+                table[path] = FakeFile(content=content, uid=SANDBOX_UID, mode=0o444)
+        box.skills.clear()
+        box.skills.update(table)
 
     async def get_files(self, chat_id: str, paths: list[str], max_bytes: int) -> dict[str, bytes]:
         self.calls.append(('get_files', {'chat_id': chat_id, 'paths': _copy(paths), 'max_bytes': max_bytes}))
@@ -871,6 +906,8 @@ class FakeBackend:
             box.running = False
             box.ip = None
             box.uploads = {UPLOADS: _uploads_root()}
+            box.skills.clear()
+            box.skills[SKILLS] = _uploads_root()
 
     async def destroy(self, chat_id: str) -> None:
         self.calls.append(('destroy', {'chat_id': chat_id}))
@@ -1280,6 +1317,87 @@ def _truncate_helper(workspace: FakeWorkspace, path: str, expected: str) -> Fake
     return FakeRun(0)
 
 
+def _tree_helper(workspace: FakeWorkspace, path: str, start: int) -> FakeRun:
+    # browse.TREE_SCRIPT: refuse a folder UID 1000 cannot read and search; `find -P -mindepth 1 -maxdepth 1` as
+    # NUL-ended `<type>\t<size>\t<mtime>\t<name>` records, never following a symlink; `sort -z` (bytes, the C
+    # locale), `tail -z -n +start`, cut to TREE_PAGE_BYTES by `head -c`.
+    try:
+        _, entry = workspace._lookup(path, SANDBOX_UID)
+    except OSError:
+        entry = None
+    if entry is None or not entry.is_dir or not _allowed(entry, SANDBOX_UID, 0o5):
+        return FakeRun(1, stderr=f'{path} cannot be read\n'.encode())
+    records = []
+    for name in workspace.listdir(path):
+        child = workspace._get(f'{path}/{name}')
+        assert child is not None, 'listdir only names existing entries'
+        kind, size = (
+            ('l', len(child.link.encode()))
+            if child.link is not None
+            else ('d', 0)
+            if child.content is None
+            else ('p', 0)
+            if child.fifo
+            else ('f', len(child.content))
+        )
+        records.append(f'{kind}\t{size}\t{child.mtime:.10f}\t{name}\0'.encode())
+    return FakeRun(0, b''.join(sorted(records)[start - 1 :])[: browse.TREE_PAGE_BYTES])
+
+
+def _zip_helper(workspace: FakeWorkspace, path: str, cap: int) -> FakeRun:
+    # browse.ZIP_SCRIPT, as UID 1000: refuse a /workspace/.lllm that is not a real directory, empty ZIP_DIR, then
+    # zip the folder `path` (resolved by the caller) into ZIP_PATH: regular files UID 1000 can read, and folders, never
+    # through a symlink, ZIP_DIR left out; exit ZIP_OVER_CAP_EXIT, leaving a partial zip, past `cap` bytes. It does
+    # not know which image runs, so it always has Python.
+    base = posixpath.dirname(browse.ZIP_DIR)
+    found = workspace._get(base)
+    if found is not None and not found.is_dir:
+        return FakeRun(1)
+    try:
+        workspace.mkdir(base, parents=True)
+        for stale in [p for p in workspace.files if _under(p, browse.ZIP_DIR)]:
+            del workspace.files[stale]
+        workspace.mkdir(browse.ZIP_DIR)
+        workspace.chmod(browse.ZIP_DIR, 0o700)
+    except OSError as exc:
+        return FakeRun(1, stderr=f'{exc.strerror}\n'.encode())
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+
+        def walk(directory: str, relative: str) -> None:
+            try:
+                names = workspace.listdir(directory)
+            except OSError:
+                return
+            for name in names:
+                full = f'{directory}/{name}'
+                child = workspace._get(full)
+                assert child is not None, 'listdir only names existing entries'
+                shown = f'{relative}/{name}' if relative else name
+                if child.is_dir and full not in browse.SCRATCH:
+                    archive.writestr(f'{shown}/', b'')
+                    walk(full, shown)
+                elif child.link is None and not child.fifo and child.content is not None:
+                    if _allowed(child, SANDBOX_UID, 0o4):
+                        archive.writestr(shown, child.content)
+
+        walk(path, '')
+    data = buffer.getvalue()
+    over = len(data) > cap
+    workspace.write(browse.ZIP_PATH, data[: cap + 1] if over else data)
+    return FakeRun(browse.ZIP_OVER_CAP_EXIT if over else 0)
+
+
+def _zip_clean_helper(workspace: FakeWorkspace) -> FakeRun:
+    # browse.CLEAN_SCRIPT: nothing when /workspace/.lllm is a symlink, else `rm -rf` ZIP_DIR.
+    found = workspace._get(posixpath.dirname(browse.ZIP_DIR))
+    if found is not None and found.link is not None:
+        return FakeRun(0)
+    for path in [p for p in workspace.files if _under(p, browse.ZIP_DIR)]:
+        del workspace.files[path]
+    return FakeRun(0)
+
+
 def _guest_helper(args: list[str], request: FakeExecRequest) -> FakeRun:
     # What follows GUEST_SHELL in the argv: exactly one of the helpers, by the exact script text, or bash's 127.
     match args:
@@ -1297,6 +1415,12 @@ def _guest_helper(args: list[str], request: FakeExecRequest) -> FakeRun:
             return _runs_helper(request.workspace)
         case ['-c', telemetry.TRUNCATE_SCRIPT, 'lllm-telemetry', path, expected]:
             return _truncate_helper(request.workspace, path, expected)
+        case ['-c', browse.TREE_SCRIPT, 'lllm-tree', path, start]:
+            return _tree_helper(request.workspace, path, int(start))
+        case ['-c', browse.ZIP_SCRIPT, 'lllm-zip', path, cap]:
+            return _zip_helper(request.workspace, path, int(cap))
+        case ['-c', browse.CLEAN_SCRIPT, 'lllm-zip-clean']:
+            return _zip_clean_helper(request.workspace)
         case _:
             return _not_found(shlex.join(args))
 

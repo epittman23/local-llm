@@ -658,12 +658,35 @@ not write the directory the backend later handles. `put_uploads` removes
 stale files before it writes new ones, so a failed put leaves fewer files,
 never removed ones; `stop` empties the directory (every start puts the
 uploads again), so a stopped sandbox keeps none on the host's disk, outside
-the workspace's cap; `destroy` removes it. A workspace used before the
+the workspace's cap; `destroy` removes it. A running sandbox can hold up to
+2 × 200 MiB on the host's disk outside that cap: its uploads plus its
+skills (below). A workspace used before the
 mount existed can hold a symlink or file named `uploads` (UID 1000 cannot
 make one while the mount is there, a busy mount point): left alone, the
 guest mounted the uploads where such a symlink pointed (`/tmp`, `/etc`),
 and a file made the create fail, so `create` removes such an entry first,
 with debugfs on the unmounted, detached image.
+
+The skills a chat offers are a second mount beside it: `/workspace/skills`
+is a read-only bind of `DATA_DIR/sandbox/skills/<key>`, made at create and
+filled by `put_skills` (see "Skills"). Each skill is a folder of its own
+(`SKILL.md` and its files, files `0444`, folders `0755`); a skill whose
+folder already holds exactly its files is kept, and a changed one is built
+beside the directory (`.<key>.staging`) and swapped in whole as a new
+folder, so the wait for the guest compares the skills' folder names and
+inodes at the top only, however many files they hold. What is said above
+of the uploads mount holds for it too: read-only in the guest and busy as
+a mount point (checked on Kata, 2026-12-14), emptied by `stop`, removed by
+`destroy`, and a `skills` symlink or file left in an older workspace
+removed by `create`. Its host-side share is the same kind of read-only
+bind as the uploads' and is taken to be read-only the same way; it was not
+checked separately (the shim's mounts are not visible without root). A `create` empties it too unless it replaces a
+running container (a change of image, when the manager keeps its record),
+since the sync takes no record to mean an empty directory: a container
+that exited (after a reboot or a daemon restart) or none at all carries no
+skills into the new sandbox. A folder named `skills` that an older workspace
+holds is hidden under the mount while the sandbox runs and kept on the
+volume.
 
 `put_files` writes through Docker's archive API as root, then waits until
 the guest sees the new directory, root-owned `0555` with exactly the files
@@ -752,7 +775,7 @@ mirror, which only `pip install` uses.
 SDK, and covers `kata.py` and `lifespan.py` completely.
 `tests/test_sandbox_kata.py` runs the acceptance tests that need a real
 sandbox (VM boundary, network fence, cross-chat isolation, persistence and
-image switching, read-only uploads, timeout and background children,
+image switching, read-only uploads and skills, timeout and background children,
 cancellation, output flood, memory, fork bomb, PID 1, path confinement
 against a real symlink, restart sweep, the fixed-size volume, and the
 keep-or-remove dialog's listing of a stopped and of a running workspace
@@ -790,6 +813,7 @@ each persistent key to its owner and chat (`key`, `user_id`, `chat_id`).
 | Container | `lllm-sandbox-<key>`, labels `lllm.chat=<key>`, `lllm.scope`, `lllm.image` (and `lllm.ephemeral=1` for an unsaved chat) |
 | Workspace volume | Docker volume `lllm-sandbox-<key>` over the image file `DATA_DIR/sandbox/volumes/<key>.img`, attached to a loop device |
 | Uploads | `DATA_DIR/sandbox/uploads/<key>`, bound read-only at `/workspace/uploads` |
+| Skills | `DATA_DIR/sandbox/skills/<key>`, bound read-only at `/workspace/skills` |
 | Listing helper | `lllm-sandbox-list-<key>`, label `lllm.helper=list`, alive only while the keep-or-remove dialog lists a workspace |
 | Scope id | `DATA_DIR/sandbox/volumes/scope`; another app instance on the same daemon has its own |
 | Images and mirror | `local-llm/sandbox-data:<TAG>`, `local-llm/sandbox-web:<TAG>`; the `local-llm-sandbox-mirror` container |
@@ -943,6 +967,86 @@ cd apps/server
 LLLM_TEST_KATA=1 LLLM_SECRET_KEY=$(python3 -c 'print("x"*40)') \
   uv run --frozen python -m pytest tests/test_sandbox_uploads_kata.py -v -s
 ```
+
+## Skills
+
+`apps/server/local_llm/sandbox/skills.py` (docs/plans/skills.md, Phase 4).
+Before every `bash` and `view` call, inside the call's session and right
+after the uploads, the skills the request offers (`metadata['skill_ids']`,
+the set `view_skill` may load) are copied into `/workspace/skills/<id>/`:
+`SKILL.md` and every file of the skill at its relative path. A script runs
+from there (`python /workspace/skills/<id>/scripts/x.py`); the folder is
+read-only, so whatever it writes goes elsewhere in `/workspace`. Files are
+`0444`, so a script runs through its interpreter, not as `./x.py`.
+
+Which skills: the offered ids that are still enabled and that the calling
+user may read, checked again on every call; for an admin in another user's
+chat (Q14), only those the chat's owner may read too (a note names each one
+left out), and none when the owner cannot be looked up. They are copied in
+a fixed order, the order of `metadata['skill_ids']`, which
+`_apply_skills` (`utils/middleware.py`) sets: the latest message's chips,
+then the ids a sub-agent carries from its parent (already in this order),
+then the model entry's skills, then the rest by name. In that order each is
+kept while the skills come to at most 200 MiB together (`uploads.py`'s
+`MAX_TOTAL_BYTES`, the uploads' total); a skill that does not fit is left
+out, the ones after it are still tried, and each one left out gets a note
+in the `bash` result's stderr, repeated on every call while it applies. A
+skill holding a name the sandbox cannot take as a file name is left out
+the same way (the skill editor refuses such names, so only a skill written
+another way could hold one).
+
+How: `put_skills` on the backend (see "What each sandbox gets"). A call
+whose skills (each one's id and `updated_at`, and each file's path and
+sha256, from the `skill_file` listing, never the files' bytes) are those of
+the last copy on the running sandbox copies nothing and reads nothing more.
+The record is kept per sandbox by the manager and dropped when the sandbox
+stops or is destroyed. A sandbox starts with the directory empty (the
+backend empties it at `stop`, and at every `create` but one that only
+changes a running sandbox's image), so a chat that offers no skills never
+copies; a change hands the whole current set to `put_skills`, which keeps
+the unchanged skills as they are. A change to any one skill reads every
+copied skill's files from Postgres again (up to 200 MiB), not only the
+changed one's. A copy that
+fails never refuses the call: the stderr says the skills could not be
+copied (`view` adds it to its error, if it fails), and the next call copies
+again, an empty set included, since the failed copy may have left part of
+its set.
+
+The Run endpoint, which does not know the request's skills, copies none
+and leaves the directory as the chat's last call left it, as it does the
+uploads; the tag path's code blocks copy them as `bash` does.
+
+Sub-agents share their parent's sandbox (`_share_parent_sandbox` in
+`utils/subagents.py`), so they
+see the parent's `/workspace/skills`; their own calls copy nothing, as with
+the uploads. A model without the code interpreter has no sandbox, so
+nothing is mounted for it; `view_skill(id, path)` reads a skill's files
+either way. With the sandbox's tools offered, `view_skill` adds a
+`sandbox` line naming `/workspace/skills/<id>/`, or saying the skill is not
+in the sandbox when the cap left it out (docs/guides/assistant-tools.md);
+in a request that shares its parent's sandbox it says so and points at
+`ls /workspace/skills` instead.
+In an admin's call in another user's chat, that line does not apply the
+owner check; the `bash` note does.
+
+`tests/test_sandbox_skills.py` runs everywhere, against the FakeBackend.
+`tests/test_sandbox_skills_kata.py` is its acceptance test through the
+manager and the real `bash` tool: the directory is mounted `ro` beside the
+uploads; files are `0444` and folders `0755`; a script in a skill runs as
+UID 1000 and writes to the rest of `/workspace`; writing, deleting,
+renaming, `chmod`, creating a file or folder in it, and moving or removing
+the mount itself all fail; an unchanged set is copied once, a changed skill
+shows its new files and one no longer offered goes. It needs and skips like
+`tests/test_sandbox_kata.py`:
+
+```sh
+cd apps/server
+LLLM_TEST_KATA=1 LLLM_SECRET_KEY=$(python3 -c 'print("x"*40)') \
+  uv run --frozen python -m pytest tests/test_sandbox_skills_kata.py -v -s
+```
+
+It passed on the laptop on 2026-12-14 (Ubuntu 26.04, Kata 4.3.1 `kata-clh`,
+images `2026-11-12.1`), in 16 s.
 
 ## Outputs
 
@@ -1300,6 +1404,13 @@ caps as `bash` (Q25), so the next `bash` call never attaches them again.
   `bash`'s `timeout_s`, left out, is the admin's
   `code_interpreter.sandbox.timeout` (a cleared or invalid setting means
   60, `configured_timeout` in `tools/builtin.py`).
+  `bash` also takes a `description`, one short sentence saying what the
+  command does; it is never run or sent to the sandbox, and the reply's
+  step shows it as the step's title in place of the command (2026-12-12).
+  The schema the model sees lists it as required (`_SCHEMA_REQUIRED` in
+  `utils/tools.py`), since models skip optional arguments, but the server
+  does not enforce it: a call without one still runs, titled by its
+  command.
 - **The tag path** (legacy function calling,
   `utils/middleware.py` `_execute_code_in_sandbox`). Each
   `<code_interpreter>` block is written to `/workspace/.runs/<n>.py` (`n`
@@ -1386,6 +1497,131 @@ caps as `bash` (Q25), so the next `bash` call never attaches them again.
 
 `tests/test_sandbox_call_sites.py` covers all of these on the FakeBackend,
 including the `.runs` listing against the real script.
+
+## Browsing the workspace
+
+The chat's Files tab (docs/plans/chat-visibility.md, Phase 4) reads the
+chat's `/workspace` through three routes in `routers/sandbox.py`, which run
+`apps/server/local_llm/sandbox/browse.py`:
+
+- `GET /api/v1/sandbox/chats/{id}/tree?path=` lists one folder, one level
+  deep: `{"path", "entries": [{"name", "kind", "size", "mtime"}],
+  "truncated"}`, folders first, `kind` one of `dir`, `file`, `link`,
+  `other`.
+- `GET .../file?path=` serves one regular file as an attachment
+  (`filename*=UTF-8''...`), with `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; sandbox`. Its type comes
+  from its name, except that HTML, XHTML, XML, SVG and JavaScript are served
+  as `text/plain`. With `as=html`, an `.html` or `.htm` file comes back as
+  JSON `{"document": ...}` with the HTML policy in front, the same as
+  `GET /outputs/{id}/html` returns it (at most 5 MiB), for the canvas's
+  sandboxed frame.
+- `GET .../zip?path=` returns a folder, or the whole workspace, as
+  `<folder>.zip` (`workspace.zip` for the root).
+
+**Who may.** The chat's owner, or an admin while `ENABLE_ADMIN_CHAT_ACCESS`
+is on, which is the same rule as running code in another user's chat (Q14).
+Anyone else, a missing chat, and an unsaved (`temporary:`, `channel:`) or
+non-UUID id get 404. The owner's own sub-agent chat shows its parent's
+workspace, by the same rule `adopt_parent_sandbox` uses. The manager's
+session still checks that the user may use that chat. With no sandbox
+manager the routes answer 503.
+
+**Paths.** A path is `/workspace` or a path under it; a relative path is
+taken from `/workspace`, and an empty one is `/workspace`. It is checked on
+the host with `workspace.confine`'s rules before anything runs, so `..`
+escapes, absolute paths outside `/workspace`, NUL and newline are 422. In
+the guest, `lllm-path` must give back the same path: a path that is a
+symlink, or that goes through one, is 422 and is never followed. The
+daemon's stat then decides the kind, and the wrong kind is 422 (a file for
+`tree` or `zip`; a folder, link, FIFO or file UID 1000 cannot read for
+`file`). Nothing at the path is 404.
+
+**The app's own folder.** `/workspace/.lllm` (PDF previews and the zip's
+scratch folder, `browse.INTERNAL`) is not the chat's files, so the root
+listing leaves it out (`list_tree` drops it after the guest prints it, so
+paging still counts it), and a `tree` of it or anything under it is 422
+before any sandbox starts, as zipping its scratch folder is. A `.lllm` the
+chat made in another folder is listed like any entry; `file` is unchanged.
+
+**Starting, the lock and busy.** Each call is one `SandboxManager.session`,
+so it takes the chat's lock and, for a stopped sandbox, a slot and a start,
+the way a tool call does. The usual idle stop applies afterwards. The
+session waits at most 10 s for the lock (`BROWSE_LOCK_WAIT_S`, the
+session's `lock_wait_s`), which a reply's tool call holds. After that it
+answers 409 `The agent is using the workspace. Try again in a moment.`
+Only the lock is timed, not the start or the wait for a slot after it. A
+chat whose sandbox never ran (no workspace record,
+`SandboxManager.has_workspace`) lists an empty `/workspace`, and is 404 for
+anything else, without starting a sandbox. Opening the tab therefore never
+creates a volume or counts against `max_workspaces`. The disk image is
+never read on the host.
+
+**The listing** is a fixed script, given the folder as `"$1"` and the first
+record as `"$2"`:
+
+```sh
+/usr/bin/find -P "$1" -mindepth 1 -maxdepth 1 -printf '%y\t%s\t%T@\t%f\0' 2>/dev/null \
+  | /usr/bin/sort -z | /usr/bin/tail -z -n "+$2" | /usr/bin/head -c 16384
+```
+
+The script first refuses a folder UID 1000 cannot read and search. An
+exec's stdout is capped at 20,000 characters, so the listing is read in
+pages of 16 KiB. Each page starts from the record after the last whole
+record of the page before, and the sort keeps the order the same on every
+page. All pages run in the one session. Reading stops at 2,000 entries or
+64 KiB of records, and then the result is `truncated`. Records are parsed
+as untrusted, and one is dropped when it does not have four fields, its
+type is not one letter, its size or time is not a number, or its name is
+empty, `.`, `..` or holds `/`. Names may hold tabs and newlines. A name
+that is not UTF-8 is shown with U+FFFD; such a file cannot be downloaded by
+that name.
+
+**Downloads** read the file through the daemon (`get_files`), at most
+500 MiB (`BROWSE_MAX_BYTES`). A larger file is 413 before it is read. The
+file is held in the server's memory while it is served, so at most two file
+or zip reads run at once across the server (`BROWSE_READS`); a third waits.
+The canvas asks for at most its 10 MiB view limit (`?max_bytes=`), so a
+large file opened from an address is refused by its size, never read to
+show a part of it.
+
+**The zip** cannot go to the guest's `/tmp`, for two reasons:
+
+- `get_files` reads only under `/workspace`;
+- `/tmp` is a 256 MiB tmpfs, under the zip's cap.
+
+So the zip is built in `/workspace/.lllm/zip` instead, read back, and then
+removed by a second fixed script (`CLEAN_SCRIPT`). The lock is held the
+whole time, so no listing sees the zip. The script refuses a
+`/workspace/.lllm` that is a symlink or not a folder, and empties the zip
+folder before each zip, so a zip left by a failed removal goes then.
+
+The zip is built by a fixed Python script (stdlib `zipfile`) rather than
+`python3 -m zipfile -c`, which follows symlinks and would open a FIFO. The
+script:
+
+- walks without following symlinks;
+- adds regular files only, opened with `O_NOFOLLOW | O_NONBLOCK` and
+  checked with `fstat`, plus the folders themselves;
+- leaves the zip folder out;
+- exits 3 once the zip passes 500 MiB, which the route answers with 413.
+
+It may run for 120 s (`ZIP_TIMEOUT_S`), holding the chat's lock, so a
+reply's tool calls wait behind a large zip. The app's own scratch,
+`/workspace/.lllm`, is left out of it. Only the `data` image has Python, at
+`/opt/conda/bin/python3`, and it runs with `-I -S` so the image's
+sitecustomize telemetry hook does not run. A sandbox running the `web` image
+answers 503 with a message saying so; it is not switched to `data` behind
+the agent's back. Zipping the zip folder itself is 422.
+
+`tests/test_sandbox_browse.py` covers the routes on the FakeBackend, which
+emulates the listing, zip and cleanup scripts (`fake.py`). That includes
+hostile names, the paging and both caps, links, the headers, the zip and
+its cleanup, the busy answer, a slow start under the lock wait, who may,
+and the sub-agent's parent workspace. On 2026-12-12 the scripts were also
+run by hand in both images under runc (not Kata), with `find`, `sort`,
+`tail -z` and `head` from GNU or uutils. That run checked what the scripts
+print and what they leave out; it was not a full Files tab call.
 
 ## Workspace cap and deletion
 

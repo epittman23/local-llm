@@ -102,6 +102,7 @@ from local_llm.env import (
     LLLM_ADMIN_EMAIL,
     LLLM_ADMIN_NAME,
     LLLM_ADMIN_PASSWORD,
+    LLLM_AGENT_ACCOUNT,
     LLLM_AUTH_TRUSTED_EMAIL_HEADER,
     LLLM_BUILD_HASH,
     LLLM_NAME,
@@ -191,6 +192,7 @@ from local_llm.socket.main import (
     get_models_in_use,
     get_user_id_from_session_pool,
     periodic_session_pool_cleanup,
+    periodic_token_sweep,
     periodic_usage_pool_cleanup,
 )
 from local_llm.socket.main import (
@@ -211,6 +213,7 @@ from local_llm.utils import logger
 from local_llm.utils.access_control import has_permission
 from local_llm.utils.access_control.folders import has_folder_write_access
 from local_llm.utils.actions import chat_action as chat_action_handler
+from local_llm.utils.agent_account import AgentGuardMiddleware, token_allowed_for_user
 from local_llm.utils.anthropic import (
     anthropic_error_for_openai_response,
     convert_anthropic_to_openai_payload,
@@ -226,6 +229,7 @@ from local_llm.utils.auth import (
     get_admin_user,
     get_http_authorization_cred,
     get_verified_user,
+    is_valid_token,
 )
 from local_llm.utils.background import run_in_background
 from local_llm.utils.chat import (
@@ -438,6 +442,11 @@ async def lifespan(app: FastAPI):
             # Disable signup since we now have an admin
             await Config.upsert({'ui.enable_signup': False})
 
+    if LLLM_AGENT_ACCOUNT:
+        from local_llm.utils.agent_account import ensure_agent_account
+
+        await ensure_agent_account()
+
     # This should be blocking (sync) so functions are not deactivated on first /get_models calls
     # when the first user lands on the / route.
     log.info('Installing external dependencies of functions and tools...')
@@ -450,6 +459,7 @@ async def lifespan(app: FastAPI):
 
     app.state.periodic_usage_pool_cleanup = asyncio.create_task(periodic_usage_pool_cleanup())
     app.state.periodic_session_pool_cleanup = asyncio.create_task(periodic_session_pool_cleanup())
+    app.state.periodic_token_sweep = asyncio.create_task(periodic_token_sweep())
 
     from local_llm.utils.automations import scheduler_worker_loop
 
@@ -559,6 +569,7 @@ async def _shutdown(app) -> None:
 
     app.state.periodic_usage_pool_cleanup.cancel()
     app.state.periodic_session_pool_cleanup.cancel()
+    app.state.periodic_token_sweep.cancel()
     app.state.scheduler_worker_loop.cancel()
 
     await publish_event(app, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
@@ -877,6 +888,12 @@ try:
 except ValueError as e:
     logger.error(f'Invalid audit level: {AUDIT_LOG_LEVEL}. Error: {e}')
     audit_level = AuditLevel.NONE
+
+# Innermost of the HTTP middlewares, so it reads response bodies before audit
+# and compression do: the settings the test agent account reads come back with
+# their secrets blanked. Its writes to settings and users are refused earlier,
+# in get_current_user (utils/agent_account.py).
+app.add_middleware(AgentGuardMiddleware)
 
 # Added before CompressMiddleware so audit sits inside compression and
 # captures response bodies before they are compressed (last added runs
@@ -1786,6 +1803,7 @@ async def _emit_tasks_cancel(metadata: dict) -> None:
 
 async def _process_chat(request: Request, form_data: dict, user, metadata: dict, model: dict, tasks=None):
     """Run one model's reply through the chat pipeline, reporting failures and cleaning up after it."""
+    stopped = False
     try:
         form_data, metadata, events = await process_chat_payload(request, form_data, user, metadata, model)
 
@@ -1808,6 +1826,7 @@ async def _process_chat(request: Request, form_data: dict, user, metadata: dict,
         return await process_chat_response(response, ctx)
     except asyncio.CancelledError:
         log.info('Chat processing was cancelled')
+        stopped = True
         try:
             await asyncio.shield(_emit_tasks_cancel(metadata))
         except Exception:
@@ -1835,7 +1854,10 @@ async def _process_chat(request: Request, form_data: dict, user, metadata: dict,
     finally:
         await _disconnect_mcp_clients(metadata)
         await _end_chat_task(request, user, metadata)
-        await _run_pending_internal_messages(request, form_data, user, metadata)
+        # Sub-agent results queued while this reply ran start the next one, but not after Stop: that new reply
+        # would take a task id the Stop never saw and run on. They wait for the chat's next reply to end.
+        if not stopped:
+            await _run_pending_internal_messages(request, form_data, user, metadata)
 
 
 def _tasks_for_model(tasks, idx: int):
@@ -2433,7 +2455,16 @@ async def get_app_config(request: Request):
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail='Invalid token',
             )
-        if data is not None and 'id' in data:
+        # The same checks as get_current_user: a revoked token, or an agent
+        # token living longer than an hour, gets the signed-out config.
+        if (
+            data is not None
+            and 'id' in data
+            and token_allowed_for_user(data)
+            and await is_valid_token(
+                data, getattr(getattr(getattr(request, 'app', None), 'state', None), 'redis', None)
+            )
+        ):
             user = await Users.get_user_by_id(data['id'])
 
     onboarding = False

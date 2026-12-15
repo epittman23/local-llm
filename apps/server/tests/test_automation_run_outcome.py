@@ -22,10 +22,16 @@ from local_llm.events import EVENTS
 from local_llm.utils import automations
 
 USER = SimpleNamespace(id='u1')
+
+
 METADATA = {'chat_id': 'c1', 'message_id': 'r1', 'automation_id': 'auto-1'}
 
 
-def _finish(monkeypatch, *, stored_message=None, error=None):
+async def _async(value):
+    return value
+
+
+def _finish(monkeypatch, *, stored_message=None, error=None, history=None):
     runs: list[tuple] = []
     published: list[tuple] = []
     emitted: list[dict] = []
@@ -39,6 +45,10 @@ def _finish(monkeypatch, *, stored_message=None, error=None):
     async def get_message(chat_id, message_id):
         return stored_message
 
+    async def get_chat(chat_id):
+        # The chat JSON, which alone keeps a reply's `stopped` mark.
+        return SimpleNamespace(id=chat_id, chat={'history': {'messages': history or {}}})
+
     async def get_automation(automation_id):
         return SimpleNamespace(id=automation_id, name='Daily digest')
 
@@ -50,6 +60,7 @@ def _finish(monkeypatch, *, stored_message=None, error=None):
     monkeypatch.setattr(automations, '_record_run', record_run)
     monkeypatch.setattr(automations, 'publish_event', publish)
     monkeypatch.setattr(automations.Chats, 'get_message_by_id_and_message_id', get_message)
+    monkeypatch.setattr(automations.Chats, 'get_chat_by_id', get_chat)
     monkeypatch.setattr(automations.Automations, 'get_by_id', get_automation)
     monkeypatch.setattr(socket_main.sio, 'emit', emit)
 
@@ -80,6 +91,22 @@ def test_a_provider_error_saved_inside_the_stream_is_a_failure(monkeypatch):
 
     assert runs == [('auto-1', 'error', 'c1', 'Provider disconnected')]
     assert [p[0] for p in published] == [EVENTS.AUTOMATION_RUN_FAILED]
+
+
+def test_a_reply_stopped_before_the_run_waited_for_it_is_a_failure(monkeypatch):
+    """The message table keeps no `stopped` mark: the chat JSON tells a stopped reply from a finished one."""
+    runs, published, _ = _finish(
+        monkeypatch, stored_message={'done': True, 'content': 'half'}, history={'r1': {'done': True, 'stopped': True}}
+    )
+
+    assert runs == [('auto-1', 'error', 'c1', automations.REPLY_STOPPED)]
+    assert [p[0] for p in published] == [EVENTS.AUTOMATION_RUN_FAILED]
+
+    # A mark the message itself carries is read as it is.
+    runs, _, _ = _finish(monkeypatch, stored_message={'done': True, 'stopped': True})
+    assert runs == [('auto-1', 'error', 'c1', automations.REPLY_STOPPED)]
+    runs, _, _ = _finish(monkeypatch, stored_message={'done': True, 'stopped': False})
+    assert runs == [('auto-1', 'success', 'c1', None)]
 
 
 def test_a_reply_that_never_finished_is_a_failure(monkeypatch):
@@ -296,6 +323,9 @@ def _chat_run(monkeypatch, handler, stored_message):
     monkeypatch.setattr(automations.Config, 'get', config_get)
     monkeypatch.setattr(automations.Chats, 'insert_new_chat', insert_chat)
     monkeypatch.setattr(automations.Chats, 'get_message_by_id_and_message_id', get_message)
+    monkeypatch.setattr(
+        automations.Chats, 'get_chat_by_id', lambda chat_id: _async(SimpleNamespace(id=chat_id, chat={}))
+    )
     monkeypatch.setattr(automations.Automations, 'get_by_id', get_automation)
     monkeypatch.setattr(automations, '_resolve_model_defaults', model_defaults)
     monkeypatch.setattr(automations, '_build_request', lambda app, token=None: None)

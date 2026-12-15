@@ -142,6 +142,80 @@ each.
 reranking engine "Default (SentenceTransformers)" with model
 `BAAI/bge-reranker-v2-m3`; top K 5, top K reranker 3.
 
+### Whole files or retrieval
+
+A file attached in a chat reaches the model either whole (its full
+extracted text) or by retrieval (the chunks that best match the question).
+Since 2026-12-10 the choice is made when the message is sent, for the
+model it goes to, in `chat_completion_files_handler`
+(`resolve_upload_contexts`):
+
+1. A `context` already on the item wins: pasted long text, canvas files and
+   web pages are always sent whole, and so are files in chats saved before
+   this change whose account default was the entire document then.
+2. Otherwise the Workspace model entry's Capabilities > "Attached files"
+   (`meta.defaultUploadContext`: `full` or `focused`).
+3. Otherwise the person's Settings > Interface > Default Upload Mode
+   (`settings.ui.defaultUploadContext`).
+4. Otherwise focused retrieval.
+
+This holds for any client: a file sent through the API without a
+`context` follows the model, then the account, as one attached in the app
+does. Only uploaded files (`type: file`) take the default; knowledge bases,
+notes and web pages keep their own handling. When every attached item is
+sent whole, no search queries are generated.
+
+A file to be sent whole that would not fit the model's context window is
+sent by retrieval instead (`fall_back_oversized_files`, since 2026-12-10).
+This needs the entry's Capabilities > "Context window" (`meta.contextLength`,
+in tokens); an entry without it never falls back.
+
+- **Count:** the file's stored text and the request's messages, with the
+  configured tiktoken encoding (Admin > Settings > Documents,
+  `rag.tiktoken_encoding_name`, default `cl100k_base`), times 1.15, since
+  that encoding only approximates the Qwen and Ling tokenizers. tiktoken
+  fetches the encoding on first use (into `DATA_DIR/cache/tiktoken`), in a
+  thread with a 10-second limit; where it cannot, about three characters
+  count as a token for that request, and the next request tries again.
+- **Budget:** the window less a reserve for the answer, the system prompt
+  and the tool schemas (the chat's own `max_tokens`, then the entry's,
+  else a quarter of the window), less the messages.
+- **Order:** files in the order attached; each that still fits stays
+  whole, each that does not is searched instead, and the reply's status
+  says so ("paper.pdf is too large to send whole; using retrieval").
+- Only uploaded files with a file id are counted; their vector collection
+  is what retrieval searches. Knowledge bases and notes sent whole are not
+  counted, so they can still overflow the window.
+- A file stays whole when it has nothing to search: its indexing failed or
+  has not finished. So does a file the user cannot read (the sources step
+  refuses it as before) and one that a folder grant alone makes readable.
+- Nothing falls back while Admin > Settings > Documents sends every file
+  whole (bypass embedding and retrieval, or full context mode).
+
+The check is an estimate: a whole file plus a long chat can still exceed
+the window by the tool schemas or the answer, and then the server's error
+is the same as before.
+
+### Where retrieved text goes
+
+Retrieved excerpts, and the whole text of a file sent in full, reach the
+model wrapped in the retrieval prompt (`rag.template`). That block goes at
+the end of the system message or at the start of the latest user message.
+Since 2026-12-10 each Workspace model entry chooses, under Capabilities >
+"Retrieved text goes in" (`meta.ragPlacement`: `system` or `user`); an
+entry left at "Server default" follows `RAG_SYSTEM_CONTEXT` (default off:
+the user message). Both places where the context is added follow it: when
+a turn starts (`apply_source_context_to_messages`) and after tool calls
+(`_add_source_context`).
+
+The trade-off: some small models read context in the system message far
+more reliably (`ling3` called a tool on 3 of 3 replayed first turns there
+and 0 of 3 in the user message, in
+[experiments/ling3-files-and-tools](../../experiments/ling3-files-and-tools/report.md)),
+but a system message that changes each turn, as retrieved excerpts do,
+defeats the prompt cache on every retrieval turn. A file sent whole keeps
+the system message the same from turn to turn, so the cache holds.
+
 ## Memory background review
 
 With memories on, the app can also review a chat every 10th user turn
@@ -157,3 +231,54 @@ to know:
   carrying the last 16 messages.
 - **Not yet seen working end to end.** The setting is stored, but no
   ten-turn chat has run since.
+
+## Skills: `view_skill`
+
+Since Phase 3 of [the skills plan](../plans/skills.md), a model finds
+skills on its own. `_apply_skills` (`utils/middleware.py`) builds what a
+request offers from one access-filtered skills query, with no chat lookup:
+
+- **Offered**: every enabled skill the user can read whose `SKILL.md` does
+  not set `disable-model-invocation: true` (a skill saved before the flag
+  was stored in meta has its `SKILL.md` read for it), plus the model entry's skills,
+  the latest message's `/` chips and the ids a sub-agent, timer or tool
+  approval carries (those even when they set the flag). A chip goes in
+  whole (`<skill id=… name=…>`); the rest are listed in
+  `<available_skills>` by id, name and description, the name cut to 64
+  characters and the description to its first 300, all HTML-escaped so a
+  skill's text cannot close the tags around it, under one line telling the model to load a
+  skill with `view_skill` when its description fits the task, before
+  starting, and to read the files it references with `path`.
+- **Without builtin tools** (legacy function calling, a model with builtin
+  tools off, or an API caller without a socket session) the model cannot
+  call `view_skill`, so only the entry's skills and the chips are offered,
+  in whole. Ids a request carries do not count then, so the wide set is
+  never pasted in whole. The same holds for a request that sends its own
+  `tools`, and for one whose metadata sets `offer_all_skills: False`: the
+  benchmark harness does, so a run never depends on the user's skill
+  library.
+- **`view_skill(id, path?)`** loads only what this request offered: any
+  other id is "not available in this chat", and the read access check still
+  applies. Without `path` it returns the name, the `SKILL.md` text and the
+  skill's files (path and size). When the request offers the code
+  interpreter's sandbox tools, the offered skills are also copied,
+  read-only, to `/workspace/skills/<id>/` before every `bash` and `view`
+  call (docs/guides/sandbox.md, "Skills"), and the result's `sandbox` line
+  says so, naming that folder; a skill left out of the copy (the offered
+  skills come to more than 200 MiB together, filled in the order chips,
+  carried ids, the entry's skills, the rest by name) gets a `sandbox` line
+  saying it is not in the sandbox, and `bash` notes why in its stderr.
+  Without the sandbox tools nothing is mounted and there is no `sandbox`
+  line. With `path` it returns that file's text, at most 256 KiB of it
+  (`truncated` when cut); a file that is not UTF-8 text returns its size
+  and a note that it is a binary file that cannot be shown here, which adds
+  where the sandbox has it when the skill is there.
+- **The offered ids' order** is the copy order above; the prompt still
+  lists the skills by id.
+- **Sub-agents** carry the offered set in their `skill_ids`, in its order,
+  so they are offered the same skills and `view_skill` refuses the same ones.
+  They share their parent's sandbox, so they see the parent's
+  `/workspace/skills` and copy nothing of their own; there, and in a
+  finished sub-agent's chat, `view_skill`'s `sandbox` line says the request
+  uses its parent's sandbox and to `ls /workspace/skills`, never that a
+  skill is mounted.

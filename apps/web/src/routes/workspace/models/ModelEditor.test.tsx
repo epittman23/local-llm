@@ -472,6 +472,85 @@ describe('ModelEditor attachments and capabilities', () => {
 		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.terminalId).toBe('t1');
 	});
 
+	it('puts retrieved text in the system message', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true }, ragPlacement: 'user' } }
+		});
+		const field = await screen.findByRole('combobox', { name: 'Retrieved text goes in' });
+		expect(field).toHaveTextContent('User message');
+		fireEvent.click(field);
+		fireEvent.click(await screen.findByRole('option', { name: 'System message' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.ragPlacement).toBe('system');
+	});
+
+	it('drops the placement when set back to the server default', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true }, ragPlacement: 'system' } }
+		});
+		fireEvent.click(await screen.findByRole('combobox', { name: 'Retrieved text goes in' }));
+		fireEvent.click(await screen.findByRole('option', { name: 'Server default' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta).not.toHaveProperty('ragPlacement');
+	});
+
+	it('sends attached files whole for this model, and back to the account default', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true } } }
+		});
+		const field = await screen.findByRole('combobox', { name: 'Attached files' });
+		expect(field).toHaveTextContent('Account default');
+		fireEvent.click(field);
+		fireEvent.click(await screen.findByRole('option', { name: 'Entire document' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.defaultUploadContext).toBe('full');
+	});
+
+	it('saves the context window in tokens, and refuses one it cannot read', async () => {
+		const { onSubmit } = renderEditor({
+			model: { ...existing, meta: { capabilities: { file_upload: true, file_context: true } } }
+		});
+		const field = await screen.findByRole('textbox', { name: 'Context window' });
+		fireEvent.change(field, { target: { value: '128k' } });
+		fireEvent.blur(field);
+		expect(
+			await screen.findByText('Enter the context window as a whole number of tokens, or leave it empty.')
+		).toBeVisible();
+		expect(field).toHaveAttribute('aria-invalid', 'true');
+		save('Save changes');
+		await waitFor(() => expect(field).toHaveFocus());
+		expect(onSubmit).not.toHaveBeenCalled();
+		fireEvent.change(field, { target: { value: '131072' } });
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta.contextLength).toBe(131072);
+	});
+
+	it('drops the upload mode when set back to the account default', async () => {
+		const { onSubmit } = renderEditor({
+			model: {
+				...existing,
+				meta: { capabilities: { file_upload: true, file_context: true }, defaultUploadContext: 'focused' }
+			}
+		});
+		fireEvent.click(await screen.findByRole('combobox', { name: 'Attached files' }));
+		fireEvent.click(await screen.findByRole('option', { name: 'Account default' }));
+		save('Save changes');
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(vi.mocked(onSubmit).mock.calls[0][0].meta).not.toHaveProperty('defaultUploadContext');
+	});
+
+	it('hides where retrieved text goes while file context is off', async () => {
+		renderEditor({ model: { ...existing, meta: { capabilities: { file_upload: true, file_context: false } } } });
+		await screen.findByRole('heading', { name: 'Capabilities' });
+		expect(screen.queryByRole('combobox', { name: 'Retrieved text goes in' })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Attached files' })).toBeNull();
+		expect(screen.queryByRole('textbox', { name: 'Context window' })).toBeNull();
+	});
+
 	it('turns a builtin tool off and a default feature on, and stores a voice', async () => {
 		const { onSubmit } = renderEditor();
 		fireEvent.click(await screen.findByRole('button', { name: 'Builtin tools, voice and parameters' }));

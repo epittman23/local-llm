@@ -14,10 +14,33 @@ const readPersistedSidebarOpen = () => {
 	}
 };
 
+/** The chat sidebar's tabs, in their order (docs/plans/chat-sidebar.md). */
+export const CHAT_PANEL_TABS = ['plan', 'agents', 'files', 'context', 'controls'] as const;
+export type ChatPanelTab = (typeof CHAT_PANEL_TABS)[number];
+
+/** The chat sidebar's last tab, kept per browser. */
+const CHAT_PANEL_TAB_KEY = 'chatSidebar.tab';
+const readChatPanelTab = (): ChatPanelTab | null => {
+	try {
+		const tab = localStorage.getItem(CHAT_PANEL_TAB_KEY);
+		return CHAT_PANEL_TABS.find((t) => t === tab) ?? null;
+	} catch {
+		return null;
+	}
+};
+
 type UIState = {
-	/** The chat controls panel (Phase 10g). */
-	controlsOpen: boolean;
-	setControlsOpen: (open: boolean) => void;
+	/**
+	 * The chat sidebar: open or not, and its tab, the last one shown in this
+	 * browser (null before the first; the page then picks Agents while a
+	 * sub-agent runs, else Plan).
+	 */
+	chatPanel: { open: boolean; tab: ChatPanelTab | null };
+	/** Opens the chat sidebar on `tab` (or moves it there), and remembers the tab. */
+	openChatPanel: (tab: ChatPanelTab) => void;
+	closeChatPanel: () => void;
+	/** Opens the chat sidebar on `tab`, or closes it when it is already open there (the Controls shortcut). */
+	toggleChatPanel: (tab: ChatPanelTab) => void;
 	/** The chat search dialog (Ctrl/Cmd+K, or Search in the sidebar). */
 	searchOpen: boolean;
 	setSearchOpen: (open: boolean) => void;
@@ -27,8 +50,21 @@ type UIState = {
 };
 
 export const useUIStore = create<UIState>((set, get) => ({
-	controlsOpen: false,
-	setControlsOpen: (controlsOpen) => set({ controlsOpen }),
+	chatPanel: { open: false, tab: readChatPanelTab() },
+	openChatPanel: (tab) => {
+		try {
+			localStorage.setItem(CHAT_PANEL_TAB_KEY, tab);
+		} catch {
+			// Not kept: it still opens there.
+		}
+		set({ chatPanel: { open: true, tab } });
+	},
+	closeChatPanel: () => set((s) => ({ chatPanel: { ...s.chatPanel, open: false } })),
+	toggleChatPanel: (tab) => {
+		const { open, tab: shown } = get().chatPanel;
+		if (open && shown === tab) get().closeChatPanel();
+		else get().openChatPanel(tab);
+	},
 	searchOpen: false,
 	setSearchOpen: (searchOpen) => set({ searchOpen }),
 	sidebarOpen: readPersistedSidebarOpen(),

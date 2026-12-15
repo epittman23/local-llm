@@ -7,6 +7,420 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-14**: **A chat's offered skills are in the sandbox (skills
+  plan, Phase 4).** Before each `bash` and `view` call the backend copies
+  the skills a chat offers, `SKILL.md` and files, into a second read-only
+  mount at `/workspace/skills/<id>/`, beside `/workspace/uploads`, so a
+  skill's scripts run with `bash` and write only to the rest of
+  `/workspace`. The copy is skipped when no skill or file changed, is
+  dropped when the sandbox stops, and stops at the uploads' 200 MiB:
+  the latest message's chips first, then the ids a sub-agent, timer or
+  approval carries from its parent (so a sub-agent keeps its parent's
+  order; the plan named only chips, entry and the rest), then the
+  entry's skills, then the rest by name; a skill left out gets a note in `bash`'s stderr, and
+  `view_skill` says it is not in the sandbox. `view_skill` names the
+  folder again, only for a skill that was copied. Sub-agents share the
+  parent's sandbox and its mount. Checked on this host with the Kata
+  acceptance test (`tests/test_sandbox_skills_kata.py`, a module-level
+  skip unless `LLLM_TEST_KATA=1`, like the uploads one): the mount is
+  read-only virtiofs, a skill's script runs as UID 1000 and writes its
+  result to `/workspace`. Two limits: that the host side of the share is
+  read-only is assumed from the uploads mount, since it cannot be seen
+  without root; and an admin in another user's chat may be told a skill
+  is in the sandbox when the owner check left it out (the `bash` note is
+  right). A sub-agent, which uses its parent's sandbox and copies
+  nothing itself, is told to look in `/workspace/skills` rather than
+  that a skill is there.
+- **2026-12-14**: **Models see the available skills and load one on
+  their own (skills plan, Phase 3).** With builtin tools on, a chat now
+  offers the model every enabled skill the user owns or was granted,
+  less any whose `SKILL.md` sets `disable-model-invocation: true`, plus
+  the model entry's skills and the message's chips even if flagged (D3).
+  The manifest lists id, name and a description cut to 300 characters,
+  with one line telling the model to load a fitting skill with
+  `view_skill` before starting. `view_skill(id, path)` refuses an id that
+  was not offered, returns `SKILL.md` with the skill's file list, and
+  reads one file by path (text up to 256 KiB). Sub-agents, timers and
+  approvals carry the same set. Without builtin tools, only the entry's
+  skills and the chips go in whole; `skill_ids` a request sends itself
+  no longer go in whole then (the web app and the desktop app never send
+  them), so an API caller without a session that sent them now gets
+  none. A skill saved before Phase 2, whose `meta` has no flags, is read
+  from its `SKILL.md` frontmatter instead. `view_skill` does not mention
+  the sandbox until Phase 4 puts the files there. Three choices made
+  while building: an admin is offered the skills they own or were
+  granted, not every skill the `/` menu shows them, so one admin's chats
+  never carry every user's library; a request that sends its own `tools`
+  gets no manifest, since `view_skill` is not among them; and the
+  benchmark harness opts out of the wide set, so a measured configuration
+  never depends on whose skills exist. For an entry with skills, harness
+  runs now get those skills in whole instead of a manifest whose
+  `view_skill` the harness removed, which changes the system prompt's
+  sha: runs either side of this change are not comparable for such an
+  entry, and the spec sha keeps them apart. The chat goldens
+  (`chat_payload.json`, `tool_loading.json`) were re-recorded for the
+  manifest, as D8 pre-approved.
+- **2026-12-14**: **A skill is a folder, and skills can be uploaded
+  (skills plan, Phase 2).** A skill keeps its `SKILL.md` in
+  `skill.content` and now holds other files in a new `skill_file` table
+  (bytea in Postgres, so a skill lives and is backed up with the
+  database). `SKILL.md` frontmatter is parsed on the server on every
+  write: `disable-model-invocation` and `user-invocable` are stored in
+  `meta` (Phase 3 reads the first; the `/` list already honours the
+  second). Skills saved before this change carry no flags until they are
+  saved again; there is no backfill. The skill editor lists a skill's files with Add, View,
+  Download, Delete and Download as zip, and Workspace > Skills gains
+  Upload skill for a `.zip`, a folder or a `.md`, previewing what it
+  would create and asking Replace or Cancel for an existing id (D4, D5).
+  Two choices were made while building. macOS Finder's `__MACOSX/` and
+  `.DS_Store` (and Windows' `Thumbs.db`, `desktop.ini`) are ignored in an
+  upload rather than refused as files outside a skill folder, since a zip
+  made by Finder always holds them. And a whole upload is held to one
+  skill's limits (500 files, 50 MiB), so a zip of many skills cannot make
+  one request hold several times 50 MiB in memory; a larger set is
+  uploaded in parts.
+- **2026-12-14**: **`/` in the chat box offers skills; prompts move to
+  the `+` menu (skills plan, Phase 1).** Typing `/` lists the enabled
+  skills the user can read (less any whose `SKILL.md` will say
+  `user-invocable: false`, which Phase 2 parses). A picked skill becomes a
+  chip; on send the message carries one `</id|Name>` tag per chip in
+  front, which the backend already read and strips before the model sees
+  the text. Saved prompts are inserted from **Insert prompt** in the `+`
+  menu, with their `{{variables}}` filled as before. The backend now reads
+  skill tags from the latest user message only
+  (`extract_skill_ids_from_messages`): a skill picked in an earlier turn
+  had been put in whole again on every later one, and the owner chose
+  "that message only" (D6). A sent message, and its edit box, show the
+  skills as labels and never the tag. The labels are not links, a choice
+  made while building: the skill may since have been deleted or unshared,
+  and the label records what was used. The prompt pages' help text says
+  the `+` menu instead of `/`.
+- **2026-12-13**: **Skills plan: `/` for skills, folder skills with
+  upload, models that load skills on their own.** The owner asked for
+  four changes to skills and settled eight decisions (D1-D8 in
+  [docs/plans/skills.md](plans/skills.md)): prompts leave `/` for the
+  `+` menu; a skill's other files reach a model both through a read-only
+  `/workspace/skills/<id>/` sandbox mount and through `view_skill` by
+  path; a model sees every enabled skill the user can read unless its
+  `SKILL.md` sets `disable-model-invocation: true`, and `view_skill`
+  loads only what it was offered; upload takes a `.zip`, a folder or a
+  `.md` (500 files, 10 MiB a file, 50 MiB a skill) and asks Replace or
+  Cancel on a clash; a skill picked with `/` is for its own message; the
+  owner is present for the run; and re-recording a chat golden changed by
+  the manifest is pre-approved. Four phases, one PR each. The plan merged
+  as #1214 without its own decisions entry and roadmap line, which the
+  workflow (revised the same day) requires of a plan PR; this entry and
+  its timeline line, added with Phase 1, make up for it.
+- **2026-12-14**: **A sub-agent's note sits above its message box and
+  can be closed.** The owner asked for it, after the chat-visibility plan
+  (Phase 3) had put it at the top of a sub-agent's chat, where it sat
+  between the header and the conversation and could not be dismissed.
+  It now goes in the message box's top slot, above the plan, with a close
+  button. Closing it holds in that chat for the browser session
+  (`sessionStorage`, as the plan's collapse choice is kept), so a later
+  session shows the link back to the parent again.
+- **2026-12-13**: **Agent work leans on CI for the full suite, and every
+  agent PR gets Auto-fix.** The owner found the workflow skill spent too
+  much time and too many tokens on checks CI repeats. The owner does not
+  read the code, so a review stays, but only for what CI cannot judge.
+  Section A of the workflow skill changed:
+  - Before pushing, an agent runs `make lint` and the tests its change
+    touches, not the whole of `make check`. CI runs all of it on every PR,
+    and auto-merge never merges a red one. The full local run stays for
+    changes to the Makefile's check targets or a test runner's
+    configuration.
+  - The `reviewer` agent no longer re-checks the PR gate, lint, types,
+    baselines, diff coverage or the UI ratchet. It checks correctness,
+    whether the tests assert what was asked, the docs, the serving
+    fingerprint and the project's principles. It runs on Sonnet, on Opus
+    for authentication, sessions, tokens, permissions, the sandbox, the
+    desktop bridge, migrations or the fingerprint. It is skipped for
+    documentation that describes no code and no rule (a report, the
+    decisions log, the roadmap); docs about how the code behaves or the
+    repo's rules, and plans, still get it.
+  - `make pr-gate PR=<n>` is no longer a step after opening a PR. The
+    gate is predicted from the diff before pushing, and CI's check judges
+    it.
+  - A red PR neither merges nor tells anyone, so relying on CI needs a
+    watcher. The owner required that a failed check never go unnoticed.
+    The session opening a PR (always the main session, never a subagent)
+    turns on the desktop app's Auto-fix and confirms it reads on for that
+    PR. Without the app's PR tools, it falls back to a Monitor on
+    `gh pr checks` and tells the owner. It no longer watches checks
+    itself while Auto-fix is on. What it cannot fix goes to the owner as a
+    push notification. An unattended run's cron also reads every open PR's
+    status, so a failure that came in while the session was rate-limited
+    is still caught. A session never archives itself or hands off while
+    its PR is open without notifying the owner, and a subagent never
+    opens a PR.
+  - A feature's approved plan now always lands first, in its own docs PR
+    with no code and with its own decisions entry, which merges before
+    phase 1's PR opens. Until now it could ride in phase 1's PR.
+- **2026-12-13**: **One chat sidebar replaces the Agents, Files and
+  Controls buttons.** docs/plans/chat-sidebar.md, asked for and approved
+  by the owner on 2026-12-12. One always-shown button in the chat header,
+  with a badge counting running sub-agents and the changed-parameters
+  dot, opens a sidebar with five tabs (Plan, Agents, Files, Context,
+  Controls), remembering the last.
+  - The context meter beside Send opens Context in place of its popover.
+  - The Controls shortcut opens Controls.
+  - The plan pinned above the message box became plain grey step-style
+    lines with no box.
+  - The owner chose tabs over stacked sections, and Controls and the
+    context breakdown folded in. The plan also stays pinned, so it is
+    seen without opening anything.
+  - Decided in building: the sidebar closes when the chat changes
+    (Controls used to stay open), and every tab shares one remembered
+    width.
+- **2026-12-13**: **Fixes from the chat-visibility real checks.** A
+  check with OpenRouter `qwen/qwen3.8-flash` on the owner's stack, as the
+  agent account, found three bugs. Four fixes, made together:
+  - A sub-agent stopped from the Agents tab no longer has "Sub-agent
+    cancelled." written over its stopped reply. That error box offered
+    Retry for something the owner chose to end. The error stays only for
+    a stop before the reply began.
+  - A plan step that a stopped or failed reply left in progress shows as
+    to do while no reply runs (display only; the stored plan is
+    unchanged).
+  - The Files tab leaves out the app's own `/workspace/.lllm`, and
+    listing it is a 422, as the zip already did.
+  - Stop on a parent reply no longer starts a new reply from sub-agent
+    results queued while it ran. That new reply took a task id the Stop
+    never saw, so the reply seemed to go on. The owner approved
+    re-recording the four cancel cases in
+    `tests/fixtures/chat_completion.json`, which recorded those calls.
+    The owner chose that a parent's Stop leaves its running sub-agents
+    running.
+- **2026-12-12** (Phase 4): **A chat's workspace is browsed in a Files
+  tab.** docs/plans/chat-visibility.md, Phase 4. The Workspace panel's
+  Files tab lists the chat's `/workspace` a folder at a time, opens a file
+  read only in the canvas, and downloads a file or a folder as a zip
+  (`GET /api/v1/sandbox/chats/{id}/tree`, `/file`, `/zip`;
+  `sandbox/browse.py`). The build settled what the plan left open:
+  - the zip is built in `/workspace/.lllm/zip` and removed after, not in
+    the guest's `/tmp`: the file reader reads only under `/workspace`,
+    and `/tmp` is a 256 MiB tmpfs, below the 500 MiB cap;
+  - it is made by a fixed Python script, not `python3 -m zipfile -c`,
+    which follows symlinks and opens FIFOs; only the data image has
+    Python, so a zip on the web image answers 503;
+  - the listing is read in 16 KiB pages under one hold of the lock, since
+    an exec's output is capped at 20,000 characters;
+  - a chat that never had a sandbox is not started: its root lists empty,
+    so opening the tab never creates a workspace against the owner's cap;
+  - any symlink on a path is refused, and a single file downloads up to
+    500 MiB, matching the zip; since each is held in memory, at most two
+    such reads run at once across the server, and the canvas asks for at
+    most its 10 MiB view limit;
+  - a zip holds the chat's lock while it runs, up to 120 s, so a reply's
+    tool calls wait behind it;
+  - a sub-agent's chat shows its parent's workspace only when the parent
+    is the user's own chat.
+- **2026-12-12** (Phase 3): **A chat lists its sub-agents, and the owner
+  can write to a running one.** docs/plans/chat-visibility.md, Phase 3.
+  The parent chat's Workspace panel (the side panel's third occupant) has
+  an Agents tab fed by `GET /api/v1/chats/{id}/subagents` and
+  `chat:subagents` events; Stop reuses the chat task-stop path, since a
+  sub-agent's task is registered under its chat id. Two choices the plan
+  did not settle in detail: (1) a message to a running sub-agent is kept
+  in its reply's output as an `open_webui:owner_message` item, turned
+  into a user message for the model, rather than as a user message in the
+  chat's message tree, which cannot take a new message in the middle of a
+  reply; (2) the inbox is a Redis list that the run opens as it starts
+  and a Lua step pushes to only while it is open, and the reply closes it
+  before its last look, so a message is either answered or refused (409,
+  after which the chat takes it as any chat does), never lost in between.
+  A message in a finished sub-agent's chat uses the parent's sandbox,
+  looked up at the request's first sandbox call rather than as it is
+  saved, so an ordinary chat makes no extra query. The
+  sub-agent delegation golden file was recorded again for the new event
+  and meta field, under the owner's pre-approval for fixture edits a new
+  event or field requires.
+- **2026-12-12** (Phase 2): **The chat shows how full the context window
+  is.** docs/plans/chat-visibility.md, Phase 2. Before each model request
+  the reply sends `chat:context` with the request's estimated size by part
+  (system prompt, tool schemas, earlier messages, the reply's steps, the
+  summary of earlier steps), the window (served, else the entry's) and the
+  compaction threshold, and again with the size the model server measured
+  once the response reports it; the latest reading is stored on the
+  message as `context`. A ring beside Send shows it (interface standard
+  CNT-7). The plan left its colours open; the run made a request past the
+  threshold the warning colour and only a full window the danger colour,
+  because COL-3 keeps danger for failure and passing the threshold only
+  means earlier steps are about to be summarized. The
+  streaming golden file was recorded again for the new event, as the
+  owner pre-approved for this phase.
+- **2026-12-12** (later): **A model that cannot take images is sent a
+  note in place of each image.** A `qwen4` reply ran 2 h 45 min, compiled
+  its PDF, then opened two rendered pages with the `view` tool. llama-server
+  serves every profile without a multimodal projector, so it refused the
+  next request ("image input is not supported"), and Continue or any later
+  message failed the same way, since each replay sends the stored images
+  again. A request holding an image now has each one replaced by a note
+  when the model's entry has Vision turned off or its connection's
+  `GET /props` reports `modalities.vision: false`; the user message a replay
+  builds from tool results' images ("Please analyze them") becomes one note
+  telling the model to check those files another way. Unknown counts as
+  able, so cloud connections are unchanged. Serving with `--mmproj`
+  instead would need a projector file, and none is on disk for any
+  profile; giving a model image input stays a serving change to make
+  when wanted.
+- **2026-12-12** (later): **A command's step is titled by the model's
+  own one-sentence description of it.** Asked by the owner on 2026-12-12
+  while Phase 1 of docs/plans/chat-visibility.md was built, to make a
+  long reply easier to follow. The sandbox's `bash` tool gains a
+  `description` argument ("one short sentence in plain words saying what
+  the command does"); the reply shows it in place of the command's first
+  line, and the command stays inside the step. By the owner's choice the
+  schema the model sees marks it required, so models give it, while the
+  function keeps a default, so a call without one still runs its command
+  rather than failing. The tool's schema changes for every caller,
+  benchmark harness runs through the chat pipeline included, by one
+  required argument.
+- **2026-12-12**: **The model's plan is shown above the composer, and
+  the model is told to keep one.** docs/plans/chat-visibility.md, Phase 1
+  of four approved by the owner on 2026-12-12 after a `qwen4` chat ran six
+  sub-agents for an hour while showing almost nothing. The `create_tasks`
+  and `update_task` tools already stored a checklist on the chat and sent
+  `chat:message:tasks`, but nothing showed it. Now the chat page pins the
+  plan above the message box (interface standard CNT-6), the calls are one
+  line each in the reply, and the tools' descriptions plus a short
+  system-message note, sent only when the tools are offered, say to plan
+  work of three or more steps and mark each step as it starts and ends.
+  The note is kept out of temporary chats and benchmark runs, so measured
+  runs and `assistant.txt` are unchanged. Checked on 2026-12-12 against
+  the running backend with OpenRouter `qwen3.8-flash`, which made a plan
+  of six steps from a plain request but, without the note, never marked
+  one done. Next: the context meter (Phase 2).
+- **2026-12-11** (later): **A reply resumed after an approval or an
+  answer compacts its steps too, and a continued reply sends its stored
+  steps once.** The follow-up recorded in
+  docs/plans/in-reply-compaction.md. The request that resumes a paused
+  reply is built outside the reply's loop, so ask mode never compacted.
+  Every continue of a reply with stored output now leaves that output to
+  the resume's splice, which summarizes its older steps first when the
+  request would pass the threshold, and stores the summary with the
+  reply. A test also showed that a continued reply sent its stored steps
+  twice from its second round of tools on; the reply now stops sending
+  their replay once they are part of its own output.
+- **2026-12-11**: **A reply that runs long on tools summarizes its own
+  older steps, and compaction's threshold stays below the model's served
+  context window.** docs/plans/in-reply-compaction.md, owner decisions of
+  2026-12-11. A `qwen4` sub-agent reached 65,482 of the 65,536 tokens
+  llama-server holds with compaction on, because compaction ran once per
+  request, cut only between user messages, and used a 100,000-token
+  threshold above the window. Now, before each continuation of a reply,
+  a request past the threshold has its older tool rounds replaced by a
+  summary from the compaction model (an `open_webui:steps_summary` output
+  item that stands for every item before it), and every step stays stored
+  and shown. The threshold is capped at the window less the answer's room,
+  with the window read from llama-server's `GET /props`, else the entry's
+  Context window. The same day, a reply's steps began to be stored before
+  and after each round of tool calls, so a reply that waits on sub-agents
+  past the Redis copy's hour still shows them when the chat is opened
+  again.
+- **2026-12-11** (later): **Agents get their tokens from a token
+  service, one per session, and need not read the signing key.** Phase 2 of
+  docs/plans/agent-account.md. `lllm-agent-tokens`, a systemd user unit
+  (infra/agent/), is the one holder of `LLLM_SECRET_KEY` that agents ask.
+  On a unix socket, for allowed uids only, it mints one-hour tokens for
+  `lllm-test-agent`, records each session's token ids in Redis, and
+  revokes them all on request. `scripts/agent-account/agent-token` writes
+  the token to a private file in the runtime directory and prints only the
+  path. Claude Code hooks export the session id at start, revoke the
+  session's tokens at its end, and refuse minting, revoking and starting
+  or stopping the backend to subagents. `lllm-backend`, `make backend` as
+  a user unit, lets the main agent start the stack when `:4000` is down,
+  once per session, without reading `infra/.env`. The real stack with
+  this account is now the default for real-backend checks (workflow skill
+  E). The throwaway stack stays for destructive, migration, fresh-database
+  and sandbox-image work. The hooks bind Claude Code only, and the end of
+  a session is not reliably reported (archive, quit, crash), so the
+  one-hour life is the backstop. Phase 3, a separate Linux user for
+  agents, remains the boundary for every harness.
+- **2026-12-11**: **Agents get their own admin account on the real
+  stack, and its tokens live an hour at most.** Owner decision: agents
+  test against the owner's running stack as a second concurrent user,
+  instead of only on the throwaway stack. Phase 1 of
+  docs/plans/agent-account.md builds the server side. The account has the
+  fixed id `lllm-test-agent`. The backend creates it at startup when
+  `LLLM_AGENT_ACCOUNT=true`, never before the owner's own account, and
+  never changes its role after creating it. A token for it is refused
+  unless it expires within an hour of being issued (one minute of slack),
+  and every path that issues one (sign-in, the benchmark harness,
+  automations) gets an hour at most. It can neither create nor use an API
+  key. That rule
+  binds its own account only, and the account is an admin, so the server
+  refuses it every write to settings and connections and every creation,
+  update or deletion of a user, going by the user it resolved rather than
+  by the headers. It also blanks secrets (keys, passwords, tokens, webhook
+  URLs) in the settings it reads. Otherwise one call could create another admin
+  with a 4-week token, reset a password or read the OpenRouter key. The
+  account is never the primary admin. Open chat sockets now close once
+  their token has expired or been revoked, for every user: at the next
+  heartbeat or event, or within a minute by a sweep. The page then signs
+  out. Before, the token was checked only when the socket connected. Phase 2, the token service that
+  mints per-session tokens and the session hooks, is next. Phase 3 is a
+  separate Linux user for agents, so that no harness can read the signing
+  key or use Docker. It waits for the home server and is required before
+  any home integration: until then an agent running as the owner can
+  still read `infra/.env`, so phases 1 and 2 are guardrails, not a
+  boundary.
+- **2026-12-10** (last, cont. 2): **A file a model entry would send whole
+  is sent by retrieval instead when it would not fit the entry's context
+  window.** Phase 3 of docs/plans/per-model-file-context.md. A Workspace
+  model entry gains Capabilities > "Context window" (`meta.contextLength`,
+  in tokens). Before a reply, the backend counts the whole files (tiktoken,
+  times 1.15) and the messages against the window less a reserve (the
+  entry's `max_tokens`, else a quarter of the window), in attach order;
+  each file that does not fit is searched instead, and the reply's status
+  says so. An entry without a context window never falls back. This
+  completes the per-model file context plan; setting `ling3` to whole
+  files on the owner's install is what remains.
+- **2026-12-10** (last, cont.): **Each Workspace model entry chooses
+  whether attached files are sent whole or by retrieval, and it takes
+  precedence over the account's Default Upload Mode.** Phase 2 of
+  docs/plans/per-model-file-context.md. The mode is now resolved in the
+  backend when a message is sent, for the model it goes to, instead of in
+  the browser when the file is attached: a model switched after attaching
+  gets its own mode, and each model of a multi-model chat gets its own.
+  A file's own explicit mode (pasted long text, canvas files) still wins;
+  a file without one follows the model, then the account, whichever client
+  sent it, the API included.
+  Files in chats saved before the change that were attached whole stay
+  whole; the rest now follow the model's or the account's default. The
+  fall-back to retrieval for a file too large for the context
+  window remains planned.
+- **2026-12-10** (last): **Each Workspace model entry chooses where
+  retrieved text goes, the system or the user message; the upload mode and
+  a fall-back for files too large to send whole are planned per model too.**
+  The record in `experiments/ling3-files-and-tools/` showed `ling3` answers
+  an attached paper far better with the whole file in context, and reads
+  context more reliably in the system message, while `qwen4` and the
+  OpenRouter models answer well as they are. So the owner asked for both
+  settings per model rather than globally (docs/plans/per-model-file-context.md).
+  - **Placement** (`meta.ragPlacement`, Capabilities > "Retrieved text goes
+    in") is built. An entry left at "Server default" follows
+    `RAG_SYSTEM_CONTEXT` as before. The owner chose a per-model setting
+    over system placement for every model, which would cost the prompt
+    cache on every retrieval turn (about 3 s per turn on `ling3`, an
+    estimated ~40 s on `qwen4`).
+  - **Planned, not built:** a default upload mode per entry that takes
+    precedence over the account's, and a context-window field so a file
+    too large to send whole falls back to retrieval.
+- **2026-12-10** (later still): **Experiments live in `experiments/<name>/`,
+  each with `report.md`, `scripts/` and `output/`.** The owner asked for
+  one folder per experiment in the repository, so a record, the scripts
+  that produced it and its results stay together; before, the record went
+  in `docs/experiments/` (added the same day, #1193) and the scripts and
+  results in the owner's private scripts repository.
+  - **Raw output is not committed.** The repository is public, so chat
+    exports, captured requests and anything holding a chat or a third
+    party's text go in `output/raw/`, gitignored
+    (`/experiments/*/output/raw/`); the owner chose committing derived
+    results only over ignoring all output or committing everything.
+  - **`docs/experiments/` is removed.** Its one record moved to
+    `experiments/ling3-files-and-tools/report.md` with its scripts and
+    results, and the links in AGENTS.md, MAP.md and llama-cpp.md follow.
 - **2026-12-10** (latest): **Test answers may use the whole served context
   window, a run sets a time limit per item, and two outcomes say why an item
   got no complete answer: `timeout` and `context_limit`.** The owner asked for

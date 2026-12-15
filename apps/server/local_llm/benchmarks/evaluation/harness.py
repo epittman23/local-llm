@@ -461,6 +461,9 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
         'assistant_message_id': None,
         # Needed for builtin tools to be offered at all; never a browser.
         'session_id': f'benchmark-{uuid.uuid4().hex}',
+        # Only the entry's skills, in whole: a run must not depend on the user's skill library, and view_skill is
+        # cut from the tools below.
+        'offer_all_skills': False,
         'automation_id': None,
         'folder_id': None,
         'filter_ids': [],

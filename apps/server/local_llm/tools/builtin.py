@@ -81,6 +81,7 @@ from local_llm.sandbox import runs as sandbox_runs
 from local_llm.sandbox import workspace as sandbox_files
 from local_llm.sandbox.limits import OUTPUT_CHAT_CAP_BYTES, TIMEOUT_DEFAULT_S
 from local_llm.sandbox.manager import TIMEOUT_KEY, OutputsMemory, SandboxManager, sandbox_setting_error
+from local_llm.sandbox.skills import SKILLS_PATH, copied_skill_ids, sync_skills
 from local_llm.sandbox.telemetry import Context as PackageContext
 from local_llm.sandbox.telemetry import PackageTelemetry, Pending
 from local_llm.sandbox.uploads import chat_owner, sync_uploads
@@ -690,6 +691,29 @@ def shares_parent_sandbox(request: Request | None) -> bool:
     return type(parent) is str and bool(parent)
 
 
+async def adopt_parent_sandbox(request: Request | None, chat_id: str | None, user: dict | None) -> None:
+    """A call from a finished sub-agent's chat works in its parent chat's sandbox, where its files are.
+
+    docs/plans/chat-visibility.md, Phase 3: continuing a sub-agent after it
+    ends. Only the owner's own sub-agent chat, looked up once per request at
+    its first sandbox call, so a chat that never uses the sandbox costs
+    nothing; the manager still checks the user may use the parent chat.
+    """
+    state = getattr(request, 'state', None)
+    if state is None or not chat_id or shares_parent_sandbox(request):
+        return
+    if getattr(state, 'parent_sandbox_checked', False):
+        return
+    state.parent_sandbox_checked = True
+    chat = await Chats.get_chat_by_id(chat_id)
+    meta = getattr(chat, 'meta', None) or {}
+    parent = meta.get('parent_chat_id')
+    if meta.get('type') != 'subagent' or not isinstance(parent, str) or not parent:
+        return
+    if user and getattr(chat, 'user_id', None) == user.get('id'):
+        state.sandbox_chat_id = parent
+
+
 async def configured_timeout() -> int:
     """The admin's default command timeout (`code_interpreter.sandbox.timeout`), clamped; TIMEOUT_DEFAULT_S when
     it is unset, stored as null (a cleared field) or not a valid value."""
@@ -722,10 +746,11 @@ async def _sandbox_session(
 
     With `upload_notes` given (`bash`, `view`), the chat's attached files
     (`metadata['files']`) are synced into /workspace/uploads first
-    (sandbox/uploads.py), and the notes for files left out are appended to
-    it; never for a request that shares its parent's sandbox
-    (shares_parent_sandbox), which uses the uploads the parent's own calls
-    synced.
+    (sandbox/uploads.py), then the skills the request offers
+    (`metadata['skill_ids']`) into /workspace/skills (sandbox/skills.py), and
+    the notes for files and skills left out are appended to it; never for a
+    request that shares its parent's sandbox (shares_parent_sandbox), which
+    uses the uploads and skills the parent's own calls synced.
     A sync that fails never refuses the call: a full workspace must still run
     `rm`. Its failure becomes one more note, with the reason only when it was
     written for the model; the details are logged.
@@ -763,6 +788,7 @@ async def _sandbox_session(
                 {'type': 'status', 'data': {'description': 'Waiting for a free sandbox', 'done': False}}
             )
 
+    await adopt_parent_sandbox(request, chat_id or (metadata or {}).get('chat_id'), user)
     chat = sandbox_chat(request, chat_id or (metadata or {}).get('chat_id'))
     if shares_parent_sandbox(request):
         upload_notes = None
@@ -791,6 +817,23 @@ async def _sandbox_session(
                     )
                     upload_notes.append(
                         f'{UPLOADS_NOT_COPIED} ({why}), so it may be missing files or hold an older set'
+                    )
+                try:
+                    upload_notes.extend(
+                        await sync_skills(
+                            session, (metadata or {}).get('skill_ids'), account, lambda: chat_owner(chat, account)
+                        )
+                    )
+                except SandboxNotRunning:
+                    raise
+                except Exception as exc:
+                    log.warning('the skills sync for chat %s failed', chat, exc_info=True)
+                    why = (
+                        exc.public if isinstance(exc, SandboxError) and exc.public else 'the copy failed on the server'
+                    )
+                    upload_notes.append(
+                        f'{SKILLS_NOT_COPIED} ({why}), so it may be missing skills or hold an older set;'
+                        ' view_skill still reads their files'
                     )
             yield session
     except Exception:
@@ -828,6 +871,8 @@ def _model_input() -> Iterator[None]:
 
 #: How the note for a failed upload sync starts (_sandbox_session); `view` adds that note to its errors.
 UPLOADS_NOT_COPIED = 'The attached files could not be copied into /workspace/uploads'
+#: How the note for a failed skills sync starts (_sandbox_session); `view` adds it to its errors too.
+SKILLS_NOT_COPIED = f'The skills could not be copied into {SKILLS_PATH}'
 
 
 def _sandbox_error(tool: str, exc: Exception, notes: list[str] | None = None) -> str:
@@ -853,8 +898,8 @@ def sandbox_error_text(tool: str, exc: Exception, notes: list[str] | None = None
     is logged and never returned: only the manager's refusals, text written
     for the model (SandboxError.public) and the model's own mistakes
     (WorkspaceError) are. Any other ValueError or TypeError, from a library
-    or a bug, gets the fixed text too. A failed upload sync's note in
-    `notes` is added to the message.
+    or a bug, gets the fixed text too. A failed upload or skills sync's note
+    in `notes` is added to the message.
     """
     if isinstance(exc, SandboxUnavailable):
         log.warning('%s: the sandbox is not available: %s', tool, exc)
@@ -874,7 +919,8 @@ def sandbox_error_text(tool: str, exc: Exception, notes: list[str] | None = None
     else:
         log.exception('%s failed', tool)
         message = f'{tool} failed inside the sandbox service; try again, and say so if it keeps failing'
-    return ' '.join([message, *(f'({note})' for note in notes or [] if note.startswith(UPLOADS_NOT_COPIED))])
+    failed_syncs = (UPLOADS_NOT_COPIED, SKILLS_NOT_COPIED)
+    return ' '.join([message, *(f'({note})' for note in notes or [] if note.startswith(failed_syncs))])
 
 
 def _flag(value: object, name: str) -> bool:
@@ -1075,6 +1121,7 @@ async def _emit_output_files(event_emitter: Callable[[dict], Awaitable[None]] | 
 
 async def bash(
     command: str,
+    description: str | None = None,
     timeout_s: int | None = None,
     image: str | None = None,
     __request__: Request | None = None,
@@ -1093,6 +1140,8 @@ async def bash(
     write_file and run the file.
 
     :param command: The bash command or script to run
+    :param description: One short sentence in plain words saying what the command does, such as "Count the rows
+        in the survey file". The person following along sees it in place of the command. Always give one
     :param timeout_s: Seconds before the command is stopped, 1 to 300 (default: the server's setting, normally
         60); a value outside that range is brought into it
     :param image: The machine to run it on, keeping /workspace: 'data' (Python with numpy, pandas, scipy,
@@ -1117,6 +1166,7 @@ async def bash(
         with _model_input():
             argv = wrap_command(command, timeout)
         notes: list[str] = []
+        await adopt_parent_sandbox(__request__, chat_id, __user__)
         packages = _Packages(__request__, sandbox_chat(__request__, chat_id), __user__)
         async with _sandbox_session(
             __request__, __user__, __chat_id__, __metadata__, __event_emitter__, image, upload_notes=notes
@@ -1208,6 +1258,7 @@ async def run_code_in_sandbox(
                 raise WorkspaceError(f'the code must be text, not {type(code).__name__}')
             data = code.encode('utf-8')
         timeout = await configured_timeout()
+        await adopt_parent_sandbox(request, chat_id or (metadata or {}).get('chat_id'), user)
         packages = _Packages(request, sandbox_chat(request, chat_id or (metadata or {}).get('chat_id')), user)
         async with _sandbox_session(
             request, user, chat_id, metadata, event_emitter, image='data', upload_notes=notes if sync else None
@@ -4195,17 +4246,51 @@ async def query_knowledge_bases(
 # =============================================================================
 
 
+# view_skill returns at most this much of one skill file's text.
+VIEW_SKILL_FILE_MAX_BYTES = 256 * 1024
+
+
+async def _skill_file_text(skill_id: str, path: str, mounted: bool = False) -> dict:
+    """One file of a skill as view_skill returns it: its text (cut when long), or a note when it is not text, which
+    says where the sandbox has it when the skill is `mounted` there."""
+    from local_llm.models.skills import SkillFiles
+
+    data = await SkillFiles.get_file_data(skill_id, path)
+    if data is None:
+        return {'error': f"Skill '{skill_id}' has no file '{path}'. Call view_skill without path to list its files."}
+    try:
+        # Decoded whole before it is cut, so a cut through a multi-byte character doesn't read as binary.
+        data.decode('utf-8')
+    except UnicodeDecodeError:
+        note = 'A binary file; it cannot be shown here.'
+        if mounted:
+            note += f' It is at {SKILLS_PATH}/{skill_id}/{path} in the sandbox.'
+        return {'path': path, 'size': len(data), 'note': note}
+    cut = len(data) > VIEW_SKILL_FILE_MAX_BYTES
+    result = {'path': path, 'size': len(data), 'content': data[:VIEW_SKILL_FILE_MAX_BYTES].decode('utf-8', 'ignore')}
+    if cut:
+        result['truncated'] = True
+        result['note'] = f'Cut: only the first {VIEW_SKILL_FILE_MAX_BYTES} of its {len(data)} bytes are shown.'
+    return result
+
+
 async def view_skill(
     id: str,
+    path: str | None = None,
     __request__: Request = None,
     __user__: dict = None,
+    __chat_id__: str | None = None,
+    __skill_ids__: list[str] | None = None,
+    __sandbox_tools__: bool = False,
 ) -> str:
     """
-    Load the full instructions of a skill by its id from the available skills manifest.
-    Use this when you need detailed instructions for a skill listed in <available_skills>.
+    Load a skill listed in <available_skills>: its full instructions and the list of its files, or one of its
+    files by path. Load a skill when its description fits the task, before starting it.
 
     :param id: The id of the skill to load (as shown in the manifest)
-    :return: The full skill instructions as markdown content
+    :param path: Optional path of one of the skill's files (as listed when the skill is loaded) to read instead
+    :return: Without path, the skill's name, its SKILL.md instructions and its files (path and size); with path,
+        that file's text, cut at 256 KiB
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -4215,12 +4300,17 @@ async def view_skill(
 
     try:
         from local_llm.models.access_grants import AccessGrants
-        from local_llm.models.skills import Skills
+        from local_llm.models.skills import SkillFiles, Skills
 
         user_id = __user__.get('id')
+        skill_id = id.lower()
+
+        # Only the skills this chat offers: one left out of the manifest cannot be loaded.
+        if skill_id not in (__skill_ids__ or []):
+            return JSONCodec.dumps({'error': f"Skill '{id}' is not available in this chat"})
 
         # Direct DB lookup by id (case-insensitive since IDs are stored lowercase)
-        skill = await Skills.get_skill_by_id(id.lower())
+        skill = await Skills.get_skill_by_id(skill_id)
 
         if not skill or not skill.is_active:
             return JSONCodec.dumps({'error': f"Skill '{id}' not found"})
@@ -4238,13 +4328,44 @@ async def view_skill(
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
 
-        return JSONCodec.dumps(
-            {
-                'name': skill.name,
-                'content': skill.content,
-            },
-            ensure_ascii=False,
+        # With the sandbox's tools, a skill the next bash or view call copies is in /workspace/skills/<id>/ (Phase 4,
+        # sandbox/skills.py); one left out by the cap is not. Without them nothing is mounted. A request working in its
+        # parent's sandbox (a sub-agent, or a finished sub-agent's chat) syncs nothing, so it holds the parent's skills.
+        shared = False
+        if __sandbox_tools__ is True:
+            await adopt_parent_sandbox(__request__, __chat_id__, __user__)
+            shared = shares_parent_sandbox(__request__)
+        mounted = (
+            __sandbox_tools__ is True
+            and not shared
+            and isinstance(user_id, str)
+            and skill.id in await copied_skill_ids(__skill_ids__, user_id)
         )
+        if path:
+            return JSONCodec.dumps(await _skill_file_text(skill.id, path, mounted), ensure_ascii=False)
+
+        result = {
+            'name': skill.name,
+            'content': skill.content,
+            'files': [{'path': f.path, 'size': f.size} for f in await SkillFiles.list_files(skill.id)],
+        }
+        if mounted:
+            result['sandbox'] = (
+                f'Its files, SKILL.md included, are at {SKILLS_PATH}/{skill.id}/ in the sandbox, read-only;'
+                ' run its scripts from there with bash and write anything else elsewhere in /workspace.'
+            )
+        elif shared:
+            result['sandbox'] = (
+                f"This request uses its parent chat's sandbox, whose {SKILLS_PATH} holds the skills the parent's calls"
+                f' copied; run `ls {SKILLS_PATH}` with bash to see what is there.'
+                ' Read its files with view_skill and path.'
+            )
+        elif __sandbox_tools__ is True:
+            result['sandbox'] = (
+                f'This skill is not in the sandbox ({SKILLS_PATH}); a bash call says why.'
+                ' Read its files with view_skill and path.'
+            )
+        return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
         log.exception(f'view_skill error: {e}')
         return JSONCodec.dumps({'error': str(e)})
@@ -4301,7 +4422,9 @@ async def create_tasks(
     __user__: dict = None,
 ) -> str:
     """
-    Create a visible task checklist for multi-step work so progress can be shown in chat.
+    Make the visible plan for work of three or more steps, before starting it: one item per step, in order.
+    The person sees the plan above the message box. Mark each step with update_task as you start it and as you
+    finish it. Call this again to replace the whole plan when it changes.
 
     :param tasks: List of task items. Each item: content (string, required), status (pending|in_progress|completed|cancelled, default pending), id (optional, auto-generated).
     :return: JSON with the full task list and summary counts
@@ -4352,9 +4475,10 @@ async def update_task(
     __user__: dict = None,
 ) -> str:
     """
-    Mark a single visible task item as completed, in_progress, pending, or cancelled.
+    Mark one step of the plan: in_progress when you start it, completed when it is done, cancelled when it is
+    dropped. Keep exactly one step in progress while you work.
 
-    :param id: The task ID to update
+    :param id: The step's id, as create_tasks returned it
     :param status: New status: completed, in_progress, pending, or cancelled (default: completed)
     :return: JSON with the updated task list and summary counts
     """

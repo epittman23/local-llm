@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { AccessGrant } from '@/lib/access/accessGrants';
-import { updateSkillAccessGrants } from '@/lib/apis/skills';
+import { getSkillFiles, updateSkillAccessGrants } from '@/lib/apis/skills';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { SkillEditor, size } from './SkillEditor';
 import type { SkillDraft } from './skillTypes';
@@ -14,7 +14,7 @@ import type { SkillDraft } from './skillTypes';
 const accounts = vi.hoisted(() => ({ total: 2 }));
 vi.mock('@/lib/apis/users', () => ({ searchUsers: vi.fn(async () => ({ total: accounts.total })) }));
 
-vi.mock('@/lib/apis/skills', () => ({ updateSkillAccessGrants: vi.fn() }));
+vi.mock('@/lib/apis/skills', () => ({ updateSkillAccessGrants: vi.fn(), getSkillFiles: vi.fn(async () => []) }));
 
 // The access dialog, reduced to what the editor gives it and what it sends back.
 const accessDialog = vi.hoisted(() => ({ send: [] as AccessGrant[] }));
@@ -352,6 +352,21 @@ describe('SkillEditor instructions (#1094)', () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 		expect(name).not.toHaveAttribute('aria-invalid');
+	});
+
+	it('lists the files of a saved skill, and says files can be added after saving for a new one', async () => {
+		vi.mocked(getSkillFiles).mockResolvedValueOnce([
+			{ path: 'scripts/run.py', size: 12595, sha256: 'x', updated_at: 1 }
+		]);
+		const draft: SkillDraft = { id: 'review', name: 'Review', description: '', content: 'c', access_grants: [] };
+		const first = renderEditor({ skill: draft, edit: true, onSubmit: vi.fn() });
+		expect(await screen.findByText('scripts/run.py')).toBeInTheDocument();
+		expect(screen.getByText('12.3 KiB')).toBeInTheDocument();
+		first.unmount();
+
+		renderEditor({ skill: null, onSubmit: vi.fn() });
+		expect(screen.getByText(/can be added after the skill is saved/)).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
 	});
 
 	it('counts one character in the singular', () => {

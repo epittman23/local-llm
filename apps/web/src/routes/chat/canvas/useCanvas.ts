@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { type CanvasDocument, chatDocuments, KNOWLEDGE_ID, knowledgeDocument } from '@/lib/chat/documents';
 import type { Message } from '@/lib/chat/history';
+import { workspaceDocument, workspacePathOf } from '@/lib/chat/workspaceTree';
 
 export type CanvasState = {
 	/** Every document of the branch, oldest first. A knowledge file a reply cited is not one of them: it opens by its address. */
@@ -22,21 +23,32 @@ export type CanvasState = {
  * is a knowledge file the branch cites (read-only, outside the list); any other
  * `file:` id is gone, and the server checks access when the file is fetched. `messages`
  * is the branch shown; `loading` is whether the chat is still loading, since
- * until then a missing document may just not have arrived.
+ * until then a missing document may just not have arrived. `ws:<path>` is a
+ * file of the chat's workspace (`workspace`: the saved chat's id, and the size
+ * the Files tab listed for a path); it is no document without a saved chat.
  */
-export function useCanvas(messages: Message[], loading: boolean): CanvasState {
+export function useCanvas(
+	messages: Message[],
+	loading: boolean,
+	workspace?: { chatId: string | null; sizeOf: (path: string) => number | null }
+): CanvasState {
 	const [params, setParams] = useSearchParams();
 	const openId = params.get('canvas') || null;
 	// Lexing every message for its blocks is not urgent: the reply paints first.
 	const deferred = useDeferredValue(messages);
 	const documents = useMemo(() => chatDocuments(deferred), [deferred]);
+	const workspaceChatId = workspace?.chatId ?? null;
+	const workspacePath = workspacePathOf(openId);
+	const workspaceBytes = workspacePath !== null ? (workspace?.sizeOf(workspacePath) ?? null) : null;
 	const doc = useMemo(() => {
 		if (!openId) return null;
+		if (workspacePath !== null)
+			return workspaceChatId ? workspaceDocument(workspaceChatId, workspacePath, workspaceBytes) : null;
 		const known = documents.find((d) => d.id === openId);
 		if (known) return known;
 		const fileId = KNOWLEDGE_ID.exec(openId)?.[1];
 		return fileId ? knowledgeDocument(deferred, fileId, documents) : null;
-	}, [documents, deferred, openId]);
+	}, [documents, deferred, openId, workspacePath, workspaceChatId, workspaceBytes]);
 
 	const open = useCallback(
 		(id: string, opts?: { replace?: boolean }) =>

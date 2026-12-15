@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -45,6 +46,7 @@ from local_llm.utils.chat_fork import build_fork_history
 from local_llm.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from local_llm.utils.misc import find_in_lowered, get_message_list
 from local_llm.utils.models import get_all_models
+from local_llm.utils.subagent_inbox import is_running, push_message, read_context
 
 log = logging.getLogger(__name__)
 
@@ -1116,6 +1118,113 @@ async def get_chat_by_id(
         return data
 
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.NOT_FOUND)
+
+
+############################
+# Sub-agents of a chat (docs/plans/chat-visibility.md, Phase 3)
+############################
+
+#: The longest message the owner may send a running sub-agent.
+SUBAGENT_MESSAGE_MAX = 20_000
+
+
+def _subagent_state(running: bool, message: dict | None) -> str:
+    if running:
+        return 'running'
+    message = message or {}
+    error = message.get('error')
+    if error:
+        content = error.get('content') if isinstance(error, dict) else error
+        return 'cancelled' if content == 'Sub-agent cancelled.' else 'failed'
+    if message.get('stopped'):
+        return 'cancelled'
+    # Not done and not running: its process ended under it.
+    return 'done' if message.get('done') else 'failed'
+
+
+def _with_stop_mark(message: dict | None, history: dict, message_id: str | None) -> dict | None:
+    """The message with the chat JSON's `stopped` mark, which the per-message table does not keep.
+
+    A stopped reply is saved as stopped only in the chat's history, so a message read from the table would read as
+    done; the history the row already holds says otherwise, with no further query.
+    """
+    if message is None or 'stopped' in message or not message_id:
+        return message
+    stored = (history.get('messages') or {}).get(message_id)
+    if not isinstance(stored, dict) or 'stopped' not in stored:
+        return message
+    return {**message, 'stopped': stored['stopped']}
+
+
+async def _subagent_row(redis, chat) -> dict:
+    meta = chat.meta or {}
+    history = (chat.chat or {}).get('history') or {}
+    message_id = meta.get('assistant_message_id') or history.get('currentId')
+    message = await Chats.get_message_by_id_and_message_id(chat.id, message_id) if message_id else None
+    # The run's own marker, not the chat's task: a background sub-agent's task goes on to wake its parent.
+    running = await is_running(redis, chat.id) and await has_active_tasks(redis, chat.id)
+    output = (message or {}).get('output') or []
+    context = (message or {}).get('context')
+    if running:
+        for stream in await get_response_streams_by_chat_id(redis, chat.id):
+            if stream.get('message_id') == message_id and stream.get('output'):
+                output = stream['output']
+        context = await read_context(redis, chat.id) or context
+    now = int(time.time())
+    return {
+        'id': chat.id,
+        'title': chat.title,
+        'task': chat.title.removeprefix('Sub-agent: '),
+        'mode': meta.get('mode') or 'foreground',
+        'state': _subagent_state(running, _with_stop_mark(message, history, message_id)),
+        'started_at': chat.created_at,
+        'duration': max(0, (now if running else chat.updated_at) - chat.created_at),
+        'context': context if isinstance(context, dict) else None,
+        'last_step': output[-1] if isinstance(output, list) and output and isinstance(output[-1], dict) else None,
+    }
+
+
+@router.get('/{id}/subagents')
+async def get_chat_subagents(id: str, request: Request, user=Depends(get_verified_user)):
+    """The chat's sub-agents, newest first: task, mode, state, timing, latest context reading and last step.
+
+    Only the chat's owner sees them: an admin's reach into other users' chats
+    does not extend to this list.
+    """
+    if not await Chats.is_chat_owner(id, user.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    redis = request.app.state.redis
+    return [await _subagent_row(redis, chat) for chat in await Chats.get_subagent_chats_by_parent_id(id, user.id)]
+
+
+class SubagentMessageForm(BaseModel):
+    content: str = Field(min_length=1, max_length=SUBAGENT_MESSAGE_MAX)
+
+
+@router.post('/{id}/subagent-messages', status_code=status.HTTP_202_ACCEPTED)
+async def send_subagent_message(
+    id: str, form_data: SubagentMessageForm, request: Request, user=Depends(get_verified_user)
+):
+    """Queue the owner's message for a running sub-agent; it reads it before its next request.
+
+    409 once the sub-agent has ended: its chat then takes messages as any chat does.
+    """
+    chat = await Chats.get_chat_by_id(id)
+    meta = (chat.meta if chat else None) or {}
+    if not chat or chat.user_id != user.id or meta.get('internal') is not True or meta.get('type') != 'subagent':
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    content = form_data.content.strip()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail='The message is empty.')
+    redis = request.app.state.redis
+    # An inbox left open by a run that died with the process takes nothing: the run must still be going.
+    running = await is_running(redis, id) and await has_active_tasks(redis, id)
+    if not running or not await push_message(redis, id, content, user.id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='The sub-agent has finished. Send your message in its chat as usual.',
+        )
+    return {'queued': True}
 
 
 ############################

@@ -1622,7 +1622,7 @@ async def _url_item(item: dict, ctx: _SourceContext):
     return None, []
 
 
-async def _file_readable(file_object, file_id, user, folder_items: set) -> bool:
+async def file_readable(file_object, file_id, user, folder_items: set) -> bool:
     return bool(
         file_object
         and (
@@ -1653,7 +1653,7 @@ async def _file_item(item: dict, ctx: _SourceContext):
             }, []
         if item.get('id'):
             file_object = await Files.get_file_by_id(item.get('id'))
-            if await _file_readable(file_object, item.get('id'), ctx.user, ctx.folder_items):
+            if await file_readable(file_object, item.get('id'), ctx.user, ctx.folder_items):
                 return _single_document(
                     file_object.data.get('content', ''),
                     {'file_id': item.get('id'), 'name': file_object.filename, 'source': file_object.filename},
@@ -1666,7 +1666,7 @@ async def _file_item(item: dict, ctx: _SourceContext):
         return None, []
     if not BYPASS_RETRIEVAL_ACCESS_CONTROL:
         file_object = await Files.get_file_by_id(file_id)
-        if not await _file_readable(file_object, file_id, ctx.user, ctx.folder_items):
+        if not await file_readable(file_object, file_id, ctx.user, ctx.folder_items):
             return None, []
     return None, [f'{file_id}' if item.get('legacy') else f'file-{file_id}']
 

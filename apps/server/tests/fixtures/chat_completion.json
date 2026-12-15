@@ -10891,27 +10891,6 @@
     {
      "type": "chat:tasks:cancel"
     }
-   ],
-   [
-    "has_active_tasks",
-    "local:abc",
-    false
-   ],
-   [
-    "process_pending_internal_messages",
-    "local:abc",
-    "u1",
-    {
-     "model_id": "m1",
-     "session_id": null,
-     "tool_ids": [],
-     "skill_ids": [],
-     "system_prompt": null,
-     "filter_ids": [],
-     "terminal_id": null,
-     "features": {},
-     "variables": {}
-    }
    ]
   ]
  },
@@ -15622,27 +15601,6 @@
       "folder_id": null
      }
     }
-   ],
-   [
-    "has_active_tasks",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    false
-   ],
-   [
-    "process_pending_internal_messages",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    "u1",
-    {
-     "model_id": "m1",
-     "session_id": "sess-1",
-     "tool_ids": [],
-     "skill_ids": [],
-     "system_prompt": null,
-     "filter_ids": [],
-     "terminal_id": null,
-     "features": {},
-     "variables": {}
-    }
    ]
   ]
  },
@@ -15938,27 +15896,6 @@
     "get_event_emitter",
     "a1",
     false
-   ],
-   [
-    "has_active_tasks",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    false
-   ],
-   [
-    "process_pending_internal_messages",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    "u1",
-    {
-     "model_id": "m1",
-     "session_id": "sess-1",
-     "tool_ids": [],
-     "skill_ids": [],
-     "system_prompt": null,
-     "filter_ids": [],
-     "terminal_id": null,
-     "features": {},
-     "variables": {}
-    }
    ]
   ]
  },
@@ -16301,27 +16238,6 @@
       "active": false,
       "folder_id": null
      }
-    }
-   ],
-   [
-    "has_active_tasks",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    false
-   ],
-   [
-    "process_pending_internal_messages",
-    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
-    "u1",
-    {
-     "model_id": "m1",
-     "session_id": "sess-1",
-     "tool_ids": [],
-     "skill_ids": [],
-     "system_prompt": null,
-     "filter_ids": [],
-     "terminal_id": null,
-     "features": {},
-     "variables": {}
     }
    ]
   ]

@@ -493,7 +493,7 @@ export function PromptsPage({ showCreateOnMount = false }: { showCreateOnMount?:
 			) : (
 				<ListEmptyState
 					title="No prompts yet"
-					description="A prompt is text you reuse: type / and its command in a chat to insert it."
+					description="A prompt is text you reuse: insert it from the + menu in a chat."
 					action={
 						<Button size="sm" type="button" onClick={() => setShowCreate(true)}>
 							New prompt

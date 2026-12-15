@@ -1,0 +1,7 @@
+chat	turn	model	msg_id	answer_words	answer_chars	reasoning_chars	tool_calls	tool_failures	tool_names	prompt_tokens	cached_tokens	completion_tokens	reasoning_tokens	gen_tok_s	prompt_tok_s	cost_usd	rag_chunks	citation_markers	distinct_citations	wall_s
+Paper Explanation Reques	1	qwen/qwen3.8-flash	701f6832	886	5687	2558	4	0	bash,view_knowledge_file	60648	13312	2391	655			0.006448697999999999	7	21	1	
+Paper Explanation Reques	2	qwen/qwen3.8-flash	5679c88e	582	3676	10883	8	0	bash,fetch_url,grep_knowledge_files,search_web	174559	106496	4279	2839			0.010816641	5	15	2	
+Explain Paper	1	ling-3.0-tiny	c20d7532	328	2179	8634	0	0		9713	0	2769		195.8	3215.4		3	12	3	
+Explain Paper	2	ling-3.0-tiny	34ed0739	208	1357	0	0	0		10364	8356	292		147.1	2474.0		4	8	1	
+Paper Explanation Reques	1	qwen4-35b-a3b	3483e6eb	643	4202	292	2	0	bash	38310	19982	1158		22.0	209.1		5	19	1	
+Paper Explanation Reques	2	qwen4-35b-a3b	59b07c52	278	1766	2461	0	0		17591	8258	910		23.0	211.5		5	5	2	

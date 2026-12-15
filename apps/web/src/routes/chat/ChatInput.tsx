@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUp, BookOpen, FileText, Globe, Image as ImageIcon, Loader2, Square, X } from 'lucide-react';
+import { ArrowUp, BookOpen, FileText, Globe, Image as ImageIcon, Loader2, Sparkles, Square, X } from 'lucide-react';
 import {
 	forwardRef,
 	type ReactNode,
@@ -18,7 +18,7 @@ import { ProfileAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
 import { searchKnowledgeBases, searchKnowledgeFiles } from '@/lib/apis/knowledge';
-import { getPrompts } from '@/lib/apis/prompts';
+import { getSkills } from '@/lib/apis/skills';
 import {
 	commandAt,
 	fillPromptVariables,
@@ -31,6 +31,7 @@ import { loadDraft, saveDraft } from '@/lib/chat/drafts';
 import type { ChatFile } from '@/lib/chat/history';
 import { PASTED_TEXT_LIMIT } from '@/lib/chat/prefs';
 import { promptVariables } from '@/lib/chat/request';
+import { type PickedSkill, skillTagPrefix, splitSkillTags } from '@/lib/chat/skillTags';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cn } from '@/lib/utils';
@@ -52,11 +53,13 @@ export type ChatInputHandle = {
 	setText: (text: string) => void;
 	submit: () => void;
 	restoreDraft: () => void;
+	/** Puts a saved prompt's text in at the caret, its `{{variables}}` filled (the `+` menu's Insert prompt). */
+	insertPrompt: (prompt: Prompt) => void;
 };
 
 /** The placeholder is an example, not the label (FRM-1); a phone gets the short one, so it is never clipped. */
-const PLACEHOLDER = 'Message. Type / for prompts, # for files, @ for a model';
-const PLACEHOLDER_SHORT = 'Message. / prompts, # files, @ model';
+const PLACEHOLDER = 'Message. Type / for skills, # for files, @ for a model';
+const PLACEHOLDER_SHORT = 'Message. / skills, # files, @ model';
 const NARROW = '(max-width: 479px)';
 const subscribeNarrow = (onChange: () => void) => {
 	const mq = window.matchMedia?.(NARROW);
@@ -68,9 +71,17 @@ const isNarrow = () => window.matchMedia?.(NARROW).matches ?? false;
 /** A touch screen (a coarse pointer): Enter there is a new line, and only the Send button sends (#947). */
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
-type Prompt = { command: string; content: string; title?: string; name?: string };
+export type Prompt = { command: string; content: string; title?: string; name?: string };
+/** A skill as `GET /skills/` lists it, reduced to what `/` uses. `meta.user_invocable` comes with Phase 2's frontmatter. */
+type ListedSkill = {
+	id: string;
+	name: string;
+	description?: string | null;
+	is_active?: boolean;
+	meta?: { user_invocable?: boolean } | null;
+};
 type Suggestion =
-	| { kind: 'prompt'; key: string; label: string; detail: string; prompt: Prompt }
+	| { kind: 'skill'; key: string; label: string; detail: string; skill: PickedSkill }
 	| { kind: 'item'; key: string; label: string; detail: string; item: ChatFile }
 	| { kind: 'web'; key: string; label: string; detail: string; url: string }
 	| { kind: 'model'; key: string; label: string; detail: string; model: ChatModel };
@@ -109,15 +120,32 @@ function FileChip({ file, onRemove }: { file: ChatFile; onRemove: () => void }) 
 	);
 }
 
+function SkillChip({ skill, onRemove }: { skill: PickedSkill; onRemove: () => void }) {
+	return (
+		<li
+			className="bg-muted/50 flex max-w-56 items-center gap-1.5 rounded-xl border px-2 py-1 text-xs"
+			data-testid="input-skill"
+		>
+			<Sparkles aria-hidden className="size-3.5" />
+			<span className="truncate">{skill.name}</span>
+			<Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove skill ${skill.name}`} onClick={onRemove}>
+				<X className="size-3" />
+			</Button>
+		</li>
+	);
+}
+
 /**
  * The chat's message box (chat/MessageInput.svelte, in its plain-text mode
  * -- the one the Svelte app uses when "Rich Text Input" is off). Enter sends
  * and Shift+Enter is a new line; with "Ctrl+Enter to send" on, those swap.
  * On a touch screen Enter is always a new line and the Send button sends
  * (#947), as the Svelte app did.
- * Typing `/` at the start offers the user's prompts (their `{{variables}}`
- * filled from the user's details, or asked for), `#` knowledge and web pages,
- * `@` a model to answer just this message. While a reply is being written
+ * Typing `/` at the start offers the user's skills: a picked one becomes a
+ * chip, and goes to the model whole with this message only (`skillTags`).
+ * Saved prompts come from the `+` menu instead (`insertPrompt`: their
+ * `{{variables}}` filled from the user's details, or asked for). `#` offers
+ * knowledge and web pages, `@` a model to answer just this message. While a reply is being written
  * the button stops it, and anything sent meanwhile is listed as queued.
  */
 export const ChatInput = forwardRef<
@@ -140,6 +168,10 @@ export const ChatInput = forwardRef<
 		onAtModel?: (m: ChatModel | null) => void;
 		/** Widescreen mode: the input spans the page, like the messages. */
 		wide?: boolean;
+		/** Shown above the queued messages, at the box's width (the chat's plan). */
+		above?: ReactNode;
+		/** Shown at the end of the toolbar, beside Send (the context meter). */
+		beforeSend?: ReactNode;
 		/** Set when "Paste Large Text as File" is on: long pasted text arrives here as a .txt file. */
 		onPasteText?: (file: File) => void;
 		/** Nothing can be typed or sent (the chat is still loading). */
@@ -173,6 +205,8 @@ export const ChatInput = forwardRef<
 		models = [],
 		atModel,
 		onAtModel,
+		above,
+		beforeSend,
 		wide = false,
 		onPasteText,
 		disabled = false,
@@ -202,6 +236,13 @@ export const ChatInput = forwardRef<
 	const [selected, setSelected] = useState(0);
 	const [dismissed, setDismissed] = useState<string | null>(null);
 	const [variables, setVariables] = useState<{ vars: Record<string, any>; text: string } | null>(null);
+	const [picked, setPicked] = useState<PickedSkill[]>([]);
+	// Skills are picked for one message in one chat: another chat's box starts without them.
+	const [pickedFor, setPickedFor] = useState(draftKey);
+	if (pickedFor !== draftKey) {
+		setPickedFor(draftKey);
+		setPicked([]);
+	}
 	const area = useRef<HTMLTextAreaElement>(null);
 	const { settings } = useUserSettings();
 	const ctrlEnter = Boolean((settings as Record<string, unknown> | null)?.ctrlEnterToSend);
@@ -217,14 +258,15 @@ export const ChatInput = forwardRef<
 		},
 		submit: () => {
 			// Nothing to send (the box was emptied meanwhile): nothing to refuse either.
-			if (text.trim() || files.length) submit();
+			if (text.trim() || files.length || picked.length) submit();
 		},
 		restoreDraft: () => {
 			// A draft sent and not yet answered stays out of the box (back in this chat mid-reply).
 			const draft = draftKey && sent.current !== draftKey ? loadDraft(draftKey) : '';
 			setText(draft);
 			setCursor(draft.length);
-		}
+		},
+		insertPrompt: (prompt) => void insertPrompt(prompt)
 	}));
 	const edit = (next: string) => {
 		setText(next);
@@ -238,13 +280,16 @@ export const ChatInput = forwardRef<
 	const active = command && `${command.trigger}${command.start}` !== dismissed ? command : null;
 	const q = useDebouncedValue(active?.query ?? '', 150);
 
-	const prompts = useQuery({
-		queryKey: ['prompts-all'],
+	// Enabled skills the user can read, less those whose SKILL.md says `user-invocable: false`.
+	const skills = useQuery({
+		queryKey: ['chat-skills'],
 		enabled: active?.trigger === '/',
 		staleTime: 60_000,
 		queryFn: async () => {
-			const res = await getPrompts(token).catch(() => null);
-			return (Array.isArray(res) ? res : []) as Prompt[];
+			const res = await getSkills(token).catch(() => null);
+			return ((Array.isArray(res) ? res : []) as ListedSkill[]).filter(
+				(s) => s.is_active !== false && s.meta?.user_invocable !== false
+			);
 		}
 	});
 	const knowledge = useQuery({
@@ -271,19 +316,19 @@ export const ChatInput = forwardRef<
 		if (!active) return [];
 		const query = active.query.toLowerCase();
 		if (active.trigger === '/')
-			return (prompts.data ?? [])
+			return (skills.data ?? [])
 				.filter(
-					(p) =>
-						p.command.replace(/^\//, '').toLowerCase().includes(query) ||
-						(p.title ?? p.name ?? '').toLowerCase().includes(query)
+					(s) =>
+						!picked.some((p) => p.id === s.id) &&
+						[s.id, s.name, s.description ?? ''].some((v) => v.toLowerCase().includes(query))
 				)
 				.slice(0, 20)
-				.map((p) => ({
-					kind: 'prompt',
-					key: p.command,
-					label: `/${p.command.replace(/^\//, '')}`,
-					detail: p.title ?? p.name ?? '',
-					prompt: p
+				.map((s) => ({
+					kind: 'skill',
+					key: s.id,
+					label: `/${s.id}`,
+					detail: (s.description ?? '').split('\n')[0] || s.name,
+					skill: { id: s.id, name: s.name }
 				}));
 		if (active.trigger === '@')
 			return models
@@ -309,7 +354,7 @@ export const ChatInput = forwardRef<
 			detail: item.type === 'collection' ? 'Collection' : 'File',
 			item
 		}));
-	}, [active, prompts.data, models, knowledge.data]);
+	}, [active, skills.data, picked, models, knowledge.data]);
 
 	useEffect(() => setSelected(0), [active?.trigger, active?.query]);
 	// The list can shrink without the query changing (the knowledge search
@@ -324,17 +369,18 @@ export const ChatInput = forwardRef<
 		if (!active || suggestions.length) return null;
 		const typed = active.query.trim();
 		if (active.trigger === '/') {
-			if (!prompts.isSuccess || prompts.isFetching) return null;
-			if (typed && prompts.data.length) return `No prompts match “${typed}”`;
+			if (!skills.isSuccess || skills.isFetching) return null;
+			if (typed && skills.data.length) return `No skills match “${typed}”`;
+			if (skills.data.length) return 'Every skill is already picked';
 			return (
 				<>
-					No saved prompts yet.{' '}
+					No skills yet.{' '}
 					<Link
-						to="/workspace/prompts"
+						to="/workspace/skills"
 						className="text-brand underline underline-offset-2"
 						onMouseDown={(e) => e.preventDefault()}
 					>
-						Create one in Workspace &gt; Prompts
+						Create one in Workspace &gt; Skills
 					</Link>
 				</>
 			);
@@ -374,25 +420,29 @@ export const ChatInput = forwardRef<
 		});
 	};
 
-	const pick = async (s: Suggestion) => {
-		if (!active) return;
-		const cleared = replaceCommand(text, active.start, cursor, '');
-		if (s.kind === 'prompt') {
-			let content = fillPromptVariables(s.prompt.content, promptVariables(user));
-			if (content.includes('{{CLIPBOARD}}')) {
-				const clip = await navigator.clipboard.readText().catch(() => {
-					toast.error('Failed to read clipboard contents');
-					return '{{CLIPBOARD}}';
-				});
-				content = content.replaceAll('{{CLIPBOARD}}', clip.replaceAll('\r\n', '\n'));
-			}
-			const next = replaceCommand(text, active.start, cursor, content);
-			place(next, active.start + content.length);
-			const vars = extractInputVariables(content);
-			if (Object.keys(vars).length) setVariables({ vars, text: next });
-			return;
+	// A prompt goes in at the caret (or over the selection), as `/` put it in before skills took that key.
+	const insertPrompt = async (prompt: Prompt) => {
+		const el = area.current;
+		const start = el ? el.selectionStart : text.length;
+		const end = el ? el.selectionEnd : text.length;
+		let content = fillPromptVariables(prompt.content, promptVariables(user));
+		if (content.includes('{{CLIPBOARD}}')) {
+			const clip = await navigator.clipboard.readText().catch(() => {
+				toast.error('Failed to read clipboard contents');
+				return '{{CLIPBOARD}}';
+			});
+			content = content.replaceAll('{{CLIPBOARD}}', clip.replaceAll('\r\n', '\n'));
 		}
-		place(cleared, active.start);
+		const next = replaceCommand(text, start, end, content);
+		place(next, start + content.length);
+		const vars = extractInputVariables(content);
+		if (Object.keys(vars).length) setVariables({ vars, text: next });
+	};
+
+	const pick = (s: Suggestion) => {
+		if (!active) return;
+		place(replaceCommand(text, active.start, cursor, ''), active.start);
+		if (s.kind === 'skill') setPicked((p) => (p.some((x) => x.id === s.skill.id) ? p : [...p, s.skill]));
 		if (s.kind === 'item') onAddItem?.(s.item);
 		if (s.kind === 'web') onAddWeb?.([s.url]);
 		if (s.kind === 'model') onAtModel?.(s.model);
@@ -420,7 +470,8 @@ export const ChatInput = forwardRef<
 			return;
 		}
 		setHeld(null);
-		if (onSubmit(text, files)) {
+		if (onSubmit(skillTagPrefix(picked) + text, files)) {
+			setPicked([]);
 			// Kept until the server has answered (see `sent`), not emptied with the box.
 			if (draftKey) {
 				saveDraft(draftKey, text);
@@ -456,12 +507,13 @@ export const ChatInput = forwardRef<
 
 	return (
 		<div className={cn('mx-auto w-full px-2.5 pb-3', wide ? 'max-w-none' : 'max-w-3xl')}>
+			{above}
 			{queued.length > 0 && (
 				<ul className="mb-1.5 flex flex-col gap-1" aria-label="Queued messages">
 					{queued.map((qd) => (
 						<li key={qd.id} className="bg-muted/50 flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
 							<span className="text-muted-foreground">Queued</span>
-							<span className="truncate">{qd.prompt}</span>
+							<span className="truncate">{splitSkillTags(qd.prompt).text}</span>
 							<Button
 								type="button"
 								aria-label="Remove queued message"
@@ -504,7 +556,7 @@ export const ChatInput = forwardRef<
 								role="option"
 								aria-selected={i === highlighted}
 								onMouseDown={(e) => e.preventDefault()}
-								onClick={() => void pick(s)}
+								onClick={() => pick(s)}
 								className={cn(
 									'flex min-h-9 items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11',
 									i === highlighted && 'bg-surface-3'
@@ -512,7 +564,7 @@ export const ChatInput = forwardRef<
 							>
 								{s.kind === 'model' ? (
 									<ModelRow model={s.model} />
-								) : s.kind === 'prompt' ? (
+								) : s.kind === 'skill' ? (
 									<>
 										<span className="shrink-0 font-mono">{s.label}</span>
 										<span className="text-foreground-muted min-w-0 truncate" title={s.detail}>
@@ -557,6 +609,13 @@ export const ChatInput = forwardRef<
 								<X className="size-3.5" />
 							</Button>
 						</div>
+					)}
+					{picked.length > 0 && (
+						<ul className="mb-1 flex flex-wrap gap-1.5" aria-label="Skills for this message">
+							{picked.map((sk) => (
+								<SkillChip key={sk.id} skill={sk} onRemove={() => setPicked((p) => p.filter((x) => x.id !== sk.id))} />
+							))}
+						</ul>
 					)}
 					{files.length > 0 && (
 						<div className="mb-1 flex flex-wrap gap-1.5" aria-label="Attachments">
@@ -603,7 +662,7 @@ export const ChatInput = forwardRef<
 								}
 								if (e.key === 'Enter' || e.key === 'Tab') {
 									e.preventDefault();
-									void pick(suggestions[highlighted]);
+									pick(suggestions[highlighted]);
 									return;
 								}
 								if (e.key === 'Escape') {
@@ -628,6 +687,7 @@ export const ChatInput = forwardRef<
 					/>
 					<div className="flex items-center gap-1">
 						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{toolbar}</div>
+						{beforeSend}
 						{generating && (
 							<Tip content="Stop">
 								<Button type="button" aria-label="Stop" onClick={onStop} size="icon-sm">
@@ -640,7 +700,7 @@ export const ChatInput = forwardRef<
 								<Button
 									type="button"
 									aria-label="Send message"
-									disabled={disabled || uploading || (!text.trim() && !files.length)}
+									disabled={disabled || uploading || (!text.trim() && !files.length && !picked.length)}
 									onClick={submit}
 									size="icon-sm"
 								>

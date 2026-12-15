@@ -32,12 +32,14 @@ local-llm/
 ├── README.md                  what it is, running it, pages and URLs
 ├── MAP.md                     this file
 ├── scripts/throwaway-stack/   up/stub/backend/down scripts for a disposable real-backend check (README beside them)
+├── scripts/agent-account/     agent-token: per-session agent tokens, starting and stopping the backend, the Claude Code hooks (docs/guides/testing.md)
 ├── apps/                      the applications themselves
 │   ├── server/                FastAPI backend (package local_llm)
 │   ├── web/                   Astro + React + shadcn/ui frontend
 │   └── desktop/               Electron desktop app (Linux), loading the backend's pages
 ├── docs/                      decisions log, roadmap, guides, proposals, history
-└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps
+├── experiments/               one folder per experiment: report.md, scripts/, output/ (README beside them)
+└── infra/                     docker-compose for Postgres + pgvector, Redis, SearXNG and the sandbox mirror; the host's power caps; the agent token service
 ```
 
 The old shell orchestrator and `llama-console` CLI helpers (the former `scripts/`) and
@@ -71,11 +73,15 @@ Agent tooling, described in `docs/guides/agent-tooling.md`:
   `reindex` (refreshing the codebase-memory-mcp
   index), `workflow` (issue to merged PR, subagents, unattended runs).
 - **`.claude/agents/reviewer.md`** — a pre-PR reviewer subagent (reports, never edits).
-- **`.claude/settings.json`** — tracked project settings: only Claude Code's
+- **`.claude/settings.json`** — tracked project settings: Claude Code's
   attribution setting, which keeps Claude Code's co-author trailers,
   "Generated with" lines and session links out of commits and pull
   requests (a cloud session's PR-body footer is outside its reach; the PR
-  gate rejects that).
+  gate rejects that), and three hooks that run
+  `scripts/agent-account/agent-token`: SessionStart exports the session id
+  as `LLLM_AGENT_SESSION`, SessionEnd revokes the session's agent tokens,
+  and PreToolUse refuses minting, revoking and starting or stopping the
+  backend to subagents.
 - **`.mcp.json`** — project MCP servers; today only `codebase-memory-mcp`,
   a local code-graph index (binary installed by hand
   from the v0.12.1 release; `.mcp.json` runs whatever is on `PATH`).
@@ -125,12 +131,30 @@ Start here for "how do I run/use this."
   microVM sandbox, the code interpreter: its Kata host setup, images,
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
+  `agent-account.md` (the test agents' admin account on the real stack:
+  hour-long tokens, a guard on what it may change, per-session tokens from a
+  token service, and a separate Linux user later; phases 1 and 2 built
+  2026-12-11),
   `gpu-power-cap.md` (the host power caps, a ~100 W GPU clock ceiling and
   CPU turbo off, with their calibration; built 2026-12-09),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
   the 8,192-token answer budget, since replaced by the whole context window,
   and Phase 2, MATH-500, built),
+  `chat-visibility.md` (the plan above the composer, a context meter, the
+  Agents and Files tabs of a Workspace panel, in four phases; approved
+  2026-12-12; Phase 1, the plan, built),
+  `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
+  Agents, Files, Context and Controls tabs, and the pinned plan restyled as
+  step lines; approved 2026-12-13; built),
+  `skills.md` (`/` in the chat box offers skills and prompts move to the
+  `+` menu, a skill as a folder with an upload, models loading skills on
+  their own, and skill files at `/workspace/skills` in the sandbox, in four
+  phases; decisions settled 2026-12-13; all four phases built
+  2026-12-14),
+  `in-reply-compaction.md` (a long reply summarizes its own older steps,
+  and compaction's threshold stays below the window llama-server serves;
+  built 2026-12-11),
   `benchmarks-rework.md` (the Benchmarks section reworked in seven phases:
   full-context answers, a time limit per item and the `timeout` and
   `context_limit` outcomes, Answers fixes, then a mockup-approved overview
@@ -184,6 +208,18 @@ Start here for "how do I run/use this."
   2026-10-19. Its own `README.md` explains what each file pins and why. It is
   also the record of what the shell layer meant.
 
+## `experiments/`
+
+One folder per experiment, with `report.md` (the record), `scripts/` (what
+produced the output) and `output/` (the results). Raw output that holds a
+chat or a third party's text goes in `output/raw/`, which is gitignored.
+`README.md` lists the experiments and the conventions; reports are not
+updated afterwards. Not linted or tested.
+
+- **`ling3-files-and-tools/`** — 2026-12-10: `ling3` on an attached paper,
+  retrieval against full context, why it seldom calls tools in the app,
+  forced tool calls, and a router prototype.
+
 ## `infra/`
 
 Infrastructure this repo runs but does not write.
@@ -220,6 +256,12 @@ Infrastructure this repo runs but does not write.
   and the settings file installed as `/etc/lllm/power-cap.conf`. Its
   `README.md` has install, check and remove. The app reads the result in
   `apps/server/local_llm/benchmarks/serving/power_cap.py`.
+- **`agent/`** — systemd user units for test agents, since 2026-12-11:
+  `lllm-agent-tokens.service` (the token service, the only holder of the
+  signing key agents ask, `apps/server/local_llm/utils/agent_tokens.py`) and
+  `lllm-backend.service` (`make backend` on demand), with `install.sh`. Its
+  `README.md` has install and remove; docs/plans/agent-account.md has the
+  design.
 - **`.env.example`** — the keys `infra/.env` needs, with empty values.
 - **`.env`** — secrets (API keys, DB password, webui secret key); not
   enumerated here, and not tracked. Compose resolves it relative to the
@@ -254,7 +296,7 @@ fork's pre-import history is kept read-only at
   keeps a text file's saved edits as versions, `/files/{id}/versions`), `models/` (DB
   models, including `models/benchmarks/`), `internal/` + `migrations/`
   (Alembic DB migrations), `retrieval/` (RAG), `socket/` (websocket/
-  real-time), `tools/`, `tasks.py`, `utils/`, `config.py`, `sandbox/`
+  real-time), `tools/`, `tasks.py`, `utils/` (`utils/skill_files.py` checks a skill's file paths and limits, parses `SKILL.md` frontmatter and reads an upload), `config.py`, `sandbox/`
   (the per-chat microVM sandbox, the code interpreter: its core types, the `SandboxBackend` protocol, the fixed limits,
   command wrapping and output capping, the in-memory `FakeBackend` for
   tests, the `SandboxManager` (per-chat lifecycle, slots, sweeps), and
@@ -264,12 +306,16 @@ fork's pre-import history is kept read-only at
   the code interpreter's tools; `kata.py`, `KataDockerBackend`, the
   backend that runs each chat in a Kata microVM through Docker, with its
   fixed-size workspace volumes; `lifespan.py`, which `main.py`'s
-  lifespan uses to start and stop the manager; and `outputs.py`, which
+  lifespan uses to start and stop the manager; `skills.py`, which
+  copies a chat's offered skills into the read-only `/workspace/skills`
+  mount; and `outputs.py`, which
   attaches the files a `bash` call leaves in `/workspace/outputs` to the
   message, renders PDF previews, and puts the policy in front of an HTML
   output for `routers/sandbox.py`'s `/outputs/{id}/html`, and writes a saved
   version back over its file in the workspace (`write_back`, behind
-  `/outputs/{id}/write-back`); and `runs.py`,
+  `/outputs/{id}/write-back`); `browse.py`, the Files tab's fixed listing
+  and zip scripts and path checks behind `routers/sandbox.py`'s
+  `/chats/{id}/tree`, `/file` and `/zip`; and `runs.py`,
   where the tag path's `<code_interpreter>` blocks and the Run endpoint's
   code are written, `/workspace/.runs/<n>.py`, before
   `tools/builtin.py`'s `run_code_in_sandbox` runs them; and
@@ -543,7 +589,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `DropOverlay` (the drop target for files), `TemporaryNotice` (the
   temporary-chat switch and chip), `ErrorReply` (a failed reply, FBK-4),
   `GenerationInfo` (a reply's tokens and speed), and `sidebar/` (the chat
-  list, folders, search; `usePinChat` pins a chat for the sidebar and the
+  list, `ChatList.tsx`, with its folders and search; `usePinChat` pins a chat for the sidebar and the
   header alike). Its pure rules are in `src/lib/chat/` (history tree,
   request body, sources, attachments, import, `drafts.ts`, the message
   box's unsent text per chat in `sessionStorage`, `documents.ts`, the pure
@@ -562,6 +608,23 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   output as it happened: its texts and, between them, each step (thoughts,
   tool calls with their input and result), built by
   `src/lib/chat/replySteps.ts`.
+  `src/components/chat/PlanList.tsx` is the model's plan pinned above the
+  message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
+  also the chat sidebar's Plan tab), its state in `src/lib/chat/tasks.ts`.
+  `src/components/chat/ContextMeter.tsx` is the context meter beside Send
+  and the breakdown behind it (`ContextBreakdown`, the chat sidebar's
+  Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
+  `src/routes/chat/ChatSidebar.tsx` is the chat sidebar, the side panel's
+  occupant beside the canvas, and its one header button
+  (`ChatSidebarButton`); its open state and last tab are in
+  `src/lib/stores/uiStore.ts` (`chatPanel`), where the Controls shortcut
+  reaches them. Its tabs are Plan, Agents, Files, Context and
+  Controls (`ChatControls.tsx`). The Agents tab (`AgentsList.tsx`, data from
+  `useSubagents.ts`, helpers in `src/lib/chat/subagents.ts`) lists a chat's
+  sub-agents; `SubagentBanner.tsx` heads a sub-agent's own chat. The Files tab
+  (`FilesList.tsx`, data from `useWorkspaceFiles.ts`, helpers in
+  `src/lib/chat/workspaceTree.ts`, downloads in `workspaceDownload.ts`)
+  browses the chat's sandbox workspace.
   `src/routes/chat/PendingWorkspacesDialog.tsx`, mounted by `AppShell`,
   asks the user to keep or remove a sandbox workspace that expired or
   stands in the way of the per-user cap.
@@ -598,7 +661,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (A11Y-1) and `returnFocus.ts` returns focus to what opened a layer (NAV-4). **`src/routes/ui/`** is `/ui`, the
   standard's demo page (public, static); its `canvas.tsx` is a mock of
   the canvas's editor and its Changes view (`docs/plans/canvas.md`, Phases 3 and 4; the real one is in
-  `routes/chat/canvas/`), beside a demo of the real `SidePanel`.
+  `routes/chat/canvas/`), beside a demo of the real `SidePanel`; its
+  `chatSidebarDemo.tsx` shows the real chat sidebar with invented contents.
 - **`e2e/`** — Playwright, against the built app: `static-server.ts` serves
   the build (made into `.astro/e2e-dist/` by `playwright.config.ts`'s
   `webServer`) the way `main.py`'s `SPAStaticFiles` serves `dist/`, with a
@@ -682,6 +746,8 @@ Present on disk but gitignored — won't show up in `git ls-files`, but worth
 knowing about when navigating the filesystem directly:
 
 - **`.vscode/`** — editor config (currently empty).
+- **`experiments/*/output/raw/`** — each experiment's raw output (chat
+  exports, captured requests), kept on the machine that ran it only.
 - **`.claude/`**'s local state — `settings.local.json` (personal permission
   allowlists), `worktrees/` (agent
   checkouts), both gitignored, and scheduled task locks, which are not. `.claude/skills/`,

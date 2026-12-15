@@ -8,7 +8,7 @@ import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
 import { useUIStore } from '@/lib/stores/uiStore';
 import { SidebarContent, SidebarRail } from './Sidebar';
 
-vi.mock('@/routes/chat/sidebar/ChatSidebar', () => ({ ChatSidebar: () => <div /> }));
+vi.mock('@/routes/chat/sidebar/ChatList', () => ({ ChatList: () => <div /> }));
 vi.mock('@/routes/channels/SidebarChannels', () => ({ SidebarChannels: () => <div /> }));
 vi.mock('@/routes/notes/SidebarPinnedNotes', () => ({ SidebarPinnedNotes: () => <div /> }));
 const account = vi.hoisted(() => ({ update: vi.fn() }));

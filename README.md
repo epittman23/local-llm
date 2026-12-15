@@ -45,6 +45,19 @@ LLLM_SECRET_KEY=<openssl rand -base64 24>
 SEARXNG_SECRET=
 ```
 
+`LLLM_AGENT_ACCOUNT=true` in the same file gives test agents their own
+admin account (`lllm-test-agent`), created at startup once your own
+account exists. Its tokens are refused unless they expire within an hour,
+and none is issued for longer. It may not change settings, connections or
+users, sees settings with their keys blanked, and cannot use an API key.
+Its password is random and known to nobody. To switch it off, set its
+role to `pending` in Admin > Users; the backend never changes it back.
+Deleting it is not enough while the setting is `true`: the next start
+creates it again. Agents get their tokens from a token service, installed
+with `infra/agent/install.sh` as systemd user units beside an on-demand
+`lllm-backend` unit ([infra/agent/README.md](infra/agent/README.md)). The
+design is in [docs/plans/agent-account.md](docs/plans/agent-account.md).
+
 An `infra/.env` written before the Jupyter code interpreter was removed
 also has a `JUPYTER_TOKEN=` line. Nothing reads it any more; it is
 harmless, and can be deleted. Such a machine may also still have the
@@ -120,7 +133,9 @@ backend (`uvicorn`, port `4000`) together, and tears them back down when the
 backend stops (Ctrl-C included); services that were already running when it
 started (another `make backend`'s) are left up. It waits for Postgres's healthcheck before
 starting the backend, which runs its migrations at startup. Each stage prints a `==> ` line as it
-starts. uvicorn runs with `--reload` unless `LLLM_UVICORN_FLAGS` replaces it:
+starts. uvicorn runs with `--reload --reload-dir local_llm` (it reloads on
+code changes only, never on files the app writes under `data/`) unless
+`LLLM_UVICORN_FLAGS` replaces it:
 `make backend LLLM_UVICORN_FLAGS='--timeout-graceful-shutdown 10'` gives a
 backend that doesn't reload and whose shutdown can't hang on an open stream.
 Redis is required: it holds session
@@ -169,7 +184,9 @@ setting, so moving to a remote server is one change in File > Settings
 
 To run everything CI runs before opening a pull request: `make check` (lint,
 backend pytest against a throwaway Postgres, web checks and build, and
-Playwright). It needs Docker, uv and Bun, like the app itself.
+Playwright). It needs Docker, uv and Bun, like the app itself. CI runs it on
+every pull request anyway, so it is optional; agents run only `make lint`
+and the tests their change touches (docs/guides/testing.md).
 
 The first account you create becomes the admin. Admin accounts also see a **Benchmarks** entry in the
 sidebar, at `/benchmarks` — serving, testing, comparison, reporting,
@@ -256,7 +273,7 @@ Anything marked *admin* also needs `role === 'admin'`.
 | `/channels/<id>` | A channel: live messages, threads, reactions, pins, members. Needs `features.enable_channels` (and not a denied `channels` permission) and more than one account. The sidebar lists channels and creates them |
 | `/home` | Start page: New chat, quick actions (Search chats always; New note and Calendar only when that feature is available), pinned chats then the 8 most recent outside folders, and today's calendar events. Linked from the sidebar as Home |
 | `/` | Chat, new. Query: `?models=<a,b>` (or `?model=`), `?q=<text>` (sent once the models load, with any `?load-url=` page attached, unless `&submit=false`), `?temporary-chat=true`, `?web-search=true`, `?image-generation=true`, `?code-interpreter=true`, `?tools=<ids>` (or `?tool-ids=`), `?youtube=<id>`, `?load-url=<url>`, `?note=<id>` (attaches that note, as Attach notes does, then drops the parameter; a note that is gone or unreadable says so in a toast; ignored where notes are off) |
-| `/c/<id>` | A saved chat. A new chat moves here when the server gives it an id. A chat that no longer exists says so in place and keeps the address. Query (also on `/` and `/folders/<folderId>`): `?canvas=<file-id>` opens a file of the chat in the canvas beside it, `?canvas=block:<message-id>:<n>` the n-th fenced code block of a message (counted from 0 over all its fenced blocks); `?canvas=file:<id>` a knowledge file a reply on the branch cites (read-only; opened from the citation dialog); a document no longer in the chat says so in the canvas |
+| `/c/<id>` | A saved chat. A new chat moves here when the server gives it an id. A chat that no longer exists says so in place and keeps the address. Query (also on `/` and `/folders/<folderId>`): `?canvas=<file-id>` opens a file of the chat in the canvas beside it, `?canvas=block:<message-id>:<n>` the n-th fenced code block of a message (counted from 0 over all its fenced blocks); `?canvas=file:<id>` a knowledge file a reply on the branch cites (read-only; opened from the citation dialog); `?canvas=ws:<path>` a file of the chat's sandbox workspace (read-only; opened from the chat sidebar's Files tab); a document no longer in the chat says so in the canvas |
 | `/folders/<folderId>` | The folder's page: its name, instructions and chats, above a message box that starts a chat in the folder. A missing folder says so in place |
 
 **Automation schedules:** switching an automation off and on re-anchors a rule that does not state its own time to the moment it is switched back on: rows saved before #825, and rules without `BYHOUR`/`BYMINUTE` or a `DTSTART`, take their time from then (and a weekly rule without `BYDAY` its weekday). A rule that states its time keeps it. The schedule picker always writes `BYHOUR`/`BYMINUTE`, and for a weekly rule with no day chosen, `BYDAY` for the weekday of the save.
@@ -322,6 +339,12 @@ A new workspace model starts with memory, web search and the code
 interpreter on (and file upload, file context, citations, status updates,
 usage and builtin tools), and vision, image generation and the terminal off.
 Admin > Settings > Models defaults, once saved, apply on top of these.
+An entry also chooses how attached files are sent, whole or by retrieval
+(Capabilities > "Attached files", which takes precedence over each
+person's Default Upload Mode; a whole file that would not fit the
+"Context window" is searched instead), and where retrieved file text goes, the
+system or the user message (Capabilities > "Retrieved text goes in"); see
+[docs/guides/assistant-tools.md](docs/guides/assistant-tools.md#whole-files-or-retrieval).
 
 Both models are configured (per-model, in the System Prompt field) with the
 following instructions:

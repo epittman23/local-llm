@@ -78,6 +78,55 @@ describe('streaming events', () => {
 		expect(end.history.messages[replyId]).toMatchObject({ content: 'Hello', done: true, usage: { total_tokens: 3 } });
 		expect(end.effects).toEqual([{ kind: 'done', messageId: replyId, content: 'Hello' }]);
 	});
+	it('turns a task-list event into a plan effect and leaves the history alone', () => {
+		const { h, replyId } = conversation();
+		const tasks = [
+			{ id: '1', content: 'Read the data', status: 'completed' },
+			{ id: '2', content: 'Fit the model', status: 'in_progress' }
+		];
+		const r = applyChatEvent(h, ev(replyId, 'chat:message:tasks', { tasks }));
+		expect(r.history).toBe(h);
+		expect(r.effects).toEqual([{ kind: 'plan', plan: tasks }]);
+		// The plan is the chat's: an event naming a message this history lacks still applies.
+		expect(applyChatEvent(h, ev('elsewhere', 'chat:message:tasks', { tasks: [] })).effects).toEqual([
+			{ kind: 'plan', plan: [] }
+		]);
+	});
+	it("turns a sub-agent event into a subagents effect, though it names none of the chat's messages", () => {
+		const { h } = conversation();
+		const reading = { used: 1200, window: 8192, threshold: null, breakdown: { system: 200, messages: 1000 } };
+		const r = applyChatEvent(h, {
+			chat_id: 'c',
+			message_id: null as unknown as string,
+			data: { type: 'chat:subagents', data: { id: 'sub1', state: 'running', context: reading } }
+		});
+		expect(r.history).toBe(h);
+		expect(r.effects).toEqual([
+			{
+				kind: 'subagents',
+				change: {
+					id: 'sub1',
+					state: 'running',
+					context: {
+						used: 1200,
+						estimated: undefined,
+						measured: false,
+						window: 8192,
+						threshold: null,
+						breakdown: reading.breakdown
+					}
+				}
+			}
+		]);
+		// A state alone, or a reading alone; an unknown state is left out, and an event naming no sub-agent does nothing.
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { id: 'sub1', state: 'done' })).effects).toEqual([
+			{ kind: 'subagents', change: { id: 'sub1', state: 'done' } }
+		]);
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { id: 'sub1', state: 'paused' })).effects).toEqual([
+			{ kind: 'subagents', change: { id: 'sub1' } }
+		]);
+		expect(applyChatEvent(h, ev('', 'chat:subagents', { state: 'done' })).effects).toEqual([]);
+	});
 	it('takes structured output as the content', () => {
 		const { h, replyId } = conversation();
 		const out = applyChatEvent(
@@ -491,5 +540,16 @@ describe('replies that ended early (S3-D4)', () => {
 		expect(r.messages[replyId].stopped).toBeUndefined();
 		expect(r.messages[other]).toMatchObject({ done: true, stopped: true });
 		expect(stopReplies(two, 'missing')).toBe(two);
+	});
+});
+
+describe('context readings', () => {
+	const ev = (message_id: string, type: string, data: unknown) => ({ chat_id: 'c', message_id, data: { type, data } });
+	it('keeps the latest reading on the reply, from its events and its final completion', () => {
+		let { h, replyId } = conversation();
+		h = applyChatEvent(h, ev(replyId, 'chat:context', { used: 10, window: 100 })).history;
+		expect(h.messages[replyId].context).toEqual({ used: 10, window: 100 });
+		h = applyChatEvent(h, ev(replyId, 'chat:completion', { done: true, context: { used: 12, window: 100 } })).history;
+		expect(h.messages[replyId].context).toEqual({ used: 12, window: 100 });
 	});
 });

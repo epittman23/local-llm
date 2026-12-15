@@ -43,9 +43,10 @@ from local_llm.utils.access_control import check_model_access, has_permission
 from local_llm.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url
 from local_llm.utils.auth import get_admin_user, get_verified_user
 from local_llm.utils.client_disconnect import ClientDisconnected, unless_client_leaves, watched_request
+from local_llm.utils.context_compaction import model_takes_images
 from local_llm.utils.headers import get_custom_headers, include_user_info_headers
 from local_llm.utils.json_codec import JSONCodec
-from local_llm.utils.misc import convert_logit_bias_input_to_json, url_host_matches
+from local_llm.utils.misc import convert_logit_bias_input_to_json, has_images, url_host_matches, without_images
 from local_llm.utils.model_ids import strip_provider_model_prefix
 from local_llm.utils.payload import (
     apply_model_params_to_body_openai,
@@ -1679,9 +1680,15 @@ async def generate_chat_completion(
     # in-place message changes below reach form_data too.
     payload = {**form_data}
     metadata = payload.pop('metadata', None)
+    requested_model_id = payload.get('model')
 
     payload, model_id = await _apply_model_info(request, payload, metadata, user, bypass_filter)
     model = await _find_openai_model(request, model_id, user)
+    if isinstance(payload.get('messages'), list) and has_images(payload['messages']):
+        # A model served without image input (llama-server without --mmproj) refuses a request holding any image.
+        entry = (getattr(request.app.state, 'MODELS', None) or {}).get(requested_model_id) or model
+        if not await model_takes_images(request, entry):
+            payload['messages'] = without_images(payload['messages'])
 
     url, key, api_config = await get_openai_connection(model['urlIdx'])
     payload['model'] = strip_provider_model_prefix(payload['model'], api_config.get('prefix_id', None))

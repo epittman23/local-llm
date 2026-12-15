@@ -31,6 +31,7 @@ import {
 	siblingsOf
 } from '@/lib/chat/history';
 import { type ChatPrefs, chatPrefs } from '@/lib/chat/prefs';
+import { splitSkillTags } from '@/lib/chat/skillTags';
 import { citationsOf, sourceIdsOf, stripCitations } from '@/lib/chat/sources';
 import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { removeAllDetails } from '@/lib/markdown/content';
@@ -41,6 +42,7 @@ import { shownTime } from '@/lib/utils/dates';
 import { CanvasContext } from './canvas/CanvasContext';
 import { DocumentCard } from './canvas/DocumentCard';
 import { ErrorReply } from './ErrorReply';
+import { SkillChips } from './SkillChips';
 import { modelImage } from './ModelSelector';
 import { StatusLine } from './StatusLine';
 import { useChatPrefs } from './useChatPrefs';
@@ -240,16 +242,23 @@ function UserMessage({
 }) {
 	const user = useAuthStore((s) => s.user);
 	const edit = h.editing?.(message);
-	const body = prefs.markdownInUserMessages ? (
-		<Markdown id={`user-${message.id}`} content={message.content} />
-	) : (
-		<div className="whitespace-pre-wrap">{message.content}</div>
+	// Skills picked with `/` arrive as leading tags: shown as labels, never as markup.
+	const { skills, text } = splitSkillTags(message.content);
+	const body = (
+		<>
+			<SkillChips skills={skills} />
+			{prefs.markdownInUserMessages ? (
+				<Markdown id={`user-${message.id}`} content={text} />
+			) : (
+				<div className="whitespace-pre-wrap">{text}</div>
+			)}
+		</>
 	);
 	const actions = !edit && (
 		<div className={ACTION_ROW}>
 			<SiblingNav history={history} message={message} onBranch={h.onBranch} />
 			{h.extraActions?.(message, { isLast: false })}
-			<CopyButton text={message.content} />
+			<CopyButton text={text} />
 		</div>
 	);
 	if (!prefs.chatBubble) {

@@ -62,7 +62,8 @@ flowchart LR
 
   wsModels -. "picked in" .-> chatPick
   wsKnow -. "attached with #" .-> chatAttach
-  wsPrompts -. "inserted with /" .-> chatPick
+  wsPrompts -. "inserted from the + menu" .-> chatPick
+  wsSkills -. "picked with /" .-> chatPick
   wsSkills -. "set on an entry" .-> wsModels
   bServe -. "same OpenAI API on :8090" .-> setAdmin
   wsModels -. "harness_model" .-> bTests

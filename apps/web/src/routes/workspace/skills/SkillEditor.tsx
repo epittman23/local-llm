@@ -21,6 +21,7 @@ import { slugify } from '@/lib/utils';
 import { formatSkillName, parseFrontmatter } from '@/lib/utils/skills';
 import { routePaths } from '@/routes/routePaths';
 import { useSingleUser } from '@/routes/workspace/workspaceAccess';
+import { SkillFiles } from './SkillFiles';
 import type { SkillDraft } from './skillTypes';
 
 const count = new Intl.NumberFormat('en-US');
@@ -319,6 +320,14 @@ export function SkillEditor({
 							Shown to the model when this skill is on. Markdown. {size(content)}
 						</p>
 					))}
+
+				{skillId ? (
+					<SkillFiles id={skillId} readOnly={disabled} />
+				) : (
+					<p className="text-foreground-muted text-dense shrink-0 px-1 pt-3">
+						Files, such as scripts and reference documents, can be added after the skill is saved.
+					</p>
+				)}
 
 				{problem && <EditorError id={problemId} problem={problem} />}
 				{!disabled && (

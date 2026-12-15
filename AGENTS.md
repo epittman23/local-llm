@@ -53,7 +53,7 @@ Local models, all evaluation only, one serving profile each:
 | `qwen25c` | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | dense, 7.6 B | 4.36 GiB | the only model fully GPU-resident on the 6 GB card; coding only, not a thinking model; on disk since 2026-10-24; writes tool calls as fenced JSON text instead of structured calls, so the code interpreter never runs on it (seen with the since-removed Jupyter engine's `execute_code`; not re-checked against the sandbox's tools); unmeasured |
 | `qwen3c` | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | MoE | 17.87 GiB | copies `qwen36`'s shape as an unverified starting point; coding only; unmeasured |
 | `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | `-ngl 99 --n-cpu-moe 40`, a safe start with ~2.2 GiB of VRAM spare at 65536 context, not tuned; thinking model; on disk since 2026-12-08; unmeasured |
-| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; unmeasured |
+| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval ([experiments/ling3-files-and-tools/report.md](experiments/ling3-files-and-tools/report.md)); unmeasured |
 
 ## Local inference
 
@@ -157,7 +157,8 @@ setting, its server URL.
 `apps/server/` is the FastAPI backend (its package is
 `apps/server/local_llm/`), `apps/web/` is the Astro + React +
 shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds the Compose file for Postgres + pgvector, Redis, SearXNG and the sandbox package mirror, and
-`docs/` holds the decisions log, roadmap, guides, proposals and history.
+`docs/` holds the decisions log, roadmap, guides, proposals and history,
+and `experiments/` holds one folder per experiment (report, scripts, output).
 
 ## Conventions
 
@@ -198,8 +199,9 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
   included; services already running before it started are left up. The backend refuses to start without Redis (`REDIS_URL`), which
   holds session revocation. `make backend LLLM_BACKEND_HOST=0.0.0.0` exposes it to the LAN;
   the chat socket accepts the page's own origin, so a LAN page needs no
-  `CORS_ALLOW_ORIGIN` entry. `LLLM_UVICORN_FLAGS` (default `--reload`)
-  replaces uvicorn's other flags. Each stage prints a `==> ` marker line,
+  `CORS_ALLOW_ORIGIN` entry. `LLLM_UVICORN_FLAGS` (default
+  `--reload --reload-dir local_llm`, so files the app writes under `data/` never
+  reload it) replaces uvicorn's other flags. Each stage prints a `==> ` marker line,
   which other tools may follow, so keep them stable.
 - `make frontend`: the hot-reloading dev server on `:5174`, proxying the API
   to `:4000`. Only needed while editing the UI.
@@ -219,9 +221,10 @@ shadcn/ui frontend, `apps/desktop/` is the Electron desktop app, `infra/` holds 
 - `make check`: everything CI runs (`make lint`, `make secrets`, then
   `make test`, which is `test-backend` + `test-types` + `test-web` +
   `test-e2e` + `test-desktop` + `test-boot`), with the same commands, so a green `make check` predicts
-  a green `CI passed`. Run it before opening a
-  PR. The pieces run on their own too; see
-  [docs/guides/testing.md](docs/guides/testing.md).
+  a green `CI passed`. CI runs it on every pull request, so agents run
+  only `make lint` and the tests their change touches before pushing, and
+  leave the rest to CI (the `workflow` skill). The pieces run on their own
+  too; see [docs/guides/testing.md](docs/guides/testing.md).
 - Lint and format: `make lint` (`pre-commit run --all-files`;
   `.pre-commit-config.yaml` is the only definition, and CI runs the same file).
   It lints the workflows too (actionlint, zizmor). `make secrets` runs
@@ -254,9 +257,19 @@ Use the one that matches the change. **Load the `workflow` skill before
 starting any change or opening a pull request**, including small fixes and
 dependency PRs, and again after a context compaction if the work is still
 in progress; it holds the order of work the others slot into. The
-`reviewer` subagent (`.claude/agents/`) reviews a branch before
-its PR. `.claude/settings.json` turns off Claude Code's attribution
-defaults, which the commit policy below forbids. `.mcp.json` registers `codebase-memory-mcp`, a local code-graph
+`reviewer` subagent (`.claude/agents/`, Sonnet by default) reviews a
+branch before its PR, for what CI cannot judge; documentation that
+describes no code and no rule (a report, the decisions log) skips it.
+Every agent PR gets the desktop app's Auto-fix, so a failed check wakes
+the session that opened it (the `workflow` skill, step A.8).
+`.claude/settings.json` turns off Claude Code's attribution
+defaults, which the commit policy below forbids, and holds the hooks of
+the **agent account**. Agents test on the owner's real stack as their own
+admin user, `lllm-test-agent`, with one-hour tokens per session from a
+token service, so they need not read `infra/.env` (until phase 3 nothing
+stops one that tries). Only the main agent mints
+tokens and starts or stops the backend (docs/guides/testing.md, "Agent
+account"; docs/plans/agent-account.md). `.mcp.json` registers `codebase-memory-mcp`, a local code-graph
 index whose binary is installed separately. Install, first use and caveats
 are in [docs/guides/agent-tooling.md](docs/guides/agent-tooling.md). The
 skills point at this file; when a rule here changes, update the skill that
@@ -457,8 +470,8 @@ Dependabot's SHA bumps of the same actions are the only exemption.
    explicitly tell you to add it for that pull request.
 
 A push removes the label, so the owner approves again after any new commit.
-Check a pull request before opening it with
-`make pr-gate PR=<number>` (read-only).
+Predict its findings from the diff before pushing (the `pr-gate` skill);
+`make pr-gate PR=<number>` reruns it read-only on a pushed pull request.
 
 ## Commit policy
 
@@ -487,5 +500,6 @@ Code" footer, a Claude Code session link, or
 | [docs/ROADMAP.md](docs/ROADMAP.md) | history and planned direction |
 | [docs/guides/](docs/guides/) | llama.cpp, telemetry, benchmarks, testing, dependencies, frontend, the interface standard, desktop, model downloads, agent tooling, assistant tools, features and the model harness |
 | [docs/proposals/](docs/proposals/) | not yet built (the dedicated inference server) |
+| [experiments/](experiments/README.md) | one folder per experiment: its report, scripts and output (ling3 with attached files and tools) |
 | [docs/history/](docs/history/) | completed records: the migration plan, reviews, migration-era mappings, the sandbox design that was built |
 | [docs/serving-baseline/](docs/serving-baseline/README.md) | test input pinning the serving fingerprint |

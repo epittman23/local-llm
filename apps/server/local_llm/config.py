@@ -453,6 +453,17 @@ CODE_INTERPRETER_SANDBOX_PROMPT = """
 
 # The sandbox engine on the tag path (legacy function calling): the model has no tools, only `<code_interpreter>`
 # blocks, each run as a Python file in the same per-chat sandbox (tools/builtin.py run_code_in_sandbox).
+# Appended to the system message when the plan tools (`create_tasks`, `update_task`) are offered, so the model
+# plans visibly. Appended rather than prepended, as the sandbox notes are, to stay in the cached prefix.
+TASK_LIST_PROMPT = """
+## The plan
+
+For work of three or more steps, call `create_tasks` before you start, with one item per step. The person sees the
+plan above the message box while you work. Call `update_task` to mark each step `in_progress` as you start it and
+`completed` as soon as it is done, keeping one step in progress at a time. When the work changes, call `create_tasks`
+again with the new plan. Skip the plan for a single question or a short answer.
+"""
+
 CODE_INTERPRETER_SANDBOX_TAG_PROMPT = """
 
 ##### Sandbox Environment
@@ -806,6 +817,9 @@ ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER = os.getenv('ENABLE_MARKDOWN_HEADER_TEXT_SP
 
 
 TIKTOKEN_CACHE_DIR = os.getenv('TIKTOKEN_CACHE_DIR', f'{CACHE_DIR}/tiktoken')
+# tiktoken reads its cache directory from the environment; without this it
+# caches in the system temp directory and fetches again after a cleanup.
+os.environ.setdefault('TIKTOKEN_CACHE_DIR', TIKTOKEN_CACHE_DIR)
 TIKTOKEN_ENCODING_NAME = os.getenv('TIKTOKEN_ENCODING_NAME', 'cl100k_base')
 
 

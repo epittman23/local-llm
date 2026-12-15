@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@/lib/chat/history';
+import { getUserSettings } from '@/lib/apis/users';
 import { pathFiles } from '@/lib/chat/request';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
@@ -76,6 +77,20 @@ describe('useAttachments', () => {
 		expect(result.current.files).toEqual([
 			expect.objectContaining({ name: 'Pasted_Text_1.txt', status: 'uploading', context: 'full' })
 		]);
+	});
+
+	it("leaves a file's mode to the backend even when the account default is the entire document", async () => {
+		vi.mocked(getUserSettings).mockResolvedValue({ ui: { defaultUploadContext: 'full' } } as never);
+		const { result } = renderHook(
+			() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
+			{ wrapper }
+		);
+		await waitFor(() => expect(getUserSettings).toHaveBeenCalled());
+		await act(async () => {});
+		act(() => result.current.addFiles([new File(['notes'], 'notes.txt', { type: 'text/plain' })]));
+		expect(result.current.files).toEqual([expect.objectContaining({ name: 'notes.txt', status: 'uploading' })]);
+		expect(result.current.files[0]).not.toHaveProperty('context');
+		vi.mocked(getUserSettings).mockResolvedValue({ ui: {} } as never);
 	});
 
 	it('pages still waiting when the list is cleared do not come back into it (#217)', async () => {

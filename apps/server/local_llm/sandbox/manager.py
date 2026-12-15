@@ -83,6 +83,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, get_args
 
 from local_llm.sandbox.backend import SandboxBackend
 from local_llm.sandbox.limits import CANCEL_WAIT_S, LIST_MAX_ENTRIES, TIMEOUT_MAX_S, TIMEOUT_MIN_S
+from local_llm.sandbox.skills import SyncedSkills
 from local_llm.sandbox.types import (
     ExecResult,
     FileStat,
@@ -378,6 +379,10 @@ class ListingBusy(Exception):
     """A listing of this user's waiting workspaces is already running; one at a time per user."""
 
 
+class SandboxBusy(Exception):
+    """The chat's sandbox lock did not come free within the session's `lock_wait_s`: another call holds it."""
+
+
 class SandboxSession:
     """One chat's sandbox, handed out by SandboxManager.session and valid only inside its block.
 
@@ -399,13 +404,16 @@ class SandboxSession:
         uploads: dict[str, SyncedUploads] | None = None,
         outputs: dict[str, OutputsMemory] | None = None,
         image: ImageKey | None = None,
+        skills: dict[str, SyncedSkills] | None = None,
     ) -> None:
-        """Open a session on `key`; only the manager makes one, passing its per-key records `uploads` and `outputs`."""
+        """Open a session on `key`; only the manager makes one, passing its per-key records `uploads`, `skills` and
+        `outputs`."""
         self.key = key
         self.image: ImageKey | None = image
         self._backend = backend
         self._cancel_wait_s = cancel_wait_s
         self._uploads: dict[str, SyncedUploads] = {} if uploads is None else uploads
+        self._skills: dict[str, SyncedSkills] = {} if skills is None else skills
         self._outputs: dict[str, OutputsMemory] = {} if outputs is None else outputs
         self._open = True
         self._died = False
@@ -422,6 +430,19 @@ class SandboxSession:
             self._uploads.pop(self.key, None)
         else:
             self._uploads[self.key] = value
+
+    @property
+    def synced_skills(self) -> SyncedSkills | None:
+        """What the last skills sync put into this sandbox (sandbox/skills.py), kept by the manager per key."""
+        return self._skills.get(self.key)
+
+    @synced_skills.setter
+    def synced_skills(self, value: SyncedSkills | None) -> None:
+        self._check()
+        if value is None:
+            self._skills.pop(self.key, None)
+        else:
+            self._skills[self.key] = value
 
     @property
     def outputs_memory(self) -> OutputsMemory:
@@ -528,6 +549,11 @@ class SandboxSession:
         """Make the read-only `/workspace/uploads` hold exactly `files` (SandboxBackend.put_uploads), to its end."""
         self._check()
         await self._complete(self._backend.put_uploads(self.key, files))
+
+    async def put_skills(self, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        """Make the read-only `/workspace/skills` hold exactly `skills` (SandboxBackend.put_skills), to its end."""
+        self._check()
+        await self._complete(self._backend.put_skills(self.key, skills))
 
     async def get_files(self, paths: list[str], max_bytes: int) -> dict[str, bytes]:
         """Read regular files of at most `max_bytes` (SandboxBackend.get_files), to its end."""
@@ -657,6 +683,8 @@ class SandboxManager:
         self._unsaved_by_key: dict[str, tuple[str, str]] = {}
         # What the last upload sync put into each running sandbox (sandbox/uploads.py); dropped when it is forgotten.
         self._uploads: dict[str, SyncedUploads] = {}
+        # What the last skills sync put into each running sandbox (sandbox/skills.py); dropped when it is forgotten.
+        self._skills: dict[str, SyncedSkills] = {}
         # What the `bash` tool keeps about each running sandbox's /workspace/outputs (sandbox/outputs.py); dropped when
         # it is forgotten.
         self._outputs: dict[str, OutputsMemory] = {}
@@ -690,6 +718,7 @@ class SandboxManager:
         *,
         image: ImageKey | None = None,
         on_wait: Callable[[], Awaitable[None]] | None = None,
+        lock_wait_s: float | None = None,
     ) -> AsyncIterator[SandboxSession]:
         """Hold the chat's sandbox, running with `image`, for the block; the chat's other calls wait.
 
@@ -716,8 +745,12 @@ class SandboxManager:
             image: The image to run; None keeps the running one, or starts the default.
             on_wait: Awaited once if the session has waited `wait_notice_s` for a slot, so the caller can
                 say it is waiting.
+            lock_wait_s: Seconds to wait for the sandbox's lock, which another call on the chat may hold; None
+                waits as long as it takes. Only the lock is timed, not the start or the slot after it, so a
+                stopped sandbox still gets the time it needs to start.
 
         Raises:
+            SandboxBusy: The lock did not come free within `lock_wait_s`; nothing was started.
             SandboxRefused: The chat may not have a sandbox; the backend has not been called.
             ValueError: `image` is not an ImageKey.
             SandboxError: The chat would get a new workspace beyond its owner's `max_workspaces` (its public
@@ -730,7 +763,7 @@ class SandboxManager:
         while True:
             key = validate_chat_id(chat_id) if owner is None else self._ephemeral_key(owner)
             try:
-                async with self._hold(key):
+                async with self._hold(key, lock_wait_s):
                     if owner is not None and self._unsaved.get(owner) != key:
                         # Released or reaped while this session waited for the lock: resolve the key again.
                         continue
@@ -743,6 +776,7 @@ class SandboxManager:
                         key,
                         cancel_wait_s=self._cancel_wait_s,
                         uploads=self._uploads,
+                        skills=self._skills,
                         outputs=self._outputs,
                         image=None if tracked is None else tracked.image,
                     )
@@ -1117,8 +1151,10 @@ class SandboxManager:
         """Record that `key`'s sandbox no longer runs, freeing its slot."""
         self._close_window(key)
         # No await, so a cancellation can neither lose the slot nor keep the waiters from being woken.
-        # A container started again, or a new volume, gets a full upload sync, and lists its outputs afresh.
+        # A container started again, or a new volume, gets a full upload sync, starts with no skills (the backend
+        # empties them), and lists its outputs afresh.
         self._uploads.pop(key, None)
+        self._skills.pop(key, None)
         self._outputs.pop(key, None)
         if self._tracked.pop(key, None) is not None:
             self._free_slot()
@@ -1129,15 +1165,28 @@ class SandboxManager:
             del self._unsaved[owner]
 
     @asynccontextmanager
-    async def _hold(self, key: str) -> AsyncIterator[None]:
-        """Hold `key`'s lock; the lock is dropped once nobody holds or waits on it."""
+    async def _hold(self, key: str, wait_s: float | None = None) -> AsyncIterator[None]:
+        """Hold `key`'s lock; the lock is dropped once nobody holds or waits on it.
+
+        Raises:
+            SandboxBusy: `wait_s` is given and the lock did not come free within it.
+        """
         entry = self._locks.get(key)
         if entry is None:
             entry = self._locks[key] = _KeyLock()
         entry.users += 1
         try:
-            async with entry.lock:
+            if wait_s is None:
+                await entry.lock.acquire()
+            else:
+                try:
+                    await asyncio.wait_for(entry.lock.acquire(), wait_s)
+                except TimeoutError:
+                    raise SandboxBusy(key) from None
+            try:
                 yield
+            finally:
+                entry.lock.release()
         finally:
             entry.users -= 1
             if entry.users == 0 and self._locks.get(key) is entry:
@@ -1444,6 +1493,18 @@ class SandboxManager:
             Exception: The records could not be read.
         """
         return await self._workspaces.of_user(user_id)
+
+    async def has_workspace(self, chat_id: str) -> bool:
+        """Whether the saved chat `chat_id` has a workspace: a record (written before its volume's first create), or
+        a sandbox this manager runs; so a caller can leave alone a chat that never used one, rather than open a
+        session that would create a volume and count it against its owner's cap.
+
+        Raises:
+            ValueError: `chat_id` is not a canonical UUID.
+            Exception: The record could not be read.
+        """
+        key = validate_chat_id(chat_id)
+        return key in self._tracked or await self._workspaces.get(key) is not None
 
     async def chat_titles(self, chat_ids: list[str]) -> dict[str, str]:
         """Each existing chat's title, for the deletion dialog."""

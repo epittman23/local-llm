@@ -1216,6 +1216,16 @@ async def _reply_error(chat_id: str, message_id: str) -> str | None:
         return _error_text(message['error'])
     if not message.get('done'):
         return 'The reply did not finish'
+    if 'stopped' not in message:
+        # Read from the message table, which keeps no `stopped` mark (only the chat JSON does): a reply stopped
+        # before the run started waiting for it is told apart from one that finished only there.
+        chat = await Chats.get_chat_by_id(chat_id)
+        history = ((chat.chat or {}).get('history') or {}) if chat else {}
+        stored = (history.get('messages') or {}).get(message_id)
+        if isinstance(stored, dict) and stored.get('stopped'):
+            return REPLY_STOPPED
+    elif message.get('stopped'):
+        return REPLY_STOPPED
     return None
 
 

@@ -29,6 +29,12 @@ The root Makefile mirrors CI job for job, with the same commands:
 | `make test` | all six test jobs | the six above |
 | `make check` | `CI passed` | `make lint`, `make secrets`, then `make test` |
 
+CI runs all of it on every pull request, so an agent's change runs only
+`make lint` and the tests it touches before pushing (since 2026-12-13; the
+`workflow` skill, step A.5). The whole of `make check` is for a change to
+the Makefile's check targets or a test runner's configuration, or for
+anyone who wants CI's answer before pushing.
+
 `make test-backend` removes its Postgres container on exit (Ctrl-C included),
 so it never touches the `make backend` database. Any pytest run, `make` or
 not, points `DATA_DIR` at a temp directory (`tests/conftest.py`), so it
@@ -179,6 +185,11 @@ on purpose.
   A gated PR waits, because `PR gate` fails until the owner adds
   `gate-change-approved`. With auto-merge on, that label is the merge
   button: adding it to a green PR merges it.
+- **A red PR waits silently.** It neither merges nor notifies anyone, so
+  an agent turns on the desktop app's Auto-fix for every PR it opens and
+  confirms it is on (the `workflow` skill, step A.8). The app then wakes
+  that session on a failed check, a merge conflict or a review comment;
+  what the session cannot fix, it sends to the owner as a notification.
 - **Holding a PR back.** Open it as a draft, or turn auto-merge off on the
   PR page. Later pushes do not turn auto-merge back on; only reopening or
   marking it ready for review does.
@@ -276,7 +287,10 @@ running they refuse to start. Stop it first: `global-teardown.ts` runs
 `astro dev stop`, which would stop it anyway.
 
 Because Playwright mocks the backend, a change that touches the
-frontend/backend seam also needs a real run against `make backend`.
+frontend/backend seam also needs a real run against the backend: the
+owner's running stack with the agent account (below, "Agent account"), or
+`scripts/throwaway-stack` for destructive, migration, fresh-database and
+sandbox-image checks.
 `tests/test_frontend_contract.py` (backend pytest) covers one part of that
 seam automatically: every `fetch()` in `apps/web/src` must match a route
 the backend serves, by method and path. The mocks follow the frontend, so
@@ -472,6 +486,54 @@ it checks `serving/fingerprint.py` against the golden values in
 `docs/serving-baseline/`. A drifting fingerprint does not raise at runtime;
 it silently files a configuration under a new id, so run it after any change
 to the serving layer.
+
+## Agent account
+
+Test agents use the owner's real stack (`:4000`) as their own admin
+account, `lllm-test-agent`: a second concurrent user, apart from the owner's
+account. Agents need not read `infra/.env`, and are told not to; until
+phase 3 of the plan nothing stops one that tries. The token service holds the
+signing key and gives out one-hour tokens for that account, one session at
+a time, and the backend refuses any other token for it. The design and its
+limits are in docs/plans/agent-account.md.
+
+**Setup, once (the owner):**
+1. Set `LLLM_AGENT_ACCOUNT=true` in `infra/.env`. The backend then creates the account at startup.
+2. Run `infra/agent/install.sh`, which installs `lllm-agent-tokens` and `lllm-backend` as systemd user units (infra/agent/README.md).
+
+**The main agent of a session**, and only it:
+
+```bash
+scripts/agent-account/agent-token backend up    # starts lllm-backend only if :4000 is down
+scripts/agent-account/agent-token mint          # prints the token file's path, never the token
+```
+
+- **Use the token:**
+  - API: `curl -H "Authorization: Bearer $(cat "$(scripts/agent-account/agent-token path)")" http://127.0.0.1:4000/api/v1/auths/`.
+  - Browser: set the `token` cookie or `localStorage.token` on `http://localhost:4000`.
+- **Expiry:** a token lives an hour. `mint` again before a round of checks; it reuses a token with 20 minutes or more left.
+- **Done with the stack:** `agent-token backend down` stops the backend only if this session started it. Start it once and keep it up for the session's work: no start and stop per check.
+- **Revoking:** `agent-token revoke` refuses every token the session was given. The `SessionEnd` hook does both of these when the session ends.
+
+**Subagents** read the token file whose path the main agent gives them and
+nothing else. A `PreToolUse` hook refuses their `mint`, `revoke`, `backend`
+and direct starts or stops of the backend and the token service
+(docs/guides/agent-tooling.md). It catches mistakes, not intent: a command
+built at run time or another shell tool gets past it.
+
+**What the account may do:** what an admin can, except that the server
+refuses it every write to settings (Connections, Admin > Settings, auth
+settings, valves) and every creation, update or deletion of a user, and
+blanks keys, secrets and passwords in the settings and exports it reads
+(`AgentGuardMiddleware`, `utils/agent_account.py`). The rest is the agent's
+rule: it acts on its own chats, files and models, and does not change
+global Workspace models unless the owner asks. The owner's account is the primary admin, and
+another admin cannot change it (`routers/users.py`). To switch the account
+off, set its role to `pending` in Admin > Users; the backend never changes
+it back.
+
+**What stays on `scripts/throwaway-stack`:** destructive tests, migration
+checks, a fresh-database or first-user flow, and sandbox-image work.
 
 ## Lint and format
 

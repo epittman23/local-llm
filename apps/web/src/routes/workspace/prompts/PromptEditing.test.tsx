@@ -86,7 +86,7 @@ describe('PromptCreateDialog fields (#911, #1095)', () => {
 		expect(command.closest('[data-composite-field]')).toHaveTextContent('/');
 		fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Weekly Report' } });
 		expect(command).toHaveValue('weekly-report');
-		expect(screen.getByText('Type /weekly-report in a chat to use it.')).toBeInTheDocument();
+		expect(screen.getByText('Find it as /weekly-report under Insert prompt in a chat’s + menu.')).toBeInTheDocument();
 	});
 
 	it('says a bad command under the field, without sending', () => {
