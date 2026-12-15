@@ -104,6 +104,45 @@ def validate_put_uploads(files: list[tuple[str, bytes]]) -> None:
             raise TypeError(f'put_uploads: content of {name!r} must be bytes, not {type(content).__name__}')
 
 
+def validate_put_skills(skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+    """Check `put_skills` arguments against the contract, before anything is written.
+
+    Raises:
+        ValueError: A skill's name, or a component of one of its file paths,
+            is not a single path component (empty, `.`, `..`, containing `/`
+            or NUL, over 255 bytes of UTF-8); a skill or a path within one is
+            given twice; or a path is a file and a folder of another path.
+        TypeError: `skills` or a skill's files is not a list, a name or path
+            is not a str, or a content not bytes.
+    """
+    if not isinstance(skills, list):
+        raise TypeError(f'put_skills: skills must be a list, not {type(skills).__name__}')
+    names: set[str] = set()
+    for name, files in skills:
+        _check_component(name, 'put_skills: skill name')
+        if name in names:
+            raise ValueError(f'put_skills: skill {name!r} is given twice')
+        names.add(name)
+        if not isinstance(files, list):
+            raise TypeError(f'put_skills: files of {name!r} must be a list, not {type(files).__name__}')
+        paths: set[str] = set()
+        folders: set[str] = set()
+        for path, content in files:
+            if not isinstance(path, str):
+                raise TypeError(f'put_skills: a path in {name!r} must be a str, not {type(path).__name__}')
+            parts = path.split('/')
+            for part in parts:
+                _check_component(part, f'put_skills: a name in path {path!r} of')
+            if path in paths:
+                raise ValueError(f'put_skills: path {path!r} of {name!r} is given twice')
+            paths.add(path)
+            folders.update('/'.join(parts[:depth]) for depth in range(1, len(parts)))
+            if not isinstance(content, bytes):
+                raise TypeError(f'put_skills: content of {path!r} must be bytes, not {type(content).__name__}')
+        if both := sorted(paths & folders):
+            raise ValueError(f'put_skills: {both[0]!r} of {name!r} is a file and a folder')
+
+
 def validate_get_files(paths: list[str], max_bytes: int) -> None:
     """Check `get_files` arguments against the contract, before anything is read.
 
@@ -342,6 +381,28 @@ class SandboxBackend(Protocol):
             ValueError, TypeError: The arguments break validate_put_uploads's
                 rules (`files` not a list, a name not a single component or
                 given twice, a content not bytes).
+            SandboxNotRunning: The chat has no running sandbox.
+            SandboxError: The files could not be written, or the guest did
+                not come to see them in time.
+        """
+        ...
+
+    async def put_skills(self, chat_id: str, skills: list[tuple[str, list[tuple[str, bytes]]]]) -> None:
+        """Make `/workspace/skills` in the guest hold exactly `skills`, read-only to the guest, as put_uploads does.
+
+        `/workspace/skills` is a second read-only mount of a directory the
+        backend keeps outside the workspace volume, made when the sandbox is
+        created and emptied when it stops. Each skill is `(name, files)`: a
+        folder `<name>` holding each file `(path, content)` at its relative
+        path (`SKILL.md`, `scripts/run.py`), files mode 0o444 and folders
+        0o755. A skill whose folder already holds exactly its files is kept as
+        it is; one that does not is built anew beside the mount and swapped in
+        whole, so its folder is a new one; folders not in `skills` are
+        removed. It returns once the guest sees exactly that set of folders.
+
+        Raises:
+            ValueError, TypeError: The arguments break validate_put_skills's
+                rules.
             SandboxNotRunning: The chat has no running sandbox.
             SandboxError: The files could not be written, or the guest did
                 not come to see them in time.

@@ -945,6 +945,8 @@ def test_view_lists_two_levels_without_hidden_entries_except_runs(monkeypatch):
         'a/',
         'a/b/',
         'a/two.txt (1 bytes)',
+        # Every sandbox has its read-only skills mount (Phase 4), empty without skills offered.
+        'skills/',
         'top.txt (1 bytes)',
         # Every sandbox has its read-only uploads mount (T13), empty without attachments.
         'uploads/',
@@ -964,8 +966,9 @@ def test_view_of_the_workspace_itself_is_a_listing_except_for_the_empty_path(mon
     result = _run(rig, builtin.view, path=path)
     assert isinstance(result, dict)
     if path:
-        # Every sandbox has its read-only uploads mount (T13), empty without attachments.
-        assert result == {'path': '/workspace', 'entries': ['uploads/']}
+        # Every sandbox has its read-only skills and uploads mounts (Phase 4; T13), empty without skills or
+        # attachments.
+        assert result == {'path': '/workspace', 'entries': ['skills/', 'uploads/']}
     else:
         assert result['error'] == 'the path is empty'
 

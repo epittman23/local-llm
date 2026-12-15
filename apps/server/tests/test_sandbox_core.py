@@ -777,6 +777,7 @@ _BACKEND_METHODS = [
     'list_workspace',
     'mirror_log',
     'put_files',
+    'put_skills',
     'put_uploads',
     'ready',
     'remove_helpers',
@@ -1886,9 +1887,9 @@ def test_ls_of_a_directory_lists_its_entries_sorted():
         return await _sh(backend, 'ls /workspace'), await _sh(backend, 'ls')
 
     explicit, implicit = asyncio.run(go())
-    # uploads is the read-only uploads mount every sandbox has (T13).
-    assert (explicit.returncode, explicit.stdout) == (0, 'a.txt\nb.txt\nc.txt\nuploads\n')
-    assert implicit.stdout == 'a.txt\nb.txt\nc.txt\nuploads\n'
+    # uploads and skills are the read-only mounts every sandbox has (T13; skills Phase 4).
+    assert (explicit.returncode, explicit.stdout) == (0, 'a.txt\nb.txt\nc.txt\nskills\nuploads\n')
+    assert implicit.stdout == 'a.txt\nb.txt\nc.txt\nskills\nuploads\n'
 
 
 def test_ls_of_a_file_prints_the_path_given():

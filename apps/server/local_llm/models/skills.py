@@ -457,6 +457,25 @@ class SkillFilesTable:
                 for path, size, sha256, updated_at in result.all()
             ]
 
+    async def list_files_by_skill_ids(
+        self, skill_ids: list[str], db: AsyncSession | None = None
+    ) -> dict[str, list[SkillFileModel]]:
+        """Each skill's files as list_files lists them, in one query; a skill without files is left out."""
+        if not skill_ids:
+            return {}
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(SkillFile.skill_id, *_LISTED)
+                .where(SkillFile.skill_id.in_(skill_ids))
+                .order_by(SkillFile.skill_id, SkillFile.path)
+            )
+            listed: dict[str, list[SkillFileModel]] = {}
+            for skill_id, path, size, sha256, updated_at in result.all():
+                listed.setdefault(skill_id, []).append(
+                    SkillFileModel(path=path, size=size, sha256=sha256, updated_at=updated_at)
+                )
+            return listed
+
     async def count_by_skill_ids(self, skill_ids: list[str], db: AsyncSession | None = None) -> dict[str, int]:
         if not skill_ids:
             return {}

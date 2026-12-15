@@ -21052,8 +21052,8 @@
     "tool_ids": null,
     "skill_ids": [
      "sk-mention",
-     "sk-model",
-     "sk-sel"
+     "sk-sel",
+     "sk-model"
     ],
     "terminal_id": null,
     "files": null,
@@ -21091,8 +21091,8 @@
    "tool_ids": null,
    "skill_ids": [
     "sk-mention",
-    "sk-model",
-    "sk-sel"
+    "sk-sel",
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
@@ -21121,8 +21121,8 @@
    "tool_ids": null,
    "skill_ids": [
     "sk-mention",
-    "sk-model",
-    "sk-sel"
+    "sk-sel",
+    "sk-model"
    ],
    "terminal_id": null,
    "files": null,
@@ -21396,8 +21396,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21422,8 +21422,8 @@
       "__features__": {},
       "__skill_ids__": [
        "sk-mention",
-       "sk-model",
-       "sk-sel"
+       "sk-sel",
+       "sk-model"
       ]
      },
      {},
@@ -21478,8 +21478,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21540,8 +21540,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -21592,8 +21592,8 @@
       "tool_ids": null,
       "skill_ids": [
        "sk-mention",
-       "sk-model",
-       "sk-sel"
+       "sk-sel",
+       "sk-model"
       ],
       "terminal_id": null,
       "files": null,
@@ -21653,8 +21653,8 @@
        "tool_ids": null,
        "skill_ids": [
         "sk-mention",
-        "sk-model",
-        "sk-sel"
+        "sk-sel",
+        "sk-model"
        ],
        "terminal_id": null,
        "files": null,
@@ -23538,9 +23538,9 @@
     "model_id": "m1",
     "tool_ids": null,
     "skill_ids": [
-     "sk-a",
      "sk-chip",
-     "sk-entry"
+     "sk-entry",
+     "sk-a"
     ],
     "terminal_id": null,
     "files": null,
@@ -23577,9 +23577,9 @@
    "model_id": "m1",
    "tool_ids": null,
    "skill_ids": [
-    "sk-a",
     "sk-chip",
-    "sk-entry"
+    "sk-entry",
+    "sk-a"
    ],
    "terminal_id": null,
    "files": null,
@@ -23607,9 +23607,9 @@
    "model_id": "m1",
    "tool_ids": null,
    "skill_ids": [
-    "sk-a",
     "sk-chip",
-    "sk-entry"
+    "sk-entry",
+    "sk-a"
    ],
    "terminal_id": null,
    "files": null,
@@ -23808,9 +23808,9 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-a",
         "sk-chip",
-        "sk-entry"
+        "sk-entry",
+        "sk-a"
        ],
        "terminal_id": null,
        "files": null,
@@ -23835,9 +23835,9 @@
       "__message_id__": "a1",
       "__features__": {},
       "__skill_ids__": [
-       "sk-a",
        "sk-chip",
-       "sk-entry"
+       "sk-entry",
+       "sk-a"
       ]
      },
      {},
@@ -23888,9 +23888,9 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-a",
         "sk-chip",
-        "sk-entry"
+        "sk-entry",
+        "sk-a"
        ],
        "terminal_id": null,
        "files": null,
@@ -23950,9 +23950,9 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-a",
         "sk-chip",
-        "sk-entry"
+        "sk-entry",
+        "sk-a"
        ],
        "terminal_id": null,
        "files": null,
@@ -24003,9 +24003,9 @@
       "model_id": "m1",
       "tool_ids": null,
       "skill_ids": [
-       "sk-a",
        "sk-chip",
-       "sk-entry"
+       "sk-entry",
+       "sk-a"
       ],
       "terminal_id": null,
       "files": null,
@@ -24060,9 +24060,9 @@
        "model_id": "m1",
        "tool_ids": null,
        "skill_ids": [
-        "sk-a",
         "sk-chip",
-        "sk-entry"
+        "sk-entry",
+        "sk-a"
        ],
        "terminal_id": null,
        "files": null,

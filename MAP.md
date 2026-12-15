@@ -150,8 +150,8 @@ Start here for "how do I run/use this."
   `skills.md` (`/` in the chat box offers skills and prompts move to the
   `+` menu, a skill as a folder with an upload, models loading skills on
   their own, and skill files at `/workspace/skills` in the sandbox, in four
-  phases; decisions settled 2026-12-13; Phases 1-3 built 2026-12-14,
-  Phase 4 planned),
+  phases; decisions settled 2026-12-13; all four phases built
+  2026-12-14),
   `in-reply-compaction.md` (a long reply summarizes its own older steps,
   and compaction's threshold stays below the window llama-server serves;
   built 2026-12-11),
@@ -306,7 +306,9 @@ fork's pre-import history is kept read-only at
   the code interpreter's tools; `kata.py`, `KataDockerBackend`, the
   backend that runs each chat in a Kata microVM through Docker, with its
   fixed-size workspace volumes; `lifespan.py`, which `main.py`'s
-  lifespan uses to start and stop the manager; and `outputs.py`, which
+  lifespan uses to start and stop the manager; `skills.py`, which
+  copies a chat's offered skills into the read-only `/workspace/skills`
+  mount; and `outputs.py`, which
   attaches the files a `bash` call leaves in `/workspace/outputs` to the
   message, renders PDF previews, and puts the policy in front of an HTML
   output for `routers/sandbox.py`'s `/outputs/{id}/html`, and writes a saved
