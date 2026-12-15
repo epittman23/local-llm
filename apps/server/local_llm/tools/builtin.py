@@ -4224,17 +4224,49 @@ async def query_knowledge_bases(
 # =============================================================================
 
 
+# view_skill returns at most this much of one skill file's text.
+VIEW_SKILL_FILE_MAX_BYTES = 256 * 1024
+
+
+async def _skill_file_text(skill_id: str, path: str) -> dict:
+    """One file of a skill as view_skill returns it: its text (cut when long), or a note when it is not text."""
+    from local_llm.models.skills import SkillFiles
+
+    data = await SkillFiles.get_file_data(skill_id, path)
+    if data is None:
+        return {'error': f"Skill '{skill_id}' has no file '{path}'. Call view_skill without path to list its files."}
+    try:
+        # Decoded whole before it is cut, so a cut through a multi-byte character doesn't read as binary.
+        data.decode('utf-8')
+    except UnicodeDecodeError:
+        return {
+            'path': path,
+            'size': len(data),
+            'note': 'A binary file; it cannot be shown here.',
+        }
+    cut = len(data) > VIEW_SKILL_FILE_MAX_BYTES
+    result = {'path': path, 'size': len(data), 'content': data[:VIEW_SKILL_FILE_MAX_BYTES].decode('utf-8', 'ignore')}
+    if cut:
+        result['truncated'] = True
+        result['note'] = f'Cut: only the first {VIEW_SKILL_FILE_MAX_BYTES} of its {len(data)} bytes are shown.'
+    return result
+
+
 async def view_skill(
     id: str,
+    path: str | None = None,
     __request__: Request = None,
     __user__: dict = None,
+    __skill_ids__: list[str] | None = None,
 ) -> str:
     """
-    Load the full instructions of a skill by its id from the available skills manifest.
-    Use this when you need detailed instructions for a skill listed in <available_skills>.
+    Load a skill listed in <available_skills>: its full instructions and the list of its files, or one of its
+    files by path. Load a skill when its description fits the task, before starting it.
 
     :param id: The id of the skill to load (as shown in the manifest)
-    :return: The full skill instructions as markdown content
+    :param path: Optional path of one of the skill's files (as listed when the skill is loaded) to read instead
+    :return: Without path, the skill's name, its SKILL.md instructions and its files (path and size); with path,
+        that file's text, cut at 256 KiB
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -4244,12 +4276,17 @@ async def view_skill(
 
     try:
         from local_llm.models.access_grants import AccessGrants
-        from local_llm.models.skills import Skills
+        from local_llm.models.skills import SkillFiles, Skills
 
         user_id = __user__.get('id')
+        skill_id = id.lower()
+
+        # Only the skills this chat offers: one left out of the manifest cannot be loaded.
+        if skill_id not in (__skill_ids__ or []):
+            return JSONCodec.dumps({'error': f"Skill '{id}' is not available in this chat"})
 
         # Direct DB lookup by id (case-insensitive since IDs are stored lowercase)
-        skill = await Skills.get_skill_by_id(id.lower())
+        skill = await Skills.get_skill_by_id(skill_id)
 
         if not skill or not skill.is_active:
             return JSONCodec.dumps({'error': f"Skill '{id}' not found"})
@@ -4267,13 +4304,15 @@ async def view_skill(
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
 
-        return JSONCodec.dumps(
-            {
-                'name': skill.name,
-                'content': skill.content,
-            },
-            ensure_ascii=False,
-        )
+        if path:
+            return JSONCodec.dumps(await _skill_file_text(skill.id, path), ensure_ascii=False)
+
+        result = {
+            'name': skill.name,
+            'content': skill.content,
+            'files': [{'path': f.path, 'size': f.size} for f in await SkillFiles.list_files(skill.id)],
+        }
+        return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
         log.exception(f'view_skill error: {e}')
         return JSONCodec.dumps({'error': str(e)})

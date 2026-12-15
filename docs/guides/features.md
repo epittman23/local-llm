@@ -253,7 +253,7 @@ Each section needs its permission; an admin sees all of them.
 | Models | Model entries: base model, system prompt, params, default tools, skills, knowledge, capabilities |
 | Knowledge | Knowledge bases as file trees with uploads and folder sync, embedded with `BAAI/bge-m3` and searched hybrid (BM25 + vector) with a reranker ([assistant-tools.md](assistant-tools.md#knowledge-retrieval)) |
 | Prompts | Saved prompts with version history, inserted from Insert prompt in the chat box's `+` menu |
-| Skills | Instructions a model entry carries, loaded by the model when it needs them; `/` in the chat box picks one for a single message. A skill is a folder: `SKILL.md` plus other files (500 files, 10 MiB a file, 50 MiB a skill), listed in its editor and downloaded as a zip. Upload skill takes a `.zip`, a folder or a `.md` and asks Replace or Cancel for an id that exists |
+| Skills | Instructions a model loads with `view_skill` when one fits the task: every enabled skill the user can read is offered unless its `SKILL.md` sets `disable-model-invocation: true`, plus the ones a model entry carries; `/` in the chat box picks one for a single message, in whole ([assistant-tools.md](assistant-tools.md#skills-view_skill)). A skill is a folder: `SKILL.md` plus other files (500 files, 10 MiB a file, 50 MiB a skill), listed in its editor and downloaded as a zip. Upload skill takes a `.zip`, a folder or a `.md` and asks Replace or Cancel for an id that exists |
 | Tools | Python tool code; hidden when the backend has plugins off |
 
 ### Notes, calendar, automations, channels
