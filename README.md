@@ -133,7 +133,9 @@ backend (`uvicorn`, port `4000`) together, and tears them back down when the
 backend stops (Ctrl-C included); services that were already running when it
 started (another `make backend`'s) are left up. It waits for Postgres's healthcheck before
 starting the backend, which runs its migrations at startup. Each stage prints a `==> ` line as it
-starts. uvicorn runs with `--reload` unless `LLLM_UVICORN_FLAGS` replaces it:
+starts. uvicorn runs with `--reload --reload-dir local_llm` (it reloads on
+code changes only, never on files the app writes under `data/`) unless
+`LLLM_UVICORN_FLAGS` replaces it:
 `make backend LLLM_UVICORN_FLAGS='--timeout-graceful-shutdown 10'` gives a
 backend that doesn't reload and whose shutdown can't hang on an open stream.
 Redis is required: it holds session
