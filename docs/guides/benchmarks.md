@@ -53,10 +53,13 @@ below for the harnesses themselves. Eight pages,
 none of them a thin passthrough to a CLI that no longer exists. `/benchmarks`
 opens on Serve. The tabs follow the workflow in three groups (Pre-screen,
 Tune | Serve, Live, Tests | Compare, Answers, Report), and a chip at the end
-of the strip says what is running (a pre-screen, a tune sweep, a served
-model, a run being recorded) and links to its page. The chip polls every 10 s
-on every page, so it reads light answers only: `GET /benchmarks/live/status`
-names the recorded run without reading its samples, and `GET
+of the strip says what is running (a pre-screen, a tune sweep, a Tests job,
+a served model, a run being recorded) and links to its page. The chip polls
+every 10 s on every page, so it reads light answers only: `GET
+/benchmarks/live/status` names the recorded run without reading its samples,
+`GET /benchmarks/tests/status` names the Tests job (`{active, job,
+suite_run_id, started_at}`, from the job's log, without holding its stream
+open), and `GET
 /benchmarks/tune/recent` carries `running`, whether this backend's sweep task
 is alive. A sweep a dead backend left without a verdict reads `running` in the
 list until it is resumed, and the chip goes by the task, not the row; Tune
@@ -116,7 +119,11 @@ another process, such as a second backend on the same database):
   logic, ported into the backend rather than rewritten. A row of Compare's
   Failures view opens its item in Answers
   (`?run=<suite run>&benchmark=&item=`). Answers' run list
-  (`GET /answers/runs`) includes each run's `config_id`.
+  (`GET /answers/runs`) includes each run's `config_id`. While Tests grades
+  the run Answers shows, Answers reads its rows again every 5 s, so new
+  answers appear without a reload and the count says "so far"; the run list
+  is read again when a job starts or ends, and both when the window regains
+  focus.
 - **Report** (`/benchmarks/report`) and **Tune** (`/benchmarks/tune`) drive
   the same code `lllm-report`/`lllm-tune` did: Report renders the same
   design-audited markdown and PNGs unmodified, rather than inventing a
@@ -1150,9 +1157,13 @@ Reading one answer back is the Answers page (`/benchmarks/answers`): pick a
 suite run, pick `humanevalplus/HumanEval/0` (or any other item that run
 attempted) from its list, and it renders that answer as markdown directly in
 the browser — headings, and the model's own fenced code with syntax
-highlighting, which is most of what there is to read. There is no
-terminal/file duality any more: the browser is always the destination for a
-single answer, and it always renders.
+highlighting, which is most of what there is to read. The prompt shows as the
+chat shows a message the user wrote: in the same bubble, as markdown. "Show the
+prompt and answer as" Raw text gives the exact text of both instead, which
+matters for whitespace-exact code. The model's thinking shows by default,
+collapsed past 24 lines with Show all; `?thinking=0` turns it off and keeps it
+off across a reload. There is no terminal/file duality any more: the browser
+is always the destination for a single answer.
 
 `--export <dir>`'s whole-run dump survives, but moved to the Compare page's
 **export-answers** action rather than a flag on the single-answer viewer.

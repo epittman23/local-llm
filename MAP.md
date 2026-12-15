@@ -604,6 +604,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   code surface: the canvas's Source view and, with a transparent textarea over
   it, its editor (`/ui` imports it); `src/lib/markdown/highlight.ts` is the
   one highlight.js instance it and the chat's code blocks share.
+  `src/components/chat/UserBubble.tsx` is the bubble a user's message sits
+  in, shared by the chat and Benchmarks > Answers' prompt.
   `src/components/chat/ReplySteps.tsx` shows a reply that has structured
   output as it happened: its texts and, between them, each step (thoughts,
   tool calls with their input and result), built by
