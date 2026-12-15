@@ -104,7 +104,8 @@ help:
 	@echo "make test      test-backend + test-types + test-web + test-e2e + test-desktop + test-boot, as CI runs them"
 	@echo "make check     lint, secrets, then test (predicts CI's 'CI passed')"
 
-# --reload caveat: a code change restarts the uvicorn worker, and with it the
+# --reload caveat: a code change under local_llm/ (the only directory the
+# default watches) restarts the uvicorn worker, and with it the
 # in-memory handle Benchmarks > Serve keeps on a running llama-server. The
 # server itself runs in its own session and survives, so after a reload the
 # Serve page reads "Stopped" while the model still holds VRAM; stop it with
