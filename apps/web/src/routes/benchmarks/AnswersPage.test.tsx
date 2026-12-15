@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -218,24 +218,61 @@ describe('AnswersPage: prompt, thinking and a run being graded (Phase 2)', () =>
 		fireEvent.click(all);
 		expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Show thinking' }));
+		// The answer stays on screen while it is read again without thinking.
+		expect(screen.queryByText('Loading the answer…')).not.toBeInTheDocument();
 		await waitFor(() => expect(location).toContain('thinking=0'));
 		await waitFor(() => expect(screen.queryByText(/^Thinking \(/)).not.toBeInTheDocument());
 	});
 
-	it('reads a run again while Tests grades it, and says the count is so far', async () => {
-		vi.mocked(api.getTestsStatus).mockResolvedValue({
-			active: true,
-			job: 'run',
-			suite_run_id: 'smoke-1',
-			started_at: 1
-		});
+	const grading = { active: true, job: 'run', suite_run_id: 'smoke-1', started_at: 1 } as const;
+	const finished = { ...grading, active: false } as const;
+	const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('reads a run again every 5 s while Tests grades it, and says the count is so far', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.mocked(api.getTestsStatus).mockResolvedValue(grading);
 		renderPage('/benchmarks/answers?run=smoke-1&filter=all');
 		expect(await screen.findByText(/3 answers\s*so far/)).toBeInTheDocument();
 		const before = vi.mocked(api.getAnswers).mock.calls.length;
-		await waitFor(() => expect(vi.mocked(api.getAnswers).mock.calls.length).toBeGreaterThan(before), {
-			timeout: 7000
-		});
-	}, 10_000);
+		await tick(5_100);
+		await waitFor(() => expect(vi.mocked(api.getAnswers).mock.calls.length).toBeGreaterThan(before));
+	});
+
+	it('reads the rows once more and the run list again when the run stops being graded', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.mocked(api.getTestsStatus).mockResolvedValue(grading);
+		renderPage('/benchmarks/answers?run=smoke-1&filter=all&benchmark=humanevalplus&item=HumanEval%2F2');
+		expect(await screen.findByText(/3 answers\s*so far/)).toBeInTheDocument();
+		vi.mocked(api.getTestsStatus).mockResolvedValue(finished);
+		const rowsBefore = vi.mocked(api.getAnswers).mock.calls.length;
+		const runsBefore = vi.mocked(api.getAnswerRuns).mock.calls.length;
+		await tick(5_100);
+		await waitFor(() => expect(screen.queryByText(/so far/)).not.toBeInTheDocument());
+		expect(vi.mocked(api.getAnswers).mock.calls.length).toBeGreaterThan(rowsBefore);
+		expect(vi.mocked(api.getAnswerRuns).mock.calls.length).toBeGreaterThan(runsBefore);
+		// The open answer stays where it was.
+		expect(location).toContain('item=HumanEval%2F2');
+		expect(screen.getByRole('heading', { name: 'HumanEval/2' })).toBeInTheDocument();
+		// Not live any more: no further reads of the rows.
+		const settled = vi.mocked(api.getAnswers).mock.calls.length;
+		await tick(15_000);
+		expect(vi.mocked(api.getAnswers).mock.calls.length).toBe(settled);
+	});
+
+	it('opens on the run being graded before its first answer puts it in the list', async () => {
+		vi.mocked(api.getTestsStatus).mockResolvedValue({ ...grading, suite_run_id: 'smoke-2' });
+		vi.mocked(api.getAnswers).mockResolvedValue({ rows: [] } as never);
+		renderPage('/benchmarks/answers?filter=all');
+		expect(await screen.findByText('No answers yet. They appear here as the run grades them.')).toBeInTheDocument();
+		await waitFor(() => expect(location).toContain('run=smoke-2'));
+		expect(screen.getByRole('combobox', { name: 'Run' })).toHaveTextContent('smoke-2 · being graded, no answers yet');
+		expect(api.getAnswers).toHaveBeenCalledWith('test-token', 'smoke-2', 'all');
+		expect(api.getAnswers).not.toHaveBeenCalledWith('test-token', 'smoke-1', expect.anything());
+	});
 
 	it('says a run being graded has no answers yet, and a finished one has none', async () => {
 		vi.mocked(api.getAnswers).mockResolvedValue({ rows: [] } as never);

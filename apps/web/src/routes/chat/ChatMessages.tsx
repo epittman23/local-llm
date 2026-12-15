@@ -18,8 +18,9 @@ import { ProfileAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
-import type { CodeRunner } from '@/lib/chat/codeRun';
 import { type CanvasDocument, messageDocuments, UUID } from '@/lib/chat/documents';
+import type { CodeRunner } from '@/lib/chat/codeRun';
+
 import {
 	canContinue,
 	cutOffReason,
@@ -39,13 +40,13 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
 import { shownTime } from '@/lib/utils/dates';
-import { CanvasContext } from './canvas/CanvasContext';
-import { DocumentCard } from './canvas/DocumentCard';
 import { ErrorReply } from './ErrorReply';
 import { SkillChips } from './SkillChips';
 import { modelImage } from './ModelSelector';
 import { StatusLine } from './StatusLine';
 import { useChatPrefs } from './useChatPrefs';
+import { CanvasContext } from './canvas/CanvasContext';
+import { DocumentCard } from './canvas/DocumentCard';
 import { useModels } from './useModels';
 
 /** What a message's extra actions are told about it (see MessageActions.tsx). */

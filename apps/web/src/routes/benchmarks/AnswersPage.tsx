@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { type QueryKey, useQuery } from '@tanstack/react-query';
 import { ArrowLeftIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -70,6 +70,16 @@ export const timingText = (t: Record<string, number> | null | undefined): string
 const sameItem = (a: { benchmark: string; item_id: string } | null, b: AnswerRow) =>
 	!!a && a.benchmark === b.benchmark && a.item_id === b.item_id;
 
+/** Whether an answer query's key is for this run's item, whatever its thinking flag. */
+const sameAnswer = (key: QueryKey, run: string | null, item: { benchmark: string; item_id: string } | null) =>
+	!!item && key[1] === run && key[2] === item.benchmark && key[3] === item.item_id;
+
+/**
+ * Thinking past this many lines starts collapsed to them, with Show all. A
+ * line is a written one, so a few long paragraphs that wrap are not clamped.
+ */
+const longThinking = (text: string) => text.split('\n').length > THINKING_LINES;
+
 /**
  * Ports Answers.svelte's run picker, filterable results and answer detail,
  * as a list and the answer beside it (#1046): on a wide screen the answer
@@ -140,10 +150,14 @@ export function AnswersPage() {
 		if (lastJobKey.current && lastJobKey.current !== jobKey) void refetchRuns();
 		lastJobKey.current = jobKey;
 	}, [jobKey, refetchRuns]);
-	const effectiveRun = params.get('run') ?? runs[0]?.suite_run_id ?? null;
+	// With no run in the address, the run Tests is grading comes first, even
+	// before its first answer puts it in the list; then the newest run. Wait for
+	// the status, or the newest run would be pinned before the graded one is known.
+	const runParam = params.get('run');
+	const statusKnown = !statusQuery.isPending;
+	const effectiveRun = runParam ?? (statusKnown ? (gradingRun ?? runs[0]?.suite_run_id ?? null) : null);
 	// The newest run is a default, not a place: once shown, its id goes in the
 	// address, so a reload or a shared link stays on it after a newer run (NAV-1).
-	const runParam = params.get('run');
 	useEffect(() => {
 		if (runParam || !effectiveRun) return;
 		setParams(
@@ -157,6 +171,8 @@ export function AnswersPage() {
 	}, [runParam, effectiveRun, setParams]);
 
 	const live = !!effectiveRun && effectiveRun === gradingRun;
+	// The run being graded before its first answer puts it in the list: the picker still names it.
+	const unlistedRun = live && !runs.some((r) => r.suite_run_id === effectiveRun) ? effectiveRun : null;
 	const rowsQuery = useQuery({
 		queryKey: ['answers', effectiveRun, filter],
 		queryFn: () => getAnswers(token, effectiveRun as string, filter),
@@ -183,7 +199,10 @@ export function AnswersPage() {
 				item_id: (selected as AnswerRow).item_id,
 				thinking
 			}),
-		enabled: !!token && !!effectiveRun && !!selected
+		enabled: !!token && !!effectiveRun && !!selected,
+		// Turning thinking on or off keeps the same answer on screen while it is read again.
+		placeholderData: (previous, previousQuery) =>
+			previousQuery && sameAnswer(previousQuery.queryKey, effectiveRun, selected) ? previous : undefined
 	});
 	const answer = answerQuery.data;
 
@@ -261,13 +280,16 @@ export function AnswersPage() {
 					) : (
 						<Select
 							value={effectiveRun ?? undefined}
-							disabled={!runs.length}
+							disabled={!runs.length && !unlistedRun}
 							onValueChange={(v) => update({ run: v, benchmark: null, item: null })}
 						>
 							<SelectTrigger id="answers-run" className="w-full max-w-full sm:w-fit">
 								<SelectValue placeholder="No runs" />
 							</SelectTrigger>
 							<SelectContent>
+								{unlistedRun && (
+									<SelectItem value={unlistedRun}>{`${unlistedRun} · being graded, no answers yet`}</SelectItem>
+								)}
 								{runs.map((run) => (
 									<SelectItem key={run.suite_run_id} value={run.suite_run_id}>
 										{formatRunLabel(run)}
@@ -314,7 +336,7 @@ export function AnswersPage() {
 					onRetry={() => void runsQuery.refetch()}
 					retrying={runsQuery.isFetching}
 				/>
-			) : !runsQuery.isLoading && runs.length === 0 ? (
+			) : !runsQuery.isLoading && runs.length === 0 && !gradingRun ? (
 				<div className="mx-auto flex max-w-sm flex-col items-center gap-2 py-16 text-center">
 					<p className="text-title font-title">No runs yet</p>
 					<p className="text-foreground-muted">A run on Tests records every answer, and they can be read here.</p>
@@ -540,7 +562,7 @@ export function AnswersPage() {
 													<h4 className="text-foreground-muted text-dense font-strong">
 														Thinking ({answer.reasoning_chars.toLocaleString('en')} characters)
 													</h4>
-													{answer.reasoning.split('\n').length > THINKING_LINES && (
+													{longThinking(answer.reasoning) && (
 														<Button
 															variant="ghost"
 															size="xs"
@@ -556,7 +578,7 @@ export function AnswersPage() {
 													id="answers-thinking-text"
 													className={cn(
 														'bg-surface-1 overflow-auto rounded-lg border p-2.5 text-dense whitespace-pre-wrap',
-														!allThinking && 'max-h-[24lh]'
+														!allThinking && longThinking(answer.reasoning) && 'max-h-[24lh]'
 													)}
 												>
 													{answer.reasoning}
