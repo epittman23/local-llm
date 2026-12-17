@@ -44,8 +44,9 @@ What that did and did not change:
   one-off size, a hand-styled `<button>`. The ratchet (below, "The ratchet")
   counts every one, per file, and only lets the counts fall. They were
   replaced on 2026-11-14, bar one accepted exception. The three patterns
-  added that day (below) counted 220 more; they were replaced by
-  2026-12-17, and the count is at its floor: two accepted exceptions. The
+  added that day (below) counted 220 more; all but one (the canvas
+  demo's sample page) were replaced by 2026-12-17, and the count is at its
+  floor: two accepted exceptions. The
   review's wider issues are indexed in #1116.
 - A bypass stays only as an **exception the owner has accepted**, recorded
   with its reason in `apps/web/ui-standard-baseline.json`. Nobody else adds
