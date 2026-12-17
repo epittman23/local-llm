@@ -5,8 +5,19 @@ import { defaultText, enumOption, isSecret, settingLabel, Valves } from './Valve
 // #201: the enum <select> stored its DOM text, so a plugin's Literal[1, 2, 3]
 // valve was sent "2", and the backend's pydantic model refused the save.
 
+// The shared Select: open it from the keyboard and pick an option by its words.
+const choose = async (option: string) => {
+	fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+	fireEvent.click(await screen.findByRole('option', { name: option }));
+};
+
 describe('an enum valve', () => {
-	const pick = (enumValues: Array<string | number | boolean>, current: unknown, text: string, type = 'integer') => {
+	const pick = async (
+		enumValues: Array<string | number | boolean>,
+		current: unknown,
+		text: string,
+		type = 'integer'
+	) => {
 		const onChange = vi.fn();
 		render(
 			<Valves
@@ -15,16 +26,16 @@ describe('an enum valve', () => {
 				onChange={onChange}
 			/>
 		);
-		fireEvent.change(screen.getByRole('combobox'), { target: { value: text } });
+		await choose(text);
 		return onChange.mock.calls[0][0];
 	};
 
-	it('keeps a numeric option a number', () => {
-		expect(pick([1, 2, 3], 1, '2')).toEqual({ level: 2 });
+	it('keeps a numeric option a number', async () => {
+		expect(await pick([1, 2, 3], 1, '2')).toEqual({ level: 2 });
 	});
 
-	it('keeps a string option a string', () => {
-		expect(pick(['low', 'high'], 'low', 'high', 'string')).toEqual({ level: 'high' });
+	it('keeps a string option a string', async () => {
+		expect(await pick(['low', 'high'], 'low', 'high', 'string')).toEqual({ level: 'high' });
 	});
 
 	it('shows the current numeric value as selected', () => {
@@ -35,12 +46,12 @@ describe('an enum valve', () => {
 				onChange={vi.fn()}
 			/>
 		);
-		expect(screen.getByRole('combobox')).toHaveValue('3');
+		expect(screen.getByRole('combobox')).toHaveTextContent('3');
 	});
 });
 
 describe('an enum valve with no default', () => {
-	it('offers "Not set" first, and stores choosing it as null (#1016)', () => {
+	it('offers "Not set" first, and stores choosing it as null (#1016)', async () => {
 		const onChange = vi.fn();
 		render(
 			<Valves
@@ -49,11 +60,13 @@ describe('an enum valve with no default', () => {
 				onChange={onChange}
 			/>
 		);
-		fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+		fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+		expect((await screen.findAllByRole('option'))[0]).toHaveTextContent('Not set');
+		fireEvent.click(screen.getByRole('option', { name: 'Not set' }));
 		expect(onChange).toHaveBeenCalledWith({ level: null });
 	});
 
-	it('offers no null option for an Optional Literal', () => {
+	it('offers no null option for an Optional Literal', async () => {
 		render(
 			<Valves
 				spec={{ properties: { level: { title: 'Level', enum: [null, 1, 2] } } }}
@@ -61,7 +74,8 @@ describe('an enum valve with no default', () => {
 				onChange={vi.fn()}
 			/>
 		);
-		expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Not set', '1', '2']);
+		fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Not set', '1', '2']);
 	});
 });
 

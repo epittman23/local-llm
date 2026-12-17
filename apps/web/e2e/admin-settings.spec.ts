@@ -1,9 +1,15 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
 type Rec = Record<string, any>;
 type Call = { method: string; path: string; body: any };
+
+/** The shared Select: open it by its label, then pick an option by the words it shows. */
+async function pick(scope: Locator, field: string, option: string | RegExp) {
+	await scope.getByRole('combobox', { name: field, exact: true }).click();
+	await scope.page().getByRole('option', { name: option, exact: true }).click();
+}
 
 const json = (route: any, d: unknown, status = 200) =>
 	route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(d) });
@@ -329,7 +335,7 @@ test.describe('settings: Code Execution', () => {
 		await expect(notice).toContainText("The sandbox isn't ready");
 		await expect(notice).toContainText('The kata-clh runtime is not registered with Docker');
 		await expect(m.getByText(/4 GiB of memory and 2 CPUs, so 16 at once is 64 GiB/)).toBeVisible();
-		await m.getByLabel('Sandbox Default Image').selectOption('web');
+		await pick(m, 'Sandbox Default Image', 'web');
 		await m.getByLabel('Sandbox Maximum Running').fill('8');
 		await m.getByRole('button', { name: 'Save' }).click();
 		await expect
@@ -1077,7 +1083,7 @@ test.describe('settings: General', () => {
 		await expect(m.getByRole('switch', { name: 'Memory System Context' })).toBeVisible();
 		await expect(m.getByLabel('Model Response Mode')).toHaveCount(0);
 		await m.getByRole('switch', { name: 'Channels' }).click();
-		await expect(m.getByLabel('Model Response Mode')).toHaveValue('thread');
+		await expect(m.getByRole('combobox', { name: 'Model Response Mode' })).toHaveText('Thread');
 	});
 
 	test('banners: one blank at a time, a type is required, reorder and remove, then saved in order', async ({
@@ -1102,7 +1108,7 @@ test.describe('settings: General', () => {
 		await page.waitForTimeout(300);
 		expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
 
-		await items.nth(1).getByLabel('Banner type').selectOption('warning');
+		await pick(items.nth(1), 'Banner type', 'Warning');
 		await items.nth(1).getByRole('button', { name: 'Move banner up' }).click();
 		await expect(items.nth(0).getByLabel('Banner content')).toHaveValue('Maintenance tonight');
 		await expect(items.nth(0).getByRole('button', { name: 'Move banner up' })).toBeDisabled();
@@ -1165,7 +1171,7 @@ test.describe('settings: General', () => {
 		await expect(d.getByRole('button', { name: 'Remove user.*' })).toBeVisible();
 		await d.getByRole('checkbox', { name: /chat\.created/ }).check();
 
-		await d.getByLabel('Send events for').selectOption('selected');
+		await pick(d, 'Send events for', 'Specific users or groups');
 		await d.getByLabel('Search users or groups').fill('a');
 		await d.getByRole('button', { name: /Ada Lovelace/ }).click();
 		await d.getByLabel('Search users or groups').fill('sta');
@@ -1193,7 +1199,7 @@ test.describe('settings: General', () => {
 		await modal(page).getByRole('button', { name: 'Configure Beta' }).click();
 		const d = page.getByRole('dialog', { name: 'Edit webhook' });
 		await expect(d.getByLabel('Name')).toHaveValue('Beta');
-		await expect(d.getByLabel('Send events for')).toHaveValue('system');
+		await expect(d.getByRole('combobox', { name: 'Send events for' })).toHaveText('System events only');
 		await d.getByLabel('Name').fill('Beta 2');
 		await d.getByRole('button', { name: 'Save' }).click();
 		await expect
@@ -1348,7 +1354,7 @@ test.describe('settings: Interface', () => {
 		await mockInterface(page);
 		await page.goto('/?settings=admin:interface');
 		const m = modal(page);
-		await expect(m.getByLabel('Local Task Model')).toHaveValue('');
+		await expect(m.getByRole('combobox', { name: 'Local Task Model' })).toHaveText('Current Model');
 		await expect(m.getByLabel('Title Generation Prompt')).toBeVisible();
 		await expect(m.getByLabel('Follow Up Generation Prompt')).toHaveCount(0);
 		await expect(m.getByLabel('Token Threshold')).toHaveCount(0);
@@ -1364,12 +1370,11 @@ test.describe('settings: Interface', () => {
 		await mockInterface(page);
 		await page.goto('/?settings=admin:interface');
 		const m = modal(page);
-		await expect(m.getByLabel('Local Task Model').locator('option', { hasText: 'Open one (Local)' })).toHaveCount(1);
-		await m.getByLabel('Local Task Model').selectOption('open');
+		await pick(m, 'Local Task Model', 'Open one (Local)');
 		await expect(page.getByText('This model is not publicly available')).toHaveCount(0);
-		await m.getByLabel('External Task Model').selectOption('priv');
+		await pick(m, 'External Task Model', 'Private one');
 		await expect(page.getByText('This model is not publicly available. Please select another model.')).toBeVisible();
-		await expect(m.getByLabel('External Task Model')).toHaveValue('priv');
+		await expect(m.getByRole('combobox', { name: 'External Task Model' })).toHaveText('Private one');
 	});
 
 	test('saves both configs; unset task parameters are not sent', async ({ page }) => {
@@ -1377,7 +1382,7 @@ test.describe('settings: Interface', () => {
 		const { calls } = await mockInterface(page);
 		await page.goto('/?settings=admin:interface');
 		const m = modal(page);
-		await m.getByLabel('Local Task Model').selectOption('open');
+		await pick(m, 'Local Task Model', 'Open one (Local)');
 		await m.getByRole('switch', { name: 'Follow Up Generation' }).click();
 		await m.getByLabel('Follow Up Generation Prompt').fill('Suggest three.');
 		await m.getByRole('switch', { name: 'Context Compaction' }).click();
@@ -1470,9 +1475,9 @@ test.describe('settings: Authentication', () => {
 		const { calls } = await mockAuth(page);
 		await page.goto('/?settings=admin:authentication');
 		const m = modal(page);
-		await expect(m.getByLabel('Default Group')).toContainText('Staff');
-		await m.getByLabel('Default User Role').selectOption('user');
-		await m.getByLabel('Default Group').selectOption('g1');
+		await expect(m.getByRole('combobox', { name: 'Default Group' })).toHaveText('None');
+		await pick(m, 'Default User Role', 'User');
+		await pick(m, 'Default Group', 'Staff');
 		await m.getByRole('switch', { name: 'New Sign Ups' }).click();
 		await m.getByRole('button', { name: 'Save' }).click();
 		await expect
@@ -1646,16 +1651,16 @@ test.describe('settings: Audio', () => {
 		await page.goto('/?settings=admin:audio');
 		const stt = region(page, 'Speech-to-Text');
 		await expect(stt.getByLabel('STT Model')).toBeVisible();
-		await stt.getByLabel('Speech-to-Text Engine').selectOption('openai');
+		await pick(stt, 'Speech-to-Text Engine', 'OpenAI-compatible API');
 		await expect(stt.getByLabel('API Base URL')).toHaveValue('https://api.openai.com/v1');
 		await expect(stt.getByPlaceholder('API Key')).toHaveAttribute('type', 'password');
-		await expect(stt.getByLabel('Request Format')).toHaveValue('multipart');
-		await stt.getByLabel('Speech-to-Text Engine').selectOption('azure');
+		await expect(stt.getByRole('combobox', { name: 'Request Format' })).toHaveText('Multipart Upload');
+		await pick(stt, 'Speech-to-Text Engine', 'Azure AI Speech (cloud)');
 		await expect(stt.getByLabel('Azure Region')).toBeVisible();
 		await expect(stt.getByLabel('Max Speakers')).toBeVisible();
-		await stt.getByLabel('Speech-to-Text Engine').selectOption('mistral');
+		await pick(stt, 'Speech-to-Text Engine', 'Mistral AI (cloud)');
 		await expect(stt.getByRole('switch', { name: 'Use Chat Completions API' })).toBeVisible();
-		await stt.getByLabel('Speech-to-Text Engine').selectOption('web');
+		await pick(stt, 'Speech-to-Text Engine', "The browser's speech recognition");
 		await expect(stt.getByLabel('Supported MIME Types')).toHaveCount(0);
 	});
 
@@ -1666,7 +1671,7 @@ test.describe('settings: Audio', () => {
 		const { calls } = await mockAudio(page);
 		await page.goto('/?settings=admin:audio');
 		const tts = region(page, 'Text-to-Speech');
-		await tts.getByLabel('Text-to-Speech Engine').selectOption('openai');
+		await pick(tts, 'Text-to-Speech Engine', 'OpenAI-compatible API');
 		await expect(tts.getByLabel('TTS Voice')).toHaveValue('alloy');
 		await expect(tts.getByLabel('TTS Model')).toHaveValue('tts-1');
 		const calledPaths = calls.map((c) => c.path.replace('/api/v1/audio', ''));
@@ -1688,7 +1693,7 @@ test.describe('settings: Audio', () => {
 		const { calls } = await mockAudio(page);
 		await page.goto('/?settings=admin:audio');
 		const tts = region(page, 'Text-to-Speech');
-		await tts.getByLabel('Text-to-Speech Engine').selectOption('openai');
+		await pick(tts, 'Text-to-Speech Engine', 'OpenAI-compatible API');
 		await expect(tts.getByLabel('Additional Parameters')).toBeVisible();
 		const before = updates(calls).length;
 		await tts.getByLabel('Additional Parameters').fill('[1,2]');
@@ -1713,8 +1718,10 @@ test.describe('settings: Audio', () => {
 		await mockAudio(page);
 		await page.goto('/?settings=admin:audio');
 		const tts = region(page, 'Text-to-Speech');
-		await expect(tts.getByLabel('Select how to split message text for TTS requests')).toHaveValue('punctuation');
-		await tts.getByLabel('Text-to-Speech Engine').selectOption('azure');
+		await expect(tts.getByRole('combobox', { name: 'Select how to split message text for TTS requests' })).toHaveText(
+			'Punctuation'
+		);
+		await pick(tts, 'Text-to-Speech Engine', 'Azure AI Speech (cloud)');
 		await expect(tts.getByLabel('Azure Region')).toBeVisible();
 		await expect(tts.getByLabel('Output format')).toHaveValue('audio-24khz-160kbitrate-mono-mp3');
 		await expect(tts.getByLabel('TTS Voice')).toBeVisible();
@@ -1980,9 +1987,9 @@ test.describe('settings: Images', () => {
 		await expect(e.getByLabel('Model')).toHaveCount(0);
 		await modal(page).getByRole('switch', { name: 'Image Edit' }).click();
 		await expect(e.getByLabel('Model')).toBeVisible();
-		await e.getByLabel('Image Edit Engine').selectOption('gemini');
+		await pick(e, 'Image Edit Engine', 'Gemini');
 		await expect(e.getByPlaceholder('API Key')).toHaveAttribute('type', 'password');
-		await e.getByLabel('Image Edit Engine').selectOption('comfyui');
+		await pick(e, 'Image Edit Engine', 'ComfyUI');
 		await expect(e.getByRole('button', { name: 'Verify connection' })).toBeVisible();
 		await e
 			.locator('input[type=file]')
@@ -2133,8 +2140,8 @@ test.describe('settings: Documents', () => {
 		const { calls } = await mockDocuments(page);
 		await page.goto('/?settings=admin:documents');
 		const m = modal(page);
-		await m.getByLabel('Content Extraction Engine').selectOption('tika');
-		await expect(m.getByLabel('Tika Server Version')).toHaveValue('3');
+		await pick(m, 'Content Extraction Engine', 'Tika');
+		await expect(m.getByRole('combobox', { name: 'Tika Server Version' })).toHaveText('Tika 3.x');
 		await m.getByRole('button', { name: 'Save' }).click();
 		// FRM-2: said under the URL, which gets focus, not in a toast.
 		const url = m.getByLabel('Tika Server URL');
@@ -2156,7 +2163,7 @@ test.describe('settings: Documents', () => {
 		const { calls } = await mockDocuments(page);
 		await page.goto('/?settings=admin:documents');
 		const m = modal(page);
-		await m.getByLabel('Content Extraction Engine').selectOption('external');
+		await pick(m, 'Content Extraction Engine', 'External');
 		await m.getByLabel('Document Loader URL').fill('http://loader');
 		await m.getByLabel('Headers').fill('["x"]');
 		await m.getByRole('button', { name: 'Save' }).click();
@@ -2182,13 +2189,13 @@ test.describe('settings: Documents', () => {
 		await mockDocuments(page);
 		await page.goto('/?settings=admin:documents');
 		const m = modal(page);
-		await m.getByLabel('Content Extraction Engine').selectOption('mineru');
-		await m.getByLabel('API Mode').selectOption('cloud');
+		await pick(m, 'Content Extraction Engine', 'MinerU');
+		await pick(m, 'API Mode', 'cloud');
 		await expect(m.getByLabel('API URL')).toHaveValue('https://mineru.net/api/v4');
 		await m.getByLabel('API URL').fill('https://mine.example');
-		await m.getByLabel('API Mode').selectOption('local');
+		await pick(m, 'API Mode', 'local');
 		await expect(m.getByLabel('API URL')).toHaveValue('https://mine.example');
-		await m.getByLabel('API Mode').selectOption('cloud');
+		await pick(m, 'API Mode', 'cloud');
 		await m.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByText('MinerU API Key required for Cloud API mode.')).toBeVisible();
 	});
@@ -2218,14 +2225,14 @@ test.describe('settings: Documents', () => {
 		const { calls } = await mockDocuments(page);
 		await page.goto('/?settings=admin:documents');
 		const e = region(page, 'Embedding');
-		await e.getByLabel('Embedding Model Engine').selectOption('openai');
+		await pick(e, 'Embedding Model Engine', 'OpenAI');
 		await expect(e.getByLabel('Embedding Model', { exact: true })).toHaveValue('text-embedding-3-small');
 		await expect(e.getByLabel('API Base URL')).toHaveValue('https://api.openai.com/v1');
 		await expect(e.getByRole('switch', { name: 'Async Embedding Processing' })).toBeVisible();
 		await e.getByLabel('API Key').fill('sk-live');
-		await e.getByLabel('Embedding Model Engine').selectOption('ollama');
+		await pick(e, 'Embedding Model Engine', 'Ollama');
 		await expect(e.getByLabel('Embedding Model', { exact: true })).toHaveValue('');
-		await e.getByLabel('Embedding Model Engine').selectOption('openai');
+		await pick(e, 'Embedding Model Engine', 'OpenAI');
 		await modal(page).getByRole('button', { name: 'Save' }).click();
 		await expect.poll(() => sent(calls, '/retrieval/embedding/update').length).toBe(1);
 		const body = sent(calls, '/retrieval/embedding/update')[0];
@@ -2294,10 +2301,10 @@ test.describe('settings: Documents', () => {
 		await expect(r.getByLabel('Top K Reranker')).toHaveCount(0);
 		await r.getByRole('switch', { name: 'Hybrid Search' }).click();
 		await expect(r.getByLabel('Reranking Model')).toHaveValue('BAAI/bge-reranker-v2-m3');
-		await r.getByLabel('Reranking Engine').selectOption('external');
+		await pick(r, 'Reranking Engine', 'External');
 		await expect(r.getByLabel('Reranking Model')).toHaveValue('');
 		await expect(r.getByLabel('API Base URL')).toBeVisible();
-		await r.getByLabel('Reranking Engine').selectOption('');
+		await pick(r, 'Reranking Engine', 'Default (SentenceTransformers)');
 		await expect(r.getByLabel('Reranking Model')).toHaveValue('BAAI/bge-reranker-v2-m3');
 		await expect(r.getByLabel('BM25 Weight slider')).toHaveValue('0.5');
 		await expect(r.getByLabel('BM25 Weight', { exact: true })).toHaveValue('0.5');
@@ -2536,10 +2543,10 @@ test.describe('settings: Web Search', () => {
 		await page.goto('/?settings=admin:web');
 		const s = search(page);
 		await expect(s.getByLabel('Searxng Query URL')).toHaveValue('http://searx/search?q=<query>');
-		await s.getByLabel('Web Search Engine').selectOption('brave');
+		await pick(s, 'Web Search Engine', 'Brave Search');
 		await expect(s.getByLabel('Searxng Query URL')).toHaveCount(0);
 		await expect(s.getByPlaceholder('Enter Brave Search API Key')).toHaveAttribute('type', 'password');
-		await s.getByLabel('Web Search Engine').selectOption('openserp');
+		await pick(s, 'Web Search Engine', 'OpenSERP');
 		await modal(page).getByRole('button', { name: 'Save' }).click();
 		// OpenSERP's URL is required, so the browser stops the submit.
 		await page.waitForTimeout(200);
@@ -2556,14 +2563,14 @@ test.describe('settings: Web Search', () => {
 		await mockWeb(page);
 		await page.goto('/?settings=admin:web');
 		const s = search(page);
-		await s.getByLabel('Web Search Engine').selectOption('perplexity');
+		await pick(s, 'Web Search Engine', 'Perplexity Sonar');
 		await expect(s.getByLabel('Perplexity Model')).toBeVisible();
 		await expect(s.getByLabel('Perplexity Search Context Usage')).toBeVisible();
 		await expect(page.locator('#perplexity-model-list option')).toHaveCount(5);
-		await s.getByLabel('Web Search Engine').selectOption('duckduckgo');
+		await pick(s, 'Web Search Engine', 'DDGS');
 		await expect(s.getByLabel('DDGS Backend')).toBeVisible();
 		await expect(s.getByLabel('Perplexity Model')).toHaveCount(0);
-		await expect(s.getByRole('option', { name: 'DDGS' })).toHaveCount(1);
+		await expect(s.getByRole('combobox', { name: 'Web Search Engine' })).toHaveText('DDGS');
 	});
 
 	test('Linkup parameters are sent as an object, and refused when they are not JSON', async ({ page }) => {
@@ -2571,7 +2578,7 @@ test.describe('settings: Web Search', () => {
 		const { calls } = await mockWeb(page);
 		await page.goto('/?settings=admin:web');
 		const s = search(page);
-		await s.getByLabel('Web Search Engine').selectOption('linkup');
+		await pick(s, 'Web Search Engine', 'Linkup');
 		await s.getByLabel('Parameters').fill('{depth');
 		await modal(page).getByRole('button', { name: 'Save' }).click();
 		await expect(s.getByLabel('Parameters')).toHaveAttribute('aria-invalid', 'true');
@@ -2607,13 +2614,13 @@ test.describe('settings: Web Search', () => {
 		await page.goto('/?settings=admin:web');
 		const l = loader(page);
 		await expect(l.getByRole('switch', { name: 'Verify SSL Certificate' })).toBeChecked();
-		await l.getByLabel('Web Loader Engine').selectOption('playwright');
+		await pick(l, 'Web Loader Engine', 'Playwright');
 		await expect(l.getByLabel('Playwright WebSocket URL')).toBeVisible();
 		await expect(l.getByRole('switch', { name: 'Verify SSL Certificate' })).toHaveCount(0);
-		await l.getByLabel('Web Loader Engine').selectOption('tavily');
+		await pick(l, 'Web Loader Engine', 'Tavily');
 		await expect(l.getByLabel('Tavily Extract Depth')).toBeVisible();
 		await expect(l.getByPlaceholder('Enter Tavily API Key')).toBeVisible();
-		await l.getByLabel('Web Loader Engine').selectOption('firecrawl');
+		await pick(l, 'Web Loader Engine', 'Firecrawl');
 		await expect(l.getByLabel('Firecrawl API Base URL')).toBeVisible();
 	});
 
@@ -3171,7 +3178,7 @@ test.describe('settings: Models > Manage', () => {
 		const { calls } = await mockManage(page);
 		await open(page);
 		const d = dialog(page);
-		await d.getByLabel('Ollama instance').selectOption('1');
+		await pick(d, 'Ollama instance', 'http://ollama-b:11434');
 		await d.getByLabel('Model tag to pull').fill('  ollama run mistral:7b ');
 		await d.getByRole('button', { name: 'Pull Model' }).click();
 		await expect(page.getByText("Model 'mistral:7b' has been successfully downloaded.")).toBeVisible();
@@ -3184,9 +3191,11 @@ test.describe('settings: Models > Manage', () => {
 		const { calls } = await mockManage(page);
 		await open(page);
 		const d = dialog(page);
-		await expect(d.getByRole('option', { name: 'llama3:8b (4.7 GB)' })).toHaveCount(1);
+		await expect(d.getByRole('combobox', { name: 'Model to delete' })).toHaveText('Select a model');
 		await expect(d.getByRole('button', { name: 'Delete Model' })).toBeDisabled();
-		await d.getByLabel('Model to delete').selectOption('phi3');
+		await d.getByRole('combobox', { name: 'Model to delete' }).click();
+		await expect(page.getByRole('option', { name: 'llama3:8b (4.7 GB)' })).toHaveCount(1);
+		await page.getByRole('option', { name: /^phi3/ }).click();
 		await d.getByRole('button', { name: 'Delete Model' }).click();
 		expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 		await page
@@ -3293,7 +3302,7 @@ test.describe('settings: Models > Manage', () => {
 		);
 		await open(page);
 		const d = dialog(page);
-		await d.getByLabel('Engine').selectOption('provider');
+		await pick(d, 'Engine', 'Model providers');
 		await expect(d.getByText('Gemma 2')).toBeVisible();
 		await expect(d.getByText('loaded', { exact: true })).toBeVisible();
 		await expect(d.getByRole('button', { name: 'Load Gemma 2', exact: true })).toBeDisabled();

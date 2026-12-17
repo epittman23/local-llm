@@ -52,11 +52,13 @@ describe('/ui components', () => {
 		expect(screen.getByText(/wraps and grows to show the whole name, however long/)).toBeInTheDocument();
 	});
 
-	it('demonstrates a native select beside the shared one (FRM-4)', () => {
+	it('demonstrates the shared Select at its compact height, and no native select (FRM-4)', () => {
 		inProvider(<FormsSection />);
-		const native = screen.getByRole('combobox', { name: 'Native select' });
-		expect(native.tagName).toBe('SELECT');
-		expect(screen.getByRole('combobox', { name: 'Shared Select, compact' }).tagName).toBe('BUTTON');
+		const compact = screen.getByRole('combobox', { name: 'Shared Select, compact' });
+		expect(compact.tagName).toBe('BUTTON');
+		expect(compact).toHaveAttribute('data-size', 'sm');
+		expect(screen.queryByRole('combobox', { name: 'Native select' })).toBeNull();
+		expect(document.querySelector('select:not([aria-hidden="true"])')).toBeNull();
 	});
 
 	it('uses the shared save bar for the form that saves on request (FRM-3)', () => {

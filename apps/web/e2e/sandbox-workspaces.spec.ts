@@ -95,7 +95,8 @@ test('a reply whose code hit the workspace limit opens the dialog, where another
 	await expect(dialog).toBeVisible();
 	const item = dialog.getByRole('region', { name: 'Workspace of Sales analysis' });
 	await expect(item).toContainText('"\u2068Code\u2069" needs a code workspace, and you have the most allowed (20)');
-	await item.getByLabel('Workspace to remove').selectOption(W2);
+	await item.getByRole('combobox', { name: 'Workspace to remove' }).click();
+	await page.getByRole('option', { name: /Old notebook/ }).click();
 	await item.getByRole('button', { name: 'Remove workspace of Sales analysis' }).click();
 	await expect(dialog).toHaveCount(0);
 	expect(answers).toEqual([{ id: W1, body: { action: 'remove', since: 1_700_000_000, workspace: W2 } }]);
@@ -176,6 +177,9 @@ test('a very long chat title does not make the dialog scroll sideways, and its b
 	expect(sideways).toBeLessThanOrEqual(0);
 	const remove = dialog.getByRole('button', { name: /^Remove workspace of / });
 	await expect(remove).toBeInViewport();
-	const option = dialog.getByRole('combobox', { name: 'Workspace to remove' }).locator('option').first();
+	const choice = dialog.getByRole('combobox', { name: 'Workspace to remove' });
+	await expect(choice).toBeInViewport();
+	await choice.click();
+	const option = page.getByRole('option').first();
 	expect(Array.from((await option.textContent()) ?? '').length).toBeLessThan(120);
 });

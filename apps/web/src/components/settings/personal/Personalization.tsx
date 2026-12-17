@@ -13,6 +13,7 @@ import {
 	DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
 	addNewMemory,
@@ -25,7 +26,15 @@ import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { dayjs } from '@/lib/utils/dates';
-import { SavedNote, SettingRow, SettingSwitch, SettingsForm, SettingsSection, useSavedFlash } from '../controls';
+import {
+	SavedNote,
+	SettingRow,
+	SettingSelect,
+	SettingSwitch,
+	SettingsForm,
+	SettingsSection,
+	useSavedFlash
+} from '../controls';
 
 type Memory = { id: string; content: string; type?: string; path?: string; updated_at?: number };
 
@@ -69,17 +78,15 @@ function MemoryDialog({
 						setSaving(false);
 					}}
 				>
-					<label className="flex items-center justify-between text-xs">
-						Type
-						<select
-							className="border-input h-8 rounded-md border bg-transparent px-2"
-							value={type}
-							onChange={(e) => setType(e.target.value)}
-						>
+					<div className="flex items-center justify-between gap-2">
+						<Label htmlFor="memory-type" className="text-caption">
+							Type
+						</Label>
+						<SettingSelect id="memory-type" value={type} onChange={setType}>
 							<option value="user">User</option>
 							<option value="context">Context</option>
-						</select>
-					</label>
+						</SettingSelect>
+					</div>
 					<Textarea
 						aria-label="Memory"
 						required

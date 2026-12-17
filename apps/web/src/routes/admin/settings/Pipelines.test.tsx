@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPageHost } from '@/components/settings/controls';
@@ -64,6 +64,11 @@ function mount() {
 }
 
 const valveBox = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'API key' });
+// The shared Select: open it from the keyboard and pick an option by its words.
+const choose = async (select: string, option: string) => {
+	fireEvent.keyDown(screen.getByRole('combobox', { name: select }), { key: 'Enter' });
+	fireEvent.click(await screen.findByRole('option', { name: option }));
+};
 const status = () => screen.getByText(/Unsaved changes|All changes saved/);
 
 describe('Pipelines: the valves are a draft with the SaveBar (FRM-3)', () => {
@@ -110,16 +115,16 @@ describe('Pipelines: the valves are a draft with the SaveBar (FRM-3)', () => {
 	it('asks before choosing another pipeline loses edited valves; Keep editing keeps them', async () => {
 		mount();
 		fireEvent.change(await valveBox(), { target: { value: 'edited' } });
-		const pipeline = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Pipeline' });
-		fireEvent.change(pipeline, { target: { value: '1' } });
+		const pipeline = screen.getByRole('combobox', { name: 'Pipeline' });
+		await choose('Pipeline', 'Summarise (pipe)');
 		const ask = await screen.findByRole('alertdialog', { name: 'Discard changes?' });
 		expect(ask.textContent).toContain('lost if you choose another');
 		fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
 		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-		expect(pipeline.value).toBe('0');
+		expect(pipeline).toHaveTextContent('Rate limit (filter)');
 		expect((await valveBox()).value).toBe('edited');
 
-		fireEvent.change(pipeline, { target: { value: '1' } });
+		await choose('Pipeline', 'Summarise (pipe)');
 		fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }));
 		await waitFor(() =>
 			expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'API key' }).value).toBe('second')
@@ -130,13 +135,11 @@ describe('Pipelines: the valves are a draft with the SaveBar (FRM-3)', () => {
 	it('chooses another pipeline or server at once while nothing is unsaved', async () => {
 		mount();
 		await valveBox();
-		act(() => {
-			fireEvent.change(screen.getByRole('combobox', { name: 'Pipeline' }), { target: { value: '1' } });
-		});
+		await choose('Pipeline', 'Summarise (pipe)');
 		await waitFor(() =>
 			expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'API key' }).value).toBe('second')
 		);
-		fireEvent.change(screen.getByRole('combobox', { name: 'Pipeline URL' }), { target: { value: '0' } });
+		await choose('Pipeline URL', 'http://127.0.0.1:9099');
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 

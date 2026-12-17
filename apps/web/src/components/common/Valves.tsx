@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { SafeMarkdown } from '@/components/common/SafeMarkdown';
+import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -22,9 +23,6 @@ export type ValveValues = Record<string, unknown>;
 
 // FRM-1: the field's edge and fill, for the boxes that hold more than one control.
 const boxClass = 'border-border-control bg-surface-1 w-full rounded-lg border';
-// FRM-4: a native select drawn as the shared field.
-const selectClass =
-	'border-border-control bg-surface-1 h-(--control) w-full rounded-lg border px-3 text-body pointer-coarse:h-(--control-touch)';
 
 const ACRONYMS = new Set([
 	'api',
@@ -95,12 +93,12 @@ export function defaultText(p: ValveProperty): string | null {
 	return `Default: ${Array.isArray(d) ? d.join(', ') : String(d)}`;
 }
 
-/** The enum entry a `<select>`'s text stands for, with its own type: `'2'` is `2` in `[1, 2, 3]`. */
+/** The enum entry a chosen option's text stands for, with its own type: `'2'` is `2` in `[1, 2, 3]`. */
 export const enumOption = (options: ReadonlyArray<unknown>, text: string): unknown =>
 	options.find((option) => option !== null && String(option) === text) ?? text;
 
 /**
- * The entries a valve's `<select>` offers. A `null` entry (an Optional
+ * The entries a valve's list of choices offers. A `null` entry (an Optional
  * Literal) is left out: choosing it is the valve's "Default" state, which
  * this form shows as the None/Custom switch.
  */
@@ -210,15 +208,13 @@ export function Valves({
 						? enumChoices(p.enum).map((o) => ({ value: String(o), label: String(o) }))
 						: (p.input?.options ?? []).map((o) => ({ value: optionValue(o), label: optionLabel(o) }));
 					field = (
-						<select
+						<SettingSelect
 							id={id}
-							className={selectClass}
+							className="w-full"
 							value={text}
 							aria-describedby={helpId}
 							// The option itself, not the select's text: a Literal[1, 2, 3] valve refused "2" (#201).
-							onChange={(e) =>
-								set(name, e.target.value === '' ? null : p.enum ? enumOption(p.enum, e.target.value) : e.target.value)
-							}
+							onChange={(v) => set(name, v === '' ? null : p.enum ? enumOption(p.enum, v) : v)}
 						>
 							<option value="">{p.default != null ? `Default (${String(p.default)})` : 'Not set'}</option>
 							{options.map((o) => (
@@ -226,7 +222,7 @@ export function Valves({
 									{o.label}
 								</option>
 							))}
-						</select>
+						</SettingSelect>
 					);
 				} else if (p.type === 'boolean') {
 					const fallback = Boolean(p.default);

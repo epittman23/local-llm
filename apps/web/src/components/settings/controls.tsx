@@ -1,7 +1,10 @@
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
+	Children,
 	type ComponentProps,
 	createContext,
+	Fragment,
+	isValidElement,
 	type ReactNode,
 	useCallback,
 	useContext,
@@ -18,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { FieldMessage, fieldProps } from '@/components/ui/field-message';
 import { Input } from '@/components/ui/input';
 import { SaveBar } from '@/components/ui/save-bar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
@@ -468,37 +472,80 @@ export function SettingSwitch({
 	);
 }
 
+// Radix's Select keeps "" for "nothing chosen", so an option whose value is "" goes by this instead.
+const EMPTY = '__empty__';
+
+type Choice = { value: string; label: ReactNode; disabled: boolean; hidden: boolean };
+
+/** The `<option>` elements among `children`, through fragments and arrays, as the shared Select's items. */
+function choicesOf(children: ReactNode): Choice[] {
+	const out: Choice[] = [];
+	Children.forEach(children, (child) => {
+		if (!isValidElement<{ children?: ReactNode }>(child)) return;
+		if (child.type === Fragment) {
+			out.push(...choicesOf(child.props.children));
+			return;
+		}
+		if (child.type !== 'option') return;
+		const props = child.props as ComponentProps<'option'>;
+		const text = typeof props.children === 'string' || typeof props.children === 'number' ? props.children : '';
+		out.push({
+			value: String(props.value ?? text),
+			label: props.children,
+			disabled: Boolean(props.disabled),
+			hidden: Boolean(props.hidden)
+		});
+	});
+	return out;
+}
+
 /**
- * Ports common/SettingsSelect.svelte: a native select with a chevron. It stays
- * native because callers pass `<option>` children (some with an empty value,
- * which the shared Select cannot hold); standard.css gives it the field's edge,
- * fill and radius (FRM-4).
+ * Ports common/SettingsSelect.svelte as the shared `Select` (FRM-4). Callers
+ * still pass `<option>` children, which become its items: an option whose
+ * value is "" is an ordinary choice, unless it is disabled, when it is also
+ * the placeholder shown while nothing is chosen, as a native select shows it.
+ * A hidden option is not listed.
  */
 export function SettingSelect({
 	value,
 	onChange,
 	className,
 	children,
+	required,
+	disabled,
+	name,
 	...rest
-}: Omit<ComponentProps<'select'>, 'value' | 'onChange'> & {
+}: Omit<ComponentProps<'button'>, 'value' | 'onChange' | 'children'> & {
 	value: string | number | boolean | null | undefined;
 	onChange: (value: string) => void;
+	children: ReactNode;
+	required?: boolean;
+	name?: string;
 }) {
+	const choices = choicesOf(children);
+	const placeholder = choices.find((c) => c.value === '' && c.disabled);
+	const items = choices.filter((c) => !c.hidden);
+	const current = String(value ?? '');
+	const emptyIsChoice = items.some((c) => c.value === '' && !c.disabled);
 	return (
-		<div className={cn('relative inline-flex w-fit max-w-full', className)}>
-			<select
-				{...rest}
-				value={String(value ?? '')}
-				onChange={(e) => onChange(e.target.value)}
-				className="h-9 w-full max-w-full appearance-none truncate ps-3 pe-9 text-left text-body [field-sizing:content] disabled:text-foreground-disabled"
-			>
-				{children}
-			</select>
-			<ChevronDown
-				aria-hidden
-				className="text-foreground-muted pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2"
-			/>
-		</div>
+		<Select
+			value={current === '' && emptyIsChoice ? EMPTY : current}
+			onValueChange={(v) => onChange(v === EMPTY ? '' : v)}
+			required={required}
+			disabled={disabled}
+			name={name}
+		>
+			<SelectTrigger {...rest} className={cn('max-w-full', className)}>
+				<SelectValue placeholder={placeholder?.label} />
+			</SelectTrigger>
+			<SelectContent>
+				{items.map((c) => (
+					<SelectItem key={c.value || EMPTY} value={c.value || EMPTY} disabled={c.disabled}>
+						{c.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
 

@@ -86,6 +86,19 @@ const renderDialog = () => {
 const listings = () => calls.filter((c) => c.url.endsWith('/sandbox/pending')).length;
 const item = (name: string) => screen.getByRole('region', { name: `Workspace of ${name}` });
 
+// The shared Select lists its choices, by the chat titles they show, only while open.
+const choicesIn = async (region: HTMLElement) => {
+	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Workspace to remove' }), { key: 'Enter' });
+	const names = (await screen.findAllByRole('option')).map((o) => o.textContent?.replace(/ \(last used .*\)$/, ''));
+	fireEvent.keyDown(screen.getAllByRole('option')[0], { key: 'Escape' });
+	await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+	return names;
+};
+const choose = async (region: HTMLElement, chat: RegExp) => {
+	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Workspace to remove' }), { key: 'Enter' });
+	fireEvent.click(await screen.findByRole('option', { name: chat }));
+};
+
 describe('PendingWorkspacesDialog', () => {
 	it('shows nothing, and lists nothing, when no workspace waits', async () => {
 		ids = [];
@@ -117,8 +130,8 @@ describe('PendingWorkspacesDialog', () => {
 			within(cap).getByText(/"\u2068New report\u2069" needs a code workspace, and you have the most allowed \(20\)/)
 		).toBeTruthy();
 		expect(within(cap).getByText('The contents could not be listed.')).toBeTruthy();
-		const choices = within(cap).getByLabelText('Workspace to remove');
-		expect(Array.from(choices.querySelectorAll('option')).map((o) => o.value)).toEqual(['w-lru', 'w-other']);
+		// The workspace the request names first (w-lru, an untitled chat), then the others.
+		expect(await choicesIn(cap)).toEqual(['\u2068Untitled chat\u2069', '\u2068Other chat\u2069']);
 		// No choice for an expired workspace: it is removed or kept itself.
 		expect(within(old).queryByLabelText('Workspace to remove')).toBeNull();
 	});
@@ -126,7 +139,7 @@ describe('PendingWorkspacesDialog', () => {
 	it('removes another workspace for a cap request, then drops the item without listing again', async () => {
 		renderDialog();
 		const cap = await screen.findByRole('region', { name: 'Workspace of Untitled chat' });
-		fireEvent.change(within(cap).getByLabelText('Workspace to remove'), { target: { value: 'w-other' } });
+		await choose(cap, /Other chat/);
 		ids = [EXPIRED.id];
 		fireEvent.click(within(cap).getByRole('button', { name: 'Remove workspace of Untitled chat' }));
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'Workspace of Untitled chat' })).toBeNull());
@@ -220,13 +233,12 @@ describe('PendingWorkspacesDialog', () => {
 		pending = [CAP, second];
 		renderDialog();
 		const cap = await screen.findByRole('region', { name: 'Workspace of Untitled chat' });
-		fireEvent.change(within(cap).getByLabelText('Workspace to remove'), { target: { value: 'w-other' } });
+		await choose(cap, /Other chat/);
 		ids = [second.id];
 		fireEvent.click(within(cap).getByRole('button', { name: 'Remove workspace of Untitled chat' }));
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'Workspace of Untitled chat' })).toBeNull());
-		const choices = within(item('Second')).getByLabelText('Workspace to remove');
-		// w-other is gone; w-lru, whose request was answered without removing it, stays a choice.
-		expect(Array.from(choices.querySelectorAll('option')).map((o) => o.value)).toEqual(['w-two', 'w-lru']);
+		// w-other is gone; w-lru (untitled), whose request was answered without removing it, stays a choice.
+		expect(await choicesIn(item('Second'))).toEqual(['\u2068Second\u2069', '\u2068Untitled chat\u2069']);
 		expect(listings()).toBe(1);
 	});
 

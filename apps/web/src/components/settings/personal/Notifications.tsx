@@ -12,6 +12,7 @@ import {
 	DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import {
 	createNotificationTarget,
@@ -26,7 +27,15 @@ import {
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
-import { SavedNote, SettingRow, SettingSwitch, SettingsForm, SettingsSection, useSavedFlash } from '../controls';
+import {
+	SavedNote,
+	SettingRow,
+	SettingSelect,
+	SettingSwitch,
+	SettingsForm,
+	SettingsSection,
+	useSavedFlash
+} from '../controls';
 
 const DEFAULT_EVENTS = [
 	{ event: 'chat.finished', label: 'Chat finished', description: 'A chat run finished successfully.' },
@@ -285,17 +294,19 @@ export default function Notifications() {
 									</label>
 								))}
 							</fieldset>
-							<label className="flex items-center justify-between text-xs">
-								Automatic Delivery
-								<select
-									className="border-input h-8 rounded-md border bg-transparent px-2"
+							<div className="flex items-center justify-between gap-2">
+								<Label htmlFor="notification-delivery" className="text-caption">
+									Automatic Delivery
+								</Label>
+								<SettingSelect
+									id="notification-delivery"
 									value={form.delivery}
-									onChange={(e) => setForm({ ...form, delivery: e.target.value as Form['delivery'] })}
+									onChange={(v) => setForm({ ...form, delivery: v as Form['delivery'] })}
 								>
 									<option value="away">Only when away</option>
 									<option value="always">Always</option>
-								</select>
-							</label>
+								</SettingSelect>
+							</div>
 							<p className="text-muted-foreground text-caption">
 								The notify tool always sends to an enabled target, regardless of automatic event settings.
 							</p>

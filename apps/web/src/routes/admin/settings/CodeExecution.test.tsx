@@ -187,7 +187,7 @@ describe('CodeExecution: the sandbox, the only engine', () => {
 	it('shows the default image when none is stored, and no reason when none is given', async () => {
 		sandboxStatus = () => new Response(JSON.stringify({ ready: false, reason: null }), { status: 200 });
 		await renderSandbox({ ...CONFIG, CODE_INTERPRETER_SANDBOX_DEFAULT_IMAGE: null });
-		expect(screen.getByLabelText('Sandbox Default Image')).toHaveValue('data');
+		expect(screen.getByRole('combobox', { name: 'Sandbox Default Image' })).toHaveTextContent('data');
 		const notice = await notice_();
 		expect(notice.getAttribute('data-tone')).toBe('warning');
 		expect(notice.textContent).toContain('The server gave no reason.');
@@ -256,7 +256,8 @@ describe('CodeExecution: the sandbox, the only engine', () => {
 		await renderSandbox();
 		fireEvent.change(screen.getByLabelText('Sandbox Maximum Running'), { target: { value: '8' } });
 		fireEvent.change(screen.getByLabelText('Sandbox Idle Minutes'), { target: { value: '' } });
-		fireEvent.change(screen.getByLabelText('Sandbox Default Image'), { target: { value: 'web' } });
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sandbox Default Image' }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: 'web' }));
 		fireEvent.change(screen.getByLabelText('Sandbox Workspaces per User'), { target: { value: '5' } });
 		save();
 		await waitFor(() => expect(posted).toHaveLength(1));

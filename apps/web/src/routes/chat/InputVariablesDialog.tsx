@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -71,11 +72,11 @@ export function InputVariablesDialog({
 							<div key={name} className="flex flex-col gap-1.5">
 								<Label htmlFor={id}>{name}</Label>
 								{v.type === 'select' ? (
-									<select
+									<SettingSelect
 										id={id}
-										className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
+										className="w-full"
 										value={String(values[name] ?? '')}
-										onChange={(e) => set(name, e.target.value)}
+										onChange={(value) => set(name, value)}
 									>
 										<option value="">{v.placeholder ?? 'Select an option'}</option>
 										{(v.options ?? []).map((o) => (
@@ -83,7 +84,7 @@ export function InputVariablesDialog({
 												{o}
 											</option>
 										))}
-									</select>
+									</SettingSelect>
 								) : v.type === 'checkbox' ? (
 									<input
 										id={id}

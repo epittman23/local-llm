@@ -194,7 +194,8 @@ test('# offers knowledge, + inserts a prompt and asks for its variables, @ picks
 		.getByRole('option', { name: /Summarize/ })
 		.click();
 	const dialog = page.getByRole('dialog', { name: 'Input Variables' });
-	await dialog.getByLabel('tone').selectOption('short');
+	await dialog.getByRole('combobox', { name: 'tone' }).click();
+	await page.getByRole('option', { name: 'short', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(box).toHaveValue('Summarize this for Test User in short');
 	// Saving hands focus back to the message box, caret at the end.

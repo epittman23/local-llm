@@ -52,7 +52,9 @@ describe('ManageOllama', () => {
 		await renderPanel();
 		const del = screen.getByRole('button', { name: 'Delete Model' }) as HTMLButtonElement;
 		expect(del.disabled).toBe(true);
-		fireEvent.change(screen.getByLabelText('Model to delete'), { target: { value: 'mistral:7b' } });
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Model to delete' }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: /^mistral:7b/ }));
+		await waitFor(() => expect(del.disabled).toBe(false));
 		fireEvent.click(del);
 		const ask = await screen.findByRole('alertdialog', { name: 'Delete “mistral:7b”?' });
 		expect(ask.textContent).toContain('It is deleted from the Ollama server');

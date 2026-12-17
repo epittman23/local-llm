@@ -426,8 +426,8 @@ export function FormsSection() {
 				<ConnectionUrlDemo />
 			</Example>
 			<Example
-				title="A native select"
-				note="New code uses the shared Select. The native selects pages still have get the same edge, fill, corner and compact height from the standard, and 16 px type on touch, without classes of their own."
+				title="A compact select"
+				note="The shared Select at its compact height, for a toolbar or a dense row. Every list of choices is the shared Select, and a settings form passes it option elements through SettingSelect."
 			>
 				<Panel className="flex max-w-[40rem] flex-wrap items-end gap-6">
 					<Field label="Shared Select, compact">
@@ -441,14 +441,6 @@ export function FormsSection() {
 									<SelectItem value="name">Name</SelectItem>
 								</SelectContent>
 							</Select>
-						)}
-					</Field>
-					<Field label="Native select">
-						{(props) => (
-							<select {...props} defaultValue="updated" className="w-44">
-								<option value="updated">Recently updated</option>
-								<option value="name">Name</option>
-							</select>
 						)}
 					</Field>
 				</Panel>

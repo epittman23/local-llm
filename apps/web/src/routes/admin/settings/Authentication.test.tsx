@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
@@ -110,12 +110,13 @@ describe('Authentication settings and the OAuth provider', () => {
 
 	it('names the default role’s choices in words, keeping the stored ids (WRD-1)', async () => {
 		renderTab();
-		const role = (await screen.findByLabelText('Default User Role')) as HTMLSelectElement;
-		expect(Array.from(role.options).map((o) => [o.value, o.text])).toEqual([
-			['pending', 'Pending'],
-			['user', 'User'],
-			['admin', 'Admin']
-		]);
+		// The stored id 'pending' reads as its word.
+		const role = await screen.findByRole('combobox', { name: 'Default User Role' });
+		await waitFor(() => expect(role).toHaveTextContent('Pending'));
+		fireEvent.keyDown(role, { key: 'Enter' });
+		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Pending', 'User', 'Admin']);
+		fireEvent.click(screen.getByRole('option', { name: 'Admin' }));
+		await waitFor(() => expect(role).toHaveTextContent('Admin'));
 	});
 
 	it('hides the settings for new accounts while this is the only one and sign-ups are off (S5-D2)', async () => {

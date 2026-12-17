@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-17**: **No native select is left; the interface standard's
+  styling and demo for one are removed (part 2 of 5).** `SettingSelect`
+  (`components/settings/controls.tsx`), which 27 settings fields use, is
+  now the shared Radix `Select`: it still takes `<option>` children, maps
+  an empty-string option to a stand-in value as `SelectField` does, shows
+  a disabled empty-string option as the placeholder while nothing is
+  chosen, and leaves out a hidden one. The six other native selects (a
+  valve's choices, a notification target's delivery, a memory's type, a
+  prompt variable's choices, a server-asked choice and the workspace to
+  remove) use it too. With none left, the native-select rules in
+  `standard.css` (edge, fill, radius and least height, the touch height and
+  the 16 px touch type), the `/ui` 'Native select' demo and FRM-4's
+  paragraph about native selects are removed, as the owner decided on
+  2026-12-17; the `/ui` example keeps the compact shared Select. The
+  ratchet counts no `native-select` use, and 39 counted uses remain.
 - **2026-12-17**: **The interface standard's last 67 counted uses are
   being removed in five pull requests; the first replaces faded text.**
   The ratchet still counted 18 `text-opacity`, 14 `native-select` and 35

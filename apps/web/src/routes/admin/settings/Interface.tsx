@@ -28,7 +28,7 @@ import { configuredParams, type ModelOption, mergeModelOptions, normalizeModelSe
 type Cfg = Record<string, any>;
 type Draft = { task: Cfg; chat: Cfg };
 
-/** A model `<select>` whose first choice is "Current Model" (follow the active chat's model). */
+/** A model picker whose first choice is "Current Model" (follow the active chat's model). */
 function ModelSelect({
 	label,
 	description,
