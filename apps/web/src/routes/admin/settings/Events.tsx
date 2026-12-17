@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Tip } from '@/components/common/Tip';
 import { SettingSelect, SettingSwitch, SettingsSection, settingInputClass } from '@/components/settings/controls';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RowButton } from '@/components/ui/row-button';
@@ -530,13 +531,15 @@ export function Events() {
 			<div className="flex flex-col gap-1">
 				{webhooks.map((webhook) => (
 					<div key={webhook.id} className="flex w-full items-center gap-2" data-testid="webhook-row">
-						<div className={cn('min-w-0 flex-1 truncate text-sm', !webhook.enabled && 'opacity-50')}>
+						<div className="min-w-0 flex-1 truncate text-sm">
 							<span>{webhook.id === 'default' ? 'Default webhook' : webhook.name}</span>
 							<span className="text-muted-foreground text-xs">
 								{' '}
 								- {urlHost(webhook.url)} - {eventSummary(webhook)} - {targetSummary(webhook)}
 							</span>
 						</div>
+						{/* DAT-3, COL-2: a row's state is a neutral badge, never a dimmed row. */}
+						{!webhook.enabled && <Badge variant="secondary">Off</Badge>}
 						<div className="flex items-center gap-1">
 							<Tip content="Configure">
 								<Button

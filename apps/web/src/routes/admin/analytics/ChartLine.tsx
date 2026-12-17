@@ -152,17 +152,23 @@ export function ChartLine({
 								data-tick={t}
 							/>
 						))}
-						{models.map((m) => (
-							<path
-								key={m}
-								d={pathFor(m)}
-								fill="none"
-								style={{ stroke: colorMap.get(m) }}
-								strokeWidth="1.5"
-								vectorEffect="non-scaling-stroke"
-								className={hovered && !hovered.models?.[m] ? 'opacity-20' : ''}
-							/>
-						))}
+						{models.map((m) => {
+							// COL-4, COL-8: a series with no value at the hovered point is dashed, keeping its colour and
+							// contrast, rather than faded below 3:1.
+							const absent = Boolean(hovered && !hovered.models?.[m]);
+							return (
+								<path
+									key={m}
+									d={pathFor(m)}
+									fill="none"
+									style={{ stroke: colorMap.get(m) }}
+									strokeWidth="1.5"
+									strokeDasharray={absent ? '4 3' : undefined}
+									vectorEffect="non-scaling-stroke"
+									data-absent={absent || undefined}
+								/>
+							);
+						})}
 						{hoveredIdx !== null && (
 							<>
 								<line

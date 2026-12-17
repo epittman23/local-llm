@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { updateUserInfo } from '@/lib/apis/users';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { cn } from '@/lib/utils';
 import { getUserPosition } from '@/lib/utils/api-helpers';
 import { normalizeAppFontFamily, setAppFontFamily, setTextScale } from '@/lib/utils/textScale';
 import { type CompressionSize, FloatingActionsDialog, ImageCompressionDialog } from './InterfaceManageDialogs';
@@ -153,12 +152,18 @@ export function InterfaceSettings({
 								Manage
 							</Button>
 						)}
-						<span
-							className={cn(inherited(def.key) && 'opacity-60')}
-							title={inherited(def.key) ? 'Inherited from the admin default' : undefined}
-						>
-							<SettingSwitch checked={on} labelledBy={id} onChange={(v) => toggle(def, v)} />
-						</span>
+						{/* COL-2: an inherited value is said in words, not by fading the switch. */}
+						{inherited(def.key) && (
+							<span id={`${id}-inherited`} className="text-foreground-muted text-caption">
+								Admin default
+							</span>
+						)}
+						<SettingSwitch
+							checked={on}
+							labelledBy={id}
+							describedBy={inherited(def.key) ? `${id}-inherited` : undefined}
+							onChange={(v) => toggle(def, v)}
+						/>
 					</div>
 				)}
 			</SettingRow>

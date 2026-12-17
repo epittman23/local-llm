@@ -246,7 +246,6 @@ export function MemberSelector({
 											</Tip>
 											{user.is_active && (
 												<span className="relative flex size-1.5">
-													<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
 													<span className="relative inline-flex size-1.5 rounded-full bg-success" />
 												</span>
 											)}

@@ -3,7 +3,13 @@ import { type Ref, useImperativeHandle } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CodeEditorHandle, CodeParseError } from '@/components/common/CodeEditor';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { CodeEditorFieldDemo, FailedRowDemo, ListMatchCountDemo, RowStateDemo } from './workspaceDemos';
+import {
+	CodeEditorFieldDemo,
+	FailedRowDemo,
+	ListMatchCountDemo,
+	ListUpdatingDemo,
+	RowStateDemo
+} from './workspaceDemos';
 
 // CodeMirror is replaced by a field that reports Black's parse error when asked to format,
 // or, as for a viewer who is not an admin, cannot format at all.
@@ -60,6 +66,18 @@ describe('/ui workspace demos', () => {
 		fireEvent.click(inEmptyState);
 		expect(screen.queryByRole('status')).toBeNull();
 		expect(within(screen.getByRole('list', { name: 'Prompts' })).getAllByRole('listitem')).toHaveLength(6);
+	});
+
+	it('shows a list loading its next result at full contrast, busy, with an Updating line (DAT-2, COL-2)', () => {
+		render(<ListUpdatingDemo />);
+		const list = screen.getByRole('list', { name: 'Prompts shown' });
+		expect(list).toHaveAttribute('aria-busy', 'true');
+		expect(list.parentElement?.className ?? '').not.toMatch(/opacity/);
+		expect(screen.getByRole('status')).toHaveTextContent('Updating…');
+		expect(screen.getByRole('status').closest('[aria-busy]')).toBeNull();
+		fireEvent.click(screen.getByRole('switch', { name: 'Show the list while its next result loads' }));
+		expect(screen.getByRole('status')).toHaveTextContent('2 of 6 prompts');
+		expect(list).not.toHaveAttribute('aria-busy');
 	});
 
 	it('keeps a failed row in place with its reason, Details, Retry and Dismiss (STA-4)', () => {

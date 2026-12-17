@@ -7,6 +7,29 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-17**: **The interface standard's last 67 counted uses are
+  being removed in five pull requests; the first replaces faded text.**
+  The ratchet still counted 18 `text-opacity`, 14 `native-select` and 35
+  `raw-input` uses. The owner settled the split and the treatments on
+  2026-12-17: (1) `text-opacity`; (2) `native-select`, removing the `/ui`
+  native-select demo, its styling in `standard.css` and FRM-4's paragraph
+  once no native select is left; (3) a shared Slider and colour input for
+  the three range and two colour inputs; (4) and (5) `raw-input`, with the
+  shared `Input` gaining a bare variant for the field inside a composite
+  box. Comments that only mention `<select>` or `<input>` are reworded; the
+  range input in the `/ui` canvas demo's sample page, which the app did not
+  write, is to be the one new accepted exception. Part one replaces 14 of
+  the 18 `text-opacity` uses (the other 4 sit on raw inputs, so they go
+  with parts 4 and 5): disabled text takes `--foreground-disabled`, an
+  optional mark the muted foreground, and a state is said in words (a
+  webhook's 'Off' badge, as the workspace lists do; 'Admin default' beside
+  an inherited switch; 'Sending…' under an unconfirmed channel message).
+  A list loading its next result stays at full contrast, `aria-busy`, and
+  its count line reads 'Updating…' (DAT-2); a hovered chart dashes a
+  series with no value at that point instead of fading it below 3:1
+  (COL-8). The looping 'online' ping beside a user is removed, since
+  MOT-1 lets nothing move on its own but a skeleton and a spinner; the
+  still dot stays.
 - **2026-12-14**: **A chat's offered skills are in the sandbox (skills
   plan, Phase 4).** Before each `bash` and `view` call the backend copies
   the skills a chat offers, `SKILL.md` and files, into a second read-only

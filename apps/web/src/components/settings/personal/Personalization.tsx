@@ -94,7 +94,7 @@ function MemoryDialog({
 					/>
 					<label className="flex flex-col gap-1 text-xs">
 						<span>
-							Path <span className="opacity-50">(optional)</span>
+							Path <span className="text-foreground-muted font-normal">(optional)</span>
 						</span>
 						<Input value={path} onChange={(e) => setPath(e.target.value)} placeholder="e.g. work/projects" />
 					</label>

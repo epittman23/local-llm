@@ -199,3 +199,23 @@ describe('a message on touch (A11Y-4, #914)', () => {
 		expect(toolbar.className).not.toMatch(/(^|\s)hidden(\s|$)/);
 	});
 });
+
+describe('a message still sending', () => {
+	it('says Sending… under its text at full contrast, and stops once the server has it (COL-2)', () => {
+		const sending = { ...reply('On my way', undefined), temp_id: 'tmp-1' } as ChannelMessage;
+		const { rerender } = show(sending);
+		const text = screen.getByText('On my way');
+		expect(screen.getByText('Sending…')).toBeVisible();
+		expect(text.closest('.min-w-full')?.className).not.toMatch(/opacity/);
+		rerender(
+			<QueryClientProvider client={new QueryClient()}>
+				<TooltipProvider>
+					<MemoryRouter>
+						<ChannelMessageView message={reply('On my way', undefined)} channelId="c1" showAuthor actions={{}} />
+					</MemoryRouter>
+				</TooltipProvider>
+			</QueryClientProvider>
+		);
+		expect(screen.queryByText('Sending…')).toBeNull();
+	});
+});

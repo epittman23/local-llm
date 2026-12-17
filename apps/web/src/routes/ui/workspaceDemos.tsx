@@ -4,6 +4,7 @@ import type { CodeEditorHandle, CodeParseError } from '@/components/common/CodeE
 import { EditorError, type EditorProblem, parseProblem } from '@/components/common/EditorError';
 import { ListEmptyState, ListMatchCount, ListSearchBar } from '@/components/common/ListChrome';
 import { Spinner } from '@/components/common/Spinner';
+import { SwitchField } from '@/components/settings/formFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
@@ -97,6 +98,36 @@ export function ListMatchCountDemo() {
 			) : (
 				<ListEmptyState title="No prompts yet" query={query} onClear={() => setQuery('')} />
 			)}
+		</div>
+	);
+}
+
+/**
+ * DAT-2, COL-2: while the next result loads over the old one, the old list stays
+ * at full contrast, its rows are aria-busy, and the count's line says 'Updating…'.
+ */
+export function ListUpdatingDemo() {
+	const [updating, setUpdating] = useState(true);
+	const shown = PROMPTS.slice(0, 2);
+	return (
+		<div className="flex max-w-[40rem] flex-col gap-2">
+			<SwitchField
+				id="ui-demo-updating"
+				label="Show the list while its next result loads"
+				checked={updating}
+				onCheckedChange={setUpdating}
+			/>
+			<div>
+				<ListMatchCount shown={shown.length} total={PROMPTS.length} noun="prompts" updating={updating} />
+				{/* The rows are busy, not the line above them: a busy region may hold back its live status. */}
+				<ul aria-label="Prompts shown" aria-busy={updating || undefined} className="flex flex-col">
+					{shown.map((name) => (
+						<li key={name} className="px-1.5 py-1.5">
+							{name}
+						</li>
+					))}
+				</ul>
+			</div>
 		</div>
 	);
 }

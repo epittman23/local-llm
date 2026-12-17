@@ -43,7 +43,7 @@ export function PagePagination({
 					<PaginationPrevious
 						href="#"
 						aria-disabled={page <= 1}
-						className={page <= 1 ? 'pointer-events-none opacity-50' : undefined}
+						className={page <= 1 ? 'text-foreground-disabled pointer-events-none' : undefined}
 						onClick={(e) => {
 							e.preventDefault();
 							if (page > 1) onPageChange(page - 1);
@@ -74,7 +74,7 @@ export function PagePagination({
 					<PaginationNext
 						href="#"
 						aria-disabled={page >= pages}
-						className={page >= pages ? 'pointer-events-none opacity-50' : undefined}
+						className={page >= pages ? 'text-foreground-disabled pointer-events-none' : undefined}
 						onClick={(e) => {
 							e.preventDefault();
 							if (page < pages) onPageChange(page + 1);

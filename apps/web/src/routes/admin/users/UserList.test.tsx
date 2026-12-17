@@ -79,6 +79,17 @@ describe('UserList', () => {
 		).toEqual(['View chats', 'Preview access', 'Delete user']);
 	});
 
+	it('marks a user active now with a still dot and words, not a looping animation (MOT-1)', async () => {
+		vi.mocked(getUsers).mockResolvedValue({
+			users: [{ ...row('b', 'Ben', 'user'), last_active_at: Math.floor(Date.now() / 1000) }],
+			total: 1
+		} as never);
+		await renderList();
+		const marker = screen.getByTitle('Active now');
+		expect(marker).toHaveTextContent('Active now');
+		expect(marker.innerHTML).not.toMatch(/animate-|opacity-/);
+	});
+
 	it('opens the chats dialog for a user', async () => {
 		await renderList();
 		fireEvent.click(within(await openMenu('More actions for Ben')).getByRole('menuitem', { name: 'View chats' }));
