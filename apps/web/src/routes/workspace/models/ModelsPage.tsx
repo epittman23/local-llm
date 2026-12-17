@@ -382,7 +382,7 @@ export function ModelsPage() {
 					onClear={clearFilters}
 				/>
 			) : (
-				<div id="model-list" className="my-1" aria-busy={list.isPlaceholderData || undefined}>
+				<div id="model-list" className="my-1">
 					{(filtered || list.isPlaceholderData) && (
 						<ListMatchCount shown={total} total={wholeCount} noun="models" updating={list.isPlaceholderData} />
 					)}
@@ -404,7 +404,8 @@ export function ModelsPage() {
 						/>
 					</div>
 
-					<div className="grid gap-y-0.5">
+					{/* The rows are busy, not the line above them: a busy region may hold back its live status (DAT-2). */}
+					<div className="grid gap-y-0.5" aria-busy={list.isPlaceholderData || undefined}>
 						{models.map((model) => {
 							const isActive = activeOverride[model.id] ?? Boolean(model.is_active);
 							const hidden = Boolean(model.meta?.hidden);

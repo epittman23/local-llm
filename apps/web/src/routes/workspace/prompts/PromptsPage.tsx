@@ -321,7 +321,7 @@ export function PromptsPage({ showCreateOnMount = false }: { showCreateOnMount?:
 					<Spinner />
 				</div>
 			) : prompts.length !== 0 ? (
-				<div className="my-1" aria-busy={list.isPlaceholderData || undefined}>
+				<div className="my-1">
 					{(filtered || list.isPlaceholderData) && (
 						<ListMatchCount shown={total} total={wholeCount} noun="prompts" updating={list.isPlaceholderData} />
 					)}
@@ -343,7 +343,8 @@ export function PromptsPage({ showCreateOnMount = false }: { showCreateOnMount?:
 						/>
 					</div>
 
-					<div className="grid gap-y-0.5">
+					{/* The rows are busy, not the line above them: a busy region may hold back its live status (DAT-2). */}
+					<div className="grid gap-y-0.5" aria-busy={list.isPlaceholderData || undefined}>
 						{prompts.map((prompt) => {
 							const updatedAt = (prompt.updated_at ?? prompt.created_at) * 1000;
 							const isActive = activeOverride[prompt.id] ?? prompt.is_active !== false;

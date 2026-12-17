@@ -104,7 +104,7 @@ export function ListMatchCountDemo() {
 
 /**
  * DAT-2, COL-2: while the next result loads over the old one, the old list stays
- * at full contrast, is aria-busy, and the count's line says 'Updating…'.
+ * at full contrast, its rows are aria-busy, and the count's line says 'Updating…'.
  */
 export function ListUpdatingDemo() {
 	const [updating, setUpdating] = useState(true);
@@ -117,9 +117,10 @@ export function ListUpdatingDemo() {
 				checked={updating}
 				onCheckedChange={setUpdating}
 			/>
-			<div aria-busy={updating || undefined}>
+			<div>
 				<ListMatchCount shown={shown.length} total={PROMPTS.length} noun="prompts" updating={updating} />
-				<ul aria-label="Prompts, updating" className="flex flex-col">
+				{/* The rows are busy, not the line above them: a busy region may hold back its live status. */}
+				<ul aria-label="Prompts shown" aria-busy={updating || undefined} className="flex flex-col">
 					{shown.map((name) => (
 						<li key={name} className="px-1.5 py-1.5">
 							{name}

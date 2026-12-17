@@ -119,18 +119,21 @@ describe('ModelsPage counts and empty states', () => {
 		);
 		renderPage();
 		await screen.findByText('Coder');
-		const list = document.getElementById('model-list') as HTMLElement;
-		expect(list).not.toHaveAttribute('aria-busy');
+		const rows = () => (document.getElementById('model-list') as HTMLElement).querySelector('.grid') as HTMLElement;
+		expect(rows()).not.toHaveAttribute('aria-busy');
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Search Models' }), { target: { value: 'tutor' } });
-		expect(await screen.findByRole('status')).toHaveTextContent('Updating…');
-		expect(document.getElementById('model-list')).toHaveAttribute('aria-busy', 'true');
+		const status = await screen.findByRole('status');
+		expect(status).toHaveTextContent('Updating…');
+		expect(rows()).toHaveAttribute('aria-busy', 'true');
+		// The live line is outside the busy rows, so assistive technology announces it at once.
+		expect(status.closest('[aria-busy]')).toBeNull();
 		expect(screen.getByText('Coder')).toBeVisible();
 		expect(document.getElementById('model-list')?.className).not.toMatch(/opacity/);
 
 		answer({ items: [model('tutor', 'Statistics tutor', true)], total: 1 });
 		await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 of 2 models'));
-		expect(document.getElementById('model-list')).not.toHaveAttribute('aria-busy');
+		expect(rows()).not.toHaveAttribute('aria-busy');
 	});
 
 	it('offers the first step on a fresh install (STA-3)', async () => {

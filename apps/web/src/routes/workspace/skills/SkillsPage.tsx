@@ -313,7 +313,7 @@ export function SkillsPage() {
 					<Spinner />
 				</div>
 			) : skills.length !== 0 ? (
-				<div className="my-1" aria-busy={list.isPlaceholderData || undefined}>
+				<div className="my-1">
 					{(filtered || list.isPlaceholderData) && (
 						<ListMatchCount shown={total} total={wholeCount} noun="skills" updating={list.isPlaceholderData} />
 					)}
@@ -335,7 +335,8 @@ export function SkillsPage() {
 						/>
 					</div>
 
-					<div className="grid gap-y-0.5">
+					{/* The rows are busy, not the line above them: a busy region may hold back its live status (DAT-2). */}
+					<div className="grid gap-y-0.5" aria-busy={list.isPlaceholderData || undefined}>
 						{skills.map((skill) => {
 							const updatedAt = (skill.updated_at ?? skill.created_at) * 1000;
 							const isActive = activeOverride[skill.id] ?? skill.is_active;

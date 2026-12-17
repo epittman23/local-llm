@@ -622,9 +622,9 @@ its words, unit after a comma, and its one format (`compareFormat.ts`'s
 While a search or filter narrows a list, the tab keeps the whole count and
 the list says '3 of 6 <things>' (`ListMatchCount` in
 `components/common/ListChrome`). While the next result (a new search or page)
-loads over the old one, the old list stays at full contrast and is
-`aria-busy`, and the same line reads 'Updating…' (`updating`); a stale list is
-never faded (COL-2).
+loads over the old one, the old list stays at full contrast, its rows (not
+the line, which a busy region may silence) are `aria-busy`, and the same line
+reads 'Updating…' (`updating`); a stale list is never faded (COL-2).
 
 **DAT-3. A status in a table is a status badge** (COL-3): the same word and
 colour for the same state on every page. The status badge is the shared

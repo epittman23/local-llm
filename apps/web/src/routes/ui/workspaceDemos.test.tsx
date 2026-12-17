@@ -70,13 +70,14 @@ describe('/ui workspace demos', () => {
 
 	it('shows a list loading its next result at full contrast, busy, with an Updating line (DAT-2, COL-2)', () => {
 		render(<ListUpdatingDemo />);
-		const list = screen.getByRole('list', { name: 'Prompts, updating' });
-		expect(list.parentElement).toHaveAttribute('aria-busy', 'true');
+		const list = screen.getByRole('list', { name: 'Prompts shown' });
+		expect(list).toHaveAttribute('aria-busy', 'true');
 		expect(list.parentElement?.className ?? '').not.toMatch(/opacity/);
 		expect(screen.getByRole('status')).toHaveTextContent('Updating…');
+		expect(screen.getByRole('status').closest('[aria-busy]')).toBeNull();
 		fireEvent.click(screen.getByRole('switch', { name: 'Show the list while its next result loads' }));
 		expect(screen.getByRole('status')).toHaveTextContent('2 of 6 prompts');
-		expect(list.parentElement).not.toHaveAttribute('aria-busy');
+		expect(list).not.toHaveAttribute('aria-busy');
 	});
 
 	it('keeps a failed row in place with its reason, Details, Retry and Dismiss (STA-4)', () => {
