@@ -4,10 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Tip } from '@/components/common/Tip';
-import { SettingSelect, SettingSwitch, SettingsSection, settingInputClass } from '@/components/settings/controls';
+import { SettingSelect, SettingSwitch, SettingsSection } from '@/components/settings/controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { RowButton } from '@/components/ui/row-button';
 import {
 	createEventWebhook,
@@ -243,9 +246,8 @@ function WebhookDialog({
 						<label htmlFor="event-webhook-name" className="text-muted-foreground mb-0.5 text-xs">
 							Name
 						</label>
-						<input
+						<Input
 							id="event-webhook-name"
-							className={settingInputClass}
 							type="text"
 							placeholder="Identity audit"
 							autoComplete="off"
@@ -257,9 +259,8 @@ function WebhookDialog({
 							URL
 						</label>
 						<div className="flex items-center gap-2">
-							<input
+							<Input
 								id="event-webhook-url"
-								className={settingInputClass}
 								type="url"
 								placeholder="https://example.com/events"
 								autoComplete="off"
@@ -319,8 +320,7 @@ function WebhookDialog({
 									</div>
 								)}
 								<div className="relative">
-									<input
-										className={settingInputClass}
+									<Input
 										type="text"
 										placeholder="Search users or groups"
 										autoComplete="off"
@@ -361,14 +361,16 @@ function WebhookDialog({
 
 						<div className="mt-3 flex items-center justify-between">
 							<span className="text-muted-foreground text-xs">Events</span>
-							<label className="flex items-center gap-1.5 text-xs">
-								<input
-									type="checkbox"
+							<div className="flex items-center gap-1.5">
+								<Checkbox
+									id="event-webhook-all-events"
 									checked={allEvents}
-									onChange={(e) => setForm({ ...form, events: setAllEvents(e.target.checked) })}
+									onCheckedChange={(checked) => setForm({ ...form, events: setAllEvents(checked === true) })}
 								/>
-								<span>All events</span>
-							</label>
+								<Label htmlFor="event-webhook-all-events" className="text-xs font-normal">
+									All events
+								</Label>
+							</div>
 						</div>
 
 						{!allEvents && (
@@ -386,8 +388,8 @@ function WebhookDialog({
 									</div>
 								)}
 								<div className="flex gap-2">
-									<input
-										className={cn(settingInputClass, 'flex-1 font-mono')}
+									<Input
+										className="flex-1 font-mono"
 										type="text"
 										placeholder="Search or add pattern"
 										aria-label="Search or add pattern"
@@ -407,18 +409,21 @@ function WebhookDialog({
 								</div>
 								<div className="max-h-36 overflow-y-auto pb-0.5">
 									{filterEvents(events, pattern).map((event) => (
-										<label key={event} className="flex items-start gap-2 py-0.5 text-xs">
-											<input
+										<div key={event} className="flex items-start gap-2 py-0.5 text-xs">
+											<Checkbox
+												id={`event-webhook-event-${event}`}
 												className="mt-0.5"
-												type="checkbox"
 												checked={exact.includes(event)}
-												onChange={() => setForm({ ...form, events: toggleEvent(form.events, event) })}
+												onCheckedChange={() => setForm({ ...form, events: toggleEvent(form.events, event) })}
 											/>
-											<span className="min-w-0">
+											<Label
+												htmlFor={`event-webhook-event-${event}`}
+												className="block min-w-0 text-xs leading-normal font-normal"
+											>
 												<span className="font-mono break-all">{event}</span>
 												<span className="text-muted-foreground ml-1">{details[event]?.message}</span>
-											</span>
-										</label>
+											</Label>
+										</div>
 									))}
 								</div>
 								<p className="text-muted-foreground text-xs">

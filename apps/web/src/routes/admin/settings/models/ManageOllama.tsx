@@ -8,6 +8,8 @@ import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { createModel, deleteModel, downloadModel, getOllamaModels, pullModel, uploadModel } from '@/lib/apis/ollama';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cancelPull, startPull, useDownloadPool } from './ollamaDownloads';
@@ -25,10 +27,6 @@ import {
 	updateSummary
 } from './ollamaStreams';
 
-const inputClass =
-	'bg-muted/40 placeholder:text-foreground-muted focus:border-ring h-7 w-full rounded-lg border px-2.5 text-left text-xs transition-colors disabled:opacity-50';
-const textareaClass =
-	'bg-muted/40 placeholder:text-foreground-muted focus:border-ring w-full resize-none rounded-lg border px-2.5 py-2 text-xs transition-colors disabled:opacity-50';
 const headingClass = 'mb-2 text-sm font-normal';
 
 type OllamaModel = { id: string; name?: string; size?: number };
@@ -294,8 +292,7 @@ export function ManageOllama({ urlIdx }: { urlIdx: number }) {
 				</div>
 				<div className="flex w-full items-center">
 					<div className="mr-2 flex-1">
-						<input
-							className={inputClass}
+						<Input
 							aria-label="Model tag to pull"
 							placeholder="Enter model tag (e.g. mistral:7b)"
 							value={tag}
@@ -385,16 +382,14 @@ export function ManageOllama({ urlIdx }: { urlIdx: number }) {
 				<div className={headingClass}>Create a model</div>
 				<div className="flex w-full">
 					<div className="mr-2 flex flex-1 flex-col gap-2">
-						<input
-							className={inputClass}
+						<Input
 							aria-label="New model tag"
 							placeholder="Enter model tag (e.g. my-modelfile)"
 							value={createName}
 							onChange={(e) => setCreateName(e.target.value)}
 							disabled={creating}
 						/>
-						<textarea
-							className={textareaClass}
+						<Textarea
 							rows={6}
 							aria-label="New model definition"
 							placeholder={`e.g. {"model": "my-modelfile", "from": "ollama:7b"})`}
@@ -482,8 +477,7 @@ export function ManageOllama({ urlIdx }: { urlIdx: number }) {
 								</div>
 							) : (
 								<div className={`flex-1 ${uploadUrl !== '' ? 'mr-2' : ''}`}>
-									<input
-										className={inputClass}
+									<Input
 										type="url"
 										required
 										aria-label="Hugging Face URL"

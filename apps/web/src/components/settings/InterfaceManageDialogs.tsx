@@ -2,9 +2,9 @@ import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { DEFAULT_FLOATING_ACTIONS, type FloatingAction, newFloatingAction } from './interfaceSettingDefs';
-
-const bare = 'w-full bg-transparent text-xs placeholder:text-foreground-muted';
 
 /**
  * Ports chat/Settings/Interface/ManageFloatingActionButtonsModal.svelte: the
@@ -82,23 +82,22 @@ export function FloatingActionsDialog({
 								<li key={idx} className="flex items-start gap-2 rounded-lg border p-2">
 									<div className="flex min-w-0 flex-1 flex-col gap-1">
 										<div className="flex gap-2">
-											<input
-												className={bare}
+											<Input
 												aria-label="Button Label"
 												placeholder="Button Label"
 												value={a.label}
 												onChange={(e) => edit(idx, { label: e.target.value })}
 											/>
-											<input
-												className={`${bare} font-mono`}
+											<Input
+												className="font-mono"
 												aria-label="Button ID"
 												placeholder="Button ID"
 												value={a.id}
 												onChange={(e) => edit(idx, { id: e.target.value })}
 											/>
 										</div>
-										<textarea
-											className={`${bare} min-h-8 resize-y`}
+										<Textarea
+											rows={2}
 											aria-label="Button Prompt"
 											placeholder="Button Prompt"
 											value={a.prompt}
@@ -167,8 +166,7 @@ export function ImageCompressionDialog({
 				>
 					<div className="text-muted-foreground text-xs">Image Max Compression Size</div>
 					<div className="flex items-center gap-2">
-						<input
-							className={`${bare} rounded-lg border px-2 py-1`}
+						<Input
 							type="number"
 							min={0}
 							aria-label="Image Max Compression Size width"
@@ -177,8 +175,7 @@ export function ImageCompressionDialog({
 							onChange={(e) => setSize({ ...size, width: num(e.target.value) })}
 						/>
 						<X className="text-muted-foreground size-4 shrink-0" />
-						<input
-							className={`${bare} rounded-lg border px-2 py-1`}
+						<Input
 							type="number"
 							min={0}
 							aria-label="Image Max Compression Size height"

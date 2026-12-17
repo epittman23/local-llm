@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { TestResult } from '@/components/settings/connectionModel';
-import { ConnectionUrlField, Disclosure, FormField } from '@/components/settings/formFields';
+import { ConnectionUrlField, Disclosure, FormField, SecretInput } from '@/components/settings/formFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ColourInput } from '@/components/ui/colour-input';
@@ -325,5 +325,19 @@ export function SliderColourDemo() {
 				</div>
 			</div>
 		</div>
+	);
+}
+
+/**
+ * FRM-4, A11Y-1: a composite field. The box draws the edge, the fill and the
+ * keyboard focus; the text field inside is the shared Input's bare variant,
+ * which draws none of them, beside the button that shows the value.
+ */
+export function CompositeFieldDemo() {
+	const [key, setKey] = useState('demo-key-0001');
+	return (
+		<FormField id="ui-demo-secret" label="API key" help="Masked until you show it.">
+			{(props) => <SecretInput {...props} value={key} onChange={setKey} />}
+		</FormField>
 	);
 }
