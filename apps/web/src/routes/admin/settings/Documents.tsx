@@ -23,6 +23,7 @@ import {
 } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import { fieldProps } from '@/components/ui/field-message';
+import { Input } from '@/components/ui/input';
 import { deleteAllFiles } from '@/lib/apis/files';
 import { reindexKnowledgeFiles, reindexKnowledgeMetadata } from '@/lib/apis/knowledge';
 import { reindexMemoryVectors } from '@/lib/apis/memories';
@@ -442,10 +443,9 @@ export default function Documents() {
 								htmlFor="emb-model"
 							>
 								<div className="flex w-full items-center gap-2">
-									<input
+									<Input
 										id="emb-model"
 										{...fieldProps(settingErrorId('emb-model'), { error: errors['emb-model'] })}
-										className="bg-muted/40 placeholder:text-foreground-muted focus:border-ring aria-invalid:border-danger h-7 w-full rounded-lg border px-2 text-xs transition-colors"
 										placeholder={
 											emb.engine === 'ollama'
 												? 'Set embedding model'

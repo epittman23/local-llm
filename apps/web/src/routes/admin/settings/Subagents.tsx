@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import {
-	SettingField,
-	SettingRow,
-	SettingSwitch,
-	SettingsForm,
-	SettingTextarea,
-	settingInputClass
-} from '@/components/settings/controls';
+import { SettingField, SettingRow, SettingSwitch, SettingsForm, SettingTextarea } from '@/components/settings/controls';
+import { Input } from '@/components/ui/input';
 import { getSubagentsConfig, setSubagentsConfig } from '@/lib/apis/configs';
 import { toastSaved } from '@/lib/settings/useAdminSaved';
 import { sameSettings, useConfigDraft } from '@/lib/settings/useConfigDraft';
@@ -64,11 +58,11 @@ function NumberField({
 	return (
 		<SettingField label={label} htmlFor={id} description="Set -1 for no limit.">
 			<div className="flex items-center gap-2">
-				<input
+				<Input
 					ref={input}
 					id={id}
 					type="number"
-					className={`${settingInputClass} w-24`}
+					className="w-24"
 					value={value}
 					onChange={(e) => onChange(Number(e.target.value))}
 					min={-1}

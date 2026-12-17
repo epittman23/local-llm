@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { type ComponentProps, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 /**
@@ -44,14 +45,10 @@ export function SensitiveInput({
 			<label className="sr-only" htmlFor={id}>
 				{placeholder || 'Password'}
 			</label>
-			<input
+			<Input
+				variant="bare"
 				id={id}
-				className={cn(
-					settings
-						? 'placeholder:text-foreground-muted min-w-0 flex-1 bg-transparent text-xs disabled:opacity-50'
-						: 'w-full bg-transparent py-0.5 text-sm',
-					!settings && className
-				)}
+				className={cn(settings ? 'flex-1 text-xs' : 'py-0.5 text-sm', !settings && className)}
 				placeholder={placeholder}
 				type={show ? 'text' : 'password'}
 				value={value}

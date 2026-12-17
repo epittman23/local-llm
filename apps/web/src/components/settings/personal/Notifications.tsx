@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
 	Dialog,
 	DialogContent,
@@ -277,21 +278,22 @@ export default function Notifications() {
 							<fieldset className="flex flex-col gap-1 text-xs">
 								<legend className="mb-1">Automatic Events</legend>
 								{eventList.map((ev) => (
-									<label key={ev.event} className="flex items-center gap-2">
-										<input
-											type="checkbox"
+									<div key={ev.event} className="flex items-center gap-2">
+										<Checkbox
+											id={`notification-event-${ev.event}`}
 											checked={form.events.includes(ev.event)}
-											onChange={(e) =>
+											onCheckedChange={(checked) =>
 												setForm({
 													...form,
-													events: e.target.checked
-														? [...form.events, ev.event]
-														: form.events.filter((x) => x !== ev.event)
+													events:
+														checked === true ? [...form.events, ev.event] : form.events.filter((x) => x !== ev.event)
 												})
 											}
 										/>
-										{ev.label}
-									</label>
+										<Label htmlFor={`notification-event-${ev.event}`} className="text-xs font-normal">
+											{ev.label}
+										</Label>
+									</div>
 								))}
 							</fieldset>
 							<div className="flex items-center justify-between gap-2">

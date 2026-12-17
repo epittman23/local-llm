@@ -91,6 +91,7 @@ import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
 import {
 	ChartDemo,
+	CompositeFieldDemo,
 	ConnectionUrlDemo,
 	DisclosureDemo,
 	OpeningTableDemo,
@@ -444,6 +445,14 @@ export function FormsSection() {
 							</Select>
 						)}
 					</Field>
+				</Panel>
+			</Example>
+			<Example
+				title="A field with a button inside"
+				note="A composite field: the box draws the field's edge, fill and keyboard focus, and the text field inside is the shared Input's bare variant, which draws none of them. Tab reaches the field, then the button that shows the value."
+			>
+				<Panel className="max-w-[40rem]">
+					<CompositeFieldDemo />
 				</Panel>
 			</Example>
 			<Example

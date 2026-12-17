@@ -499,7 +499,12 @@ disabled fieldset around it, as a native range is. A colour is the shared `Colou
 shared replaces, inside a field's edge and focus ring, with its hex beside it
 in an `Input` to type. Its `variant="picker"` draws nothing, for a control that
 opens the picker itself and shows the colour its own way (the calendar
-dialog's custom-colour swatch).
+dialog's custom-colour swatch). The text field inside a composite field
+(A11Y-1) is the shared `Input` with `variant="bare"`: the box draws the edge,
+the fill and the focus, and the bare field draws none of them, fills the
+box's height and takes its type size from its caller, with a muted
+placeholder and disabled text in the disabled grey. A field that draws its
+own edge is never a bare field with a border added: it is the shared `Input`.
 `SelectField` (`components/settings/formFields.tsx`) maps an empty-string
 option to a stand-in value for Radix and back, so the stand-in never reaches
 stored data. `SettingSelect` (`components/settings/controls.tsx`) is the
@@ -1216,7 +1221,8 @@ the outline is drawn only under that mark. No `outline-none`, and no
 translucent ring. A box that draws the edge around a bare text field (the
 chat's message box) is a composite field: it carries `data-composite-field`
 and shows the focus on the box, as a field does: the same 2 px `--focus`
-outline, flush. One exception: the canvas's
+outline, flush. The field inside is the shared `Input` with
+`variant="bare"` (FRM-4). One exception: the canvas's
 editor (CNV-6) shows its caret and no outline. A scrolling region cuts off
 what is drawn outside its box, so a list that scrolls keeps 4 px of room
 inside its edge (`p-1`: the outline's 2 px and its 2 px offset), with a

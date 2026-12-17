@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
 	deleteProviderModel,
 	downloadProviderModel,
@@ -25,9 +26,6 @@ import {
 	statusOf,
 	unloadIdOf
 } from './providerModels';
-
-const inputClass =
-	'bg-muted/40 placeholder:text-foreground-muted focus:border-ring h-7 w-full rounded-lg border px-2.5 text-left text-xs transition-colors disabled:opacity-50';
 
 /** Ports admin/Settings/Models/Manage/ManageProviderModels.svelte: download, load, unload and delete models on a llama.cpp or LM Studio connection. */
 export function ManageProviderModels({
@@ -108,8 +106,7 @@ export function ManageProviderModels({
 					);
 				}}
 			>
-				<input
-					className={inputClass}
+				<Input
 					type="text"
 					aria-label="Model ref"
 					placeholder="Type a model ref"

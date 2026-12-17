@@ -170,10 +170,29 @@ describe('Events webhooks', () => {
 		expect(screen.getByRole('button', { name: 'Remove Zed' })).toBeTruthy();
 	});
 
+	it('picks a single event by its checkbox or its label, and sends only that event', async () => {
+		vi.mocked(createEventWebhook).mockResolvedValue(HOOK as never);
+		await renderEvents();
+		await openAdd();
+		fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://x.example.com/e' } });
+		fireEvent.click(screen.getByRole('checkbox', { name: 'All events' }));
+		const created = await screen.findByRole('checkbox', { name: /user\.created/ });
+		fireEvent.click(created);
+		expect(created).toBeChecked();
+		// The label toggles its box too.
+		fireEvent.click(screen.getByText('A chat was deleted'));
+		fireEvent.click(screen.getByText('A chat was deleted'));
+		expect(screen.getByRole('checkbox', { name: /chat\.deleted/ })).not.toBeChecked();
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() =>
+			expect(createEventWebhook).toHaveBeenCalledWith('tok', expect.objectContaining({ events: ['user.created'] }))
+		);
+	});
+
 	it('adds an event pattern from the Add button', async () => {
 		await renderEvents();
 		await openAdd();
-		fireEvent.click(screen.getByLabelText('All events'));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'All events' }));
 		fireEvent.change(screen.getByLabelText('Search or add pattern'), { target: { value: 'user.*' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 		expect(screen.getByRole('button', { name: 'Remove user.*' })).toBeTruthy();
