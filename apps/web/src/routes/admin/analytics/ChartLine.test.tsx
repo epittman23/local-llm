@@ -78,6 +78,18 @@ describe('ChartLine', () => {
 		expect(screen.getByText(/\(25%\)/)).toBeTruthy();
 	});
 
+	it('dashes a line with no value at the hovered point, at full colour, never fading it (COL-4, COL-8)', () => {
+		const { container } = renderChart();
+		const paths = () => [...container.querySelectorAll<SVGPathElement>('svg[role="img"] path')];
+		expect(paths().map((p) => p.getAttribute('stroke-dasharray'))).toEqual([null, null]);
+		const svg = hoverAt(1000);
+		expect(screen.getByText('Jan 3, 2026')).toBeTruthy();
+		expect(paths().map((p) => p.getAttribute('stroke-dasharray'))).toEqual([null, '4 3']);
+		for (const path of paths()) expect(path.getAttribute('class') ?? '').not.toMatch(/opacity/);
+		fireEvent.mouseLeave(svg);
+		expect(paths().map((p) => p.getAttribute('stroke-dasharray'))).toEqual([null, null]);
+	});
+
 	it('hides the tooltip when the pointer leaves', () => {
 		renderChart();
 		const svg = hoverAt(500);

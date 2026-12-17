@@ -123,6 +123,25 @@ describe('Events webhooks', () => {
 		await waitFor(() => expect(updateEventWebhook).toHaveBeenCalledWith('tok', 'w1', { enabled: false }));
 	});
 
+	it('marks a webhook that is off with a badge, not a dimmed row (COL-2)', async () => {
+		vi.mocked(getEventWebhooks).mockResolvedValue([
+			HOOK,
+			{ ...HOOK, id: 'w2', name: 'Paused', enabled: false }
+		] as never);
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider>
+					<Events />
+				</TooltipProvider>
+			</QueryClientProvider>
+		);
+		await waitFor(() => expect(screen.getAllByTestId('webhook-row')).toHaveLength(2));
+		const [on, off] = screen.getAllByTestId('webhook-row');
+		expect(within(on).queryByText('Off')).toBeNull();
+		expect(within(off).getByText('Off')).toBeVisible();
+		expect(within(off).getByText('Paused').parentElement?.className).not.toMatch(/opacity/);
+	});
+
 	it('picks a group from the search results as a target', async () => {
 		await renderEvents();
 		await openAdd();

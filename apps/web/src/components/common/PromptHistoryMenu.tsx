@@ -51,7 +51,7 @@ export function PromptHistoryMenu({
 				<DropdownMenuContent align="end" className="min-w-40">
 					{isProduction ? (
 						<Tip content="The live version can't be deleted. Make another version live first." side="top">
-							<div className="flex cursor-not-allowed items-center gap-2 px-1.5 py-1 text-sm opacity-40">
+							<div className="text-foreground-disabled flex cursor-not-allowed items-center gap-2 px-1.5 py-1 text-sm">
 								<Trash2 className="size-3.5" />
 								Delete version
 							</div>

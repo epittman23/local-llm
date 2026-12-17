@@ -448,11 +448,13 @@ export function SettingSwitch({
 	checked,
 	onChange,
 	labelledBy,
+	describedBy,
 	label
 }: {
 	checked: boolean;
 	onChange: (checked: boolean) => void;
 	labelledBy?: string;
+	describedBy?: string;
 	label?: string;
 }) {
 	return (
@@ -460,6 +462,7 @@ export function SettingSwitch({
 			checked={Boolean(checked)}
 			onCheckedChange={onChange}
 			aria-labelledby={labelledBy}
+			aria-describedby={describedBy}
 			aria-label={labelledBy ? undefined : label}
 		/>
 	);

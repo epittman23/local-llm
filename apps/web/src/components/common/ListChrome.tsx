@@ -121,11 +121,25 @@ export function ListEmptyState({
 	);
 }
 
-/** DAT-2: while a search or filter narrows a list, how many of the whole it shows. */
-export function ListMatchCount({ shown, total, noun }: { shown: number; total: number | null; noun: string }) {
+/**
+ * DAT-2: while a search or filter narrows a list, how many of the whole it shows.
+ * `updating`: the list on screen is the previous result while the next one loads
+ * (a new search or page); the line says so in words instead of the list fading (COL-2).
+ */
+export function ListMatchCount({
+	shown,
+	total,
+	noun,
+	updating = false
+}: {
+	shown: number;
+	total: number | null;
+	noun: string;
+	updating?: boolean;
+}) {
 	return (
 		<p role="status" className="text-muted-foreground text-caption px-1.5 tabular-nums">
-			{total === null ? `${shown} ${noun}` : `${shown} of ${total} ${noun}`}
+			{updating ? 'Updating…' : total === null ? `${shown} ${noun}` : `${shown} of ${total} ${noun}`}
 		</p>
 	);
 }

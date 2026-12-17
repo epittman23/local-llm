@@ -73,3 +73,34 @@ describe('A setting that cycles through its values', () => {
 		expect(screen.getByRole('button', { name: /^Chat Direction (?!Auto)/ })).toBe(cycle);
 	});
 });
+
+describe('A setting showing the admin default', () => {
+	it('says so in words beside its switch, which it describes, instead of fading the switch (COL-2)', () => {
+		render(
+			<InterfaceSettings
+				mode="personal"
+				values={{ widescreenMode: true }}
+				defaults={{ widescreenMode: true }}
+				personal={{}}
+				onChange={() => {}}
+			/>
+		);
+		const toggle = screen.getByRole('switch', { name: 'Widescreen Mode' });
+		expect(toggle).toHaveAccessibleDescription('Admin default');
+		expect(toggle.parentElement?.className ?? '').not.toMatch(/opacity/);
+	});
+
+	it('says nothing once the user has a value of their own', () => {
+		render(
+			<InterfaceSettings
+				mode="personal"
+				values={{ widescreenMode: false }}
+				defaults={{ widescreenMode: true }}
+				personal={{ widescreenMode: false }}
+				onChange={() => {}}
+			/>
+		);
+		expect(screen.getByRole('switch', { name: 'Widescreen Mode' })).not.toHaveAccessibleDescription();
+		expect(screen.queryByText('Admin default')).toBeNull();
+	});
+});
