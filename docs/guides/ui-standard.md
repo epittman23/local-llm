@@ -490,10 +490,11 @@ A number on a scale is the shared `Slider` (`components/ui/slider.tsx`), never
 `<input type="range">`: drag, a click on the track, or the arrow keys (Page Up
 and Page Down, Home and End for bigger moves), with the number beside it in an
 `Input` where an exact value matters (the BM25 weight, a model's temperature).
-Its label goes on the thumb, the element with `role="slider"`; it shows a
-value as a native range would (outside its bounds at the nearer end, an unset
-one at the middle) and is disabled by a disabled fieldset around it, as a
-native range is. A colour is the shared `ColourInput`
+Its thumb is the element with `role="slider"`, a span, so it is named with
+`aria-label` or `aria-labelledby`, never a `<label htmlFor>`; it shows a value
+as a native range would (off the step grid at the nearest step, outside its
+bounds at the nearer end, an unset one at the middle) and is disabled by a
+disabled fieldset around it, as a native range is. A colour is the shared `ColourInput`
 (`components/ui/colour-input.tsx`): the browser's own picker, which nothing
 shared replaces, inside a field's edge and focus ring, with its hex beside it
 in an `Input` to type. Its `variant="picker"` draws nothing, for a control that

@@ -44,7 +44,9 @@ describe('Slider (FRM-4)', () => {
 		['a word', 'abc', '0.5'],
 		['a numeric string', '0.25', '0.25'],
 		['a value above the range', 7, '1'],
-		['a value below the range', -2, '0']
+		['a value below the range', -2, '0'],
+		['a value between steps, at the nearest step', 0.77, '0.75'],
+		['a value just under a step, at that step', 0.83, '0.85']
 	] as const)('shows %s as a native range would, without reporting a change', (_, value, shown) => {
 		const onValueChange = vi.fn();
 		render(<Slider aria-label="Weight" min={0} max={1} step={0.05} value={value} onValueChange={onValueChange} />);
@@ -99,5 +101,10 @@ describe('Slider (FRM-4)', () => {
 		expect(thumb().className).toContain('focus-visible:ring-3');
 		const css = readFileSync(resolve(process.cwd(), 'src/styles/standard.css'), 'utf8');
 		expect(css).toMatch(/--primary: var\(--brand\)/);
+	});
+
+	it('keeps a step grid that does not reach max inside it, as a native range does', () => {
+		render(<Slider aria-label="Weight" min={0} max={1} step={0.4} value={1} onValueChange={vi.fn()} />);
+		expect(thumb()).toHaveAttribute('aria-valuenow', '0.8');
 	});
 });

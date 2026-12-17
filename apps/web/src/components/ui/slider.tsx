@@ -9,11 +9,13 @@ import { Slider as SliderPrimitive } from 'radix-ui';
  * Page Down ten, Home and End the ends). It replaces `<input type="range">`.
  *
  * It shows a value as a native range does, without calling `onValueChange`:
- * a numeric string as its number, one outside `min` to `max` at the nearer
- * end, and anything that is not a number (a setting not yet set, '') at the
- * middle. The label goes on the thumb, which is the `role="slider"` element,
- * so `id`, `aria-label`, `aria-labelledby` and `aria-describedby` given here
- * land there. Its colours are tokens (COL-4): the track's edge is
+ * a numeric string as its number, one off the step grid at the nearest step,
+ * one outside `min` to `max` at the nearer end, and anything that is not a
+ * number (a setting not yet set, '') at the middle. The thumb is the
+ * `role="slider"` element, so `id`, `aria-label`, `aria-labelledby` and
+ * `aria-describedby` given here land there. Name it with `aria-label` or
+ * `aria-labelledby`: the thumb is a span, which a `<label htmlFor>` cannot
+ * name. Its colours are tokens (COL-4): the track's edge is
  * `--border-control`, the filled part and the thumb's ring are the brand,
  * and a disabled slider (ACT-5) turns the disabled grey.
  *
@@ -44,7 +46,7 @@ function Slider({
 	const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
 	const root = useRef<HTMLSpanElement>(null);
 	const fieldsetDisabled = useDisabledFieldset(root);
-	const shown = typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : (min + max) / 2;
+	const shown = typeof n === 'number' && Number.isFinite(n) ? onStep(n, min, max, step) : (min + max) / 2;
 	return (
 		<SliderPrimitive.Root
 			ref={root}
@@ -83,6 +85,19 @@ function Slider({
 			/>
 		</SliderPrimitive.Root>
 	);
+}
+
+/** `value` as a native range shows it: at the nearest step from `min`, within `min` to `max`. */
+function onStep(value: number, min: number, max: number, step: number): number {
+	const clamped = Math.min(max, Math.max(min, value));
+	if (!(step > 0)) return clamped;
+	const decimals = Math.max(decimalsOf(step), decimalsOf(min));
+	const snapped = Number((min + Math.round((clamped - min) / step) * step).toFixed(decimals));
+	return snapped > max ? Number((snapped - step).toFixed(decimals)) : snapped;
+}
+
+function decimalsOf(n: number): number {
+	return (String(n).split('.')[1] ?? '').length;
 }
 
 /** Whether a `<fieldset>` around `ref` is disabled, kept current as its `disabled` changes. */
