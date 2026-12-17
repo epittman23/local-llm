@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/common/Spinner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { extractFrontmatter, nameToId } from '@/lib/utils/plugins';
 
@@ -73,8 +74,7 @@ export function ImportUrlModal({
 					}}
 				>
 					<div className="text-muted-foreground mb-1 text-xs">URL</div>
-					<input
-						className="w-full bg-transparent text-sm"
+					<Input
 						type="url"
 						aria-label="URL"
 						value={url}

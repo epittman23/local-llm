@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { Children, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,8 +28,9 @@ export function ListSearchBar({
 				className="border-border-control bg-surface-1 flex h-(--control) min-w-48 flex-1 items-center gap-2 rounded-lg border ps-2.5 pe-1 pointer-coarse:h-(--control-touch)"
 			>
 				<Search aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-				<input
-					className="text-body h-full w-full min-w-0 bg-transparent"
+				<Input
+					variant="bare"
+					className="text-body"
 					value={value}
 					onChange={(e) => onChange(e.target.value)}
 					aria-label={placeholder}

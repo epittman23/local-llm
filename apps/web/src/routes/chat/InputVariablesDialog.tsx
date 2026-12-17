@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
 	Dialog,
 	DialogContent,
@@ -86,12 +87,10 @@ export function InputVariablesDialog({
 										))}
 									</SettingSelect>
 								) : v.type === 'checkbox' ? (
-									<input
+									<Checkbox
 										id={id}
-										type="checkbox"
 										checked={Boolean(values[name])}
-										onChange={(e) => set(name, e.target.checked)}
-										className="size-4"
+										onCheckedChange={(checked) => set(name, checked === true)}
 									/>
 								) : v.type === 'textarea' ? (
 									<Textarea

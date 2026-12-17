@@ -325,9 +325,10 @@ export function CommandField({
 			<span aria-hidden className="text-foreground-muted font-mono">
 				/
 			</span>
-			<input
+			<Input
+				variant="bare"
 				id={id}
-				className="text-body h-full w-full min-w-0 bg-transparent font-mono"
+				className="text-body font-mono"
 				placeholder="summarise"
 				value={value}
 				disabled={disabled}
