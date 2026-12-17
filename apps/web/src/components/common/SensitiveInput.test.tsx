@@ -20,4 +20,23 @@ describe('SensitiveInput', () => {
 		fireEvent.click(toggle());
 		expect(screen.getByLabelText('API key')).toHaveAttribute('type', 'password');
 	});
+
+	it('read-only, is disabled and not required, its text in the disabled grey', () => {
+		render(<SensitiveInput value="secret" onChange={vi.fn()} placeholder="API key" variant="settings" readOnly />);
+		const field = screen.getByLabelText('API key');
+		expect(field).toBeDisabled();
+		expect(field).not.toBeRequired();
+		expect(field).toHaveAttribute('data-slot', 'input-bare');
+		expect(field.className).toContain('disabled:text-foreground-disabled');
+		expect(field.closest('[data-composite-field]')).not.toBeNull();
+	});
+
+	it('editable, is required by default and passes on what is typed', () => {
+		const onChange = vi.fn();
+		render(<SensitiveInput value="" onChange={onChange} placeholder="API key" />);
+		const field = screen.getByLabelText('API key');
+		expect(field).toBeRequired();
+		fireEvent.change(field, { target: { value: 'k-1' } });
+		expect(onChange).toHaveBeenCalledWith('k-1');
+	});
 });

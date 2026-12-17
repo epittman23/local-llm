@@ -20,8 +20,10 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   their checkboxes the shared `Checkbox`; the embedding model and the
   Ollama and provider model fields, which were a compact 28 px, are now
   the standard field's height. The classes that
-  imitated a field (`settingInputClass`, `settingTextareaClass` and two
-  local ones) are removed, and with them the last faded disabled text. The
+  imitated a field (`settingInputClass` and `settingTextareaClass` in the
+  settings controls, and four local ones in the model management dialogs
+  and Interface's dialogs) are removed, and with them the last faded
+  disabled text. The
   ratchet counts 10 `raw-input` uses and no `text-opacity`, so 10 counted
   uses remain.
 - **2026-12-17**: **A number on a scale and a colour have shared
