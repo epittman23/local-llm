@@ -66,7 +66,7 @@ export function ExternalKnowledgePanel({ external }: { external: External }) {
 						onKeyDown={(e) => e.key === 'Enter' && test()}
 						placeholder="Ask this knowledge source a test question"
 					/>
-					<Button size="sm" onClick={test}>
+					<Button onClick={test}>
 						Test
 					</Button>
 				</div>
