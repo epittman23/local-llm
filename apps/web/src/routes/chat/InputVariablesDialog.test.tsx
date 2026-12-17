@@ -30,7 +30,11 @@ describe('InputVariablesDialog', () => {
 	it('starts a checkbox from its default', () => {
 		const onSubmit = vi.fn();
 		render(
-			<InputVariablesDialog variables={{ strict: { type: 'checkbox', default: true } }} onSubmit={onSubmit} onCancel={() => {}} />
+			<InputVariablesDialog
+				variables={{ strict: { type: 'checkbox', default: true } }}
+				onSubmit={onSubmit}
+				onCancel={() => {}}
+			/>
 		);
 		const box = screen.getByRole('checkbox', { name: 'strict' });
 		expect(box).toBeChecked();
