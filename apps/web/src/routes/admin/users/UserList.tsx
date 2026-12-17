@@ -296,7 +296,6 @@ export function UserList() {
 														{own && <span className="text-foreground-muted shrink-0">(you)</span>}
 														{activeNow && (
 															<span className="relative flex size-1.5 shrink-0" title="Active now">
-																<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
 																<span className="relative inline-flex size-1.5 rounded-full bg-success" />
 																<span className="sr-only">Active now</span>
 															</span>

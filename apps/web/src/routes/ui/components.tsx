@@ -102,7 +102,13 @@ import { ChatSidebarDemo } from './chatSidebarDemo';
 import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
-import { CodeEditorFieldDemo, FailedRowDemo, ListMatchCountDemo, RowStateDemo } from './workspaceDemos';
+import {
+	CodeEditorFieldDemo,
+	FailedRowDemo,
+	ListMatchCountDemo,
+	ListUpdatingDemo,
+	RowStateDemo
+} from './workspaceDemos';
 
 // The second half of /ui: the shared components (components/ui) under the
 // standard, and the patterns built from them. Every name and figure is
@@ -643,6 +649,12 @@ export function DataSection() {
 				note="While a search narrows a list, the list says how many of the whole it shows ('2 of 6 prompts', the shared ListMatchCount); the tab keeps the whole count. Nothing matching says so and offers Clear search."
 			>
 				<ListMatchCountDemo />
+			</Example>
+			<Example
+				title="A list while its next result loads"
+				note="While a new search or page loads over the old result, the old list stays at full contrast and is marked busy, and the count's line says 'Updating…' until the new result arrives (DAT-2). A stale list is never faded (COL-2)."
+			>
+				<ListUpdatingDemo />
 			</Example>
 			<Example
 				title="Rows that open, headings that sort"

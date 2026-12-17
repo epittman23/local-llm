@@ -225,10 +225,7 @@ function OAuth({ oauth, set }: { oauth: Rec; set: (p: Rec) => void }) {
 							ENABLE_OAUTH_PERSISTENT_CONFIG is disabled.
 						</div>
 					)}
-					<fieldset
-						className="flex min-w-0 flex-col gap-2.5 disabled:cursor-not-allowed disabled:opacity-75"
-						disabled={!editable}
-					>
+					<fieldset className="flex min-w-0 flex-col gap-2.5 disabled:cursor-not-allowed" disabled={!editable}>
 						{providers ? (
 							toggle('ENABLE_OAUTH', 'OAuth / OIDC', 'Sign in with an OAuth / OIDC provider.')
 						) : (

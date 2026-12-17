@@ -149,6 +149,7 @@ timeline
       2026-12-14 (later) : A skill is a folder : its files are kept in Postgres, listed in the editor and downloaded as a zip, and Workspace > Skills uploads a zip, a folder or a .md : Phase 2 of the skills plan
       2026-12-14 (later) : Models load skills on their own : every enabled skill the user can use is listed for the model, which loads one and its files with view_skill : Phase 3 of the skills plan
       2026-12-14 (later) : Skill files in the sandbox : a chat's offered skills are mounted read-only at /workspace/skills, so a skill's scripts run with bash : Phase 4 of the skills plan
+      2026-12-17 : Faded text and pictures replaced in 13 files, the first of five parts toward the ratchet's floor : a stale list says Updating…, a hovered chart dashes absent series, an off webhook gets a badge, the online ping removed : 53 counted uses remain
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

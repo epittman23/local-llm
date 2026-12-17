@@ -331,7 +331,7 @@ export function ChannelMessageView({
 						</div>
 					) : (
 						<>
-							<div className={cn('min-w-full', pending && 'opacity-50')}>
+							<div className="min-w-full">
 								{message.data === true ? (
 									<div className="bg-muted my-2 h-4 w-40 animate-pulse rounded" />
 								) : !message.content.trim() && message.meta?.model_id ? (
@@ -355,6 +355,8 @@ export function ChannelMessageView({
 									</div>
 								)}
 							</div>
+							{/* COL-2: a message not yet confirmed says so in words, at full contrast, instead of fading. */}
+							{pending && <p className="text-muted-foreground text-caption">Sending…</p>}
 
 							{(message.reactions ?? []).length > 0 && (
 								<div className="mt-1 mb-2 flex flex-wrap items-center gap-1">

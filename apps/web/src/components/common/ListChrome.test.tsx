@@ -95,4 +95,13 @@ describe('ListMatchCount (DAT-2)', () => {
 		render(<ListMatchCount shown={3} total={null} noun="models" />);
 		expect(screen.getByRole('status')).toHaveTextContent('3 models');
 	});
+
+	it('says the list is updating, in the same live region, while the next result loads (COL-2)', () => {
+		const { rerender } = render(<ListMatchCount shown={3} total={6} noun="models" updating />);
+		const status = screen.getByRole('status');
+		expect(status).toHaveTextContent('Updating…');
+		rerender(<ListMatchCount shown={2} total={6} noun="models" />);
+		expect(screen.getByRole('status')).toBe(status);
+		expect(status).toHaveTextContent('2 of 6 models');
+	});
 });

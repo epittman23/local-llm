@@ -172,7 +172,9 @@ shape or a dash pattern. A chart has a legend naming each series' colour, a
 titled y axis with round ticks, and a 'Show as table' toggle that gives every
 value to the keyboard and to a screen reader (A11Y-4); the drawing is
 `role="img"` with a label summarising it, and a hover tooltip opens away from
-the nearer edge so it stays inside the chart. Examples:
+the nearer edge so it stays inside the chart. While a point is hovered, a
+series with no value there is dashed, keeping its colour and contrast; a
+series is never faded below COL-4's 3:1. Examples:
 `routes/admin/analytics/ChartLine.tsx` (`axisTop` picks the round top) and
 `routes/admin/evaluations/ModelActivityChart.tsx`.
 
@@ -619,7 +621,10 @@ its words, unit after a comma, and its one format (`compareFormat.ts`'s
 `columnSpec`), with the key title-cased only as a fallback.
 While a search or filter narrows a list, the tab keeps the whole count and
 the list says '3 of 6 <things>' (`ListMatchCount` in
-`components/common/ListChrome`).
+`components/common/ListChrome`). While the next result (a new search or page)
+loads over the old one, the old list stays at full contrast and is
+`aria-busy`, and the same line reads 'Updating…' (`updating`); a stale list is
+never faded (COL-2).
 
 **DAT-3. A status in a table is a status badge** (COL-3): the same word and
 colour for the same state on every page. The status badge is the shared

@@ -321,8 +321,10 @@ export function PromptsPage({ showCreateOnMount = false }: { showCreateOnMount?:
 					<Spinner />
 				</div>
 			) : prompts.length !== 0 ? (
-				<div className={list.isPlaceholderData ? 'my-1 opacity-60 transition' : 'my-1 transition'}>
-					{filtered && !list.isPlaceholderData && <ListMatchCount shown={total} total={wholeCount} noun="prompts" />}
+				<div className="my-1" aria-busy={list.isPlaceholderData || undefined}>
+					{(filtered || list.isPlaceholderData) && (
+						<ListMatchCount shown={total} total={wholeCount} noun="prompts" updating={list.isPlaceholderData} />
+					)}
 					<div className="text-muted-foreground flex w-full items-center gap-2 px-1.5 pb-0.5 text-xs">
 						<SortHeaderButton
 							label="Title"

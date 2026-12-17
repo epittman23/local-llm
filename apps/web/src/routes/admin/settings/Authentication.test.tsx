@@ -70,6 +70,18 @@ describe('Authentication settings and the OAuth provider', () => {
 		expect(fold).toHaveAttribute('aria-expanded', 'false');
 	});
 
+	it('keeps an OAuth block set by the environment readable: its controls are disabled, not faded (ACT-5, COL-2)', async () => {
+		OAUTH = { ...oauth(), ENABLE_OAUTH_PERSISTENT_CONFIG: false, ENABLE_OAUTH: false };
+		renderTab();
+		fireEvent.click(await screen.findByRole('button', { name: /^Sign-in with an identity provider/ }));
+		const toggle = screen.getByRole('switch', { name: /^OAuth \/ OIDC/ });
+		expect(toggle).toBeDisabled();
+		const fieldset = toggle.closest('fieldset') as HTMLFieldSetElement;
+		expect(fieldset).toBeDisabled();
+		expect(fieldset.className).not.toMatch(/opacity/);
+		expect(screen.getByText(/cannot be edited here while/)).toBeVisible();
+	});
+
 	it('says Not configured while the environment names no provider, whatever ENABLE_OAUTH says (#1022)', async () => {
 		useConfigStore.setState({ config: { name: 'local-llm', version: '', oauth: { providers: {} } } } as never);
 		OAUTH = { ...oauth(), ENABLE_OAUTH_PERSISTENT_CONFIG: false, ENABLE_OAUTH: true };
