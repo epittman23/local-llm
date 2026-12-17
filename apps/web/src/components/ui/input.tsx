@@ -9,7 +9,9 @@ import { cn } from '@/lib/utils';
  * outline around it and something else (an icon, a show button). The bare
  * field draws none of them, fills the box's height, and takes its type size
  * from its caller; its placeholder is still muted text (COL-2), and while
- * disabled its text is the disabled grey (ACT-5).
+ * disabled its text is the disabled grey (ACT-5). A field that stands in for
+ * the text it edits, inline (a note's title, a rename in a list row), is bare
+ * too, and shows the plain A11Y-1 outline when it takes keyboard focus.
  */
 function Input({
 	className,

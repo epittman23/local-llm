@@ -405,7 +405,7 @@ const handleDirectoryError = (error: unknown) => {
 /**
  * Opens a directory picker and returns every non-hidden file beneath it, with
  * its path relative to the picked folder's parent. Uses the File System Access
- * API where there is one and an `<input webkitdirectory>` otherwise (Firefox).
+ * API where there is one and a file input with `webkitdirectory` otherwise (Firefox).
  * Null on cancel or error (already reported to the user).
  */
 export async function collectDirectoryFiles(): Promise<DirectoryFileEntry[] | null> {

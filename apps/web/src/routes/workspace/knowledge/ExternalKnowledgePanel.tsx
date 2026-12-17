@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toastFailure } from '@/components/common/failureToast';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { testExternalKnowledgeRetrieval } from '@/lib/apis/knowledge';
 import { useAuthStore } from '@/lib/stores/authStore';
 
@@ -58,17 +59,14 @@ export function ExternalKnowledgePanel({ external }: { external: External }) {
 			<div className="flex flex-col gap-2">
 				<div className="text-xs">Test Query</div>
 				<div className="flex gap-2">
-					<input
-						className="bg-muted w-full rounded-xl px-3 py-2 text-xs"
+					<Input
 						aria-label="Test Query"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						onKeyDown={(e) => e.key === 'Enter' && test()}
 						placeholder="Ask this knowledge source a test question"
 					/>
-					<Button size="sm" onClick={test}>
-						Test
-					</Button>
+					<Button onClick={test}>Test</Button>
 				</div>
 			</div>
 			{result && (
