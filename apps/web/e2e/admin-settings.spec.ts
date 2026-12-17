@@ -2308,9 +2308,14 @@ test.describe('settings: Documents', () => {
 		await expect(r.getByLabel('API Base URL')).toBeVisible();
 		await pick(r, 'Reranking Engine', 'Default (SentenceTransformers)');
 		await expect(r.getByLabel('Reranking Model')).toHaveValue('BAAI/bge-reranker-v2-m3');
-		await expect(r.getByLabel('BM25 Weight slider')).toHaveValue('0.5');
+		const slider = r.getByRole('slider', { name: 'BM25 Weight slider' });
+		await expect(slider).toHaveAttribute('aria-valuenow', '0.5');
 		await expect(r.getByLabel('BM25 Weight', { exact: true })).toHaveValue('0.5');
+		// The shared slider moves a step (0.05) per arrow key, into the number beside it.
+		await slider.press('ArrowRight');
+		await expect(r.getByLabel('BM25 Weight', { exact: true })).toHaveValue('0.55');
 		await r.getByLabel('BM25 Weight', { exact: true }).fill('0.3');
+		await expect(slider).toHaveAttribute('aria-valuenow', '0.3');
 		await modal(page).getByRole('button', { name: 'Save' }).click();
 		await expect.poll(() => sent(calls, '/retrieval/config/update').length).toBe(1);
 		expect(sent(calls, '/retrieval/config/update')[0]).toMatchObject({

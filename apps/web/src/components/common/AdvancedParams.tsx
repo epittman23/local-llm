@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Plus, RotateCcw } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { getOllamaConfig } from '@/lib/apis/ollama';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -137,15 +138,14 @@ export function AdvancedParams({
 				};
 				return (
 					<div className="flex items-center gap-2">
-						<input
-							type="range"
+						<Slider
 							aria-label={`${def.label} slider`}
 							min={def.min}
 							max={def.max}
 							step={def.step}
-							value={value}
-							onChange={(e) => set(def.key, Number(e.target.value))}
-							className="h-2 min-w-0 flex-1 cursor-pointer"
+							value={typeof value === 'number' || typeof value === 'string' ? value : undefined}
+							onValueChange={(n) => set(def.key, n)}
+							className="min-w-0 flex-1"
 						/>
 						<Input
 							type="number"
