@@ -23,7 +23,7 @@ export const isPubliclyReadable = (model: Pick<ModelOption, 'access_grants'>): b
 	model.access_grants.some((g) => g.principal_type === 'user' && g.principal_id === '*' && g.permission === 'read');
 
 /**
- * What a model `<select>` should hold after the user picks `id`: the id if it is
+ * What a model picker should hold after the user picks `id`: the id if it is
  * one of the options, else '' ("Current Model"). `warn` says the pick is valid
  * but not public -- the Svelte tab shows a toast and keeps the selection.
  */

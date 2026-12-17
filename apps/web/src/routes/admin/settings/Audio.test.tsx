@@ -100,7 +100,8 @@ describe('Audio: Additional Parameters must be a JSON object (FRM-2)', () => {
 		stored = openai;
 		await renderPage();
 		fireEvent.change(await screen.findByLabelText('Additional Parameters'), { target: { value: '[1,2]' } });
-		fireEvent.change(screen.getByLabelText('Text-to-Speech Engine'), { target: { value: 'elevenlabs' } });
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Text-to-Speech Engine' }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: 'ElevenLabs (cloud)' }));
 
 		await waitFor(() => expect(toastError).toHaveBeenCalledWith('Invalid JSON format for Parameters'));
 		expect(screen.queryByLabelText('Additional Parameters')).toBeNull();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -93,11 +94,11 @@ function ConfirmOrInput({ dialog, onClose }: { dialog: ServerDialog; onClose: ()
 							onChange={(e) => setValue(e.target.value)}
 						/>
 					) : inputType === 'select' && options.length ? (
-						<select
+						<SettingSelect
 							aria-label={d.placeholder || 'Select an option'}
-							className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
+							className="w-full"
 							value={value}
-							onChange={(e) => setValue(e.target.value)}
+							onChange={setValue}
 						>
 							<option value="">{d.placeholder || 'Select an option'}</option>
 							{options.map((o) => {
@@ -108,7 +109,7 @@ function ConfirmOrInput({ dialog, onClose }: { dialog: ServerDialog; onClose: ()
 									</option>
 								);
 							})}
-						</select>
+						</SettingSelect>
 					) : (
 						<Textarea
 							autoFocus

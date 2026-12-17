@@ -39,13 +39,22 @@ const renderTab = async (stored: Record<string, unknown>) => {
 			</TooltipProvider>
 		</QueryClientProvider>
 	);
-	return (await screen.findByLabelText('Web Search Engine')) as HTMLSelectElement;
+	return screen.findByRole('combobox', { name: 'Web Search Engine' });
+};
+
+// The shared Select lists its options only while open.
+const optionsOf = async (select: HTMLElement) => {
+	fireEvent.keyDown(select, { key: 'Enter' });
+	const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+	fireEvent.keyDown(screen.getAllByRole('option')[0], { key: 'Escape' });
+	await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+	return names;
 };
 
 describe('Web Search: the bundled SearXNG (S5-D6, #1025)', () => {
 	it('is preselected with its address when no engine is stored, and Save stores it', async () => {
 		const engine = await renderTab(web());
-		await waitFor(() => expect(engine.value).toBe('searxng'));
+		await waitFor(() => expect(engine).toHaveTextContent('SearXNG (bundled)'));
 		expect(screen.getByText('SearXNG, bundled with the stack, is preselected. Save to use it.')).toBeInTheDocument();
 		expect(screen.getByLabelText(/SearXNG Query URL/)).toHaveValue('http://127.0.0.1:8080/search?q=<query>');
 		expect(screen.getByRole('switch', { name: /^Web Search$/ })).not.toBeChecked();
@@ -63,14 +72,14 @@ describe('Web Search: the bundled SearXNG (S5-D6, #1025)', () => {
 
 	it('leaves a stored engine alone, with nothing to save', async () => {
 		const engine = await renderTab(web({ WEB_SEARCH_ENGINE: 'brave' }));
-		expect(engine.value).toBe('brave');
+		expect(engine).toHaveTextContent('Brave Search');
 		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 		expect(screen.queryByText(/is preselected/)).toBeNull();
 	});
 
 	it('lists the engines by name, the bundled one first, under "Select an engine"', async () => {
 		const engine = await renderTab(web({ WEB_SEARCH_ENGINE: 'brave' }));
-		const options = [...engine.options].map((o) => o.textContent);
+		const options = await optionsOf(engine);
 		expect(options.slice(0, 2)).toEqual(['Select an engine', 'SearXNG (bundled)']);
 		expect(options).toContain('Brave Search');
 		expect(options).not.toContain('brave');
@@ -87,9 +96,9 @@ describe('Web Search: switch help and units (#1023, #1025)', () => {
 		expect(screen.getByText(/Turn on only if this machine needs a proxy/)).toBeInTheDocument();
 		expect(screen.getByLabelText('Timeout (s)')).toBeInTheDocument();
 		expect(screen.getByLabelText('YouTube Language')).toBeInTheDocument();
-		expect(
-			[...(screen.getByLabelText('Web Loader Engine') as HTMLSelectElement).options].map((o) => o.textContent)
-		).toContain('External loader server');
+		expect(await optionsOf(screen.getByRole('combobox', { name: 'Web Loader Engine' }))).toContain(
+			'External loader server'
+		);
 	});
 
 	it('edits an engine textarea with the shared field, its hint below it', async () => {
