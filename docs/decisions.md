@@ -13,7 +13,10 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   now the shared Radix `Select`: it still takes `<option>` children, maps
   an empty-string option to a stand-in value as `SelectField` does, shows
   a disabled empty-string option as the placeholder while nothing is
-  chosen, and leaves out a hidden one. The six other native selects (a
+  chosen, and leaves out a hidden one. A required one with nothing chosen
+  (a new banner's type) still stops the save; since the browser cannot
+  point at Radix's hidden form select, it takes focus and says 'Required.'
+  under it. The six other native selects (a
   valve's choices, a notification target's delivery, a memory's type, a
   prompt variable's choices, a server-asked choice and the workspace to
   remove) use it too. With none left, the native-select rules in

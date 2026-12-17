@@ -504,7 +504,9 @@ function choicesOf(children: ReactNode): Choice[] {
  * still pass `<option>` children, which become its items: an option whose
  * value is "" is an ordinary choice, unless it is disabled, when it is also
  * the placeholder shown while nothing is chosen, as a native select shows it.
- * A hidden option is not listed.
+ * A hidden option is not listed. A `required` one with nothing chosen still
+ * stops its form's submit; it then takes focus and says so under it (FRM-2),
+ * since the form select Radix hides for it cannot.
  */
 export function SettingSelect({
 	value,
@@ -527,25 +529,55 @@ export function SettingSelect({
 	const items = choices.filter((c) => !c.hidden);
 	const current = String(value ?? '');
 	const emptyIsChoice = items.some((c) => c.value === '' && !c.disabled);
+	const box = useRef<HTMLDivElement>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
+	const messageId = `${useId()}-message`;
+	const [refused, setRefused] = useState(false);
+	const missing = refused && current === '' && !emptyIsChoice;
+	useEffect(() => {
+		const el = box.current;
+		if (!el || !required) return;
+		// `invalid` does not bubble, so it is caught on its way down to Radix's hidden form select.
+		const onInvalid = (e: Event) => {
+			e.preventDefault();
+			setRefused(true);
+			trigger.current?.focus();
+		};
+		el.addEventListener('invalid', onInvalid, true);
+		return () => el.removeEventListener('invalid', onInvalid, true);
+	}, [required]);
+	const describedBy = [rest['aria-describedby'], missing ? messageId : undefined].filter(Boolean).join(' ');
 	return (
-		<Select
-			value={current === '' && emptyIsChoice ? EMPTY : current}
-			onValueChange={(v) => onChange(v === EMPTY ? '' : v)}
-			required={required}
-			disabled={disabled}
-			name={name}
-		>
-			<SelectTrigger {...rest} className={cn('max-w-full', className)}>
-				<SelectValue placeholder={placeholder?.label} />
-			</SelectTrigger>
-			<SelectContent>
-				{items.map((c) => (
-					<SelectItem key={c.value || EMPTY} value={c.value || EMPTY} disabled={c.disabled}>
-						{c.label}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+		<div ref={box} className={cn('inline-flex w-fit max-w-full flex-col gap-1.5', className)}>
+			<Select
+				value={current === '' && emptyIsChoice ? EMPTY : current}
+				onValueChange={(v) => {
+					setRefused(false);
+					onChange(v === EMPTY ? '' : v);
+				}}
+				required={required}
+				disabled={disabled}
+				name={name}
+			>
+				<SelectTrigger
+					{...rest}
+					ref={trigger}
+					className="w-full max-w-full"
+					aria-invalid={missing || rest['aria-invalid'] || undefined}
+					aria-describedby={describedBy || undefined}
+				>
+					<SelectValue placeholder={placeholder?.label} />
+				</SelectTrigger>
+				<SelectContent>
+					{items.map((c) => (
+						<SelectItem key={c.value || EMPTY} value={c.value || EMPTY} disabled={c.disabled}>
+							{c.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{missing && <FieldMessage id={messageId} error="Required." className="normal-case whitespace-nowrap" />}
+		</div>
 	);
 }
 

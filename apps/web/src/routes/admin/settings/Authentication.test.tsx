@@ -117,6 +117,14 @@ describe('Authentication settings and the OAuth provider', () => {
 		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Pending', 'User', 'Admin']);
 		fireEvent.click(screen.getByRole('option', { name: 'Admin' }));
 		await waitFor(() => expect(role).toHaveTextContent('Admin'));
+		// The word is shown; the id is what is saved.
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => {
+			const post = vi
+				.mocked(fetch)
+				.mock.calls.find(([url, init]) => String(url).endsWith('/auths/admin/config') && init?.method === 'POST');
+			expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ DEFAULT_USER_ROLE: 'admin' });
+		});
 	});
 
 	it('hides the settings for new accounts while this is the only one and sign-ups are off (S5-D2)', async () => {

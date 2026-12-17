@@ -240,6 +240,17 @@ describe('PendingWorkspacesDialog', () => {
 		// w-other is gone; w-lru (untitled), whose request was answered without removing it, stays a choice.
 		expect(await choicesIn(item('Second'))).toEqual(['\u2068Second\u2069', '\u2068Untitled chat\u2069']);
 		expect(listings()).toBe(1);
+		// The untitled choice is w-lru's id, which is what the answer sends.
+		await choose(item('Second'), /Untitled chat/);
+		ids = [];
+		fireEvent.click(within(item('Second')).getByRole('button', { name: 'Remove workspace of Second' }));
+		await waitFor(() =>
+			expect(calls.filter((c) => c.method === 'POST').at(-1)).toEqual({
+				url: '/api/v1/sandbox/pending/w-two',
+				method: 'POST',
+				body: { action: 'remove', since: 1_700_000_500, workspace: 'w-lru' }
+			})
+		);
 	});
 
 	it('asks again for the ids and the list after a refused answer', async () => {

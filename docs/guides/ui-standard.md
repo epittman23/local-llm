@@ -492,7 +492,10 @@ stored data. `SettingSelect` (`components/settings/controls.tsx`) is the
 shared `Select` for callers that list `<option>` elements: each option becomes
 an item, an empty-string option an ordinary choice through the same stand-in,
 a disabled empty-string option also the placeholder shown while nothing is
-chosen, and a hidden option is not listed.
+chosen, and a hidden option is not listed. A `required` one with nothing
+chosen still stops its form's submit, and then takes focus and says
+"Required." under it (FRM-2), since the browser cannot point at the hidden
+form select Radix keeps for it.
 Two to five mutually exclusive choices that apply at once are a
 `SegmentedControl` (`components/ui/segmented-control.tsx`): words with
 optional line icons, a radio group, arrow keys to move and choose; on a phone

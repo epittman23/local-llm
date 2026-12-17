@@ -1103,9 +1103,11 @@ test.describe('settings: General', () => {
 		await expect(items).toHaveCount(2); // the last one is still blank
 
 		await items.nth(1).getByLabel('Banner content').fill('Maintenance tonight');
-		// No type chosen: the browser refuses the submit, nothing is sent.
+		// No type chosen: the browser refuses the submit, nothing is sent, and the type says so and takes focus.
 		await m.getByRole('button', { name: 'Save' }).click();
-		await page.waitForTimeout(300);
+		const type = items.nth(1).getByRole('combobox', { name: 'Banner type' });
+		await expect(type).toBeFocused();
+		await expect(type).toHaveAccessibleDescription('Required.');
 		expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
 
 		await pick(items.nth(1), 'Banner type', 'Warning');

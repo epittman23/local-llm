@@ -198,6 +198,27 @@ describe('rows and fields (#999, #1001)', () => {
 		expect(onSelect).toHaveBeenCalledWith('');
 	});
 
+	it('says "Required." and takes focus when a required one stops its form\'s submit (FRM-2)', async () => {
+		const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+		const { container } = render(<BannerTypeForm onSubmit={onSubmit} />);
+		const type = screen.getByRole('combobox', { name: 'Banner type' });
+		expect(screen.queryByRole('alert')).toBeNull();
+		// The browser fires `invalid` at Radix's hidden form select when a submit finds nothing chosen.
+		await waitFor(() => expect(container.querySelector('select')).not.toBeNull());
+		const refused = new Event('invalid', { cancelable: true });
+		container.querySelector('select')?.dispatchEvent(refused);
+		expect(refused.defaultPrevented).toBe(true);
+		expect(await screen.findByRole('alert')).toHaveTextContent('Required.');
+		expect(type).toHaveFocus();
+		expect(type).toHaveAttribute('aria-invalid', 'true');
+		expect(type).toHaveAccessibleDescription('Required.');
+		fireEvent.keyDown(type, { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: 'Info' }));
+		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+		expect(type).not.toHaveAttribute('aria-invalid');
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
 	it('shows a disabled "" option as the placeholder, lists no hidden one, and keeps an option\'s own value', async () => {
 		const onSelect = vi.fn();
 		render(
@@ -230,6 +251,21 @@ describe('rows and fields (#999, #1001)', () => {
 		expect(onSelect).toHaveBeenLastCalledWith('Three');
 	});
 });
+
+/** A form whose one field is a required SettingSelect with nothing chosen yet. */
+function BannerTypeForm({ onSubmit }: { onSubmit: (e: { preventDefault: () => void }) => void }) {
+	const [type, setType] = useState('');
+	return (
+		<form onSubmit={onSubmit}>
+			<SettingSelect aria-label="Banner type" required value={type} onChange={setType}>
+				<option value="" disabled hidden>
+					Type
+				</option>
+				<option value="info">Info</option>
+			</SettingSelect>
+		</form>
+	);
+}
 
 function Flasher() {
 	const { isSaved, flash } = useSavedFlash(1000);
