@@ -36,12 +36,6 @@ import { dayjs } from '@/lib/utils/dates';
 // 40 rem column (LAY-6), labels at text-body/550 beside their control,
 // descriptions at text-dense, section headings at text-title (TYP-2, TYP-3).
 
-/** The standard field look (FRM-1, LAY-2) for a raw input that cannot be the shared `Input`. */
-export const settingInputClass =
-	'h-9 w-full min-w-0 rounded-lg border border-border-control bg-surface-1 px-3 text-body transition-colors placeholder:text-foreground-muted focus:border-focus disabled:text-foreground-disabled';
-export const settingTextareaClass =
-	'w-full rounded-lg border border-border-control bg-surface-1 px-3 py-2 text-body transition-colors placeholder:text-foreground-muted focus:border-focus';
-
 /** `Speech playback speed` -> `speech-playback-speed`: the `data-setting` a search result scrolls to (#1001). */
 export const settingSlug = (label: string) =>
 	label

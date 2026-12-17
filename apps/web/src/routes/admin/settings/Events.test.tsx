@@ -173,7 +173,7 @@ describe('Events webhooks', () => {
 	it('adds an event pattern from the Add button', async () => {
 		await renderEvents();
 		await openAdd();
-		fireEvent.click(screen.getByLabelText('All events'));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'All events' }));
 		fireEvent.change(screen.getByLabelText('Search or add pattern'), { target: { value: 'user.*' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 		expect(screen.getByRole('button', { name: 'Remove user.*' })).toBeTruthy();

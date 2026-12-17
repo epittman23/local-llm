@@ -132,9 +132,10 @@ function SecretInput({
 			className={`${boxClass} flex h-(--control) items-center gap-2 ps-3 pe-1 pointer-coarse:h-(--control-touch)`}
 			data-composite-field
 		>
-			<input
+			<Input
+				variant="bare"
 				id={id}
-				className="text-body h-full w-full min-w-0 bg-transparent"
+				className="text-body"
 				type={shown ? 'text' : 'password'}
 				value={value}
 				placeholder={placeholder}

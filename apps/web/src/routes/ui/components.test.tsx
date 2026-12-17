@@ -52,6 +52,18 @@ describe('/ui components', () => {
 		expect(screen.getByText(/wraps and grows to show the whole name, however long/)).toBeInTheDocument();
 	});
 
+	it('demonstrates a composite field: a bare shared Input in a box that draws the edge (FRM-4, A11Y-1)', () => {
+		inProvider(<FormsSection />);
+		const field = screen.getByLabelText('API key');
+		expect(field).toHaveAttribute('data-slot', 'input-bare');
+		expect(field).toHaveAttribute('type', 'password');
+		expect(field.closest('[data-composite-field]')).not.toBeNull();
+		fireEvent.change(field, { target: { value: 'demo-key-0002' } });
+		expect(field).toHaveValue('demo-key-0002');
+		fireEvent.click(screen.getByRole('button', { name: 'Make password visible in the user interface' }));
+		expect(field).toHaveAttribute('type', 'text');
+	});
+
 	it('demonstrates the shared Slider with its number, a held one, and the shared colour field (FRM-4)', async () => {
 		inProvider(<FormsSection />);
 		const slider = screen.getByRole('slider', { name: 'Keyword weight slider' });

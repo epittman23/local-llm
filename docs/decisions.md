@@ -7,6 +7,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-17**: **Settings and admin forms use only shared fields;
+  the shared `Input` gains a bare variant (part 4 of 5).** The text field
+  inside a composite field (a box that draws the edge around a field and a
+  button, as a secret's show button) is now `Input variant="bare"`, as the
+  owner decided on 2026-12-17: it draws no edge, fill or focus of its own,
+  which the box draws. The secret fields of the settings forms and of a
+  plugin's settings use it. The fields that drew their own edge with a
+  class (the floating actions and image size in Interface, the webhook
+  dialog in Events, a sub-agent limit, the embedding model, and the Ollama
+  and provider model fields) are the shared `Input` and `Textarea`, and
+  their checkboxes the shared `Checkbox`; the embedding model and the
+  Ollama and provider model fields, which were a compact 28 px, are now
+  the standard field's height. The classes that
+  imitated a field (`settingInputClass`, `settingTextareaClass` and two
+  local ones) are removed, and with them the last faded disabled text. The
+  ratchet counts 10 `raw-input` uses and no `text-opacity`, so 10 counted
+  uses remain.
 - **2026-12-17**: **A number on a scale and a colour have shared
   components (part 3 of 5).** The interface standard counted the three
   range inputs (the BM25 weight, a model parameter's slider and the UI
