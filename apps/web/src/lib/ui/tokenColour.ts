@@ -1,8 +1,8 @@
 // A token's colour as `#rrggbb`, for the few places that must store or draw a
 // fixed colour instead of styling with the token: a new user's generated
 // picture (drawn to a canvas and saved as an image) and a new calendar's
-// colour (saved as a string, and edited in an `<input type="color">`, which
-// only takes hex). Decision D1b of 2026-11-14 (#989): new ones take the
+// colour (saved as a string, and edited in the browser's colour picker,
+// `ColourInput`, which only takes hex). Decision D1b of 2026-11-14 (#989): new ones take the
 // current theme's token values; stored ones are left as they are.
 
 import { parseOklch, toHex } from './contrast';

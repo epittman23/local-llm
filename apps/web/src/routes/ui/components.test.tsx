@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -50,6 +50,27 @@ describe('/ui components', () => {
 		expect((field as HTMLTextAreaElement).value.length).toBeGreaterThan(140);
 		expect(field.className).not.toMatch(/max-h-/);
 		expect(screen.getByText(/wraps and grows to show the whole name, however long/)).toBeInTheDocument();
+	});
+
+	it('demonstrates the shared Slider with its number, a held one, and the shared colour field (FRM-4)', async () => {
+		inProvider(<FormsSection />);
+		const slider = screen.getByRole('slider', { name: 'Keyword weight slider' });
+		const number = screen.getByRole('spinbutton', { name: 'Keyword weight' });
+		fireEvent.keyDown(slider, { key: 'ArrowRight' });
+		expect(number).toHaveValue(0.55);
+		fireEvent.change(number, { target: { value: '0.2' } });
+		expect(slider).toHaveAttribute('aria-valuenow', '0.2');
+		fireEvent.change(number, { target: { value: '' } });
+		expect(slider).toHaveAttribute('aria-valuenow', '0.2');
+		await waitFor(() =>
+			expect(screen.getByRole('slider', { name: 'Weight, while a save is held' })).toHaveAttribute('data-disabled')
+		);
+		const picker = screen.getByLabelText('Accent colour: pick a colour');
+		expect(picker).toHaveAttribute('data-slot', 'colour-input');
+		fireEvent.change(picker, { target: { value: '#00ff7f' } });
+		expect(screen.getByRole('textbox', { name: 'Accent colour' })).toHaveValue('#00FF7F');
+		fireEvent.change(screen.getByRole('textbox', { name: 'Accent colour' }), { target: { value: 'teal' } });
+		expect(picker).toHaveValue('#000000');
 	});
 
 	it('demonstrates the shared Select at its compact height, and no native select (FRM-4)', () => {

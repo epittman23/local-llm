@@ -4,6 +4,7 @@ import { SafeMarkdown } from '@/components/common/SafeMarkdown';
 import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ColourInput } from '@/components/ui/colour-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -262,10 +263,8 @@ export function Valves({
 				} else if (inputType === 'color') {
 					field = (
 						<div className="flex items-center gap-2">
-							<input
-								type="color"
+							<ColourInput
 								aria-label={`${label}: pick a colour`}
-								className="size-8 shrink-0 cursor-pointer rounded border"
 								value={
 									/^#[0-9a-f]{6}$/i.test(text) ? text : /^#[0-9a-f]{6}$/i.test(fallbackText) ? fallbackText : '#000000'
 								}

@@ -234,3 +234,31 @@ describe('settings shown at once (#1016)', () => {
 		expect(defaultText({ default: '' })).toBeNull();
 	});
 });
+
+describe('a colour valve', () => {
+	const show = (value: unknown, fallback?: string) => {
+		const onChange = vi.fn();
+		render(
+			<Valves
+				spec={{
+					properties: { accent: { title: 'Accent', type: 'string', default: fallback, input: { type: 'color' } } }
+				}}
+				valves={{ accent: value }}
+				onChange={onChange}
+			/>
+		);
+		return { onChange, picker: screen.getByLabelText('Accent: pick a colour') };
+	};
+
+	it('is the shared colour field beside the text, and stores a pick in capitals', () => {
+		const { onChange, picker } = show('#a1b2c3');
+		expect(picker).toHaveAttribute('data-slot', 'colour-input');
+		expect(picker).toHaveValue('#a1b2c3');
+		fireEvent.change(picker, { target: { value: '#00ff7f' } });
+		expect(onChange).toHaveBeenLastCalledWith({ accent: '#00FF7F' });
+	});
+
+	it('shows the default while the text is not a colour', () => {
+		expect(show('teal', '#123456').picker).toHaveValue('#123456');
+	});
+});

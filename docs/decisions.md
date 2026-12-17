@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-17**: **A number on a scale and a colour have shared
+  components (part 3 of 5).** The interface standard counted the three
+  range inputs (the BM25 weight, a model parameter's slider and the UI
+  scale) and the two colour inputs (a plugin's colour setting and the
+  calendar dialog's custom colour) as raw inputs, but had nothing shared
+  to put in their place. As the owner decided on 2026-12-17, `Slider`
+  (`components/ui/slider.tsx`, on Radix Slider, in the standard's tokens)
+  replaces the range inputs, and `ColourInput`
+  (`components/ui/colour-input.tsx`) keeps the browser's own colour picker,
+  which nothing replaces, inside a field's edge and focus ring. The
+  `Slider` is disabled by a disabled fieldset around it, as a native range
+  is, since the settings that save at once hold their fields that way
+  while a save is pending. FRM-4 names both, and `/ui` demonstrates them.
+  The ratchet counts 29 `raw-input` uses where it counted 35, and 33
+  counted uses remain.
 - **2026-12-17**: **No native select is left; the interface standard's
   styling and demo for one are removed (part 2 of 5).** `SettingSelect`
   (`components/settings/controls.tsx`), which 27 settings fields use, is

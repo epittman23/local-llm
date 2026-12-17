@@ -495,7 +495,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (ACT-7), `image-button.tsx` (ACT-8), `page-header.tsx` (LAY-5),
   `app-mark.tsx` (the product's mark, WRD-3), `save-bar.tsx` (FRM-3),
   `field-message.tsx` (the help or error line under a field, FRM-2),
-  `segmented-control.tsx` (FRM-4), `status-notice.tsx` (a section's state,
+  `segmented-control.tsx`, `slider.tsx` and `colour-input.tsx` (FRM-4),
+  `status-notice.tsx` (a section's state,
   STA-4) and `command.tsx` (a list chosen from by keyboard, on cmdk, NAV-5).
   `table.tsx` adds `TableSortHead`, `TableRow onOpen`, `stickyFirstColumn`
   and `stickyHeader` to shadcn's table (DAT-6).

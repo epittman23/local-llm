@@ -62,6 +62,17 @@ describe('saving at once (#951)', () => {
 	});
 });
 
+describe('UI Scale', () => {
+	it('moves by its slider, a step at a time, into the values', () => {
+		const seen = vi.fn();
+		render(<Harness initial={{ textScale: 1.2 }} seen={seen} />);
+		const slider = screen.getByRole('slider', { name: 'UI Scale' });
+		expect(slider).toHaveAttribute('aria-valuenow', '1.2');
+		fireEvent.keyDown(slider, { key: 'ArrowRight' });
+		expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ textScale: 1.21 }));
+	});
+});
+
 describe('A setting that cycles through its values', () => {
 	it('is named by the setting and the value it shows, which a press moves on (WCAG 2.5.3)', () => {
 		const seen = vi.fn();

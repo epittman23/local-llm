@@ -271,7 +271,12 @@
 	outline: none;
 }
 :root[data-focus="keyboard"]
-	:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+	:is(
+		[data-slot="input"],
+		[data-slot="textarea"],
+		[data-slot="select-trigger"],
+		[data-slot="colour-input"]
+	):focus-visible {
 	outline-offset: 0;
 	border-color: var(--focus);
 }

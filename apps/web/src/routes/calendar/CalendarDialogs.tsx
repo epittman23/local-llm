@@ -7,6 +7,7 @@ import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ColourInput } from '@/components/ui/colour-input';
 import {
 	Dialog,
 	DialogBody,
@@ -507,13 +508,10 @@ export function CalendarDialog({
 									{!custom && <Palette aria-hidden className="size-4" />}
 								</Button>
 							</Tip>
-							<input
+							<ColourInput
 								ref={customInput}
-								type="color"
-								aria-hidden
-								tabIndex={-1}
+								variant="picker"
 								data-testid="custom-colour-input"
-								className="sr-only"
 								value={color}
 								onChange={(e) => setColor(e.target.value)}
 							/>

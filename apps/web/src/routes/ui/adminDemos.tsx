@@ -4,6 +4,7 @@ import type { TestResult } from '@/components/settings/connectionModel';
 import { ConnectionUrlField, Disclosure, FormField } from '@/components/settings/formFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ColourInput } from '@/components/ui/colour-input';
 import {
 	Dialog,
 	DialogBody,
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { StatusNotice } from '@/components/ui/status-notice';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortHead } from '@/components/ui/table';
@@ -245,6 +247,83 @@ export function ChartDemo() {
 				period="week"
 				labelOf={(id) => CHART_NAMES[id] ?? id}
 			/>
+		</div>
+	);
+}
+
+/**
+ * FRM-4: a number on a scale is the shared Slider, with the number beside it
+ * for an exact value; a colour is the shared ColourInput, the browser's
+ * picker, with its hex beside it. Shaped like the BM25 weight and a plugin's
+ * colour setting.
+ */
+export function SliderColourDemo() {
+	const [weight, setWeight] = useState(0.5);
+	const [colour, setColour] = useState('#3B82F6');
+	const hex = /^#[0-9a-f]{6}$/i.test(colour) ? colour : '#000000';
+	return (
+		<div className="flex flex-col gap-6">
+			<div className="flex flex-col gap-1.5">
+				<Label htmlFor="ui-demo-weight" className="text-body font-strong">
+					Keyword weight
+				</Label>
+				<div className="flex items-center gap-3">
+					<div className="min-w-0 flex-1">
+						<Slider
+							aria-label="Keyword weight slider"
+							min={0}
+							max={1}
+							step={0.05}
+							value={weight}
+							onValueChange={setWeight}
+						/>
+						<div className="text-foreground-muted flex justify-between py-0.5 text-caption">
+							<span>semantic</span>
+							<span>lexical</span>
+						</div>
+					</div>
+					<Input
+						id="ui-demo-weight"
+						type="number"
+						className="w-20 shrink-0"
+						min={0}
+						max={1}
+						step="any"
+						value={weight}
+						onChange={(e) => {
+							if (e.target.value !== '') setWeight(Number(e.target.value));
+						}}
+					/>
+				</div>
+			</div>
+			<div className="flex flex-col gap-1.5">
+				<Label id="ui-demo-locked-label" className="text-body font-strong">
+					Weight, while a save is held
+				</Label>
+				<fieldset disabled className="min-w-0">
+					<Slider
+						aria-labelledby="ui-demo-locked-label"
+						min={0}
+						max={1}
+						step={0.05}
+						value={0.3}
+						onValueChange={() => {}}
+					/>
+				</fieldset>
+			</div>
+			<div className="flex flex-col gap-1.5">
+				<Label htmlFor="ui-demo-colour" className="text-body font-strong">
+					Accent colour
+				</Label>
+				<div className="flex items-center gap-2">
+					<ColourInput
+						aria-label="Accent colour: pick a colour"
+						value={hex.toLowerCase()}
+						onChange={(e) => setColour(e.target.value.toUpperCase())}
+					/>
+					<Input id="ui-demo-colour" className="w-32" value={colour} onChange={(e) => setColour(e.target.value)} />
+				</div>
+			</div>
 		</div>
 	);
 }

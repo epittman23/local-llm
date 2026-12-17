@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { SavedNote, SettingRow, SettingSwitch, SettingsSection } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Slider } from '@/components/ui/slider';
 import { updateUserInfo } from '@/lib/apis/users';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { getUserPosition } from '@/lib/utils/api-helpers';
@@ -231,17 +232,16 @@ export function InterfaceSettings({
 							>
 								<Minus className="size-3.5" />
 							</Button>
-							<input
+							<Slider
 								className="flex-1"
-								type="range"
 								min={1}
 								max={1.5}
 								step={0.01}
 								aria-label="UI Scale"
 								value={textScale}
-								onChange={(e) => {
-									applyScale(Number(e.target.value));
-									set('textScale', Number(e.target.value));
+								onValueChange={(n) => {
+									applyScale(n);
+									set('textScale', n);
 								}}
 							/>
 							<Button
