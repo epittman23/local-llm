@@ -8,6 +8,7 @@ import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { deleteChatById } from '@/lib/apis/chats';
 import { WEBUI_API_BASE_URL } from '@/lib/constants';
@@ -165,10 +166,15 @@ export function ChatsModal({
 					<div className="flex w-full flex-col px-5 pb-4">
 						{showSearch && (
 							<div className="mt-0.5 mb-1.5 flex w-full space-x-2">
-								<div className="flex flex-1 items-center">
-									<Search className="mr-3 ml-1 size-4" />
-									<input
-										className="w-full rounded-r-xl bg-transparent py-1 pr-4 text-sm"
+								{/* FRM-1, A11Y-1: the box is the field (edge, fill, focus outline); the input inside is bare. */}
+								<div
+									data-composite-field
+									className="border-border-control bg-surface-1 flex h-(--control) flex-1 items-center gap-2 rounded-lg border ps-2.5 pe-1 pointer-coarse:h-(--control-touch)"
+								>
+									<Search aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+									<Input
+										variant="bare"
+										className="text-body"
 										value={query}
 										onChange={(e) => onQueryChange(e.target.value)}
 										placeholder="Search Chats"
@@ -179,7 +185,6 @@ export function ChatsModal({
 										<Button
 											variant="ghost"
 											size="icon-xs"
-											className="mr-1"
 											type="button"
 											aria-label="Clear search"
 											onClick={() => onQueryChange('')}

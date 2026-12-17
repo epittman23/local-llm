@@ -28,6 +28,7 @@ import type { EditorContentValue } from '@/components/common/RichTextEditor';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -427,9 +428,10 @@ function NoteEditor() {
 						</Link>
 					</Button>
 				</Tip>
-				<input
+				<Input
+					variant="bare"
 					ref={titleInput}
-					className="placeholder:text-foreground-muted min-w-0 flex-1 bg-transparent text-lg"
+					className="h-auto flex-1 text-lg"
 					aria-label="Title"
 					placeholder={generating ? 'Generating...' : 'Title'}
 					value={generating ? '' : title}

@@ -153,6 +153,7 @@ timeline
       2026-12-17 (later) : No native select left, the second of five parts : the settings select and six others are the shared Select, and the standard's native-select styling and demo are removed : 39 counted uses remain
       2026-12-17 (later) : A shared Slider and colour field, the third of five parts : the three range inputs and two colour inputs use them, and FRM-4 names both : 33 counted uses remain
       2026-12-17 (later) : Settings and admin use only shared fields, the fourth of five parts : the shared Input gains a bare variant for a field inside a composite box : 10 counted uses remain
+      2026-12-17 (later) : No raw input left but one accepted exception, the last of five parts : the chats and list searches are composite fields, a note's title and an inline rename are bare fields, a prompt variable's checkbox is the shared Checkbox : the ratchet is at its floor, two accepted exceptions (a canvas sample page's range input, accepted 2026-12-17)
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved

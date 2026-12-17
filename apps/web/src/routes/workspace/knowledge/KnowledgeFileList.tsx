@@ -14,6 +14,7 @@ import { ErrorDetails } from '@/components/common/failureToast';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -57,11 +58,11 @@ function RenameInput({
 	const ref = useRef<HTMLInputElement>(null);
 	useEffect(() => ref.current?.select(), []);
 	return (
-		<input
+		<Input
+			variant="bare"
 			ref={ref}
 			value={value}
 			aria-label="Rename"
-			className="w-full border-none bg-transparent"
 			onChange={(e) => setValue(e.target.value)}
 			onKeyDown={(e) => {
 				if (e.key === 'Enter') onCommit(value);
