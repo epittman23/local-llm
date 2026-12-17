@@ -51,6 +51,14 @@ describe('AdvancedParams: the Common group (#996)', () => {
 		expect(onChange).toHaveBeenLastCalledWith({ temperature: null });
 	});
 
+	it('moves a range row with its slider, which shows the number the field holds', () => {
+		const onChange = show({ params: { temperature: 0.8 } });
+		const slider = screen.getByRole('slider', { name: 'Temperature slider' });
+		expect(slider).toHaveAttribute('aria-valuenow', '0.8');
+		fireEvent.keyDown(slider, { key: 'ArrowRight' });
+		expect(onChange).toHaveBeenLastCalledWith({ temperature: 0.85 });
+	});
+
 	it('Reset all puts every row back to its default, shown only when something is set', () => {
 		show();
 		expect(screen.queryByRole('button', { name: /Reset all/ })).toBeNull();

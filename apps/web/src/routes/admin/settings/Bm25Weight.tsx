@@ -1,5 +1,6 @@
 import { SettingNumber, SettingRow } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 
 /**
  * config.py's fallback when `RAG_HYBRID_BM25_WEIGHT` is unset. A deployment
@@ -32,16 +33,7 @@ export function Bm25Weight({ value, onChange }: { value: number | null; onChange
 			</SettingRow>
 			<div className="flex items-center gap-2">
 				<div className="flex-1">
-					<input
-						type="range"
-						aria-label="BM25 Weight slider"
-						min={0}
-						max={1}
-						step={0.05}
-						value={weight}
-						onChange={(e) => onChange(Number(e.target.value))}
-						className="h-2 w-full cursor-pointer"
-					/>
+					<Slider aria-label="BM25 Weight slider" min={0} max={1} step={0.05} value={weight} onValueChange={onChange} />
 					<div className="text-foreground-muted flex justify-between py-0.5 text-caption">
 						<div>semantic</div>
 						<div>lexical</div>

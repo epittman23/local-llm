@@ -94,6 +94,7 @@ import {
 	ConnectionUrlDemo,
 	DisclosureDemo,
 	OpeningTableDemo,
+	SliderColourDemo,
 	StatusNoticeDemo,
 	TallDialogDemo
 } from './adminDemos';
@@ -443,6 +444,14 @@ export function FormsSection() {
 							</Select>
 						)}
 					</Field>
+				</Panel>
+			</Example>
+			<Example
+				title="A number on a scale, and a colour"
+				note="The shared Slider: drag, click the track, or use the arrow keys (Page Up and Down, Home and End for bigger moves), with the number beside it for an exact value. A disabled fieldset around it disables it, as it would a native range. A colour is the shared ColourInput, the browser's own picker in a field's edge and focus ring, with its hex beside it to type."
+			>
+				<Panel className="max-w-[40rem]">
+					<SliderColourDemo />
 				</Panel>
 			</Example>
 			<Example

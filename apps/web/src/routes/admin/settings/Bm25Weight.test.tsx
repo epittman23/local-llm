@@ -10,7 +10,10 @@ describe('Bm25Weight', () => {
 		render(<Bm25Weight value={null} onChange={vi.fn()} />);
 
 		expect(screen.getByLabelText('BM25 Weight')).toHaveValue(DEFAULT_BM25_WEIGHT);
-		expect(screen.getByLabelText('BM25 Weight slider')).toHaveValue(String(DEFAULT_BM25_WEIGHT));
+		expect(screen.getByRole('slider', { name: 'BM25 Weight slider' })).toHaveAttribute(
+			'aria-valuenow',
+			String(DEFAULT_BM25_WEIGHT)
+		);
 		expect(screen.getByRole('button', { name: `Reset to ${DEFAULT_BM25_WEIGHT}` })).toBeDisabled();
 	});
 
@@ -28,9 +31,11 @@ describe('Bm25Weight', () => {
 		render(<Bm25Weight value={0.5} onChange={onChange} />);
 
 		fireEvent.change(screen.getByLabelText('BM25 Weight'), { target: { value: '0.2' } });
-		fireEvent.change(screen.getByLabelText('BM25 Weight slider'), { target: { value: '0.75' } });
+		// The slider moves a step (0.05) per arrow key, and to its end with End.
+		fireEvent.keyDown(screen.getByRole('slider', { name: 'BM25 Weight slider' }), { key: 'ArrowRight' });
+		fireEvent.keyDown(screen.getByRole('slider', { name: 'BM25 Weight slider' }), { key: 'End' });
 		fireEvent.change(screen.getByLabelText('BM25 Weight'), { target: { value: '' } });
 
-		expect(onChange.mock.calls).toEqual([[0.2], [0.75]]);
+		expect(onChange.mock.calls).toEqual([[0.2], [0.55], [1]]);
 	});
 });
