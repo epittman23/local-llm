@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-17**: **No raw input is left, and the interface standard's
+  ratchet is at its floor (part 5 of 5).** The last ten counted uses were
+  replaced: the chats search is a composite field like the lists' search,
+  with a bare `Input`; the import URL and an external knowledge base's test
+  query are the shared `Input`; a prompt variable's checkbox is the shared
+  `Checkbox`; the prompt command's field is a bare `Input` in its composite
+  box; and a comment that named a file input was reworded. A note's title
+  and a knowledge file's inline rename are bare fields, which FRM-4 now
+  names: a field that stands in for the text it edits has no edge, and shows
+  the plain focus outline. The canvas demo's sample page holds a range input
+  in the HTML it renders, which is not a control of the app; the owner
+  accepted it on 2026-12-17 as the second exception, beside the custom
+  message action's icon accepted on 2026-11-14. The 67 uses the ratchet
+  counted at the start of this work (18 `text-opacity`, 14 `native-select`,
+  35 `raw-input`) are replaced, and only the two exceptions remain.
 - **2026-12-17**: **Settings and admin forms use only shared fields;
   the shared `Input` gains a bare variant (part 4 of 5).** The text field
   inside a composite field (a box that draws the edge around a field and a

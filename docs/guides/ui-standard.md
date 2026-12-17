@@ -43,8 +43,10 @@ What that did and did not change:
 - Code that bypasses them did not: a colour class from Tailwind's palette, a
   one-off size, a hand-styled `<button>`. The ratchet (below, "The ratchet")
   counts every one, per file, and only lets the counts fall. They were
-  replaced on 2026-11-14 and the count is at its floor: one accepted
-  exception. The review's wider issues are indexed in #1116.
+  replaced on 2026-11-14, bar one accepted exception. The three patterns
+  added that day (below) counted 220 more; they were replaced by
+  2026-12-17, and the count is at its floor: two accepted exceptions. The
+  review's wider issues are indexed in #1116.
 - A bypass stays only as an **exception the owner has accepted**, recorded
   with its reason in `apps/web/ui-standard-baseline.json`. Nobody else adds
   one: propose it to the owner with the justification.
@@ -503,7 +505,11 @@ dialog's custom-colour swatch). The text field inside a composite field
 (A11Y-1) is the shared `Input` with `variant="bare"`: the box draws the edge,
 the fill and the focus, and the bare field draws none of them, fills the
 box's height and takes its type size from its caller, with a muted
-placeholder and disabled text in the disabled grey. A field that draws its
+placeholder and disabled text in the disabled grey. A field that stands in
+for the text it edits, inline, is a bare field too (a note's title above its
+body, a name renamed in place in a list row): an edge would break the line it
+sits in, so it has none, and it shows the plain A11Y-1 outline when it takes
+focus from the keyboard. A field that draws its
 own edge is never a bare field with a border added: it is the shared `Input`.
 `SelectField` (`components/settings/formFields.tsx`) maps an empty-string
 option to a stand-in value for Radix and back, so the stand-in never reaches
@@ -1349,7 +1355,8 @@ it, so a listed pattern is never recorded from scratch again. Adding a
 pattern therefore needs the owner's acceptance of its starting counts. The
 owner accepted `text-opacity`, `native-select` and `raw-input` on 2026-11-14,
 starting from the counts at the end of the UX review's cross-cutting section
-(#1116): 43 in 33 files, 51 in 30 files and 126 in 50 files.
+(#1116): 43 in 33 files, 51 in 30 files and 126 in 50 files. All three
+reached their floor on 2026-12-17.
 
 The aim is zero. A count that stays above zero for good is an exception: an
 entry under `exceptions` in the baseline naming the file, the pattern, the
