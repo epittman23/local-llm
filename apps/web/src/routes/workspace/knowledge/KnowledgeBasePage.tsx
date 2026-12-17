@@ -116,7 +116,7 @@ const filesLabel = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
  * in knowledgeFiles.ts and the upload/sync flows are in useKnowledgeUploads.ts.
  *
  * Differences: the Svelte page's right-hand `Drawer` is a `Sheet`; the view/sort
- * pickers are native selects; a file's speech-to-text language is not sent on
+ * pickers are menus; a file's speech-to-text language is not sent on
  * upload (no settings store yet).
  */
 export function KnowledgeBasePage() {

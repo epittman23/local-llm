@@ -145,7 +145,8 @@ describe('Events webhooks', () => {
 	it('picks a group from the search results as a target', async () => {
 		await renderEvents();
 		await openAdd();
-		fireEvent.change(screen.getByLabelText(/Send events for/), { target: { value: 'selected' } });
+		fireEvent.keyDown(screen.getByRole('combobox', { name: /Send events for/ }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: 'Specific users or groups' }));
 		fireEvent.change(screen.getByLabelText('Search users or groups'), { target: { value: 'res' } });
 		fireEvent.click(await screen.findByRole('button', { name: /Research\s*Group/ }));
 		expect(screen.getByRole('button', { name: 'Remove Research' })).toBeTruthy();
@@ -157,7 +158,8 @@ describe('Events webhooks', () => {
 		vi.mocked(searchUsers).mockResolvedValue({ users: [{ id: 'u9', name: 'Zed', email: 'zed@example.com' }] } as never);
 		await renderEvents();
 		await openAdd();
-		fireEvent.change(screen.getByLabelText(/Send events for/), { target: { value: 'selected' } });
+		fireEvent.keyDown(screen.getByRole('combobox', { name: /Send events for/ }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option', { name: 'Specific users or groups' }));
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		fireEvent.change(screen.getByLabelText('Search users or groups'), { target: { value: 'zed' } });
 		await act(async () => {

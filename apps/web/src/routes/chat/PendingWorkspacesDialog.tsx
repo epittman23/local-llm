@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/common/Spinner';
+import { SettingSelect } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -11,6 +12,7 @@ import {
 	DialogHeader,
 	DialogTitle
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { errorMessage } from '@/lib/apis/errors';
 import {
 	answerPendingWorkspace,
@@ -28,15 +30,15 @@ import { formatFileSize } from '@/lib/utils/files';
 const title = (t: string | null | undefined) => t || 'Untitled chat';
 /**
  * A name the model or user chose, isolated from the text around it (U+2068 FIRST STRONG ISOLATE ... U+2069 POP
- * DIRECTIONAL ISOLATE), for places that take text only, such as an <option>: a right-to-left override in a chat
+ * DIRECTIONAL ISOLATE), for places that take text only, such as a list's choices: a right-to-left override in a chat
  * title or a file name cannot reorder the words around it. In markup, <bdi> does the same.
  */
 const isolated = (t: string) => `\u2068${t}\u2069`;
 
-/** The most of a chat title an <option> shows: an option cannot wrap, and a native <select> grows to its longest one. */
+/** The most of a chat title a choice shows: a choice is one line, and the list of choices grows to its longest one. */
 export const OPTION_TITLE_MAX = 60;
 
-// Direction controls a title may carry (embeddings, overrides, isolates): dropped from an option, so a cut cannot
+// Direction controls a title may carry (embeddings, overrides, isolates): dropped from a choice, so a cut cannot
 // leave one open and our own isolate always closes what it opened.
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
 
@@ -46,7 +48,7 @@ const graphemes = (t: string): string[] =>
 		: Array.from(t);
 
 /**
- * A chat title as a <select> option shows it: without direction controls, cut at OPTION_TITLE_MAX characters as the
+ * A chat title as a choice in a list shows it: without direction controls, cut at OPTION_TITLE_MAX characters as the
  * reader sees them (grapheme clusters, so an emoji sequence or a letter and its accents stay whole) with an ellipsis,
  * and isolated.
  */
@@ -175,14 +177,16 @@ function PendingItem({
 			<p className="text-xs break-words">{reasonText(item, data)}</p>
 			<Contents item={item} />
 			{others.length > 0 && (
-				<label className="flex min-w-0 flex-col gap-1 text-xs">
-					<span className="font-medium">Workspace to remove</span>
-					<select
-						className="border-input bg-background w-full max-w-full min-w-0 truncate rounded-md border px-2 py-1 text-xs"
+				<div className="flex min-w-0 flex-col gap-1 text-xs">
+					<Label htmlFor={`workspace-to-remove-${item.id}`} className="text-caption">
+						Workspace to remove
+					</Label>
+					<SettingSelect
+						id={`workspace-to-remove-${item.id}`}
+						className="w-full min-w-0"
 						value={target}
-						onChange={(e) => setTarget(e.target.value)}
+						onChange={setTarget}
 						disabled={busy}
-						aria-label="Workspace to remove"
 					>
 						<option value={item.id}>
 							{optionTitle(item.chat_title)} (last used {formatSecondsTimestamp(item.last_used_at)})
@@ -192,8 +196,8 @@ function PendingItem({
 								{optionTitle(w.chat_title)} (last used {formatSecondsTimestamp(w.last_used_at)})
 							</option>
 						))}
-					</select>
-				</label>
+					</SettingSelect>
+				</div>
 			)}
 			<div className="flex justify-end gap-2">
 				<Button
