@@ -157,6 +157,7 @@ timeline
       2026-12-18 : The PR gate allows a cloud session's PR-body footer : exactly as appended, in a PR body only : every other attribution still fails
       2026-12-18 : Benchmark chat mode and a Server page planned : Tests to answer as a temporary chat with every chat tool but web search, as an empty benchmark user, by default : OpenRouter entries allowed as a separate target : Serve and Live to leave Benchmarks for a top-level Server page
       2026-12-18 (later) : Retrieval benchmarks planned : retrieval scored on its own over a public set, then graded chat tests with attached documents : embedding models compared in-process and through a second CPU-only llama-server : Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B to be measured against the configured bge-m3 and its reranker, the winner kept
+      2026-12-18 (latest) : Features tracked on GitHub : a parent issue per plan with a sub-issue per phase, opened by the workflow skill's intake : parents opened for the plans with work left
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~2-3 weeks" : Rework the Benchmarks section : Answers fixes, then a clickable mockup of an overview plus Run, Tune and Results, built one page per pull request once approved : benchmark chat mode as the Tests default, and a Server page outside Benchmarks

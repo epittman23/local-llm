@@ -7,6 +7,19 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-18** (latest): **Every feature is tracked on GitHub by a parent
+  issue with a sub-issue per phase.** The owner had lost track of which
+  features were in progress as more of them started, and wants to see that
+  on GitHub without reading the plans. The `workflow` skill's intake now
+  opens, with every plan, a parent issue labelled `tracking` (a new label)
+  and one sub-issue per phase, and each phase PR closes its sub-issue.
+  Parents were opened the same day for the plans with work left: benchmark
+  chat mode (#1242), retrieval benchmarks (#1247), the Benchmarks rework
+  (#1252) and the math and statistics benchmarks (#1258), plus #1261 (agent
+  account phase 3) and #1262 (ling3's file-context setting), single-step
+  items tracked without sub-issues. A GitHub
+  Project board over them is set up by the owner, since a session can reach
+  only repository endpoints.
 - **2026-12-18** (later): **Retrieval is to be benchmarked on its own and
   end to end, and the embedding model is to become Qwen3-Embedding-0.6B;
   planned, nothing built
