@@ -3,6 +3,10 @@
 Status: **approved by the owner on 2026-10-24, with every recommendation in
 section 3 accepted as written.** PR 1 (section 4) is under way.
 
+**Revised 2026-12-18:** D3 (the tool cut) and D4 (local only) are revised,
+and the Tests switch planned as PR 2 is built instead by
+[benchmark-chat-mode.md](benchmark-chat-mode.md).
+
 Scope: an optional mode for the Benchmarks Tests page, and later Tune, in
 which each scored item is answered by the assistant as deployed: a
 Workspace model entry, its system prompt, and the code interpreter on the
