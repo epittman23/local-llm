@@ -20,9 +20,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   and models served by `llama-server` both compared now, the latter on a
   second, CPU-only `llama-server` on port 8092 so the chat model keeps the
   GPU; a Retrieval page in Benchmarks; and `RAG_EMBEDDING_MODEL` to default
-  to Qwen3-Embedding-0.6B in place of all-MiniLM-L6-v2, kept in-process so
-  retrieval never depends on a running `llama-server`. Knowledge holds
-  nothing that matters yet, so the reindex is cheap. This replaces the
+  to Qwen3-Embedding-0.6B in place of the configured `BAAI/bge-m3`
+  (all-MiniLM-L6-v2 is only the code default), kept in-process so
+  retrieval never depends on a running `llama-server`; the owner confirmed
+  the switch after learning the app already runs bge-m3 with the
+  bge-reranker-v2-m3 reranker. Phase 2 then measures the reranker, the
+  candidate count, chunking and hybrid search against that setup, prompted
+  by the 2026-12-10 ling3 experiment, where every retrieved chunk was
+  irrelevant. Knowledge holds nothing that matters yet, so the reindex is
+  cheap. This replaces the
   roadmap's plan to tune the retrieval settings as an experiment.
 - **2026-12-18**: **Benchmarks are to test the assistant as a temporary
   chat by default, and serving is to move to a Server page of its own;
