@@ -196,9 +196,21 @@ ratings for the same entries.
 
 This needs its own plan (side-by-side replies, picking which chats get
 them, how often, and joining ratings to Results) and waits until there are
-local models worth comparing, on the inference server. Nothing in Phases
+local models worth comparing, on the inference server. One `llama-server`
+serves one model at a time (owner's concern, 2026-12-18), so until the
+inference server two local entries cannot answer side by side without
+swapping models between replies, which is slow on the 6 GB card. Until then
+the realistic pairing is one local entry against one OpenRouter entry. Nothing in Phases
 1-4 depends on it, but Phase 3 keys Results by Workspace entry so the
 ratings can join later.
+
+## Retrieval and embedding models
+
+Testing retrieval on its own (embedding models, the reranker, chunking,
+the hybrid weight) and end to end with attached documents is a separate
+plan, by the owner's choice on 2026-12-18, with its own docs PR. This plan
+only records each entry's file-context setting in the harness spec, so
+the two connect.
 
 ## Decisions
 
