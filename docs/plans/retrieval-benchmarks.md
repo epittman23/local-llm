@@ -109,7 +109,11 @@ When the plan is done:
   nothing in the chat benchmarks' tables changes.
 - **First comparisons.** The configured setup (bge-m3, its reranker,
   hybrid on, 5 then 3) is the baseline. Against it: Qwen3-Embedding-0.6B;
-  no reranker; a wider net (about 20 candidates reranked down to 5);
+  `Qwen/Qwen3-Reranker-0.6B` in place of the BGE reranker (same size,
+  instruction-aware, 32k context, loads as a sentence-transformers
+  `CrossEncoder` on transformers 4.51 or later; its model card reports it
+  ahead on English, long-document and code retrieval, measured on its own
+  embedder's candidates, so it is checked here on ours); no reranker; a wider net (about 20 candidates reranked down to 5);
   chunks of a few hundred tokens with some overlap; hybrid off and other
   keyword weights. Recall is read before any chat model is involved, which
   separates "the search found the wrong chunks" (the ling3 case) from "the
