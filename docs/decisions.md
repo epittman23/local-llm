@@ -7,6 +7,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-18** (later): **Retrieval is to be benchmarked on its own and
+  end to end, and the embedding model is to become Qwen3-Embedding-0.6B;
+  planned, nothing built
+  ([docs/plans/retrieval-benchmarks.md](plans/retrieval-benchmarks.md)).**
+  The owner wants the embedding models and the retrieval system tested, not
+  only the chat models, as a plan of its own beside
+  [benchmark-chat-mode.md](plans/benchmark-chat-mode.md). The owner decided:
+  retrieval scored on its own first (recall, nDCG and MRR over a public set,
+  SciFact the first candidate), then graded chat tests with attached
+  documents; the owner's own documents later; sentence-transformers models
+  and models served by `llama-server` both compared now, the latter on a
+  second, CPU-only `llama-server` on port 8092 so the chat model keeps the
+  GPU; a Retrieval page in Benchmarks; and `RAG_EMBEDDING_MODEL` to default
+  to Qwen3-Embedding-0.6B in place of all-MiniLM-L6-v2, kept in-process so
+  retrieval never depends on a running `llama-server`. Knowledge holds
+  nothing that matters yet, so the reindex is cheap. This replaces the
+  roadmap's plan to tune the retrieval settings as an experiment.
 - **2026-12-18**: **Benchmarks are to test the assistant as a temporary
   chat by default, and serving is to move to a Server page of its own;
   planned, nothing built
