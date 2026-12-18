@@ -7,6 +7,28 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-18**: **Benchmarks are to test the assistant as a temporary
+  chat by default, and serving is to move to a Server page of its own;
+  planned, nothing built
+  ([docs/plans/benchmark-chat-mode.md](plans/benchmark-chat-mode.md)).**
+  The owner wants a scored item answered the way a chat answers it, since
+  what is being chosen is the model with its harness, tools and sandbox,
+  not the bare model. The harness of 2026-10-24 already runs items as
+  `temporary:` chats through the pipeline, but only through the API, and
+  only with the sandbox's four code tools. The owner decided: chat mode
+  becomes the Tests default, with the bare model kept as an option and Tune
+  left bare; the model gets every tool a chat offers except web search
+  (`fetch_url` and `ask_user` are excluded with it), running as an empty
+  benchmark user that cannot sign in, so the tools cannot reach the owner's
+  notes, chats or memories; runs may target OpenRouter entries, kept apart
+  from local results everywhere, so the harness can be exercised before the
+  inference server exists; and Serve and Live leave Benchmarks for a
+  top-level Server page. It is a flag on the one chat pipeline, not a copy.
+  This revises D3 and D4 of
+  [benchmarks-through-the-app.md](plans/benchmarks-through-the-app.md),
+  whose planned Tests switch (PR 2) is built here instead, and the Run page
+  of [benchmarks-rework.md](plans/benchmarks-rework.md) (decided
+  2026-12-10), which now holds Tests only.
 - **2026-12-17**: **No raw input is left but one accepted exception, and
   the interface standard's ratchet is at its floor (part 5 of 5).** Nine of
   the last ten counted uses were replaced: the chats search is a composite field like the lists' search,

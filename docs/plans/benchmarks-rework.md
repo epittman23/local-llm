@@ -5,6 +5,10 @@
 > planned, not built.** Written 2026-12-10 from
 > the owner's answers of the same day (see "Decisions"). Each phase is one
 > pull request.
+>
+> **Revised 2026-12-18:** Serve and Live leave the Run page for a top-level
+> Server page, so Run holds Tests only; see
+> [benchmark-chat-mode.md](benchmark-chat-mode.md), Phase 4.
 
 ## What the owner asked for
 
