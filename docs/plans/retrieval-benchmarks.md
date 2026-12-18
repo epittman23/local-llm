@@ -170,7 +170,7 @@ All made by the owner on 2026-12-18.
 | Dataset | A public set first, for reproducible results; a set built from the owner's own documents later. |
 | Embedding models | Compare sentence-transformers models and models served by `llama-server`, now. |
 | Location | A Retrieval part of the Benchmarks section, stored and compared like the other tests. |
-| Default model | Switch to Qwen3-Embedding-0.6B (confirmed 2026-12-18 after the owner learned the app runs bge-m3, not MiniLM). |
+| Default model | Switch to Qwen3-Embedding-0.6B. The owner decided this believing the app ran MiniLM; that it runs bge-m3 was put to them the same day, with measuring first as the alternative (open until answered). |
 | Reranker and settings | Improve them from measurements: Phase 2 compares rerankers, the candidate count, chunking and hybrid search against the configured setup. |
 | Own plan | Retrieval testing is its own plan and docs PR, not a phase of benchmark-chat-mode.md. |
 

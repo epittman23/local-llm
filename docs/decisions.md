@@ -22,9 +22,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   GPU; a Retrieval page in Benchmarks; and `RAG_EMBEDDING_MODEL` to default
   to Qwen3-Embedding-0.6B in place of the configured `BAAI/bge-m3`
   (all-MiniLM-L6-v2 is only the code default), kept in-process so
-  retrieval never depends on a running `llama-server`; the owner confirmed
-  the switch after learning the app already runs bge-m3 with the
-  bge-reranker-v2-m3 reranker. Phase 2 then measures the reranker, the
+  retrieval never depends on a running `llama-server`. The owner chose the
+  switch believing the app ran MiniLM; it already runs bge-m3 with the
+  bge-reranker-v2-m3 reranker, which was put to them the same day. Phase 2 then measures the reranker, the
   candidate count, chunking and hybrid search against that setup, prompted
   by the 2026-12-10 ling3 experiment, where every retrieved chunk was
   irrelevant. Knowledge holds nothing that matters yet, so the reindex is
