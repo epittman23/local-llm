@@ -7,6 +7,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-18** (last): **One plan for the Benchmarks section
+  ([docs/plans/benchmarks.md](plans/benchmarks.md)); planned, nothing
+  built.** Three benchmark plans of December (the rework, chat mode and
+  retrieval) had never been checked against each other, and the owner asked
+  for one. They reached into the same section: the rework's Run page held
+  Serve, Live and Tests while chat mode moved serving out; chat mode and the
+  rework would each have rebuilt the Tests form; and retrieval's page had no
+  place in the rework's structure. The owner decided: fold in the rework's
+  phases 3 to 7, chat mode, retrieval and math and statistics phases 3 and
+  4; build the layout first (one approved mockup with a top-level Server
+  page and a Retrieval page), then the back ends, then each page once inside
+  it, then retrieval end to end; one parent tracking issue, with the
+  still-valid phase issues moved under it and the four old parents closed as
+  superseded. The owner also chose to retire the old plan files; they stay
+  at their paths, marked superseded, because applied migrations and older
+  decisions entries cite them, and both are append-only. Every decision in
+  them holds except where the new plan's conflicts table settles it.
 - **2026-12-18** (latest): **Every feature is tracked on GitHub by a parent
   issue with a sub-issue per phase.** The owner had lost track of which
   features were in progress as more of them started, and wants to see that

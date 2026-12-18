@@ -5,7 +5,8 @@ section 3 accepted as written.** PR 1 (section 4) is under way.
 
 **Revised 2026-12-18:** D3 (the tool cut) and D4 (local only) are revised,
 and the Tests switch planned as PR 2 is built instead by
-[benchmark-chat-mode.md](benchmark-chat-mode.md).
+[benchmark-chat-mode.md](benchmark-chat-mode.md), now part of
+[benchmarks.md](benchmarks.md) (phases 2, 3 and 11).
 
 Scope: an optional mode for the Benchmarks Tests page, and later Tune, in
 which each scored item is answered by the assistant as deployed: a

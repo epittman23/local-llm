@@ -137,10 +137,14 @@ Start here for "how do I run/use this."
   2026-12-11),
   `gpu-power-cap.md` (the host power caps, a ~100 W GPU clock ceiling and
   CPU turbo off, with their calibration; built 2026-12-09),
+  `benchmarks.md` (the one live plan for the Benchmarks section, 2026-12-18:
+  a mockup of the whole section, the chat harness, cloud targets and result
+  keys, retrieval scoring and served embedders, MMLU statistics and DS-1000
+  SciPy/Sklearn, then the Server, Run, Results, Tune and Retrieval pages, in
+  15 phases; planned),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
-  and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phase 1,
-  the 8,192-token answer budget, since replaced by the whole context window,
-  and Phase 2, MATH-500, built),
+  and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
+  and 2 built; superseded by `benchmarks.md` 2026-12-18),
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
@@ -158,7 +162,11 @@ Start here for "how do I run/use this."
   `benchmarks-rework.md` (the Benchmarks section reworked in seven phases:
   full-context answers, a time limit per item and the `timeout` and
   `context_limit` outcomes, Answers fixes, then a mockup-approved overview
-  plus Run, Tune and Results pages; approved 2026-12-10; Phase 1 built),
+  plus Run, Tune and Results pages; approved 2026-12-10; Phases 1 and 2
+  built; superseded by `benchmarks.md` 2026-12-18),
+  `benchmark-chat-mode.md` and `retrieval-benchmarks.md` (chat mode, a
+  Server page, and retrieval scoring; planned 2026-12-18 and superseded by
+  `benchmarks.md` the same day),
   `canvas.md` (the document viewer and text editor beside a chat: the viewer
   and the editor are built, the version comparison, the HTML editor with
   its preview, a cited knowledge file and the CSV table editor too; its interface is on `/ui` and in the

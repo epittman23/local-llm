@@ -1,5 +1,9 @@
 # Plan: math and statistics benchmarks
 
+> **Superseded on 2026-12-18 by [benchmarks.md](benchmarks.md),** the one
+> live plan for the Benchmarks section. This file stays as the record of its
+> design and decisions; where the two differ, benchmarks.md holds.
+
 > **Status: approved 2026-12-08; Phase 1 (the answer budget, #1181) and
 > Phase 2 (MATH-500, #1186) built. Phases 3 and 4 are planned and on hold
 > since 2026-12-09, when the owner paused the run after Phase 2; nothing of

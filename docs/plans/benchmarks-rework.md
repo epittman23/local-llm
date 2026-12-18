@@ -1,5 +1,9 @@
 # Benchmarks rework: clearer failures, full-context answers, and a section that reads as one tool
 
+> **Superseded on 2026-12-18 by [benchmarks.md](benchmarks.md),** the one
+> live plan for the Benchmarks section. This file stays as the record of its
+> design and decisions; where the two differ, benchmarks.md holds.
+
 > **Status: approved 2026-12-10; Phase 1 built (#1192, the pull request this
 > file landed with) and Phase 2 built (its own pull request). Phases 3-7 are
 > planned, not built.** Written 2026-12-10 from
