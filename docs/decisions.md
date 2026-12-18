@@ -7,6 +7,30 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-18** (later): **Retrieval is to be benchmarked on its own and
+  end to end, and the embedding model is to become Qwen3-Embedding-0.6B;
+  planned, nothing built
+  ([docs/plans/retrieval-benchmarks.md](plans/retrieval-benchmarks.md)).**
+  The owner wants the embedding models and the retrieval system tested, not
+  only the chat models, as a plan of its own beside
+  [benchmark-chat-mode.md](plans/benchmark-chat-mode.md). The owner decided:
+  retrieval scored on its own first (recall, nDCG and MRR over a public set,
+  SciFact the first candidate), then graded chat tests with attached
+  documents; the owner's own documents later; sentence-transformers models
+  and models served by `llama-server` both compared now, the latter on a
+  second, CPU-only `llama-server` on port 8092 so the chat model keeps the
+  GPU; and a Retrieval page in Benchmarks. The owner first chose to switch
+  the embedding model to Qwen3-Embedding-0.6B, believing the app ran
+  all-MiniLM-L6-v2 (only the code default); told the same day that it
+  already runs `BAAI/bge-m3` with the bge-reranker-v2-m3 reranker, the owner
+  chose to measure Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B against
+  them first and switch to the winner, kept in-process so retrieval never
+  depends on a running `llama-server`. Phase 2 then measures the reranker, the
+  candidate count, chunking and hybrid search against that setup, prompted
+  by the 2026-12-10 ling3 experiment, where every retrieved chunk was
+  irrelevant. Knowledge holds nothing that matters yet, so the reindex is
+  cheap. This replaces the
+  roadmap's plan to tune the retrieval settings as an experiment.
 - **2026-12-18**: **Benchmarks are to test the assistant as a temporary
   chat by default, and serving is to move to a Server page of its own;
   planned, nothing built
