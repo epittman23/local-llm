@@ -7,8 +7,9 @@ description: How work is done in this repo, from a new idea or issue to merged P
 
 The rules are in `AGENTS.md`; this skill is the order of work. It points at
 the other project skills instead of repeating them. Sections B to G are
-owner decisions of 2026-11-26; intake step 6 and section A's steps 5 to 9
-were revised by the owner on 2026-12-13 (`docs/decisions.md`).
+owner decisions of 2026-11-26; intake step 7 and section A's steps 5 to 9
+were revised by the owner on 2026-12-13, and intake step 6 (tracking
+issues) added on 2026-12-18 (`docs/decisions.md`).
 
 ## Intake: from an idea to an approved plan
 
@@ -45,7 +46,16 @@ job, and nothing is built until the plan is approved.
 5. **Get explicit approval** of the plan (ExitPlanMode or a direct yes).
    Open questions found while planning go back to the owner before
    approval, not after.
-6. **Land the plan in its own docs PR first, always** (owner decision
+6. **Open its tracking issues** (owner decision 2026-12-18), so the owner
+   can follow every feature on GitHub without reading the docs: one parent
+   issue for the plan, labelled `tracking` and `enhancement`, linking the
+   plan file; and one sub-issue per phase, attached with the sub-issues API
+   (`gh api -X POST repos/epittman23/local-llm/issues/<parent>/sub_issues
+   -F sub_issue_id=<the child's id, not its number>`). The plan PR's body
+   names the parent; each phase PR's body holds `Closes #<its sub-issue>`.
+   A phase added, split or dropped later changes its sub-issue in the same
+   PR; close the parent when its last sub-issue closes (section H).
+7. **Land the plan in its own docs PR first, always** (owner decision
    2026-12-13). It holds the plan file and the docs that record it as
    planned (its own decisions entry and roadmap line), and no code. It
    follows section A like any PR, the reviewer and Auto-fix included, and
@@ -54,7 +64,7 @@ job, and nothing is built until the plan is approved.
    phase 1 waits, and A.9 tells the owner. Each phase PR later adds its
    own new decisions entries and never edits the plan's (the PR gate
    trips on an edited entry).
-7. **Build by phase** with section A for each PR. A choice the plan did not
+8. **Build by phase** with section A for each PR. A choice the plan did not
    settle and that only the owner can make stops the work for a question;
    anything else is decided, recorded in the plan and `docs/decisions.md`,
    and named in the PR body.
@@ -95,7 +105,7 @@ job, and nothing is built until the plan is approved.
      decisions log, the roadmap): skip it. Docs that describe how the code
      behaves or the repo's rules (AGENTS.md, README, the guides, skills,
      agent files) get the reviewer, which checks them against the code,
-     and so does a plan PR (intake step 6), whose "what exists today" must
+     and so does a plan PR (intake step 7), whose "what exists today" must
      match the code and which must read as planned, not built.
    - **Everything else:** the reviewer on its default model, Sonnet.
    - **Authentication, sessions, tokens, permissions, the sandbox, the
@@ -108,7 +118,9 @@ job, and nothing is built until the plan is approved.
    8) wakes the session that opened the PR. Open it ready, not draft, so
    auto-merge applies. The body holds
    `Closes #N` (the squash commit uses the body, and the issue only closes
-   from it). For UI changes add dark-first screenshots, 16:9 at 1440×810
+   from it). A plan phase's PR closes that phase's sub-issue (intake
+   step 6). For UI
+   changes add dark-first screenshots, 16:9 at 1440×810
    and 9:16 at 390×693 (`ui-standard`): push them to the
    `ux-review-2026-11-14` evidence branch and link them by raw URL at a
    commit, so the link never moves.
