@@ -18,7 +18,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   only with the sandbox's four code tools. The owner decided: chat mode
   becomes the Tests default, with the bare model kept as an option and Tune
   left bare; the model gets every tool a chat offers except web search
-  (`fetch_url` and `ask_user` are excluded with it), running as an empty
+  (`fetch_url`, `ask_user`, the automation and calendar tools and `notify`
+  are excluded with it, as a lookup or an act outside the item), running as an empty
   benchmark user that cannot sign in, so the tools cannot reach the owner's
   notes, chats or memories; runs may target OpenRouter entries, kept apart
   from local results everywhere, so the harness can be exercised before the
@@ -29,6 +30,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   whose planned Tests switch (PR 2) is built here instead, and the Run page
   of [benchmarks-rework.md](plans/benchmarks-rework.md) (decided
   2026-12-10), which now holds Tests only.
+  The owner also set the Arena's direction, to be planned later: the
+  benchmarks make a short list, then blind side-by-side replies in ordinary
+  chats over a week or two pick among it, and Results shows both.
 - **2026-12-17**: **No raw input is left but one accepted exception, and
   the interface standard's ratchet is at its floor (part 5 of 5).** Nine of
   the last ten counted uses were replaced: the chats search is a composite field like the lists' search,

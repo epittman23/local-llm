@@ -47,11 +47,11 @@ built here.
 
 | Piece | Today | Changes in |
 |---|---|---|
-| Harness mode | `benchmarks/evaluation/harness.py` answers an item through the chat pipeline: a Workspace model entry's prompt and params, a `temporary:benchmark-<hex>` chat id per item (no chat row), an ephemeral sandbox per item, the whole `output` list stored, the final message graded. Reached only through the API (`harness_model` on `POST /api/v1/benchmarks/tests/run` or `/item`). | Phases 1-3 |
-| Tools offered | Cut to the sandbox's four code tools (`ENGINE_TOOLS`: `bash`, `view`, `write_file`, `str_replace`), decision D3 of benchmarks-through-the-app.md, because the other builtin tools browse the user's notes, chats and knowledge, and `ask_user` would pause the reply. | Phase 1 |
-| The user | The admin who starts the run. The synthetic request is `internal`, which also drops the sub-agent (`delegate_task`) and memory-writing tools. | Phase 1 |
+| Harness mode | `benchmarks/evaluation/harness.py` answers an item through the chat pipeline: a Workspace model entry's prompt and params, a `temporary:benchmark-<hex>` chat id per item (no chat row), an ephemeral sandbox per item, the reply's whole `output` list stored (output files listed but not stored), the final message graded. Reached only through the API (`harness_model` on `POST /api/v1/benchmarks/tests/run` or `/item`). | Phases 1-3 |
+| Tools offered | Cut to the sandbox's four code tools (`ENGINE_TOOLS`: `bash`, `view`, `write_file`, `str_replace`), decision D3 of benchmarks-through-the-app.md, because the other builtin tools browse the user's notes, chats and knowledge, and `ask_user` would pause the reply. Skills are limited to the entry's own (`offer_all_skills: False`), so `view_skill` is not offered. | Phase 1 |
+| The user | The admin who starts the run. The synthetic request is `internal` (`request.state.internal` and `metadata['internal']`), which drops the sub-agent (`delegate_task`) and memory-writing tools, and also leaves chat timers uncancelled, skips pending sub-agent messages, and runs fan-out in turn instead of as a task (`main.py`). | Phase 1 |
 | Sandbox image | Pinned to `data` for every call; a `bash` call naming `web` is told so. | Phase 1 |
-| Routing guard | D4: the entry must resolve to `http://127.0.0.1:<served port>` or `localhost`, checked before the call and on every upstream request; anything else is refused. | Phase 2 |
+| Routing guard | D4: the entry must resolve to `http://127.0.0.1:<served port>` or `localhost`, checked before the call (`prepare`) and on every upstream request (`tracing(allow=...)` over `utils/upstream_trace.py`); anything else is refused. | Phase 2 |
 | Grouping | `harness_sha` beside `system_sha` and `config_id`. Compare and Report leave harness results out until they group and label by `harness_sha` (`models/benchmarks/tests.py`). | Phase 3 |
 | Tests page | No switch; every run from the page is bare (`runner.ask` straight to `llama-server`). | Phase 3 |
 | Tune | Asks through the bare runner. | Unchanged |
@@ -62,18 +62,31 @@ built here.
 ### Phase 1: the harness offers what a chat offers
 
 - **Tools.** The harness stops cutting the tool list to `ENGINE_TOOLS`. It
-  offers every tool the pipeline offers the entry in a chat, minus a short,
-  named exclusion list kept in `harness.py`:
-  - `search_web` and `fetch_url`: the datasets and their solutions are on
-    the open web, so either would let a model look answers up
-    (decided here, not asked: `fetch_url` is web access by another name);
-  - `ask_user`: it pauses the reply and no one is there to answer.
+  offers what the pipeline offers the entry in a chat
+  (`_BUILTIN_TOOL_SELECTORS` in `utils/tools.py`), minus a named exclusion
+  list kept in `harness.py`, for one of two reasons:
+  - **The answer could be looked up:** `search_web` and `fetch_url` (the
+    datasets and their solutions are on the open web; `fetch_url` is web
+    access by another name).
+  - **It acts outside the item:** `ask_user` (it pauses the reply and no
+    one is there to answer); the automation tools (`create_automation`,
+    `update_automation`, `toggle_automation`, `delete_automation`,
+    `list_automations`), since a scheduled job would outlive the run and
+    fire later; the calendar tools, which write events; and `notify`, which
+    reaches the owner.
 
-  Everything else stays: memory, notes, chats, channels, knowledge,
-  skills (`view_skill`), `delegate_task`, `timer`, and image tools when
-  image generation is on. The offered list is read back from the upstream
-  request, as today, and recorded in the harness spec, so a run under a
-  different tool set gets a different `harness_sha`.
+  What stays: the sandbox's code tools, memory, notes, chats, channels,
+  knowledge, skills (`view_skill`), the time tools, `timer`, and image
+  tools when image generation is on. `create_tasks` and `update_task` are
+  offered only on saved chat ids, so a `temporary:` item never gets them;
+  that is recorded, not changed. `delegate_task` stays only if its check
+  below passes. The offered list is read back from the upstream request, as
+  today, and recorded in the harness spec, so a run under a different tool
+  set gets a different `harness_sha`.
+- **Skills.** `offer_all_skills` is no longer forced off, so the model sees
+  the skills a chat would show the benchmark user (those shared with all
+  users) and can load one with `view_skill`. The list offered is recorded in
+  the spec, so adding a skill changes the `harness_sha`.
 - **A benchmark user.** Items run as a dedicated user, `lllm-benchmark`,
   that owns no notes, chats, memories, channels or knowledge, so the tools
   above find nothing of the owner's. It is created by a data migration,
@@ -81,11 +94,21 @@ built here.
   the Workspace model entries a run names. The admin who starts the run is
   recorded with the run, as today. Builtin tools are offered by model, not
   by user (D3), so the user is what keeps the owner's data out of reach.
-- **Not `internal`.** The synthetic request keeps the tool-round cap but no
-  longer sets `request.state.internal`, so sub-agents and memory writes
-  behave as in a chat. Memory writes land on the benchmark user, whose
-  memories are cleared at the start of each run, so one item cannot help the
-  next.
+- **A `benchmark` flag, not "not `internal`".** The request stays
+  `internal`, so timers, pending sub-agent messages and fan-out keep their
+  current harness behaviour. A separate flag, `request.state.benchmark_chat`,
+  tells the tool selector to offer `delegate_task` and the memory-writing
+  tools that `internal` drops. Memory writes land on the benchmark user,
+  whose memories are cleared at the start of each run, so one run cannot
+  help the next.
+- **Sub-agents under a temporary parent.** `utils/subagents.py` looks up a
+  parent `Chat` row and writes sub-agent chats as real rows, and a
+  `temporary:` item has no parent row. Phase 1 first checks, with a pytest
+  that makes one `delegate_task` call from a harness item, whether the path
+  works. If it does, the sub-agent chats it writes belong to the benchmark
+  user and are deleted when the item ends, with its sandbox. If it cannot
+  work without a parent row, `delegate_task` joins the exclusion list, the
+  decisions entry says why, and making it work is its own later change.
 - **Both sandbox images.** The `data` pin is lifted: the model picks
   `data` or `web` as it would in a chat. Both images' digests go in the
   spec, and an unknown digest still refuses the item.
@@ -94,8 +117,8 @@ built here.
   retrieval) is recorded in the spec so that a later dataset with
   attachments measures the setting the owner uses.
 - **Unchanged:** a `temporary:` chat id per item, an ephemeral sandbox per
-  item released when it ends, outputs listed but not stored, the full
-  `output` list kept for Answers, the final message graded.
+  item released when it ends, output files listed but not stored, the
+  reply's full `output` list kept for Answers, the final message graded.
 - A `benchmark_schema_note` row records that harness specs now carry the
   tool list, both images and the user, so runs either side never share a
   `harness_sha`.
@@ -134,10 +157,13 @@ built here.
 
 ### Phase 4: a Server page in the sidebar
 
-- **`/server`**, a top-level sidebar item for admins (behind the same
-  `features.enable_benchmarks` flag), holds what Serve and Live hold today:
+- **`/server`**, a top-level sidebar item for admins, holds what Serve and Live hold today:
   start, stop and profiles at the top, the served model's live telemetry
   below. Nothing about it changes but where it lives.
+- It stays behind the `features.enable_benchmarks` flag for now, because
+  serving, telemetry and the benchmarks share one backend router and one
+  switch; splitting the flag is not needed until a deployment wants one
+  without the other.
 - `/benchmarks/serve` and `/benchmarks/live` redirect to `/server`, keeping
   their query parameters (NAV-1).
 - Benchmarks keeps a one-line status of what is served (model, profile,
@@ -146,22 +172,33 @@ built here.
   holds Tests only (with this plan's Answer as field), and the Overview's
   "what is running now" links to the Server page for serving.
 
-## Related: Arena and Playground (not built here)
+## Arena and Playground
 
 Both are inherited from Open WebUI.
 - **Playground** (`/playground`, admin) is a bare chat: no Workspace
   entry, no tools, no retrieval. The system prompt and sampling settings
   are set by hand. Its Completions tab continues raw text. It is a
-  scratchpad for poking a model directly.
+  scratchpad for poking a model directly, and stays as it is.
 - **Arena** is blind comparison. An "arena model" in the picker answers
-  with one of the real models chosen at random; thumbs on its replies feed
-  an Elo-style leaderboard under Admin > Evaluations. It has been off since
-  2026-11-15 (#990), with message rating.
+  with one of the real models chosen at random, and thumbs on its replies
+  feed an Elo-style leaderboard under Admin > Evaluations. It has been off
+  since 2026-11-15 (#990), with message rating.
 
-How they fit: the benchmarks say which system answers correctly; the Arena
-would say which one the owner prefers to use. Turning the Arena back on is
-a setting, not code, and is left for when there are local models worth
-comparing (the inference server).
+**Direction (owner, 2026-12-18), not built here.** The two work in
+sequence. The benchmarks make a short list: the configurations that clear
+the bar on coding, math and data analysis. The Arena then picks among that
+short list from real use. It is not a page to visit: for a week or two it
+runs quietly in ordinary chats, and every so often a reply comes as two
+answers side by side from two short-listed entries, and the owner keeps
+one. That is the honest signal, since it is the owner's own questions, not
+test items. Results shows both: benchmark scores beside the Arena's
+ratings for the same entries.
+
+This needs its own plan (side-by-side replies, picking which chats get
+them, how often, and joining ratings to Results) and waits until there are
+local models worth comparing, on the inference server. Nothing in Phases
+1-4 depends on it, but Phase 3 keys Results by Workspace entry so the
+ratings can join later.
 
 ## Decisions
 
@@ -174,9 +211,15 @@ All made by the owner on 2026-12-18.
 | Where serving lives | A top-level sidebar item, outside Benchmarks. |
 | Cloud runs | Allowed, against OpenRouter entries, kept apart from local results everywhere. |
 | Mechanism | A flag on the one chat pipeline, not a copy of it (stated by the owner during the same conversation). |
+| Arena | Later, in its own plan: the benchmarks make a short list, then blind side-by-side replies in ordinary chats over a week or two pick among it, and Results shows both. |
 
 Decided here from the code and AGENTS.md (not asked):
-- `fetch_url` and `ask_user` are excluded with `search_web`;
+- `fetch_url`, `ask_user`, the automation and calendar tools and `notify`
+  are excluded with `search_web`;
+- the request stays `internal`, with a `benchmark_chat` flag for the tools
+  `internal` drops;
+- `delegate_task` stays only if a sub-agent works under a `temporary:`
+  parent;
 - the benchmark user is created by a data migration and cannot sign in;
 - its memories are cleared at the start of each run;
 - the `data` pin is lifted, both image digests recorded;
@@ -188,7 +231,7 @@ Decided here from the code and AGENTS.md (not asked):
 
 | Phase | PR | Tests | Docs |
 |---|---|---|---|
-| 1 | Harness tool set, benchmark user, not `internal`, both images, schema note | pytest: the offered list equals the chat's minus the exclusions; the user owns nothing and cannot sign in; memories cleared per run; spec carries tools, images, user | benchmarks.md "Through the app"; decisions; roadmap |
+| 1 | Harness tool set, benchmark user, `benchmark_chat` flag, skills, both images, schema note | pytest: the offered list equals the chat's minus the exclusions, against a reviewed list; one `delegate_task` call from a harness item; the user owns nothing and cannot sign in; memories cleared per run; spec carries tools, skills, images, user | benchmarks.md "Through the app"; decisions; roadmap |
 | 2 | Cloud target and guard, grouping key | pytest: a cloud run refuses a reroute; cloud and local never pool in Compare | benchmarks.md; decisions |
 | 3 | Tests form, Compare/Report by `harness_sha`, Answers shows tool steps | Vitest and Playwright for the form and grouping; a real-stack run on the agent account (workflow E) | benchmarks.md; README "Pages and URLs" if a query parameter is added |
 | 4 | `/server`, redirects, the status line, the rework plan's Run page revised | Playwright for the redirects and the page; route tests | README "Pages and URLs"; MAP.md; frontend.md; benchmarks-rework.md |
@@ -202,9 +245,9 @@ Phase 4 does not depend on 1-3 and may be built with the rework's Phase 4.
   prompts and more rounds; on the laptop a run takes far longer than a bare
   one. The per-item time limit already bounds an item, and the owner does
   not plan to rely on local numbers before the inference server.
-- **A tool could still reach outside data.** `fetch_url` and `search_web`
-  are excluded by name; a tool added later that reaches the web would be
-  offered automatically. Phase 1 adds a test that fails when the offered
+- **A tool could still reach outside data or outlive the run.** The
+  exclusions are by name; a tool added later that reaches the web or
+  schedules something would be offered automatically. Phase 1 adds a test that fails when the offered
   list gains a tool not on a reviewed list, so a new tool is a conscious
   choice.
 - **Sub-agents multiply cost and time.** A `delegate_task` call opens a
