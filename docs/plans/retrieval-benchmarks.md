@@ -19,7 +19,8 @@ the results. The owner also wants the reranker and the chunking and search
 settings improved, from measurements rather than guesses.
 
 When the plan is done:
-- the default embedding model is Qwen3-Embedding-0.6B;
+- the embedding model in use is whichever of bge-m3 and
+  Qwen3-Embedding-0.6B scores better on the Retrieval page;
 - Benchmarks can score retrieval on its own (whether the right passages
   come back near the top) for any embedding model, chunking, number of
   results, hybrid weight and reranker, and store and compare the scores
@@ -45,20 +46,20 @@ When the plan is done:
 
 ## Design
 
-### Phase 1: Qwen3-Embedding-0.6B as the default
+### Phase 1: Qwen3-Embedding-0.6B made ready to compare
 
-- The configured model moves from `BAAI/bge-m3` to `Qwen/Qwen3-Embedding-0.6B`
-  (the owner's decision), still through sentence-transformers in the
-  backend (engine empty), so uploads and retrieval never depend on a
-  `llama-server` being up. A served copy is Phase 3's candidate, not the
-  default.
-- **How it is switched.** The stored setting is what runs, so the change
-  is made where the app reads it: Admin > Settings > Documents (by the
-  owner, with the values given, since the agent account cannot write
-  settings; workflow F), followed by Reindex. The code default in
-  `config.py` moves to the same model, so a fresh database starts there.
-- The reranker (`bge-reranker-v2-m3`), hybrid search and the top-k values
-  stay as configured; Phase 2 measures them.
+- Nothing the app runs changes in this phase: bge-m3, its reranker, hybrid
+  search and the top-k values stay as configured. The owner chose to
+  measure first and switch to the winner (Phase 2).
+- Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B are added to
+  `docs/guides/model-downloads.md` (the backend runs offline), and the
+  code default in `config.py` moves from all-MiniLM-L6-v2 to the configured
+  bge-m3, so a fresh database starts on what runs today.
+- **How a switch is made**, once Phase 2 picks a winner: in Admin >
+  Settings > Documents, where the stored setting is read (by the owner,
+  with the values given, since the agent account cannot write settings;
+  workflow F), followed by Reindex. The code default follows in the same
+  PR.
 - **The query instruction.** Qwen3-Embedding expects queries to carry a
   task instruction (`Instruct: <task>` then `Query:`) and documents none.
   The app's `RAG_EMBEDDING_QUERY_PREFIX` applies one fixed prefix to
@@ -174,7 +175,7 @@ All made by the owner on 2026-12-18.
 | Dataset | A public set first, for reproducible results; a set built from the owner's own documents later. |
 | Embedding models | Compare sentence-transformers models and models served by `llama-server`, now. |
 | Location | A Retrieval part of the Benchmarks section, stored and compared like the other tests. |
-| Default model | Switch to Qwen3-Embedding-0.6B. The owner decided this believing the app ran MiniLM; that it runs bge-m3 was put to them the same day, with measuring first as the alternative (open until answered). |
+| Default model | Measure first: Qwen3-Embedding-0.6B against the configured bge-m3 on the Retrieval page, then switch to the winner (the owner, after learning the app runs bge-m3, not MiniLM; this replaces their first answer, a switch to Qwen3 up front). |
 | Reranker and settings | Improve them from measurements: Phase 2 compares rerankers, the candidate count, chunking and hybrid search against the configured setup. |
 | Own plan | Retrieval testing is its own plan and docs PR, not a phase of benchmark-chat-mode.md. |
 
@@ -190,7 +191,7 @@ Decided here from the code and AGENTS.md (not asked):
 
 | Phase | PR | Tests | Docs |
 |---|---|---|---|
-| 1 | Default model and stored setting, query prefix, download guide, throughput measured | pytest: the default and prefix are applied to queries only; a 1024-dimension vector round-trips through pgvector | dependencies.md, model-downloads.md, README model setup, decisions, roadmap |
+| 1 | Code default to bge-m3, query prefix, download guide, throughput of both embedders measured | pytest: the default and prefix are applied to queries only; a 1024-dimension vector round-trips through pgvector | dependencies.md, model-downloads.md, README model setup, decisions, roadmap |
 | 2 | Dataset, retrieval runner on the app's code, tables (migration), dimension guard, Retrieval page | pytest on the metrics against hand-computed cases; the throwaway collection is always dropped; a model longer than the column is refused; Vitest and Playwright for the page | benchmarks.md, README "Pages and URLs", MAP.md |
 | 3 | Embedding profiles, second `llama-server`, Server page controls | pytest on the profile kind and fingerprint; a real-stack run (workflow E) | llama-cpp.md, AGENTS.md "Local inference", decisions |
 | 4 | Attachments on chat-mode items, an end-to-end dataset | pytest that attachments are removed after each item | benchmarks.md, decisions |
