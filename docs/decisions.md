@@ -16,7 +16,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   Parents were opened the same day for the plans with work left: benchmark
   chat mode (#1242), retrieval benchmarks (#1247), the Benchmarks rework
   (#1252) and the math and statistics benchmarks (#1258), plus #1261 (agent
-  account phase 3) and #1262 (ling3's file-context setting). A GitHub
+  account phase 3) and #1262 (ling3's file-context setting), single-step
+  items tracked without sub-issues. A GitHub
   Project board over them is set up by the owner, since a session can reach
   only repository endpoints.
 - **2026-12-18**: **Benchmarks are to test the assistant as a temporary

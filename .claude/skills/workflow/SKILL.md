@@ -38,7 +38,7 @@ job, and nothing is built until the plan is approved.
    - Anything decidable from the code, the interface standard or AGENTS.md
      is decided, not asked, and stated in the plan.
 4. **Write the plan** in `docs/plans/<feature>.md`, on a branch fresh from
-   `main` that becomes the docs PR of step 6 (the canvas plan is the
+   `main` that becomes the docs PR of step 7 (the canvas plan is the
    model): what the owner asked for; what exists today and what changes;
    the design; a **Decisions** section recording each owner answer with its
    date; phases, each one PR with its tasks, tests and docs; risks and how
@@ -49,10 +49,14 @@ job, and nothing is built until the plan is approved.
 6. **Open its tracking issues** (owner decision 2026-12-18), so the owner
    can follow every feature on GitHub without reading the docs: one parent
    issue for the plan, labelled `tracking` and `enhancement`, linking the
-   plan file; and one sub-issue per phase, attached with the sub-issues API
+   plan file; and one sub-issue per phase, labelled `enhancement` and its
+   areas but not `tracking`, attached with the sub-issues API
    (`gh api -X POST repos/epittman23/local-llm/issues/<parent>/sub_issues
-   -F sub_issue_id=<the child's id, not its number>`). The plan PR's body
-   names the parent; each phase PR's body holds `Closes #<its sub-issue>`.
+   -F sub_issue_id=<id>`, where the id is the child's database id from
+   `gh api repos/epittman23/local-llm/issues/<n> --jq .id`, not its number).
+   A single-step item gets a `tracking` issue with no sub-issues. The plan
+   PR's body names the parent without `Closes`, which would close it at
+   once; each phase PR's body holds `Closes #<its sub-issue>`.
    A phase added, split or dropped later changes its sub-issue in the same
    PR; close the parent when its last sub-issue closes (section H).
 7. **Land the plan in its own docs PR first, always** (owner decision
@@ -119,8 +123,7 @@ job, and nothing is built until the plan is approved.
    auto-merge applies. The body holds
    `Closes #N` (the squash commit uses the body, and the issue only closes
    from it). A plan phase's PR closes that phase's sub-issue (intake
-   step 6). For UI
-   changes add dark-first screenshots, 16:9 at 1440×810
+   step 6). For UI changes add dark-first screenshots, 16:9 at 1440×810
    and 9:16 at 390×693 (`ui-standard`): push them to the
    `ux-review-2026-11-14` evidence branch and link them by raw URL at a
    commit, so the link never moves.
@@ -277,5 +280,6 @@ served model.
 
 ## H. Closeout
 
-Every PR merged, issues closed, the tracking issue closed with a summary,
+Every PR merged, issues closed, the plan's parent (`tracking`) issue closed
+with a summary once its last sub-issue is closed,
 the cron deleted, memory updated, and a final report to the owner.
