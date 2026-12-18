@@ -14,9 +14,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   had added the footer to it) until the owner deleted the line by hand. The
   owner decided that cloud sessions may carry it and local sessions, which
   `.claude/settings.json` configures to add no attribution, should not. The
-  gate (`.github/scripts/pr_gate.py`) now removes that exact footer from a
-  PR body before checking; the footer in a title or a commit message, any
-  other wording of it, and every other attribution still fail. A squash
+  gate (`.github/scripts/pr_gate.py`) now removes that exact footer from the
+  end of a PR body before checking, only when it stands alone on its line;
+  the footer elsewhere in a body, with other text on its line, in a title or
+  in a commit message, any other wording of it, and every other attribution
+  still fail. The gate cannot tell a cloud session from a local one, so a
+  local session writing the footer by hand would pass; AGENTS.md forbids it. A squash
   merge copies the PR body into the commit, so such commits on `main` carry
   the footer.
 - **2026-12-17**: **No raw input is left but one accepted exception, and

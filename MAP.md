@@ -77,7 +77,7 @@ Agent tooling, described in `docs/guides/agent-tooling.md`:
   attribution setting, which keeps Claude Code's co-author trailers,
   "Generated with" lines and session links out of commits and pull
   requests (a cloud session's PR-body footer is outside its reach; the PR
-  gate rejects that), and three hooks that run
+  gate allows it at the end of a PR body only), and three hooks that run
   `scripts/agent-account/agent-token`: SessionStart exports the session id
   as `LLLM_AGENT_SESSION`, SessionEnd revokes the session's agent tokens,
   and PreToolUse refuses minting, revoking and starting or stopping the
