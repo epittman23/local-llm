@@ -261,7 +261,7 @@ served model.
    PRs, in what order, how far) outside the repo, and update the hand-back
    after every checkpoint, so a fresh session resumes from it. The
    feature's plan itself is in `docs/plans/` from its docs PR on (intake
-   step 6). Track goals under an ultragoal plan id.
+   step 7). Track goals under an ultragoal plan id.
 3. A session cron, about every 23 minutes at an off-minute, reads the
    hand-back and continues. Each firing also runs `mcp__ccd_pr__get_status`
    on every open PR of the run (or `gh pr checks` without it), so a failure
