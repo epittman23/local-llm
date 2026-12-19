@@ -49,7 +49,13 @@ export function Markdown({
 	};
 	return (
 		<MarkdownEnvContext.Provider value={env}>
-			<div className={cn('markdown-prose w-full min-w-0 text-reading break-words', className)} data-testid="markdown">
+			{/* Positioned, so what it places absolutely (a task's sr-only "Done:", a code block's sr-only status,
+			    KaTeX's hidden MathML) is held inside it and inside any scroller around it, never stretching an
+			    outer one so the page scrolls past its end (#1239, #1149). */}
+			<div
+				className={cn('markdown-prose relative w-full min-w-0 text-reading break-words', className)}
+				data-testid="markdown"
+			>
 				<Blocks tokens={tokens} paragraphSpan={paragraphSpan} />
 			</div>
 		</MarkdownEnvContext.Provider>

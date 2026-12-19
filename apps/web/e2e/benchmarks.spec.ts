@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { documentOverflow, escapedFromScrollers, longMarkdown } from './scroll-helpers';
 import { expect, test } from './test';
 
 const adminUser = {
@@ -723,6 +724,75 @@ test('Answers lists results and renders a selected transcript', async ({ page })
 	await page.getByRole('button', { name: /HumanEval\/3/ }).click();
 	await expect(page.getByText('wrong on purpose')).toBeVisible();
 	await expect(page.getByText('71bc58dd')).toBeVisible();
+});
+
+test('a long Answers transcript scrolls in its pane, never the page past its end (#1239, LAY-7)', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 693 });
+	await page.route('**/api/v1/benchmarks/answers/runs**', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				runs: [
+					{
+						suite_run_id: '20260101T000000Z-abc123',
+						started_at: 1700000000,
+						model: 'qwen38',
+						tier: 'smoke',
+						attempted: 24,
+						passed: 20
+					}
+				]
+			})
+		})
+	);
+	await page.route(/\/api\/v1\/benchmarks\/answers\/\?/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				rows: [
+					{
+						benchmark: 'humanevalplus',
+						item_id: 'HumanEval/3',
+						outcome: 'fail',
+						reason: 'AssertionError',
+						reasoning_chars: 120
+					}
+				]
+			})
+		})
+	);
+	await page.route(/\/api\/v1\/benchmarks\/answers\/one\?/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				benchmark: 'humanevalplus',
+				item_id: 'HumanEval/3',
+				model: 'qwen38',
+				config_id: '71bc58dd',
+				suite_run_id: '20260101T000000Z-abc123',
+				system_name: null,
+				outcome: 'fail',
+				reason: 'AssertionError',
+				timings: null,
+				prompt: 'def has_close_elements(numbers, threshold):\n    """docstring"""',
+				reasoning: null,
+				reasoning_chars: 0,
+				content: [0, 1, 2, 3, 4, 5].map(longMarkdown).join('\n\n')
+			})
+		})
+	);
+
+	await page.goto('/benchmarks/answers');
+
+	await expect(page.getByText('HumanEval/3')).toBeVisible();
+
+	await page.getByRole('button', { name: /HumanEval\/3/ }).click();
+	await expect(page.getByText('Answer 5')).toBeVisible();
+	expect(await escapedFromScrollers(page)).toEqual([]);
+	expect(await documentOverflow(page)).toBe(0);
 });
 
 test('Report generates and renders sanitized markdown plus a figure', async ({ page }) => {

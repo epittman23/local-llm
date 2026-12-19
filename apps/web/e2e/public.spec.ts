@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { fakeSocketServer } from './fake-socket';
+import { documentOverflow, escapedFromScrollers, longMarkdown } from './scroll-helpers';
 import { expect, test } from './test';
 
 const sessionUser = {
@@ -303,6 +304,50 @@ test('a shared chat renders read-only for an anonymous viewer, sanitized, with n
 	expect(await page.evaluate(() => (window as unknown as { __xss?: boolean }).__xss)).toBeUndefined();
 	await expect(page).toHaveTitle('Explaining monads · local-llm');
 });
+
+for (const [width, height] of [
+	[1440, 810],
+	[390, 693]
+] as const)
+	test(`a long shared chat scrolls its messages, never the page past its end, at ${width} px (#1239, LAY-7)`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		await mockConfig(page, baseConfig);
+		const messages: Record<string, unknown> = {};
+		for (let i = 0; i < 6; i++) {
+			const next = i < 5 ? [`u${i + 1}`] : [];
+			messages[`u${i}`] = {
+				id: `u${i}`,
+				parentId: i ? `a${i - 1}` : null,
+				childrenIds: [`a${i}`],
+				role: 'user',
+				content: `Question ${i}`
+			};
+			messages[`a${i}`] = {
+				id: `a${i}`,
+				parentId: `u${i}`,
+				childrenIds: next,
+				role: 'assistant',
+				model: 'qwen38',
+				content: longMarkdown(i)
+			};
+		}
+		await page.route('**/api/v1/chats/share/long', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					id: 'chat-1',
+					chat: { title: 'Long', timestamp: 1700000000000, models: ['qwen38'], history: { currentId: 'a5', messages } }
+				})
+			})
+		);
+		await page.goto('/s/long');
+		await expect(page.getByText('Answer 5')).toBeVisible();
+		expect(await escapedFromScrollers(page)).toEqual([]);
+		expect(await documentOverflow(page)).toBe(0);
+	});
 
 test('a shared chat shows HTML in a message as text: no page styles, forms or overlays from the sharer', async ({
 	page
