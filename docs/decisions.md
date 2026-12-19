@@ -7,6 +7,19 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-19** (later): **The model list marks local models, and one
+  action switches the served model (#1271, phase 1 of
+  [local-models-in-picker.md](plans/local-models-in-picker.md)).**
+  `/api/models` marks a model local when its id or its Workspace entry's
+  base model is a serving profile's alias, and served when the local
+  connection lists that alias; anyone but an admin no longer sees a local
+  model that is not served, which also removes an entry that could only
+  fail. The marking and the filter sit in the route, not in
+  `get_all_models`, whose list is shared with every chat request.
+  `/benchmarks/serve/switch` stops the confirmed benchmark jobs and the
+  current server and starts another profile, and `/serve/check` reports
+  `ready` from `llama-server`'s `/health`. The picker that uses them is
+  phase 2 (#1272).
 - **2026-12-19**: **Local models in the chat's model picker
   ([docs/plans/local-models-in-picker.md](plans/local-models-in-picker.md),
   #1240); planned, nothing built.** The picker lists only what the

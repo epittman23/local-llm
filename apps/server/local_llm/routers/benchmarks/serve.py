@@ -287,12 +287,140 @@ async def check_serve(user=Depends(get_admin_user)):
     p = env_profile.port(prof)
     async with aiohttp.ClientSession() as session:
         model = await env_profile.served_model(session, p, prof)
+        ready = await _health_ok(session, p)
     return {
         'port': p,
         'model': model,
         'profile': prof.get('name'),
         'running': running,
+        'ready': ready,
     }
+
+
+async def _health_ok(session: aiohttp.ClientSession, port: int) -> bool:
+    """Whether llama-server on the port has its model loaded: its /health is 503 while loading, 200 once ready."""
+    try:
+        async with session.get(f'http://127.0.0.1:{port}/health', timeout=aiohttp.ClientTimeout(total=5)) as resp:
+            return resp.status == 200
+    except (TimeoutError, aiohttp.ClientError, OSError):
+        return False
+
+
+# Switching the served model from the chat's picker (#1240, docs/plans/local-models-in-picker.md).
+
+#: How long each job is given to stop during a switch before it is refused.
+_SWITCH_JOB_STOP_TIMEOUT = 60.0
+
+
+def _running_jobs() -> list[str]:
+    """The benchmark jobs a switch would stop, by name, in a fixed order."""
+    from local_llm.routers.benchmarks import prescreen, tests
+    from local_llm.routers.benchmarks import tune as tune_router
+
+    jobs = []
+    if tests.active():
+        jobs.append('tests')
+    if tune_router.running():
+        jobs.append('tune')
+    if prescreen.running():
+        jobs.append('prescreen')
+    return jobs
+
+
+async def _stop_jobs(jobs: list[str]) -> None:
+    """Stop each named job and wait for it, as the backend's own shutdown does."""
+    from local_llm.routers.benchmarks import prescreen, tests
+    from local_llm.routers.benchmarks import tune as tune_router
+
+    stops = {'tests': tests.shutdown, 'tune': tune_router.shutdown, 'prescreen': prescreen.stop_sweep}
+    for job in jobs:
+        try:
+            await asyncio.wait_for(stops[job](), timeout=_SWITCH_JOB_STOP_TIMEOUT)
+        except TimeoutError as e:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_MESSAGES.DEFAULT(f'the {_JOB_WORDS[job]} did not stop in time; try again'),
+            ) from e
+
+
+_JOB_WORDS = {'tests': 'Tests run', 'tune': 'Tune sweep', 'prescreen': 'pre-screen'}
+
+
+async def _switch_blocked(port: int) -> str | None:
+    """Why no switch can happen at all, or None.
+
+    Only asked when neither this backend's server nor a job of its own is
+    running: each of those holds the port or an open run row itself, and a
+    switch stops them first.
+    """
+    if await _port_answers(port):
+        return (
+            f'something this backend did not start is serving on port {port}; '
+            'stop it (it may be a llama-server left running by an earlier backend)'
+        )
+    if await BenchmarkRuns.get_any_active_run() is not None:
+        return 'a server is being recorded by another process'
+    return None
+
+
+@router.get('/switch')
+async def switch_preview(profile: str, user=Depends(get_admin_user)):
+    """What serving `profile` from the chat's picker would stop, and whether it can happen. Starts nothing."""
+    if await BenchmarkProfiles.get_by_name(profile) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    job = _job
+    running = job is not None and job.running
+    jobs = _running_jobs()
+    current = None
+    if job is not None and running:
+        prof = await env_profile.profile(job.config.name)
+        async with aiohttp.ClientSession() as session:
+            model = await env_profile.served_model(session, env_profile.port(prof), prof)
+        current = {'profile': job.config.name, 'model': model}
+    blocked = None
+    if not running and not jobs:
+        blocked = await _switch_blocked(env_profile.port(await env_profile.profile(profile)))
+    return {'current': current, 'jobs': jobs, 'blocked': blocked}
+
+
+class ServeSwitchForm(BaseModel):
+    """Serve this profile in place of whatever is served; `stop_jobs` confirms stopping the running jobs."""
+
+    profile: str
+    stop_jobs: bool = False
+
+    model_config = ConfigDict(extra='forbid')
+
+
+@router.post('/switch')
+async def switch_serve(form_data: ServeSwitchForm, user=Depends(get_admin_user)):
+    """Stop the confirmed jobs and the current server, then start `profile` as Start does with an empty form.
+
+    Returns once llama-server has been spawned; /check's `ready` says when
+    it has loaded. Every refusal is a 409 whose detail says why in words.
+    """
+    async with _start_lock:
+        if await BenchmarkProfiles.get_by_name(form_data.profile) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+        jobs = _running_jobs()
+        if jobs and not form_data.stop_jobs:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_MESSAGES.DEFAULT(
+                    'stopping the ' + ' and the '.join(_JOB_WORDS[j] for j in jobs) + ' was not confirmed'
+                ),
+            )
+        await _stop_jobs(jobs)
+        if _job is not None and _job.running:
+            await _job.stop()
+        # Tune and Tests start without this lock: one begun meanwhile is refused, not raced.
+        started = _running_jobs()
+        if started:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=ERROR_MESSAGES.DEFAULT(f'a {_JOB_WORDS[started[0]]} started during the switch'),
+            )
+        return await _start_serve_locked(ServeStartForm(profile=form_data.profile))
 
 
 @router.get('/stream')

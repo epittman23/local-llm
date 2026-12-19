@@ -160,6 +160,7 @@ timeline
       2026-12-18 (latest) : Features tracked on GitHub : a parent issue per plan with a sub-issue per phase, opened by the workflow skill's intake : parents opened for the plans with work left
       2026-12-18 (last) : One plan for the Benchmarks section : the rework, chat mode, retrieval and math and statistics plans merged and checked against each other : layout first, then back ends, then each page once
       2026-12-19 : Local models in the chat's picker planned : every local model with a Workspace entry listed under Local, for admins : one not served is dimmed and offers Serve now, which stops the current model and any confirmed runs, then switches the chat
+      2026-12-19 (later) : The model list marks local models served or not : members see only the served ones : one switch action stops confirmed jobs and the current server, then serves another profile
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : a mockup of the whole section and a Server page, then the back ends (chat harness, cloud targets, retrieval scoring, statistics), then each page once, then retrieval end to end

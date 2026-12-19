@@ -119,6 +119,21 @@ a profile from the app's own **Serve** page at `/benchmarks/serve` (admin
 only) once `make backend` is running — see [benchmarks.md](benchmarks.md) for
 what that page and its siblings do.
 
+**Switching from the chat** (#1240, backend only so far; the picker's
+dialog is planned in [local-models-in-picker.md](../plans/local-models-in-picker.md)):
+`GET /benchmarks/serve/switch?profile=` says what serving another profile
+would stop (`current`, the running `jobs` among `tests`, `tune` and
+`prescreen`, and `blocked` when a server this backend did not start holds
+the port or a run row is open with no server of ours) and starts nothing.
+`POST /benchmarks/serve/switch` with `{profile, stop_jobs}` refuses (409)
+jobs not confirmed; otherwise it stops each through the helpers the
+backend's shutdown uses (60 s each), then the current server, refuses if a
+job started meanwhile, and starts the profile as Start does with an empty
+form, so the launch flags and `config_id` are Start's. `GET
+/benchmarks/serve/check` carries `ready`, from `llama-server`'s `/health`
+(503 while the model loads), since its `model` falls back to the alias
+while loading. Admin only, like every serving route.
+
 `llama-server` listens on `127.0.0.1` only. It runs with no API key, so binding
 every interface would let anyone on the network use the GPU and skew the
 measurements; everything in this repo reaches it on loopback. To expose it to

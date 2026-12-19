@@ -250,6 +250,7 @@ from local_llm.utils.client_disconnect import client_waits
 from local_llm.utils.embeddings import generate_embeddings
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.json_response import apply_orjson_http_json
+from local_llm.utils.local_models import hidden_from, mark_local, profile_aliases
 from local_llm.utils.logger import start_logger
 from local_llm.utils.middleware import (
     background_tasks_handler,
@@ -1008,9 +1009,14 @@ async def get_models(request: Request, refresh: bool = False, user=Depends(get_v
     # duplicate IDs collapse to the last model. Return the same effective list.
     models = list({model['id']: model for model in models}.values())
 
+    # Local models carry whether they are being served; only an admin can
+    # serve one, so nobody else is shown one that is not (#1240).
+    mark_local(models, await profile_aliases())
+
     # Access-filter first so the per-model payload work below only runs for
     # models the caller can actually see.
     models = await get_filtered_models(models, user)
+    models = [model for model in models if not hidden_from(model, user)]
 
     for model in models:
         info = model.get('info') if isinstance(model.get('info'), dict) else {}
