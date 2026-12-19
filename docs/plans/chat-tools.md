@@ -37,8 +37,9 @@ party, against the project's privacy priority.
 ## Why
 
 - **Context and prefill cost.** `apps/server/local_llm/tools/builtin.py`
-  defines 59 public tool functions. With every category on, their schemas
-  come to an estimated 9,000 tokens (docstrings and parameters at about 4
+  has 62 public top-level functions, about 55 of them tools (the rest are
+  sandbox helpers). With every category on, their schemas come to an
+  estimated 8,000 to 9,000 tokens (docstrings and parameters at about 4
   characters a token; not measured). At `qwen36`'s last recorded prompt
   speed, 72 to 78 tokens/s (historical, WSL2, build 10472), that is about
   two minutes of prefill whenever the cached prefix is lost. Small models
@@ -57,9 +58,9 @@ party, against the project's privacy priority.
 |---|---|---|
 | Tool assembly | `get_builtin_tools` runs `_BUILTIN_TOOL_SELECTORS`; each category is gated by its config key, the model's capability, the chat's feature switch and the user's permission, and a Workspace entry can turn a category off (`meta.builtinTools`). `_builtin_tool_spec(func, ctx)` builds each schema per request. | `utils/tools.py` |
 | Sending tools | Every tool in `tools_dict` is sent upstream in `form_data['tools']`. | `utils/middleware.py`, `_resolve_payload_tools` |
-| Calling tools | `tool_call_handler` looks the name up in the server-side `tools` dict; an unknown name is answered "Tool ... not found". | `utils/middleware.py` |
+| Calling tools | On the native path the name is looked up in the server-side `tools` dict and an unknown one is answered `Error: Tool "<name>" not found.`; the legacy path's `tool_call_handler` only logs it. | `utils/middleware.py` (the native tool-call execution) |
 | Sandbox commands | `bash` runs one command, 1 to 300 s (default the admin's setting, normally 60), stdout and stderr each cut to their first and last 10,000 characters. One command at a time per chat (a per-chat lock); after each command the backend kills every UID 1000 process and checks none is left (owner decision Q10). An idle sandbox stops after 30 minutes; with no free slot, one idle for 60 s may be evicted. | `tools/builtin.py`, `sandbox/manager.py`, docs/guides/sandbox.md |
-| Background work | Only sub-agents: a background `delegate_task` posts an internal `[ASYNC SUBAGENT COMPLETE ...]` message into the parent chat and, when the parent is idle, wakes it with `process_pending_internal_messages`. | `utils/subagents.py`, `run_background` |
+| Background work | Background sub-agents and timers: a background `delegate_task` posts an internal `[ASYNC SUBAGENT COMPLETE ...]` message into the parent chat and, when the parent is idle, wakes it with `process_pending_internal_messages`, which picks up only internal messages of `meta.type` `subagent` or `timer`. | `utils/subagents.py`, `run_background` |
 | File tools | `view` pages text by line (about 20,000 characters a page), shows images, refuses files over 10 MiB; it does not read PDFs. `str_replace` refuses an `old_str` that occurs more than once. | `tools/builtin.py`, `sandbox/workspace.py` |
 | Images | Both sandbox images carry `poppler-utils` and the DuckDB CLI (`infra/sandbox/common/install-common.sh`); the `data` image adds Python with pandas and R. | `infra/sandbox/` |
 | Web fetch | `fetch_url` returns the page's text cut at `web.fetch.max_content_length`, ending "[Content truncated...]"; the rest cannot be reached. | `tools/builtin.py` |
@@ -86,8 +87,9 @@ party, against the project's privacy priority.
   only return tools this request offers.
 - **Calling a deferred tool.** The server still holds every offered tool,
   so dispatch is unchanged. A call to a tool not yet loaded in the chat is
-  answered with an error naming `tool_search`, so the model never calls a
-  tool whose arguments it has not seen.
+  answered, on the native path beside today's "not found" answer, with an
+  error naming `tool_search`, so the model never calls a tool whose
+  arguments it has not seen.
 - **How a loaded schema reaches the model** is settled by phase 7's
   experiment, between:
   - **(A) In the result only.** The schema arrives in `tool_search`'s
@@ -108,12 +110,15 @@ party, against the project's privacy priority.
   written to `/workspace/.jobs/<id>/`. Two new tools: `job_status(job_id)`
   (non-blocking: state, elapsed time, the tail of its output so far) and
   `cancel_job(job_id)`. There is no blocking wait: when the job ends the
-  **chat resumes on its own** (owner decision), through the same path a
-  background sub-agent uses: an internal message
-  `[BACKGROUND JOB COMPLETE <id>]` with the command, status, duration,
-  exit code and output tails, posted under the latest finished reply, and
-  a wake through `process_pending_internal_messages` when the chat is
-  idle (or marked pending while a reply runs).
+  **chat resumes on its own** (owner decision), on the path background
+  sub-agents and timers use: an internal message of a new `meta.type`,
+  `job`, reading `[BACKGROUND JOB COMPLETE <id>]` with the command, status,
+  duration, exit code and output tails, posted under the latest finished
+  reply, and a wake through `process_pending_internal_messages` when the
+  chat is idle (or marked pending while a reply runs). That function's
+  filter is widened to `job`, and the job stores the `run` it was started
+  under (model and settings), as a timer stores `timer.meta.run`, so the
+  wake answers with the same model.
 - **Limits** (owner decision): one running job per chat; at most
   `code_interpreter.sandbox.job_minutes` minutes each (Admin > Settings >
   Code Execution, "Background job limit (minutes)", default 60). The job
@@ -123,11 +128,37 @@ party, against the project's privacy priority.
   survived (Q10); that guarantee is a security property and is kept. A
   job running as UID 1000 would either die at the next foreground call or
   force an exemption into that check. The proposed design runs jobs as a
-  second unprivileged user, UID 1001 (`lllm-job`), in group 1000 with
-  `umask 002`, so files it writes in `/workspace` stay editable by the
-  foreground tools. The Q10 kill and check then run for UID 1001 when the
-  job ends or is cancelled. The `nproc` limit applies per user, so a job
-  and a foreground command each get their own 512.
+  second unprivileged user, UID 1001 (`lllm-job`), in group 1000. The Q10
+  kill and check then run for UID 1001 when the job ends or is cancelled.
+  RLIMIT_NPROC counts per real UID, so a job and a foreground command
+  should each get their own 512 (`sandbox/limits.py` calls it per-UID;
+  phase 5 proves it on Kata).
+- **The verdict while a job runs.** The Q10 verdict (`VERIFY_SCRIPT` in
+  `sandbox/kata.py`) passes only when no UID 1000 process is left **and**
+  no PID was allocated in the guest during its scan (the last-PID field of
+  `/proc/loadavg`), which is what catches a process that keeps forking.
+  A job that forks (joblib, multiprocessing, R workers, a shell loop)
+  allocates PIDs all the time, so the verdict would fail and every
+  foreground call would error while the job runs. The design therefore
+  **freezes the job during the foreground kill and verdict**: an exec as
+  UID 1001 sends `kill -STOP -1` (which reaches every UID 1001 process but
+  the sender), repeated until the PID counter holds still, then the UID
+  1000 kill and the unchanged verdict run, then `kill -CONT -1` as UID
+  1001 resumes the job. A stopped process cannot fork, so the verdict
+  stays exact and nothing is exempted; the job loses a fraction of a
+  second per foreground call. If phase 5's security review rejects this,
+  the fallback is to refuse foreground sandbox calls while a job runs
+  (the chat can still talk, read the job's output with `job_status`, or
+  cancel it); that fallback would go to the owner before phase 6.
+- **Files.** `/workspace` is `0755 1000:1000` today, and files the
+  model's commands make are `0644`, so UID 1001 could neither create its
+  output folder nor write the model's files. From phase 5, the backend
+  makes `/workspace`, `/workspace/outputs` and `/workspace/.jobs` group
+  1000, mode `2775` (setgid, so new files keep group 1000), at each
+  sandbox start, as UID 1000, which owns them; foreground commands and
+  jobs both run with `umask 002`. A file made before phase 5 stays `0644`:
+  a job can read it but not change it, and `job_status` says so when a
+  write fails for that reason.
 - **Holding the sandbox.** The job's exec stream is held by a backend task
   outside the per-chat command lock, so foreground calls go on while it
   runs. A sandbox with a running job counts as in use: the idle reaper
@@ -221,6 +252,18 @@ a `benchmark_schema_note` row (new migration) records the discontinuity.
 Every later schema change in this plan then shows as a new sha instead of
 passing silently.
 
+Which new tools the harness offers, once Benchmarks phase 2 (#1243) has
+it offer every builtin tool but a list of exclusions:
+
+- `preview_data`, the `str_replace` and `view` additions and `fetch_url`
+  paging: offered as in a chat (web search is excluded there already).
+- The job tools: never, since the harness's `temporary:` chats are
+  unsaved (above).
+- `tool_search`: only for an entry set to *On demand*, as in a chat; the
+  setting shows in the request and so in the sha.
+- The `display_*` tools: excluded (phase 10), since nothing draws or
+  grades them in a benchmark run.
+
 ## Decisions
 
 All answered by the owner on 2026-12-19.
@@ -238,7 +281,9 @@ All answered by the owner on 2026-12-19.
 
 Decided in planning (not owner questions; each phase's PR names it again):
 the core set for tool search; job output in `/workspace/.jobs/`; a
-separate guest UID for jobs (subject to phase 5's security review); no
+separate guest UID for jobs, frozen during each foreground kill and
+verdict (subject to phase 5's security review); which new tools the
+benchmark harness offers (below); no
 `await` tool, since D2 replaces it; no `prompt` parameter on `fetch_url`;
 no `sendPrompt` in HTML widgets; quiz answers kept in the browser unless
 sent; the `display` category default on.
@@ -292,25 +337,36 @@ entry.
 
 - **Tasks:** the `lllm-job` user (UID 1001, group 1000) in both images;
   the job runner (exec held outside the command lock, the limit, the Q10
-  kill and check for UID 1001 at the end); idle reaper, eviction and
-  image switch respecting a running job; the `sandbox_job` table and
-  startup closing; the admin setting's backend side.
-- **Tests:** a job outlives several foreground calls; a foreground
-  `kill -9 -1` cannot reach it; the limit stops it; a cancelled job leaves
-  no UID 1001 process; the reaper and eviction skip it; startup marks a
-  left job `interrupted`. The real-sandbox suite on Kata, on a throwaway
-  stack (workflow section E).
+  kill and check for UID 1001 at the end); freezing the job around each
+  foreground kill and verdict; the group-writable `/workspace` folders and
+  `umask 002`; idle reaper, eviction and image switch respecting a running
+  job; the `sandbox_job` table and startup closing; the admin setting's
+  backend side.
+- **Tests:** a job outlives several foreground calls; a **forking** job
+  (a process pool, a shell loop) runs while foreground calls succeed and
+  their verdicts stay exact; a foreground `kill -9 -1` cannot reach it;
+  the limit stops it; a cancelled job leaves no UID 1001 process; a job
+  writes into `/workspace/outputs` and a file the model made after phase
+  5; the reaper and eviction skip it; startup marks a left job
+  `interrupted`. On Kata: `exec --user 1001` works under the container's
+  options, and two UIDs forking in one guest each get their own `nproc`
+  count. The real-sandbox suite runs on a throwaway stack (workflow
+  section E).
 - **Docs:** sandbox.md (the second user, the job lifecycle), decisions.
 - **Reviewer:** Opus, and a security re-review of the Q10 guarantee.
 
 ### Phase 6: background jobs, the tools and resume
 
 - **Tasks:** `bash`'s `background`, `job_status`, `cancel_job`; the
-  completion message and wake; omission for unsaved chats and
-  sub-agents; the admin field on Code Execution; the shutdown teardown.
+  completion message with `meta.type` `job`, the widened filter in
+  `process_pending_internal_messages` and the stored `run`; omission for
+  unsaved chats and sub-agents; the admin field on Code Execution; the
+  shutdown teardown.
 - **Tests:** backend tests of the completion message, the pending path
-  while a reply runs, the wake when idle; Playwright for the settings
-  field; a real-backend run (section E) of a job that resumes a chat.
+  while a reply runs, the wake when idle with the job's model; a job
+  completion arriving beside a sub-agent's and a timer's, none of them
+  lost; Playwright for the settings field; a real-backend run (section E)
+  of a job that resumes a chat.
 - **Docs:** assistant-tools.md, sandbox.md, the `ui-standard` check for
   the settings field.
 
@@ -329,8 +385,8 @@ entry.
 ### Phase 8: tool search, the build
 
 - **Tasks:** `meta.toolLoading` and its Capabilities field; the core set;
-  `tool_search`; the `<deferred_tools>` block; the "load it first" error;
-  the loaded set kept on the chat (if B).
+  `tool_search`; the `<deferred_tools>` block; the "load it first" error
+  on the native tool-call path; the loaded set kept on the chat (if B).
 - **Tests:** with *All up front* nothing changes (a request snapshot);
   with *On demand* only the core set is sent, a search returns only
   offered tools, a call before loading is refused, a loaded tool survives
@@ -353,7 +409,8 @@ three); the sub-issue is split with it.
 
 - **Tasks:** the `display` category and switch; the typed message event
   and its renderer; the four tools and components; confirming, and if
-  needed adding, the rendering of message `embeds`.
+  needed adding, the rendering of message `embeds`; the `display_*` tools
+  added to the benchmark harness's exclusions.
 - **Tests:** backend validation of each tool's limits; Vitest for each
   component (data, empty, error); Playwright of a reply holding each
   widget; a real-backend run.
@@ -367,6 +424,9 @@ three); the sub-issue is split with it.
 | llama.cpp rejects calls to tools absent from `tools` | Phase 7 decides before anything is built; design (B) works either way. |
 | Compaction drops a loaded schema | (B) keeps loaded tools on the chat record; phase 8 tests it. |
 | A second guest user weakens the Q10 kill guarantee | Phase 5 keeps Q10 for both users, adds no exemption, and gets an Opus review and a security re-review. If the review fails it, phase 6 waits and the owner is asked. |
+| A forking job makes the Q10 verdict fail, so foreground calls error | The job is frozen (`SIGSTOP`) during each foreground kill and verdict; a forking-job test in phase 5. Fallback, put to the owner: no foreground calls while a job runs. |
+| UID 1001 cannot write the workspace | Group-writable, setgid folders and `umask 002` from phase 5; files made earlier stay read-only to jobs, and `job_status` says so. |
+| A job completion is swallowed by the sub-agent and timer wake path | A new `meta.type` `job`, a widened filter and a test with all three arriving together. |
 | A job holds a sandbox slot for an hour on a laptop | One job per chat, an admin limit, and `max_running` still caps sandboxes. |
 | A restart kills jobs silently | Startup marks them `interrupted` and the chat is told. |
 | Harness results stop pooling at phase 1 | Intended (D3); the schema note explains it. |

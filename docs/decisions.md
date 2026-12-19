@@ -25,7 +25,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   The benchmark harness's spec will hash tool schemas as well as names, so
   a changed schema can no longer share a sha with the old one. Ten phases,
   under one parent issue; whether the work runs with the owner present or
-  unattended is still to be decided.
+  unattended is still to be decided, and until it is, the owner is
+  present, phase by phase.
 - **2026-12-19**: **The chat's side panel is "Activity", and a chat's code
   folder is its "sandbox" (#1238).** Two things read as "Workspace": the
   left sidebar's Workspace page (models, knowledge, prompts, tools, skills)
