@@ -328,7 +328,7 @@ export function CanvasPanel({
 						}
 					: undefined,
 				// The second button of a toast is its `cancel`: it is the action beside the first, not a dismissal.
-				cancel: offerWriteBack ? { label: 'Save to workspace', onClick: () => void writeBack.run(saved.id) } : undefined
+				cancel: offerWriteBack ? { label: 'Save to sandbox', onClick: () => void writeBack.run(saved.id) } : undefined
 			});
 		}
 	});
@@ -428,7 +428,7 @@ export function CanvasPanel({
 	const writeBackItem = writeBackId !== null && (
 		<DropdownMenuItem disabled={writeBack.pending} onSelect={() => void writeBack.run(writeBackId)}>
 			<HardDriveUploadIcon aria-hidden />
-			Save to workspace
+			Save to sandbox
 		</DropdownMenuItem>
 	);
 	const canAttach = attach !== undefined && shownVersion !== undefined && shownVersion !== null && versions.length > 1;
@@ -633,7 +633,7 @@ export function CanvasPanel({
 			<span className="text-foreground-muted text-dense">
 				{kindLabel(doc)}
 				{doc.source.type === 'knowledge' ? ', from a knowledge source' : ''}
-				{doc.source.type === 'workspace' ? ', from the workspace' : ''}
+				{doc.source.type === 'workspace' ? ', from the sandbox' : ''}
 			</span>
 		</span>
 	) : undefined;

@@ -136,9 +136,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   removed with named buttons, Edit as text for its source) when nothing in it
   would be cut: at most 500 rows and 50 columns, comma-separated; any other CSV
   is edited as text. Other fenced code blocks are not editable
-  (docs/plans/canvas.md). A file the model wrote to its workspace can be put
-  back there from the canvas: Save to workspace (the Copy menu, or the save's
-  toast) writes the version shown over the workspace file, owner only, and asks
+  (docs/plans/canvas.md). A file the model wrote to its sandbox can be put
+  back there from the canvas: Save to sandbox (the Copy menu, or the save's
+  toast) writes the version shown over the sandbox file, owner only, and asks
   first when that file is not one the document held (the model's newer rewrite,
   say); the model sees it the next time it reads the file. A
   knowledge file a reply cites opens from the citation dialog's Open in canvas
@@ -157,7 +157,7 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   reply running no step shows as in progress: one a Stop, a failure or a
   stopped sub-agent left so reads as to do (display only; the stored plan
   keeps it, so a reply that goes on shows it in progress again). The whole
-  plan is also the chat sidebar's Plan tab, which says when a chat has
+  plan is also Activity's Plan tab, which says when a chat has
   none. In the reply the calls are one line
   each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
   plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
@@ -188,21 +188,21 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   stored on a reply that finishes, so a chat opened later shows it (a
   stopped, failed or paused reply keeps none); a sub-agent's chat
   shows its own.
-- **The chat sidebar.** One button on the right of the chat header, on
+- **Activity, the chat's side panel.** One button on the right of the chat header, on
   every chat, opens a side panel with everything about the chat, a tab
   each: Plan, Agents, Files, Context and Controls
   (docs/plans/chat-sidebar.md). Its badge counts the running sub-agents,
-  and its name and tooltip then say so ("2 agents running"), else "Chat
-  sidebar"; a dot on it says the chat's parameters differ from the
+  and its name and tooltip then say so ("2 agents running"), else
+  "Activity" (named "Chat sidebar" until 2026-12-19; #1238); a dot on it says the chat's parameters differ from the
   defaults. It opens on the tab last shown in this browser; the first time,
   on Agents while a sub-agent runs, else on Plan. It shares the side panel
   with the canvas (CNV-2): opening a document closes it, and it closes on
   a chat switch. Controls is the chat's system prompt, files and
   parameters; the Controls shortcut (Settings > Keyboard, unbound by
-  default) opens the sidebar on Controls, or closes it when it is already
+  default) opens Activity on Controls, or closes it when it is already
   there. On a phone it is a full-screen sheet whose
   tab row scrolls sideways if it must.
-- **Sub-agents in the Agents tab.** The chat sidebar's Agents tab lists
+- **Sub-agents in the Agents tab.** Activity's Agents tab lists
   the chat's sub-agents, and says so when it has none. Each row is one
   sub-agent: its task, foreground or background, its state in words
   (running, done, failed, cancelled), when it started and for how long,
@@ -232,18 +232,20 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   ends, its chat takes messages as any chat does, working in the parent
   chat's sandbox where its files are; the parent is not told about that
   later conversation.
-- **The Files tab.** The chat sidebar's Files tab, on every saved chat,
-  browses the chat's `/workspace` (a sub-agent's chat shows its parent's): one folder at a
+- **The Files tab.** Activity's Files tab, on every saved chat,
+  browses the chat's sandbox, its `/workspace` folder (a sub-agent's chat shows its parent's): one folder at a
   time, each opened on its first expand, with Refresh. A file opens read
   only in the canvas with Back to files; one over 10 MiB, a PDF, a link
   or a special file is offered as a download or not at all. Each file has
   Download and each folder, and the root, Download as zip. The app's own
   `/workspace/.lllm` folder (PDF previews, zip scratch) is not listed. A stopped
   sandbox is started for it; while a reply holds the sandbox the tab says
-  the agent is using the workspace, with Try again. A chat that never had
-  a sandbox shows an empty workspace rather than starting one. Where
+  the agent is using the sandbox, with Try again. A chat that never had
+  a sandbox shows an empty sandbox rather than starting one. Where
   neither the code interpreter nor code execution is on, the tab says the
-  chat has no workspace and lists nothing. Uploading, deleting and renaming are not built. The routes,
+  chat has no sandbox and lists nothing. Uploading, deleting and renaming
+  are not built. (The chat calls this folder the sandbox, so "Workspace"
+  means only the left sidebar's page; #1238.) The routes,
   scripts and caps are in sandbox.md, "Browsing the workspace".
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is

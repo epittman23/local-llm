@@ -5,7 +5,7 @@ import { expect, test } from './test';
 /** Controls is the chat sidebar's last tab (docs/plans/chat-sidebar.md): open the sidebar, then the tab. */
 async function openControls(page: Page) {
 	await page.getByTestId('chat-sidebar-button').click();
-	const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+	const panel = page.getByRole('complementary', { name: 'Activity' });
 	await panel.getByRole('tab', { name: 'Controls' }).click();
 	return panel;
 }
@@ -31,7 +31,7 @@ test('the controls panel sets the chat system prompt; it is sent and saved', asy
 	expect(chat.seen.completions[0].params.system).toBe('Answer in French.');
 	expect(chat.seen.completions[0].messages?.[0]).toMatchObject({ role: 'system', content: 'Answer in French.' });
 
-	await panel.getByRole('button', { name: 'Close chat sidebar' }).click();
+	await panel.getByRole('button', { name: 'Close activity' }).click();
 	await expect(panel).toHaveCount(0);
 	await expect(page.getByTestId('chat-sidebar-button')).toBeFocused();
 });

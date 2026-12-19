@@ -49,7 +49,7 @@ test.describe('the context meter, wide', () => {
 
 		// The meter opens the chat sidebar on its Context tab, which holds the breakdown.
 		await meter.click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
 		const breakdown = panel.getByTestId('context-breakdown');
 		await expect(breakdown).toContainText('53,500 of 65,536 tokens (81%)');
@@ -95,7 +95,7 @@ test.describe('the context meter, phone', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await meter.tap();
-		const sheet = page.getByRole('dialog', { name: 'Chat sidebar' });
+		const sheet = page.getByRole('dialog', { name: 'Activity' });
 		await expect(sheet.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
 		await expect(sheet.getByTestId('context-breakdown')).toContainText('20,000 of 65,536 tokens (30%)');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

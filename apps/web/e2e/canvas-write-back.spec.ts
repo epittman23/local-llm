@@ -12,7 +12,7 @@ const V2 = uuid('f2');
 const SOURCE = 'import numpy as np\n\ndef fit(x):\n    return np.mean(x)\n';
 
 const canvas = (page: Page) => page.getByRole('complementary', { name: 'Canvas' });
-const SAVED = 'Saved to the workspace. The model sees it the next time it reads the file.';
+const SAVED = 'Saved to the sandbox. The model sees it the next time it reads the file.';
 
 type Answer = { status: number; json: Record<string, unknown> };
 const WRITTEN: Answer = { status: 200, json: { path: 'outputs/fit.py', bytes: 41 } };
@@ -83,14 +83,14 @@ const openFit = async (page: Page) => {
 };
 const saveToWorkspace = async (page: Page) => {
 	await canvas(page).getByRole('button', { name: 'Copy' }).click();
-	await page.getByRole('menuitem', { name: 'Save to workspace' }).click();
+	await page.getByRole('menuitem', { name: 'Save to sandbox' }).click();
 };
 
 test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('Save to workspace writes the latest version and says the model sees it when it reads the file', async ({
+test('Save to sandbox writes the latest version and says the model sees it when it reads the file', async ({
 	page
 }) => {
 	const server = await mockWriteBack(page, [WRITTEN]);
@@ -103,16 +103,14 @@ test('Save to workspace writes the latest version and says the model sees it whe
 test('a changed file asks first, and Replace repeats the request with force', async ({ page }) => {
 	const changed: Answer = {
 		status: 409,
-		json: { code: 'changed', missing: false, detail: 'The file in the workspace changed after this version.' }
+		json: { code: 'changed', missing: false, detail: 'The file in the sandbox changed after this version.' }
 	};
 	const server = await mockWriteBack(page, [changed, WRITTEN]);
 	await openFit(page);
 	await saveToWorkspace(page);
-	const ask = page.getByRole('alertdialog', { name: 'Replace the workspace file?' });
+	const ask = page.getByRole('alertdialog', { name: 'Replace the sandbox file?' });
 	await expect(ask).toBeVisible();
-	await expect(ask).toContainText(
-		'The file in the workspace changed after this version. Replace it with this version?'
-	);
+	await expect(ask).toContainText('The file in the sandbox changed after this version. Replace it with this version?');
 	await ask.getByRole('button', { name: 'Replace' }).click();
 	await expect(page.getByText(SAVED)).toBeVisible();
 	expect(server.posts.map((p) => p.body)).toEqual([{ force: false }, { force: true }]);
@@ -123,8 +121,8 @@ test('a file that is gone says it will be created, and Cancel writes nothing', a
 	const server = await mockWriteBack(page, [gone]);
 	await openFit(page);
 	await saveToWorkspace(page);
-	const ask = page.getByRole('alertdialog', { name: 'Create the workspace file?' });
-	await expect(ask).toContainText('The file is no longer in the workspace. Create it with this version?');
+	const ask = page.getByRole('alertdialog', { name: 'Create the sandbox file?' });
+	await expect(ask).toContainText('The file is no longer in the sandbox. Create it with this version?');
 	await ask.getByRole('button', { name: 'Cancel' }).click();
 	await expect(ask).toHaveCount(0);
 	expect(server.posts).toHaveLength(1);
@@ -136,15 +134,15 @@ test('a busy workspace and a failure are toasts, and the action can be tried aga
 	const server = await mockWriteBack(page, [busy, down, WRITTEN]);
 	await openFit(page);
 	await saveToWorkspace(page);
-	await expect(page.getByText('The workspace is busy. Try again when the reply has finished.')).toBeVisible();
+	await expect(page.getByText('The sandbox is busy. Try again when the reply has finished.')).toBeVisible();
 	await saveToWorkspace(page);
-	await expect(page.getByText('Could not save to the workspace. Try again.')).toBeVisible();
+	await expect(page.getByText('Could not save to the sandbox. Try again.')).toBeVisible();
 	await saveToWorkspace(page);
 	await expect(page.getByText(SAVED)).toBeVisible();
 	expect(server.posts).toHaveLength(3);
 });
 
-test('after a save the toast offers Save to workspace beside Attach to next message', async ({ page }) => {
+test('after a save the toast offers Save to sandbox beside Attach to next message', async ({ page }) => {
 	const server = await mockWriteBack(page, [WRITTEN]);
 	await openFit(page);
 	await canvas(page).getByRole('button', { name: 'Edit document' }).click();
@@ -153,15 +151,15 @@ test('after a save the toast offers Save to workspace beside Attach to next mess
 	const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Saved as version 2' });
 	await expect(toast.getByRole('button', { name: 'Attach to next message' })).toBeVisible();
 	await expect(toast.getByText('Saved as version 2')).toBeVisible();
-	await toast.getByRole('button', { name: 'Save to workspace' }).click();
+	await toast.getByRole('button', { name: 'Save to sandbox' }).click();
 	await expect(page.getByText(SAVED)).toBeVisible();
 	expect(server.posts).toEqual([{ id: V2, body: { force: false } }]);
 });
 
-test('a chat that is not the signed-in user’s own offers no Save to workspace', async ({ page }) => {
+test('a chat that is not the signed-in user’s own offers no Save to sandbox', async ({ page }) => {
 	await mockWriteBack(page, [WRITTEN], 'someone-else');
 	await openFit(page);
 	await canvas(page).getByRole('button', { name: 'Copy' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Save to workspace' })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Save to sandbox' })).toHaveCount(0);
 });

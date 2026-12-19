@@ -37,21 +37,21 @@ const tab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name
 describe('ChatSidebarDemo', () => {
 	it('opens by itself where it is a column, without taking the focus, beside both kinds of button', () => {
 		const button = show();
-		expect(screen.getByRole('button', { name: 'Chat sidebar' })).toHaveAttribute('aria-pressed', 'false');
+		expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-pressed', 'false');
 		expect(button).toHaveAttribute('aria-pressed', 'true');
-		expect(screen.getByRole('complementary', { name: 'Chat sidebar' })).toBeInTheDocument();
-		expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 2, name: 'Chat sidebar' }));
+		expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument();
+		expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 2, name: 'Activity' }));
 		expect(screen.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 	});
 
 	it('closes from its button or its Close, and opened by hand takes the focus to its heading', () => {
 		const button = show();
 		fireEvent.click(button);
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 		fireEvent.click(button);
-		expect(screen.getByRole('heading', { level: 2, name: 'Chat sidebar' })).toHaveFocus();
-		fireEvent.click(screen.getByRole('button', { name: 'Close chat sidebar' }));
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.getByRole('heading', { level: 2, name: 'Activity' })).toHaveFocus();
+		fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 	});
 
 	it("says what a sub-agent's row and its Stop would do, without asking the server", async () => {

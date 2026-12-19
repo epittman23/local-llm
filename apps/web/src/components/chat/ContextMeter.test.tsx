@@ -33,7 +33,7 @@ describe('ContextMeter', () => {
 		const button = screen.getByRole('button', { name: 'Context: 61% of the window used' });
 		expect(button).toHaveAttribute('data-level', 'ok');
 		// Where it leads, for a screen reader: the numbers are no longer behind it but in the sidebar.
-		expect(button).toHaveAccessibleDescription("Opens the chat sidebar's Context tab");
+		expect(button).toHaveAccessibleDescription('Opens the Context tab in Activity');
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
 		expect(screen.getByTestId('context-threshold')).toBeInTheDocument();
 		fireEvent.click(button);

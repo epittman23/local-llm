@@ -13,8 +13,7 @@ const convo = () => [
 ];
 
 /** The chat sidebar's one button, which holds Controls on a tab (docs/plans/chat-sidebar.md). */
-const sidebar = (page: import('@playwright/test').Page) =>
-	page.getByRole('button', { name: 'Chat sidebar', exact: true });
+const sidebar = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Activity', exact: true });
 
 test('at 390 px the chat sidebar is a full-screen sheet over the chat, and closes back to it (#901)', async ({
 	page
@@ -24,28 +23,28 @@ test('at 390 px the chat sidebar is a full-screen sheet over the chat, and close
 	await page.goto('/c/c1');
 	await sidebar(page).click();
 
-	const sheet = page.getByRole('dialog', { name: 'Chat sidebar' });
-	await expect(sheet.getByRole('heading', { name: 'Chat sidebar' })).toBeFocused();
+	const sheet = page.getByRole('dialog', { name: 'Activity' });
+	await expect(sheet.getByRole('heading', { name: 'Activity' })).toBeFocused();
 	// It covers the whole screen, with its own surface, so nothing of the chat shows through.
 	// (Polled: it slides in.)
 	await expect.poll(async () => await sheet.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
 	expect(await sheet.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toMatch(/rgba\(.*, 0\)|transparent/);
-	await expect(page.getByRole('complementary', { name: 'Chat sidebar' })).toHaveCount(0);
+	await expect(page.getByRole('complementary', { name: 'Activity' })).toHaveCount(0);
 	await expect(sheet.getByRole('button', { name: /close/i })).toHaveCount(1);
 	await expect(sheet.getByRole('separator')).toHaveCount(0);
 	// Its five tabs fit or scroll in their own row; the page never scrolls sideways (LAY-4).
 	await expect(sheet.getByRole('tab')).toHaveCount(5);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-	await sheet.getByRole('button', { name: 'Close chat sidebar' }).click();
+	await sheet.getByRole('button', { name: 'Close activity' }).click();
 	await expect(sheet).toHaveCount(0);
 	await expect(sidebar(page)).toBeFocused();
 
 	// Escape closes it too, back to the same place.
 	await sidebar(page).click();
-	await expect(page.getByRole('dialog', { name: 'Chat sidebar' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog', { name: 'Chat sidebar' })).toHaveCount(0);
+	await expect(page.getByRole('dialog', { name: 'Activity' })).toHaveCount(0);
 	await expect(sidebar(page)).toBeFocused();
 });
 
@@ -57,14 +56,14 @@ test('at 1440 px the chat sidebar is a column beside the chat; the arrows resize
 	await page.goto('/c/c1');
 	await sidebar(page).click();
 
-	const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
-	await expect(panel.getByRole('heading', { name: 'Chat sidebar' })).toBeFocused();
+	const panel = page.getByRole('complementary', { name: 'Activity' });
+	await expect(panel.getByRole('heading', { name: 'Activity' })).toBeFocused();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	expect((await panel.boundingBox())?.width).toBe(384);
 	// The chat stays usable beside it.
 	await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 
-	const handle = panel.getByRole('separator', { name: 'Resize chat sidebar' });
+	const handle = panel.getByRole('separator', { name: 'Resize activity' });
 	await handle.focus();
 	await page.keyboard.press('ArrowLeft');
 	await page.keyboard.press('Shift+ArrowLeft');
@@ -75,7 +74,7 @@ test('at 1440 px the chat sidebar is a column beside the chat; the arrows resize
 
 	await page.reload();
 	await sidebar(page).click();
-	await expect(page.getByRole('separator', { name: 'Resize chat sidebar' })).toHaveAttribute('aria-valuenow', '448');
+	await expect(page.getByRole('separator', { name: 'Resize activity' })).toHaveAttribute('aria-valuenow', '448');
 
 	// Escape from inside closes it and focus returns to its button; Escape in the message box does not.
 	await page.getByRole('textbox', { name: 'Message' }).focus();
@@ -93,7 +92,7 @@ test('the column resizes by dragging its handle', async ({ page }) => {
 	await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
 	await sidebar(page).click();
-	const handle = page.getByRole('separator', { name: 'Resize chat sidebar' });
+	const handle = page.getByRole('separator', { name: 'Resize activity' });
 	const box = await handle.boundingBox();
 	if (!box) throw new Error('The resize handle has no box');
 	await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -109,8 +108,8 @@ test('at 768 px with the sidebar open there is no room for a column: a sheet', a
 	await page.goto('/c/c1');
 	await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveAttribute('class', /w-64/);
 	await sidebar(page).click();
-	await expect(page.getByRole('dialog', { name: 'Chat sidebar' })).toBeVisible();
-	await expect(page.getByRole('complementary', { name: 'Chat sidebar' })).toHaveCount(0);
+	await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
+	await expect(page.getByRole('complementary', { name: 'Activity' })).toHaveCount(0);
 });
 
 test('at 1024 px with the sidebar open the chat sidebar is a column', async ({ page }) => {
@@ -118,7 +117,7 @@ test('at 1024 px with the sidebar open the chat sidebar is a column', async ({ p
 	await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
 	await sidebar(page).click();
-	await expect(page.getByRole('complementary', { name: 'Chat sidebar' })).toBeVisible();
+	await expect(page.getByRole('complementary', { name: 'Activity' })).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -130,7 +129,7 @@ test('at 390 px the chat has one header row, the app bar, holding its title, sid
 	await page.goto('/c/c1');
 	const bar = page.getByRole('banner');
 	await expect(bar.getByText('Arithmetic')).toBeVisible();
-	await expect(bar.getByRole('button', { name: 'Chat sidebar', exact: true })).toBeVisible();
+	await expect(bar.getByRole('button', { name: 'Activity', exact: true })).toBeVisible();
 	await expect(bar.getByRole('button', { name: 'Chat menu', exact: true })).toBeVisible();
 	await expect(page.locator('header[data-page-top]')).toHaveCount(0);
 	// The model picker moved to the composer.
@@ -159,7 +158,7 @@ test('on a short phone the bar folds and the chat’s buttons float at the top r
 	expect(box && box.x + box.width).toBeGreaterThan(370);
 	expect(box?.y).toBe(8);
 	await controls.click();
-	await expect(page.getByRole('dialog', { name: 'Chat sidebar' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(controls).toBeFocused();
 });
