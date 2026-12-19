@@ -117,10 +117,11 @@ Decided while planning (from the code and the standard, not asked):
     itself. Two cases block it then: something answers on the port, or a
     run row is still open (a server recorded by another process).
 - **The switch.** A new `POST /serve/switch` takes `{profile,
-  stop_jobs}`. Under the start lock it:
-  1. refuses with 409 when jobs are running and `stop_jobs` is false, its
-     detail naming them in words (the dialog reads the list from `GET
-     /serve/switch`);
+  stop_jobs}`, where `stop_jobs` lists the jobs the owner confirmed (the
+  ones the dialog named, from `GET /serve/switch`). Under the start lock it:
+  1. refuses with 409 when a job is running that `stop_jobs` does not name,
+     its detail naming them in words, so a job that started after the
+     dialog asked is never stopped unconfirmed;
   2. otherwise stops them and waits for each, through the awaitable
      helpers the backend's shutdown already uses, each bounded by a
      timeout: `tests.shutdown()` for a Tests job, `tune.shutdown()` for a
@@ -189,8 +190,9 @@ Decided while planning (from the code and the standard, not asked):
 
 ### Phase 1: the backend (#1271)
 
-- **Build:** the annotation and filtering in `utils/models.py`, the profile
-  alias lookup, `ready` on `/serve/check`, and `GET` and `POST
+- **Build:** the annotation and filtering in the `/api/models` route
+  (`main.py`), with their helpers in a new `utils/local_models.py`, the
+  profile alias lookup, `ready` on `/serve/check`, and `GET` and `POST
   /serve/switch`.
 - **Tests** (pytest):
   - local and served flags for an entry, a bare alias and a cloud model;
@@ -200,8 +202,8 @@ Decided while planning (from the code and the standard, not asked):
   - the route marks models for an admin and drops unserved local models
     for a member, while `get_all_models`' shared list keeps them;
   - the switch refuses with `jobs` while a Tests job, a sweep or a
-    pre-screen runs, and with `stop_jobs` stops each, then the server, then
-    starts the profile;
+    pre-screen runs that `stop_jobs` does not name, and with them named
+    stops each, then the server, then starts the profile;
   - a job started during the switch is refused, not raced;
   - `blocked` is null while this backend's own server is running, and set
     for a foreign server on the port or an open run row with no server of
