@@ -1,4 +1,5 @@
 import {
+	ArrowDownIcon,
 	ChevronDownIcon,
 	CircleAlertIcon,
 	CircleCheckIcon,
@@ -157,7 +158,20 @@ export function ActionsSection() {
 			id="actions"
 			title="Actions"
 			lead="A view has one filled button: the thing you most likely came to do. Everything else is quieter. A button's label says what will happen, and the confirmation that follows uses the same word."
-			rules={['ACT-1', 'ACT-2', 'ACT-4', 'ACT-5', 'ACT-6', 'ACT-7', 'ACT-8', 'A11Y-1', 'FBK-3', 'COL-4']}
+			rules={[
+				'ACT-1',
+				'ACT-2',
+				'ACT-4',
+				'ACT-5',
+				'ACT-6',
+				'ACT-7',
+				'ACT-8',
+				'A11Y-1',
+				'FBK-3',
+				'COL-4',
+				'COL-5',
+				'SHP-2'
+			]}
 		>
 			<Example
 				title="The five kinds"
@@ -169,6 +183,27 @@ export function ActionsSection() {
 					<Button variant="ghost">Cancel</Button>
 					<Button variant="destructive">Delete profile</Button>
 					<Button variant="link">View the log</Button>
+				</div>
+			</Example>
+			<Example
+				title="Floating over content"
+				note="A control that floats over what scrolls under it, like the chat's jump to latest, is the floating button: an opaque surface-2 fill, the divider edge and the floating shadow, so the text under it never shows through."
+			>
+				<div className="bg-surface-1 border-border-divider relative h-28 overflow-hidden rounded-lg border p-3">
+					<p className="text-foreground-muted text-body">
+						The reply goes on below the fold, and the button stays readable over it. The reply goes on below the fold,
+						and the button stays readable over it. The reply goes on below the fold, and the button stays readable over
+						it.
+					</p>
+					<Button
+						variant="floating"
+						size="icon"
+						aria-label="Jump to latest"
+						className="absolute right-3 bottom-3 rounded-full"
+						onClick={() => toast.success('Jumped to the latest message')}
+					>
+						<ArrowDownIcon />
+					</Button>
 				</div>
 			</Example>
 			<Example

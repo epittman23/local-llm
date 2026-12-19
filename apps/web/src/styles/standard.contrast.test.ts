@@ -94,3 +94,25 @@ describe('the contrast helpers', () => {
 		expect(srgb8Luminance(10, 10, 10)).toBeLessThan(srgb8Luminance(128, 128, 128));
 	});
 });
+
+describe('the floating button (COL-5, SHP-2, #1237)', () => {
+	/** The declarations of the rule whose selector is exactly `selector`. */
+	function rule(selector: string): string {
+		const start = css.indexOf(`\n${selector} {`);
+		if (start < 0) throw new Error(`no ${selector} rule in standard.css`);
+		return css.slice(start, css.indexOf('\n}', start));
+	}
+
+	it('is an opaque floating layer: surface-2, the divider edge and a shadow', () => {
+		const body = rule(':root :is(button, a)[data-variant="floating"]');
+		expect(body).toContain('background-color: var(--surface-2);');
+		expect(body).toContain('border-color: var(--border-divider);');
+		expect(body).toMatch(/box-shadow: [^;]+;/);
+		expect(body).not.toContain('transparent');
+	});
+
+	it('stays opaque on hover', () => {
+		const body = rule(':root :is(button, a)[data-variant="floating"]:hover');
+		expect(body).toContain('background-color: var(--surface-3);');
+	});
+});
