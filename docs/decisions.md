@@ -7,6 +7,26 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-19** (later): **New chat tools planned
+  ([docs/plans/chat-tools.md](plans/chat-tools.md)); planned, nothing
+  built.** The owner compared the app's builtin tools with a reference
+  list of another assistant's session tools and asked for one plan for
+  every gap. Most reference tools already had a counterpart here. The plan
+  adds: tool search (most tools offered by name only and loaded on
+  request, a per-Workspace-entry setting that stays off until measured);
+  background sandbox jobs past the 300-second limit (an admin limit of 60
+  minutes by default, one per chat, run as a second guest user so the
+  kill-after-every-command guarantee is kept, and the chat resuming on its
+  own when a job ends); paging for `fetch_url`; a builtin `preview_data`
+  tool; `replace_all` on `str_replace` and PDF pages in `view`; and
+  display widgets (a chart, a quiz, a comparison card and a sandboxed HTML
+  widget). Widgets that fetch outside data (weather, sports, places,
+  products) were left out, since each would send queries to a third party.
+  The benchmark harness's spec will hash tool schemas as well as names, so
+  a changed schema can no longer share a sha with the old one. Ten phases,
+  under one parent issue; whether the work runs with the owner present or
+  unattended is still to be decided, and until it is, the owner is
+  present, phase by phase.
 - **2026-12-19**: **Local models in the chat's model picker
   ([docs/plans/local-models-in-picker.md](plans/local-models-in-picker.md),
   #1240); planned, nothing built.** The picker lists only what the
