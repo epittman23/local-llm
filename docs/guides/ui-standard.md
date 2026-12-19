@@ -319,6 +319,11 @@ The sidebar is exactly as tall as the window: its header, New chat and
 Search, the destinations and the user row stay put, and only the chat list
 between them scrolls, never sideways. Nothing in a scrolling region is wider
 than the region, since focus can scroll even an `overflow-x: hidden` box.
+Nor does anything in it stretch the page past its end: an absolutely placed
+element (an `sr-only` line, KaTeX's hidden MathML) belongs inside a
+positioned box within the scroller, or the scroller clips nothing and an outer
+box grows. Rendered Markdown is positioned for this, and so is the chat's
+message list (#1149, #1239); `e2e/scroll-helpers.ts` checks a page for it.
 From 768 px the sidebar starts open and is remembered per browser once opened
 or closed. Closed, it is a 48 px rail (`SidebarRail` in
 `components/layout/Sidebar.tsx`): Open sidebar, New chat and Search at the top
