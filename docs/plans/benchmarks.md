@@ -55,7 +55,9 @@ twice.
 | Retrieval planned "a Retrieval page in Benchmarks", which the rework's structure had no place for. | Retrieval is a page of the section, placed by the mockup (phases 1 and 14). |
 | Retrieval's embedding `llama-server` is started "from the Server page", which did not exist yet. | Its profile kind and launcher are back-end work (phase 6); its controls go on the Server page (phase 10). |
 | Retrieval's throwaway collections belong to the benchmark user, which chat mode creates. | Phase 2 comes before phase 5. |
-| Recording the reasoning effort a run used (#1264, decided 2026-12-18) and chat mode's target both change the grouping key. | One back-end change to the key (phase 3). |
+| Recording the reasoning effort a run used (#1264, decided 2026-12-18), chat mode's target and the Workspace entry all change the grouping key. | One back-end change to the key (phase 3), applied to every run, bare and Tune included. |
+| Phase 3 changes the keys before the Results page exists. | The current Compare and Report tabs keep working and show the new keys as plain labels until phase 12. |
+| Retrieval's served embedders (phase 6) feed the Retrieval page. | Phase 14 offers them once phase 6 is in; it works with in-process models alone before that. |
 | The math and statistics phases add items to every tier, and chat mode makes items slower. | Both are measured; the tier sizes are revisited after phase 11 if runs are too long. |
 
 ## Phases
@@ -69,10 +71,15 @@ is free except where a phase names a dependency.
 1. **The clickable mockup of the whole section.** A throwaway route on its
    own branch, built with the app's real components and theme and invented
    data, from the throwaway stack: Overview, Run, Tune, Results and
-   Retrieval, plus the top-level Server page. Run's form includes "Answer
-   as" (Chat or Bare model), the model entry and the target. Old URLs
-   redirect with their parameters (NAV-1). Revised until the owner approves;
-   nothing in stage 3 starts before that. (Rework phase 3.)
+   Retrieval, plus the top-level Server page. The Overview shows what is
+   running now (linking to the Server page) and the current leader per
+   tier; Run's Tests and Run item forms include "Answer as" (Chat or Bare
+   model), the model entry and the target; in Results, Answers opens beside
+   a Compare row and Report is the "write it up" action on a selection. It
+   follows the interface standard, and anything the standard lacks is added
+   to the document, the tokens and `/ui` together. Old URLs redirect with
+   their parameters (NAV-1). Revised until the owner approves; nothing in
+   stage 3 starts before that. (Rework phase 3.)
 
 ### Stage 2: the back ends
 
@@ -81,13 +88,19 @@ is free except where a phase names a dependency.
    and calendar tools, `notify`), as an empty `lllm-benchmark` user that
    cannot sign in, a `benchmark_chat` flag beside `internal`, all skills,
    both sandbox images, the `delegate_task` check under a `temporary:`
-   parent, and a schema note. (Chat mode phase 1.)
+   parent, each entry's file-context setting (whole file or retrieval)
+   recorded in the harness spec for phase 15, and a schema note. (Chat
+   mode phase 1.)
 3. **Targets and result keys.** A `cloud` target for OpenRouter entries
    with its own routing check; Compare and Report group by `harness_sha`,
-   target and the reasoning effort a run used, so none of them pool, and
-   stop leaving harness results out. API only; the pages show it in phase
-   12. (Chat mode phase 2, the back end of its phase 3, and #1264's
-   benchmark decision.)
+   target, Workspace entry and the reasoning effort a run used, so none of
+   them pool, and stop leaving harness results out. Every run records its
+   effort, bare runs and Tune included (the server default when the
+   request sets none). The current Compare and Report tabs keep working
+   until phase 12: the new keys show there as plain labels. Keying by
+   Workspace entry also lets the Arena's ratings join later (see "Not in
+   this plan"). (Chat mode phase 2, the back end of its phase 3, and
+   #1264's benchmark decision.)
 4. **Retrieval made ready to compare.** The code default moves to the
    configured bge-m3; Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B join the
    download guide; the query prefix; embedding throughput of both models
@@ -113,8 +126,8 @@ is free except where a phase names a dependency.
 10. **The Server page**, `/server` in the sidebar: Serve and Live as they
     are today, and the embedding server's controls from phase 6; Benchmarks
     keeps a one-line status of what is served. (Chat mode phase 4.)
-11. **The Run page**: Tests, with Answer as, the model entry and the
-    target. Chat is the default; Tune and Pre-screen stay bare. (Rework
+11. **The Run page**: Tests and Run item, both with Answer as, the model
+    entry and the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
     phase 5 and chat mode phase 3's form.)
 12. **The Results page**: Compare, Answers and Report, grouped and labelled
     by the keys of phase 3, and Answers showing a chat-mode item's tool
@@ -126,7 +139,8 @@ is free except where a phase names a dependency.
     Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B, no reranker, a wider
     candidate net and smaller chunks. The owner then picks the winner,
     applied in Admin > Settings > Documents with a reindex. Depends on
-    phase 5. (Retrieval phase 2, page.)
+    phase 5, and on phase 6 for the served-embedder option (without it,
+    in-process models only). (Retrieval phase 2, page.)
 
 ### Stage 4: end to end
 
@@ -137,6 +151,18 @@ is free except where a phase names a dependency.
 
 Every phase carries its tests and docs as its source plan describes, and
 every page phase carries dark-first screenshots at 1440×810 and 390×693.
+
+## Not in this plan
+
+- **The Arena** (owner direction, 2026-12-18): the benchmarks make a short
+  list, then blind side-by-side replies in ordinary chats pick among it,
+  and Results shows both. It needs its own plan and waits for local models
+  worth comparing; phase 3 keys results by Workspace entry so it can join.
+  See benchmark-chat-mode.md, "Arena and Playground".
+- **The reasoning-effort dropdown in the chat** (#1264): its own issue; only
+  its benchmark decision (every run records its effort) is in phase 3.
+- **All local models in the model picker** (#1240): its own issue; it
+  links to the Server page of phase 10.
 
 ## Decisions
 
