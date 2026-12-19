@@ -99,8 +99,16 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   local when its id, or its entry's base model, is a serving profile's
   alias; the list marks it `local: {profile, alias, served}`, served
   meaning the local connection lists it. Anyone but an admin is shown only
-  the served local models (#1240); grouping them in the picker and serving
-  one from it are planned
+  the served local models (#1240). The picker lists Cloud and Local under
+  their own headings when both are present. For an admin, a local model
+  that is not served stays listed, dimmed, with "Not being served" under
+  its name; choosing it opens a dialog that says what serving it would
+  stop (the model being served and any reply it is writing, and any Tests
+  run, Tune sweep or pre-screen) and offers Serve now, Open the Server page
+  (`/benchmarks/serve?profile=<name>`) and Cancel. Serve now switches the
+  server, waits for the model to load, refreshes the model list and changes
+  the chat to it; closing the dialog meanwhile does not stop the load. `@`
+  in the input offers only models that are served
   ([local-models-in-picker.md](../plans/local-models-in-picker.md)).
 - **Context.** Upload files, attach a knowledge base with `#`, pick a
   skill for one message with `/`, insert a saved prompt from the `+`

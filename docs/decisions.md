@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-19** (latest): **The chat's model picker serves a local
+  model (#1272, phase 2 of
+  [local-models-in-picker.md](plans/local-models-in-picker.md)).** The
+  picker groups models under Cloud and Local; a local model that is not
+  served stays listed for admins, dimmed and labelled "Not being served",
+  and choosing it opens a dialog that names what would stop before Serve
+  now switches the server and, once the model has loaded, the chat. The
+  standard gains the pattern of a choice that cannot be taken now but can
+  be made ready: it stays choosable and says why in words. The picker also
+  hides such a model from anyone but an admin, as the backend does, and
+  `@` in the input offers only served models.
 - **2026-12-19** (later): **The model list marks local models, and one
   action switches the served model (#1271, phase 1 of
   [local-models-in-picker.md](plans/local-models-in-picker.md)).**
