@@ -59,21 +59,21 @@ describe('FilesList', () => {
 		show({ folders: { '': { status: 'loading' } } });
 		expect(screen.getByTestId('files-loading')).toBeInTheDocument();
 		expect(screen.getByRole('status')).toHaveTextContent(
-			'Opening the workspace. A stopped workspace starts first, which can take a few seconds.'
+			'Opening the sandbox. A stopped sandbox starts first, which can take a few seconds.'
 		);
 	});
 
 	it('says an empty workspace is empty, with Refresh and no zip', () => {
 		show({ folders: { '': done({ path: '/workspace', entries: [] }, '') } });
-		expect(screen.getByText('The workspace is empty')).toBeInTheDocument();
+		expect(screen.getByText('The sandbox is empty')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Refresh the files' })).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Download as zip' })).toBeNull();
 	});
 
 	it.each([
-		[409, 'The agent is using the workspace', 'A reply is running a command in it. Try again in a moment.'],
-		[503, "The sandbox couldn't open the workspace", 'may not be set up on this machine'],
-		[404, "Couldn't load the workspace files", "This chat's workspace isn't available."]
+		[409, 'The agent is using the sandbox', 'A reply is running a command in it. Try again in a moment.'],
+		[503, "Couldn't open the sandbox", 'may not be set up on this machine'],
+		[404, "Couldn't load the sandbox files", "This chat's sandbox isn't available."]
 	])('says a %i in words, with Try again', (status, title, text) => {
 		const { onRetry } = show({
 			folders: { '': { status: 'failed', error: new WorkspaceRequestError(status, 'server words'), retrying: false } }
@@ -88,14 +88,14 @@ describe('FilesList', () => {
 
 	it('says any other failure as a failed load, and is busy while it tries again', () => {
 		show({ folders: { '': { status: 'failed', error: new ServerUnreachableError(), retrying: true } } });
-		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the workspace files");
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the sandbox files");
 		expect(screen.getByRole('alert')).toHaveTextContent('The server did not answer.');
 		expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
 	});
 
 	it('lists folders, files with their kind and size, links that cannot be opened, and that there is more', () => {
 		show();
-		const list = screen.getByRole('list', { name: 'Workspace files' });
+		const list = screen.getByRole('list', { name: 'Sandbox files' });
 		const rows = within(list).getAllByTestId('workspace-entry');
 		expect(rows.map((r) => r.dataset.kind)).toEqual(['dir', 'file', 'file', 'file', 'link']);
 		const folder = screen.getByRole('button', { name: 'data' });
@@ -212,8 +212,8 @@ describe('FilesList', () => {
 			folders: { '': { ...ROOT, error: new WorkspaceRequestError(409, 'busy') } as FolderState }
 		});
 		expect(screen.getByRole('button', { name: 'Refresh the files' })).toBeDisabled();
-		expect(screen.getByRole('status')).toHaveTextContent('The agent is using the workspace');
-		expect(screen.getByRole('list', { name: 'Workspace files' })).toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent('The agent is using the sandbox');
+		expect(screen.getByRole('list', { name: 'Sandbox files' })).toBeInTheDocument();
 	});
 
 	it('brings the file that was open into view and focuses it, once', async () => {

@@ -91,7 +91,7 @@ test.describe('the plan above the composer, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		await page.getByTestId('chat-sidebar-button').click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
 		// No reply is running, so the step left in progress reads as to do, as on the pinned plan (planAtRest, #1211).
 		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);

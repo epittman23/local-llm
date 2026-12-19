@@ -21,6 +21,23 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   pre-screen is named in the dialog and stopped only when confirmed. Two
   phases: the backend (which models are local and served, and one switch
   action), then the picker and its dialog.
+- **2026-12-19**: **The chat's side panel is "Activity", and a chat's code
+  folder is its "sandbox" (#1238).** Two things read as "Workspace": the
+  left sidebar's Workspace page (models, knowledge, prompts, tools, skills)
+  and, inside a chat, the folder its code runs in, which the chat sidebar's
+  Files tab, the canvas's Save to workspace and the deletion dialog called
+  the chat's "workspace". The owner decided on 2026-12-18 that the chat
+  sidebar is renamed **Activity** and that the chat calls that folder the
+  **sandbox** everywhere, so "Workspace" means only the left sidebar's page.
+  The panel's button, title, close and resize names, the Context meter's
+  description, the Controls shortcut's name, the Files tab, the canvas's
+  Save to sandbox and its dialogs, and the deletion dialog
+  ("Sandboxes waiting for your answer") say so now. Unchanged: the
+  sandbox's real path, `/workspace`, which file paths and the root zip
+  (`workspace.zip`, named by the server) still show; code identifiers
+  (`ChatSidebar`, `workspace` routes and types); server messages; and the
+  admin settings, which speak to an administrator about the sandbox's
+  workspaces.
 - **2026-12-18** (last): **One plan for the Benchmarks section
   ([docs/plans/benchmarks.md](plans/benchmarks.md)); planned, nothing
   built.** Three benchmark plans of December (the rework, chat mode and

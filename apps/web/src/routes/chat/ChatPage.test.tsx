@@ -103,7 +103,7 @@ describe('ChatPage header', () => {
 
 	it('marks its model row as the top of the page, which toasts start below on a phone (FBK-2)', () => {
 		show();
-		const row = screen.getByRole('button', { name: 'Chat sidebar' }).closest('header');
+		const row = screen.getByRole('button', { name: 'Activity' }).closest('header');
 		expect(row?.hasAttribute('data-page-top')).toBe(true);
 	});
 
@@ -123,7 +123,7 @@ describe('ChatPage header', () => {
 
 	it('toggles the chat sidebar from its one button, with no badge or dot on a new chat', () => {
 		show();
-		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		const button = screen.getByRole('button', { name: 'Activity' });
 		expect(button.getAttribute('aria-pressed')).toBe('false');
 		expect(button.querySelector('[data-testid="controls-changed"]')).toBeNull();
 		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
@@ -131,24 +131,24 @@ describe('ChatPage header', () => {
 		expect(button.getAttribute('aria-pressed')).toBe('true');
 		fireEvent.click(button);
 		expect(button.getAttribute('aria-pressed')).toBe('false');
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 	});
 
 	it('shows Controls on its tab in the side panel, which closes back to the chat (canvas C2)', () => {
 		show();
-		fireEvent.click(screen.getByRole('button', { name: 'Chat sidebar' }));
-		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
+		fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+		const panel = screen.getByRole('complementary', { name: 'Activity' });
 		selectTab('Controls');
 		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
-		expect(screen.getByRole('heading', { level: 2, name: 'Chat sidebar' })).toBeInTheDocument();
-		fireEvent.click(screen.getByRole('button', { name: 'Close chat sidebar' }));
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.getByRole('heading', { level: 2, name: 'Activity' })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 		expect(useUIStore.getState().chatPanel).toEqual({ open: false, tab: 'controls' });
 	});
 
 	it('opens on Plan the first time with no sub-agent running, then on the tab last shown, kept per browser', () => {
 		show();
-		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		const button = screen.getByRole('button', { name: 'Activity' });
 		fireEvent.click(button);
 		expect(screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected')).toBe('true');
 		// A new chat has no plan yet, and says what will be here.
@@ -169,7 +169,7 @@ describe('ChatPage header', () => {
 		expect(screen.getByRole('tab', { name: 'Controls' }).getAttribute('aria-selected')).toBe('true');
 		expect(screen.getByTestId('controls-panel')).toBeInTheDocument();
 		act(() => useUIStore.getState().toggleChatPanel('controls'));
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 	});
 });
 
@@ -301,7 +301,7 @@ describe('ChatPage: a saved chat', () => {
 		} as never);
 		showAt('/c/c1');
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
-		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		const button = screen.getByRole('button', { name: 'Activity' });
 		expect(button.querySelector('[data-testid="controls-changed"]')).not.toBeNull();
 		expect(button.getAttribute('aria-description')).toBe('Controls: 1 changed');
 	});
@@ -499,7 +499,7 @@ describe('ChatPage on a phone (#1091)', () => {
 			</QueryClientProvider>
 		);
 		expect(document.querySelector('header[data-page-top]')).toBeNull();
-		expect(slot).toContainElement(screen.getByRole('button', { name: 'Chat sidebar' }));
+		expect(slot).toContainElement(screen.getByRole('button', { name: 'Activity' }));
 		expect(slot).toContainElement(screen.getByRole('button', { name: 'Temporary chat' }));
 		// The compact picker, in the composer's toolbar.
 		const picker = screen.getByRole('button', { name: /^Model:/ });
@@ -716,7 +716,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		expect(button.classList.contains('tabular-nums')).toBe(true);
 		fireEvent.click(button);
 		expect(button.getAttribute('aria-pressed')).toBe('true');
-		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = screen.getByRole('complementary', { name: 'Activity' });
 		expect(screen.getByRole('tab', { name: 'Agents' }).getAttribute('aria-selected')).toBe('true');
 		expect(panel).toContainElement(screen.getByRole('button', { name: /^Task s2/ }));
 		// A saved chat has all five tabs, in order; Controls is one of them, in the same panel (CNV-2).
@@ -729,7 +729,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		]);
 		selectTab('Controls');
 		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
-		expect(screen.getAllByRole('complementary', { name: 'Chat sidebar' })).toHaveLength(1);
+		expect(screen.getAllByRole('complementary', { name: 'Activity' })).toHaveLength(1);
 	});
 
 	it("says so when a sub-agent couldn't be stopped, and keeps its Stop", async () => {
@@ -752,7 +752,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 			.mockResolvedValueOnce([row('s1', 'done')]);
 		useUIStore.setState({ chatPanel: { open: false, tab: 'agents' } });
 		showAt('/c/c1');
-		fireEvent.click(await screen.findByRole('button', { name: 'Chat sidebar' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the sub-agents");
 		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 		expect(await screen.findByRole('button', { name: /^Task s1/ })).toBeInTheDocument();
@@ -762,13 +762,13 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
 		vi.mocked(getChatSubagents).mockRejectedValueOnce("We could not find what you're looking for :/");
 		showAt('/c/c1');
-		await screen.findByRole('button', { name: 'Chat sidebar' });
+		await screen.findByRole('button', { name: 'Activity' });
 		await waitFor(() => expect(getChatSubagents).toHaveBeenCalled());
 		await new Promise((r) => setTimeout(r, 20));
 		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 	});
 
-	it('reads "Chat sidebar" with no badge once none runs, as on a chat without any', async () => {
+	it('reads "Activity" with no badge once none runs, as on a chat without any', async () => {
 		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
 			chatId === 'c2' ? ({ ...SAVED, id: 'c2' } as never) : (SAVED as never)
 		);
@@ -777,11 +777,11 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		);
 		showAt('/c/c1');
 		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledWith('t', 'c1'));
-		expect(await screen.findByRole('button', { name: 'Chat sidebar' })).toBeInTheDocument();
+		expect(await screen.findByRole('button', { name: 'Activity' })).toBeInTheDocument();
 		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 		cleanup();
 		showAt('/c/c2');
-		await screen.findByRole('button', { name: 'Chat sidebar' });
+		await screen.findByRole('button', { name: 'Activity' });
 		await waitFor(() => expect(getChatSubagents).toHaveBeenCalledWith('t', 'c2'));
 		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 	});
@@ -825,7 +825,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		// Closed stays closed when the chat opens again in this session; another sub-agent's chat still has its note.
 		cleanup();
 		showAt('/c/c1');
-		await screen.findByRole('button', { name: 'Chat sidebar' });
+		await screen.findByRole('button', { name: 'Activity' });
 		await waitFor(() => expect(getChatById).toHaveBeenCalledWith('t', 'c1'));
 		expect(screen.queryByTestId('subagent-banner')).toBeNull();
 		cleanup();
@@ -889,8 +889,8 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		);
 		showAt('/c/c1');
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
-		fireEvent.click(screen.getByRole('button', { name: 'Chat sidebar' }));
-		const panel = screen.getByRole('complementary', { name: 'Chat sidebar' });
+		fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+		const panel = screen.getByRole('complementary', { name: 'Activity' });
 		const step = await within(panel).findByRole('listitem');
 		expect(step.dataset.status).toBe('pending');
 		expect(step).toHaveTextContent('To do: Fit the model');
@@ -926,7 +926,7 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		useUIStore.setState({ chatPanel: { open: false, tab: 'controls' } });
 		showAt('/c/c1');
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
-		const button = screen.getByRole('button', { name: 'Chat sidebar' });
+		const button = screen.getByRole('button', { name: 'Activity' });
 		expect(button.getAttribute('aria-description')).toBeNull();
 		fireEvent.click(button);
 		fireEvent.click(screen.getByRole('button', { name: 'Set the temperature' }));
@@ -945,7 +945,7 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		useUIStore.setState({ chatPanel: { open: true, tab: 'controls' } });
 		showAt('/c/c1?canvas=ws:/workspace/fit.py');
 		await waitFor(() => expect(useUIStore.getState().chatPanel.open).toBe(false));
-		expect(screen.queryByRole('complementary', { name: 'Chat sidebar' })).toBeNull();
+		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 		fireEvent.click(await screen.findByRole('button', { name: 'Back to files' }));
 		await waitFor(() => expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'files' }));
 		expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true');
@@ -964,6 +964,6 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		await screen.findByRole('button', { name: 'Back to files' });
 		act(() => useUIStore.getState().toggleChatPanel('controls'));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to files' })).toBeNull());
-		expect(screen.getByRole('complementary', { name: 'Chat sidebar' })).toBeInTheDocument();
+		expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument();
 	});
 });
