@@ -109,7 +109,7 @@ export function ContextMeter({ reading, onOpen }: { reading: ContextReading | nu
 			size="sm"
 			className="text-foreground-muted max-md:h-11 max-md:min-w-11 tabular-nums"
 			aria-label={label}
-			aria-description="Opens the chat sidebar's Context tab"
+			aria-description="Opens the Context tab in Activity"
 			onClick={onOpen}
 			data-testid="context-meter"
 			data-level={level}

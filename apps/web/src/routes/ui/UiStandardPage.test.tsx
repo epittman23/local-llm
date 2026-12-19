@@ -237,7 +237,7 @@ describe('UiStandardPage (/ui)', () => {
 		expect(canvas().textContent).toContain('Quadrupling the sample halves the standard error.');
 	});
 
-	it('shows Save to workspace and the dialog of each answer the server can give (CNV-6)', async () => {
+	it('shows Save to sandbox and the dialog of each answer the server can give (CNV-6)', async () => {
 		renderPage();
 		const canvas = () => screen.getByRole('complementary', { name: 'Canvas' });
 		const press = async () => {
@@ -245,18 +245,18 @@ describe('UiStandardPage (/ui)', () => {
 				button: 0,
 				pointerType: 'mouse'
 			});
-			fireEvent.click(await screen.findByRole('menuitem', { name: 'Save to workspace' }));
+			fireEvent.click(await screen.findByRole('menuitem', { name: 'Save to sandbox' }));
 			return screen.findByRole('alertdialog');
 		};
 		const first = await press();
-		expect(first.textContent).toContain('Replace the workspace file?');
+		expect(first.textContent).toContain('Replace the sandbox file?');
 		expect(first.textContent).toContain('Replace it with this version?');
 		fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
 		const second = await press();
-		expect(second.textContent).toContain('Create the workspace file?');
+		expect(second.textContent).toContain('Create the sandbox file?');
 		fireEvent.click(within(second).getByRole('button', { name: 'Create' }));
 		expect(
-			await screen.findByText('Saved to the workspace. The model sees it the next time it reads the file.')
+			await screen.findByText('Saved to the sandbox. The model sees it the next time it reads the file.')
 		).toBeTruthy();
 	});
 

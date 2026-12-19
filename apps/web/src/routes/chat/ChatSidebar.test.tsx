@@ -75,10 +75,10 @@ const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
 const selected = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.textContent;
 
 describe('ChatSidebar', () => {
-	it('is one side panel named "Chat sidebar", with Plan, Agents, Files, Context and Controls in that order', () => {
+	it('is one side panel named "Activity", with Plan, Agents, Files, Context and Controls in that order', () => {
 		show();
-		expect(screen.getByRole('complementary', { name: 'Chat sidebar' })).toBeInTheDocument();
-		expect(screen.getByRole('heading', { level: 2, name: 'Chat sidebar' })).toBeInTheDocument();
+		expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument();
+		expect(screen.getByRole('heading', { level: 2, name: 'Activity' })).toBeInTheDocument();
 		expect(tabNames()).toEqual(['Plan', 'Agents', 'Files', 'Context', 'Controls']);
 		// The row scrolls sideways when five tabs do not fit, so the page never does (LAY-4).
 		expect(screen.getByTestId('chat-sidebar-tabs').className).toContain('overflow-x-auto');
@@ -116,10 +116,10 @@ describe('ChatSidebar', () => {
 
 	it('says a chat where code cannot run has no workspace, and lists one where it can', () => {
 		show({ tab: 'files', workspace: false });
-		expect(screen.getByRole('heading', { name: 'This chat has no workspace' })).toBeInTheDocument();
+		expect(screen.getByRole('heading', { name: 'This chat has no sandbox' })).toBeInTheDocument();
 		cleanup();
 		show({ tab: 'files' });
-		expect(screen.queryByRole('heading', { name: 'This chat has no workspace' })).toBeNull();
+		expect(screen.queryByRole('heading', { name: 'This chat has no sandbox' })).toBeNull();
 		expect(screen.getByTestId('files-loading')).toBeInTheDocument();
 	});
 
@@ -168,9 +168,9 @@ describe('ChatSidebarButton', () => {
 		return { onClick, el: screen.getByTestId('chat-sidebar-button') };
 	};
 
-	it('is "Chat sidebar" with no badge, pressed while open, and opens on a click', () => {
+	it('is "Activity" with no badge, pressed while open, and opens on a click', () => {
 		const { onClick, el } = button({ open: true });
-		expect(el).toHaveAccessibleName('Chat sidebar');
+		expect(el).toHaveAccessibleName('Activity');
 		expect(el).toHaveAttribute('aria-pressed', 'true');
 		expect(screen.queryByTestId('chat-sidebar-badge')).toBeNull();
 		fireEvent.click(el);

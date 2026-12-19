@@ -30,7 +30,7 @@ const TAB_NAMES: Record<ChatPanelTab, string> = {
 /**
  * The chat sidebar's one button, in the chat header on every chat: a badge
  * counts the running sub-agents, and then its name says so ("2 agents
- * running"), else "Chat sidebar". Its dot says the chat's parameters differ
+ * running"), else "Activity". Its dot says the chat's parameters differ
  * from the defaults (#996), in words for a screen reader.
  */
 export function ChatSidebarButton({
@@ -48,7 +48,7 @@ export function ChatSidebarButton({
 	phone: boolean;
 	onClick: () => void;
 }) {
-	const name = running > 0 ? agentsButtonText(running) : 'Chat sidebar';
+	const name = running > 0 ? agentsButtonText(running) : 'Activity';
 	return (
 		<Tip content={changed ? `${name}. Controls: ${changed} changed` : name}>
 			<Button
@@ -149,7 +149,7 @@ export function ChatSidebar({
 		<SidePanel
 			open={open}
 			onClose={onClose}
-			title="Chat sidebar"
+			title="Activity"
 			storageKey={storageKey}
 			focusOnOpen={focusOnOpen}
 			defaultWidth={384}
@@ -210,8 +210,8 @@ export function ChatSidebar({
 							/>
 						) : (
 							<ListEmptyState
-								title="This chat has no workspace"
-								description="A workspace is the folder the model keeps its files in when it runs code, and running code is off here."
+								title="This chat has no sandbox"
+								description="A sandbox is the folder the model keeps its files in when it runs code, and running code is off here."
 							/>
 						)}
 					</TabsContent>

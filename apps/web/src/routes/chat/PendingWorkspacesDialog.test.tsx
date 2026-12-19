@@ -84,18 +84,18 @@ const renderDialog = () => {
 };
 
 const listings = () => calls.filter((c) => c.url.endsWith('/sandbox/pending')).length;
-const item = (name: string) => screen.getByRole('region', { name: `Workspace of ${name}` });
+const item = (name: string) => screen.getByRole('region', { name: `Sandbox of ${name}` });
 
 // The shared Select lists its choices, by the chat titles they show, only while open.
 const choicesIn = async (region: HTMLElement) => {
-	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Workspace to remove' }), { key: 'Enter' });
+	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Sandbox to remove' }), { key: 'Enter' });
 	const names = (await screen.findAllByRole('option')).map((o) => o.textContent?.replace(/ \(last used .*\)$/, ''));
 	fireEvent.keyDown(screen.getAllByRole('option')[0], { key: 'Escape' });
 	await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 	return names;
 };
 const choose = async (region: HTMLElement, chat: RegExp) => {
-	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Workspace to remove' }), { key: 'Enter' });
+	fireEvent.keyDown(within(region).getByRole('combobox', { name: 'Sandbox to remove' }), { key: 'Enter' });
 	fireEvent.click(await screen.findByRole('option', { name: chat }));
 };
 
@@ -118,7 +118,7 @@ describe('PendingWorkspacesDialog', () => {
 	it('lists each waiting workspace with its chat, reason and contents', async () => {
 		renderDialog();
 		expect(await screen.findByRole('dialog')).toBeTruthy();
-		const old = await screen.findByRole('region', { name: 'Workspace of Old analysis' });
+		const old = await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
 		expect(within(old).getByText(/Not used for more than 7 days/)).toBeTruthy();
 		expect(within(old).getByText('data/sales.csv')).toBeTruthy();
 		expect(within(old).getByText('2.0 KB')).toBeTruthy();
@@ -127,22 +127,22 @@ describe('PendingWorkspacesDialog', () => {
 		);
 		const cap = item('Untitled chat');
 		expect(
-			within(cap).getByText(/"\u2068New report\u2069" needs a code workspace, and you have the most allowed \(20\)/)
+			within(cap).getByText(/"\u2068New report\u2069" needs a sandbox, and you have the most allowed \(20\)/)
 		).toBeTruthy();
 		expect(within(cap).getByText('The contents could not be listed.')).toBeTruthy();
 		// The workspace the request names first (w-lru, an untitled chat), then the others.
 		expect(await choicesIn(cap)).toEqual(['\u2068Untitled chat\u2069', '\u2068Other chat\u2069']);
 		// No choice for an expired workspace: it is removed or kept itself.
-		expect(within(old).queryByLabelText('Workspace to remove')).toBeNull();
+		expect(within(old).queryByLabelText('Sandbox to remove')).toBeNull();
 	});
 
 	it('removes another workspace for a cap request, then drops the item without listing again', async () => {
 		renderDialog();
-		const cap = await screen.findByRole('region', { name: 'Workspace of Untitled chat' });
+		const cap = await screen.findByRole('region', { name: 'Sandbox of Untitled chat' });
 		await choose(cap, /Other chat/);
 		ids = [EXPIRED.id];
-		fireEvent.click(within(cap).getByRole('button', { name: 'Remove workspace of Untitled chat' }));
-		await waitFor(() => expect(screen.queryByRole('region', { name: 'Workspace of Untitled chat' })).toBeNull());
+		fireEvent.click(within(cap).getByRole('button', { name: 'Remove sandbox of Untitled chat' }));
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'Sandbox of Untitled chat' })).toBeNull());
 		expect(calls.filter((c) => c.method === 'POST')).toEqual([
 			{
 				url: '/api/v1/sandbox/pending/w-lru',
@@ -150,7 +150,7 @@ describe('PendingWorkspacesDialog', () => {
 				body: { action: 'remove', since: 1_700_000_000, workspace: 'w-other' }
 			}
 		]);
-		expect(toastSuccess).toHaveBeenCalledWith('Workspace removed.');
+		expect(toastSuccess).toHaveBeenCalledWith('Sandbox removed.');
 		expect(item('Old analysis')).toBeTruthy();
 		await waitFor(() => expect(calls.filter((c) => c.url.endsWith('/pending/ids')).length).toBe(2));
 		expect(listings()).toBe(1);
@@ -160,19 +160,19 @@ describe('PendingWorkspacesDialog', () => {
 		ids = [EXPIRED.id];
 		pending = [EXPIRED];
 		renderDialog();
-		const old = await screen.findByRole('region', { name: 'Workspace of Old analysis' });
+		const old = await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
 		ids = [];
-		fireEvent.click(within(old).getByRole('button', { name: 'Keep workspace of Old analysis' }));
+		fireEvent.click(within(old).getByRole('button', { name: 'Keep sandbox of Old analysis' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 		expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'keep', since: 1_700_000_000 });
-		expect(toastSuccess).toHaveBeenCalledWith('Workspace kept.');
+		expect(toastSuccess).toHaveBeenCalledWith('Sandbox kept.');
 	});
 
 	it('says why an answer failed and keeps the item', async () => {
 		answer = () => Response.json({ detail: "The workspace's chat is running code" }, { status: 409 });
 		renderDialog();
-		const old = await screen.findByRole('region', { name: 'Workspace of Old analysis' });
-		fireEvent.click(within(old).getByRole('button', { name: 'Remove workspace of Old analysis' }));
+		const old = await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
+		fireEvent.click(within(old).getByRole('button', { name: 'Remove sandbox of Old analysis' }));
 		await waitFor(() => expect(toastError).toHaveBeenCalledWith("The workspace's chat is running code"));
 		expect(item('Old analysis')).toBeTruthy();
 	});
@@ -184,12 +184,12 @@ describe('PendingWorkspacesDialog', () => {
 				: Response.json({ detail: 'down' }, { status: 503 })
 		);
 		renderDialog();
-		expect(await screen.findByText('The workspaces could not be listed: down')).toBeTruthy();
+		expect(await screen.findByText('The sandboxes could not be listed: down')).toBeTruthy();
 	});
 
 	it('stays closed after Decide later until a new request arrives', async () => {
 		const client = renderDialog();
-		await screen.findByRole('region', { name: 'Workspace of Old analysis' });
+		await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
 		fireEvent.click(screen.getByRole('button', { name: 'Decide later' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 		// A reply finishes with nothing new: still closed.
@@ -199,7 +199,7 @@ describe('PendingWorkspacesDialog', () => {
 		ids = [EXPIRED.id, CAP.id, 'w-new'];
 		pending = [EXPIRED, CAP, { ...CAP, id: 'w-new', chat_title: 'Third' }];
 		await act(() => client.invalidateQueries({ queryKey: PENDING_WORKSPACE_IDS_KEY }));
-		expect(await screen.findByRole('region', { name: 'Workspace of Third' })).toBeTruthy();
+		expect(await screen.findByRole('region', { name: 'Sandbox of Third' })).toBeTruthy();
 		expect(listings()).toBe(2);
 	});
 
@@ -212,10 +212,10 @@ describe('PendingWorkspacesDialog', () => {
 			return Response.json({ pending: [EXPIRED], max_workspaces: 20, retention_days: 7 });
 		});
 		renderDialog();
-		await screen.findByText('The workspaces could not be listed: down');
+		await screen.findByText('The sandboxes could not be listed: down');
 		fail = false;
 		fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-		expect(await screen.findByRole('region', { name: 'Workspace of Old analysis' })).toBeTruthy();
+		expect(await screen.findByRole('region', { name: 'Sandbox of Old analysis' })).toBeTruthy();
 	});
 
 	it('drops a removed workspace from the choices of the other items', async () => {
@@ -232,18 +232,18 @@ describe('PendingWorkspacesDialog', () => {
 		ids = [CAP.id, second.id];
 		pending = [CAP, second];
 		renderDialog();
-		const cap = await screen.findByRole('region', { name: 'Workspace of Untitled chat' });
+		const cap = await screen.findByRole('region', { name: 'Sandbox of Untitled chat' });
 		await choose(cap, /Other chat/);
 		ids = [second.id];
-		fireEvent.click(within(cap).getByRole('button', { name: 'Remove workspace of Untitled chat' }));
-		await waitFor(() => expect(screen.queryByRole('region', { name: 'Workspace of Untitled chat' })).toBeNull());
+		fireEvent.click(within(cap).getByRole('button', { name: 'Remove sandbox of Untitled chat' }));
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'Sandbox of Untitled chat' })).toBeNull());
 		// w-other is gone; w-lru (untitled), whose request was answered without removing it, stays a choice.
 		expect(await choicesIn(item('Second'))).toEqual(['\u2068Second\u2069', '\u2068Untitled chat\u2069']);
 		expect(listings()).toBe(1);
 		// The untitled choice is w-lru's id, which is what the answer sends.
 		await choose(item('Second'), /Untitled chat/);
 		ids = [];
-		fireEvent.click(within(item('Second')).getByRole('button', { name: 'Remove workspace of Second' }));
+		fireEvent.click(within(item('Second')).getByRole('button', { name: 'Remove sandbox of Second' }));
 		await waitFor(() =>
 			expect(calls.filter((c) => c.method === 'POST').at(-1)).toEqual({
 				url: '/api/v1/sandbox/pending/w-two',
@@ -256,8 +256,8 @@ describe('PendingWorkspacesDialog', () => {
 	it('asks again for the ids and the list after a refused answer', async () => {
 		answer = () => Response.json({ detail: 'This request changed since it was shown' }, { status: 409 });
 		renderDialog();
-		const old = await screen.findByRole('region', { name: 'Workspace of Old analysis' });
-		fireEvent.click(within(old).getByRole('button', { name: 'Keep workspace of Old analysis' }));
+		const old = await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
+		fireEvent.click(within(old).getByRole('button', { name: 'Keep sandbox of Old analysis' }));
 		await waitFor(() => expect(toastError).toHaveBeenCalledWith('This request changed since it was shown'));
 		await waitFor(() => expect(listings()).toBe(2));
 		expect(calls.filter((c) => c.url.endsWith('/pending/ids')).length).toBeGreaterThanOrEqual(2);
@@ -283,7 +283,7 @@ describe('PendingWorkspacesDialog', () => {
 		];
 		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 		renderDialog();
-		const region = await screen.findByRole('region', { name: `Workspace of ${rtl}` });
+		const region = await screen.findByRole('region', { name: `Sandbox of ${rtl}` });
 		expect(region.querySelector('h3 bdi')?.textContent).toBe(rtl);
 		const cells = within(region).getAllByText('same\u2026');
 		expect(cells).toHaveLength(2);
