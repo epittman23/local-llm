@@ -120,7 +120,7 @@ describe('ModelSelector with local models (#1240)', () => {
 			await vi.advanceTimersByTimeAsync(LOAD_POLL_MS);
 		});
 		await waitFor(() => expect(onChange).toHaveBeenCalledWith(['ling3-chat']));
-		expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', false);
+		expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', []);
 		expect(api.getModels).toHaveBeenCalledWith('t', null, false, true);
 		expect(toast.success).toHaveBeenCalledWith('Now serving Ling 3');
 		expect(screen.queryByRole('dialog')).toBeNull();
@@ -161,7 +161,7 @@ describe('ServeModelDialog (#1240)', () => {
 		expect(screen.getByText('The Tune sweep will stop; it can be resumed from the Tune page.')).toBeVisible();
 		expect(screen.getByText('The pre-screen will stop.')).toBeVisible();
 		fireEvent.click(screen.getByRole('button', { name: 'Serve now' }));
-		await waitFor(() => expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', true));
+		await waitFor(() => expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', ['tests', 'tune', 'prescreen']));
 	});
 
 	it('offers no Serve now when something else holds the server, and keeps the reason behind Details', async () => {
@@ -221,6 +221,33 @@ describe('ServeModelDialog (#1240)', () => {
 			await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS);
 		});
 		expect(await screen.findByText(/did not finish loading in 15 minutes/)).toBeVisible();
+	});
+
+	it('says the app stopped answering when every check fails until the limit', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		api.checkServe.mockRejectedValue(new Error('connection refused'));
+		show();
+		fireEvent.click(await screen.findByRole('button', { name: 'Serve now' }));
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + LOAD_POLL_MS);
+		});
+		expect(await screen.findByText(/The app's server stopped answering while it loaded/)).toBeVisible();
+		expect(screen.queryByText(/The server stopped while it loaded/)).toBeNull();
+	});
+
+	it('stops following a load once it is unmounted: no switch, no toast, no onDone', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const { onServed, onDone, view } = show();
+		fireEvent.click(await screen.findByRole('button', { name: 'Serve now' }));
+		await waitFor(() => expect(api.switchServe).toHaveBeenCalled());
+		view.unmount();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(LOAD_POLL_MS * 3);
+		});
+		expect(onServed).not.toHaveBeenCalled();
+		expect(onDone).not.toHaveBeenCalled();
+		expect(toast.success).not.toHaveBeenCalled();
+		expect(toast.error).not.toHaveBeenCalled();
 	});
 
 	it('says the connection does not list it when it loads but stays unserved', async () => {

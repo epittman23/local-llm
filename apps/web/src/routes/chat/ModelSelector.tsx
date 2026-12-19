@@ -253,7 +253,12 @@ export function ModelSelector({
 	/** A local model that is not served, chosen in a slot: the dialog offers to serve it (#1240). */
 	const [serving, setServing] = useState<{ model: ChatModel; slot: number } | null>(null);
 	const [serveOpen, setServeOpen] = useState(false);
+	// The picker's trigger, found while its list still has focus: the list closes as the dialog opens, so the
+	// dialog's own record of its opener would be the page, and focus must go back here when it closes (NAV-4).
+	const serveOpener = useRef<HTMLElement | null>(null);
 	const serve = (slot: number, model: ChatModel) => {
+		const list = document.activeElement?.closest('[data-slot="popover-content"][id]');
+		serveOpener.current = list ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(list.id)}"]`) : null;
 		setAdding(false);
 		setOpenSlot(null);
 		setCompactOpen(false);
@@ -263,7 +268,11 @@ export function ModelSelector({
 	// The load can outlast this render: the chat changes with the selection as it is then.
 	const latestPick = useRef(pick);
 	latestPick.current = pick;
-	const servingDone = useCallback(() => setServing(null), []);
+	// Only the dialog now shown clears it: one replaced by another model's has nothing left to say.
+	const servingDone = useCallback(
+		(id: string) => setServing((current) => (current?.model.id === id ? null : current)),
+		[]
+	);
 	const serveDialog = serving && (
 		<ServeModelDialog
 			key={serving.model.id}
@@ -271,7 +280,8 @@ export function ModelSelector({
 			open={serveOpen}
 			onOpenChange={setServeOpen}
 			onServed={(id) => latestPick.current(serving.slot, id)}
-			onDone={servingDone}
+			onDone={() => servingDone(serving.model.id)}
+			returnFocusTo={() => serveOpener.current}
 		/>
 	);
 	const remove = (slot: number) => {

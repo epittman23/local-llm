@@ -52,7 +52,8 @@ export function ServeModelDialog({
 	open,
 	onOpenChange,
 	onServed,
-	onDone
+	onDone,
+	returnFocusTo
 }: {
 	model: ChatModel;
 	open: boolean;
@@ -60,6 +61,8 @@ export function ServeModelDialog({
 	onServed: (id: string) => void;
 	/** Called once nothing is under way any more (finished, failed while closed, or closed before starting). */
 	onDone: () => void;
+	/** Where focus goes when the dialog closes, when its opener has gone (the picker's list closes as it opens). */
+	returnFocusTo?: () => HTMLElement | null;
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const queryClient = useQueryClient();
@@ -67,6 +70,16 @@ export function ServeModelDialog({
 	const [phase, setPhase] = useState<Phase>({ kind: 'ask' });
 	const openRef = useRef(open);
 	openRef.current = open;
+	const onDoneRef = useRef(onDone);
+	onDoneRef.current = onDone;
+	// Unmounted (another model chosen, or the chat left): the load goes on, but this dialog stops following it.
+	const gone = useRef(false);
+	useEffect(
+		() => () => {
+			gone.current = true;
+		},
+		[]
+	);
 
 	const preview = useQuery({
 		queryKey: ['serve-switch', profile],
@@ -79,15 +92,16 @@ export function ServeModelDialog({
 
 	// Closed with nothing under way: the parent can forget this model.
 	useEffect(() => {
-		if (!open && phase.kind !== 'loading') onDone();
-	}, [open, phase.kind, onDone]);
+		if (!open && phase.kind !== 'loading') onDoneRef.current();
+	}, [open, phase.kind]);
 
 	const finish = (next: Phase) => {
+		if (gone.current) return;
 		setPhase(next);
 		if (!openRef.current) {
 			if (next.kind === 'failed') toastFailure(`${model.name} could not be served. ${next.message}`, next.error);
 			if (next.kind === 'unlisted') toast.error(UNLISTED);
-			onDone();
+			onDoneRef.current();
 		}
 	};
 
@@ -95,7 +109,7 @@ export function ServeModelDialog({
 		const jobs = preview.data?.jobs ?? [];
 		setPhase({ kind: 'loading' });
 		try {
-			await switchServe(token, profile, jobs.length > 0);
+			await switchServe(token, profile, jobs);
 		} catch (error) {
 			finish({ kind: 'failed', message: 'The server would not start it.', error });
 			return;
@@ -103,13 +117,19 @@ export function ServeModelDialog({
 		const deadline = Date.now() + LOAD_LIMIT_MS;
 		for (;;) {
 			await new Promise((resolve) => setTimeout(resolve, LOAD_POLL_MS));
+			if (gone.current) return;
 			let check: { running?: boolean; profile?: string; ready?: boolean };
 			try {
 				check = await checkServe(token);
-			} catch {
+			} catch (error) {
 				// A missed check (the backend restarting) is not a failed load: ask again.
 				if (Date.now() < deadline) continue;
-				check = {};
+				finish({
+					kind: 'failed',
+					message: "The app's server stopped answering while it loaded. Its log is on the Server page.",
+					error
+				});
+				return;
 			}
 			if (check.running && check.profile === profile && check.ready) break;
 			if (!check.running) {
@@ -130,6 +150,7 @@ export function ServeModelDialog({
 		}
 		void queryClient.invalidateQueries({ queryKey: ['models-all'] });
 		void queryClient.invalidateQueries({ queryKey: ['models'] });
+		if (gone.current) return;
 		if (!listed.some((m) => m.id === model.id && m.local?.served)) {
 			finish({ kind: 'unlisted' });
 			return;
@@ -137,7 +158,7 @@ export function ServeModelDialog({
 		onServed(model.id);
 		toast.success(`Now serving ${model.name}`);
 		onOpenChange(false);
-		onDone();
+		onDoneRef.current();
 	};
 
 	const current = preview.data?.current ?? null;
@@ -147,7 +168,15 @@ export function ServeModelDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-md">
+			<DialogContent
+				className="max-w-md"
+				onCloseAutoFocus={(event) => {
+					const target = returnFocusTo?.();
+					if (!target?.isConnected) return;
+					event.preventDefault();
+					target.focus({ preventScroll: true });
+				}}
+			>
 				<DialogHeader>
 					<DialogTitle>This model is not being served. Serve it now?</DialogTitle>
 					<DialogDescription>

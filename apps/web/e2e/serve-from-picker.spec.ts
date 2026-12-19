@@ -76,7 +76,7 @@ test('a local model not served is listed under Local, and Serve now loads it and
 
 	await expect(dialog).toBeHidden({ timeout: 15_000 });
 	await expect(page.getByRole('button', { name: 'Model: Qwen 4' })).toBeVisible();
-	expect(seen.switches).toEqual([{ profile: 'qwen4', stop_jobs: true }]);
+	expect(seen.switches).toEqual([{ profile: 'qwen4', stop_jobs: ['tests'] }]);
 	await openPicker(page);
 	await expect(page.getByRole('option', { name: /Qwen 4/ })).not.toContainText('Not being served');
 });
@@ -104,6 +104,18 @@ test('a refused start says so in the dialog, with the details and Try again (FBK
 	await expect(dialog).toContainText('llama-server not found');
 	await dialog.getByRole('button', { name: 'Try again' }).click();
 	await expect(dialog.getByRole('button', { name: 'Serve now' })).toBeVisible();
+});
+
+test('Cancel closes the dialog and gives focus back to the picker (NAV-4)', async ({ page }) => {
+	await mockChat(page, { user: { role: 'admin' } });
+	await mockLocal(page);
+	await page.goto('/');
+	await openPicker(page);
+	await page.getByRole('option', { name: /Qwen 4/ }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('button', { name: /^Model: / }).first()).toBeFocused();
 });
 
 test('closed while loading, a failed load still reports itself, as a toast', async ({ page }) => {

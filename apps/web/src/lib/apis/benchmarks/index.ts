@@ -237,8 +237,11 @@ const servingJson = async (token: string, path: string, init: RequestInit = {}) 
 export const previewSwitch = (token: string, profile: string): Promise<SwitchPreview> =>
 	servingJson(token, `switch?${new URLSearchParams({ profile })}`);
 
-/** Stops the confirmed jobs and the served model, then serves `profile`; /check's `ready` says when it has loaded. */
-export const switchServe = (token: string, profile: string, stopJobs: boolean): Promise<{ started: boolean }> =>
+/**
+ * Stops the jobs named in `stopJobs` (the ones the owner was shown) and the served model, then serves `profile`;
+ * /check's `ready` says when it has loaded. A running job not named is refused with a 409, never stopped.
+ */
+export const switchServe = (token: string, profile: string, stopJobs: ServeJob[]): Promise<{ started: boolean }> =>
 	servingJson(token, 'switch', { method: 'POST', body: JSON.stringify({ profile, stop_jobs: stopJobs }) });
 
 /** What Start would launch for a form, and the config_id the run would be recorded under. Starts nothing. */
