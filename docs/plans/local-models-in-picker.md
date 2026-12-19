@@ -88,15 +88,21 @@ Decided while planning (from the code and the standard, not asked):
 
 ### Backend (Phase 1)
 
-- **Annotate local models.** In `get_all_models`, after the Workspace
-  entries are applied, every model whose id or `base_model_id` matches a
-  profile alias gets `local: {profile, alias, served}`. The aliases come
-  from one query of the profiles' current versions, cached the way the
-  model list is.
-- **Hide what others cannot serve.** For a user who is not an admin, a
-  local model with `served: false` is removed from the list (decision 2).
-  This also fixes the failing entry described above. Admins keep it,
-  annotated.
+- **Annotate local models.** In the `/api/models` route (which also
+  answers `/api/v1/models`), before access filtering, every model whose id
+  or `base_model_id` matches a profile alias gets `local: {profile, alias,
+  served}`. The aliases come from one query of the profiles' current
+  versions on each request (a database error leaves the list unmarked). If
+  two profiles share an alias, the default profile wins, else the first
+  created. `get_all_models` is not changed: it publishes one list for
+  every user to `app.state.MODELS`, from which chat requests resolve their
+  model, so nothing per user may happen there.
+- **Hide what others cannot serve.** In the same route, after
+  `get_filtered_models`, a user who is not an admin loses every local model
+  with `served: false` (decision 2). This also fixes the failing entry
+  described above. It is a display filter, not access control: a chat
+  request naming such a model still fails as it does today. Admins keep
+  the model, annotated.
 - **Readiness.** `GET /serve/check` gains `ready`, from `llama-server`'s
   `/health`: 503 while the model loads, 200 once it answers. The frontend
   polls this after a switch.
@@ -105,18 +111,28 @@ Decided while planning (from the code and the standard, not asked):
   - `current`: the profile and model now served, or null;
   - `jobs`: the running jobs a switch would stop, any of `tests`, `tune`
     and `prescreen`;
-  - `blocked`: a reason when a switch cannot happen at all, else null. Two
-    cases block it: something this backend did not start answers on the
-    port, or a recorded run is active in another process.
+  - `blocked`: a reason when a switch cannot happen at all, else null. It
+    is only worked out when neither this backend's server nor a job of its
+    own is running, since each of those holds the port or an open run row
+    itself. Two cases block it then: something answers on the port, or a
+    run row is still open (a server recorded by another process).
 - **The switch.** A new `POST /serve/switch` takes `{profile,
   stop_jobs}`. Under the start lock it:
   1. refuses with 409 and the same `jobs` list when jobs are running and
      `stop_jobs` is false;
-  2. otherwise cancels them and waits for each: a Tests job, a Tune sweep
-     (closed as resumable, as `/tune/stop` leaves it) and a pre-screen;
-  3. stops the current server, if any;
-  4. starts the profile through the same path as `/serve/start`, with no
-     overrides.
+  2. otherwise stops them and waits for each, through the awaitable
+     helpers the backend's shutdown already uses, each bounded by a
+     timeout: `tests.shutdown()` for a Tests job, `tune.shutdown()` for a
+     Tune sweep (closed as resumable, its candidate server stopped) and
+     `prescreen.stop_sweep()` for a pre-screen. The routes `/tests/cancel`
+     and `/tune/stop` return before the job has ended, so they are not used;
+  3. stops the current server, if any. `ServeProcess.stop()` returns only
+     after the recorder has exited, which closes the server's run row;
+  4. checks again that no job has started meanwhile (Tune and Tests take no
+     lock shared with Serve), and refuses with 409 if one has;
+  5. starts the profile through the same path as `/serve/start`, with no
+     overrides, so its 409s (an open run row, something on the port) still
+     apply and are reported as they are.
 
   It returns as soon as `llama-server` has been spawned; loading is
   followed through `/serve/check`.
@@ -145,14 +161,25 @@ Decided while planning (from the code and the standard, not asked):
     the Server page.
 - **Loading.** After Serve now the dialog stays open, with a spinner and
   the words "Loading <model>. A large model can take a few minutes."
-  Meanwhile it polls `/serve/check` until `ready`. Then it refreshes the
-  model list, picks the entry for this chat (decision 3), says so in a
-  toast, and closes.
+  Meanwhile it polls `/serve/check` until `ready`. Then it fetches the
+  model list again with `GET /api/models?refresh=true`, which also clears
+  the connections' cached model lists, and updates the picker's queries
+  (`['models']` and `['models-all']`) with it. It picks the entry for this
+  chat (decision 3), says so in a toast, and closes.
+  - **Loaded but not listed:** if the model is ready but the refreshed list
+    still marks it not served (the local connection is off or points
+    elsewhere), the dialog says so and names Admin > Settings > Connections,
+    instead of switching.
   - **Closing the dialog while it loads** does not stop the load; the chat
     still switches when it finishes.
   - **A failed start or a load that ends without the model** shows the
     error in the dialog, with the details behind Details (FBK-4) and Try
     again.
+- **The picker's states** (STA-1): its loading, empty and failed states
+  stay as they are; a list with only unserved local models (an admin with
+  no cloud connection and nothing served) shows them, dimmed, under Local.
+- **The dialog's rules:** OVL-2 for its layout, NAV-4 for returning focus
+  to the picker when it closes, ACT-4 for any icon button.
 - **The standard.** A selectable but unavailable row is a pattern the
   standard does not have yet. It is added to ui-standard.md, to
   `standard.css` if it needs a token, and to `/ui`, in the same change.
@@ -169,11 +196,15 @@ Decided while planning (from the code and the standard, not asked):
   - a non-admin loses unserved local models and keeps the served one;
   - `/serve/check` reports `ready` from `/health` while loading and once
     loaded;
+  - the route marks models for an admin and drops unserved local models
+    for a member, while `get_all_models`' shared list keeps them;
   - the switch refuses with `jobs` while a Tests job, a sweep or a
     pre-screen runs, and with `stop_jobs` stops each, then the server, then
     starts the profile;
-  - a blocked switch (a foreign server on the port, a recorded run active
-    elsewhere) is refused with its reason;
+  - a job started during the switch is refused, not raced;
+  - `blocked` is null while this backend's own server is running, and set
+    for a foreign server on the port or an open run row with no server of
+    ours;
   - every new route refuses a user who is not an admin.
 - **Docs:** AGENTS.md "Local inference" (the switch), llama-cpp.md
   (serving), features.md (the model list), and a decisions entry.
