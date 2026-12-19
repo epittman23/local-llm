@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ActionsSection, DataSection, FormsSection, NavigationSection, StatesSection, StatusBadge } from './components';
 
@@ -166,6 +167,16 @@ describe('/ui components', () => {
 		const chip = screen.getByRole('button', { name: 'Role: User' });
 		expect(chip).toHaveAttribute('data-size', 'chip');
 		expect(chip).toHaveAttribute('data-variant', 'secondary');
+	});
+
+	it('shows the floating button over scrolling text, and pressing it answers (COL-5, SHP-2, #1237)', () => {
+		const success = vi.spyOn(toast, 'success').mockImplementation(() => 0);
+		inProvider(<ActionsSection />);
+		const jump = screen.getByRole('button', { name: 'Jump to latest' });
+		expect(jump).toHaveAttribute('data-variant', 'floating');
+		fireEvent.click(jump);
+		expect(success).toHaveBeenCalledWith('Jumped to the latest message');
+		success.mockRestore();
 	});
 
 	it('shows a disabled switch on and off, by itself and inside a disabled fieldset, each with its reason (ACT-5)', () => {
