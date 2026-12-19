@@ -1,0 +1,198 @@
+# Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
+
+> **Status: planned, not built.** Written 2026-12-18 from the owner's
+> answers of the same day (see "Decisions"). Each phase is one pull request.
+> This is the only live plan for the Benchmarks section. It supersedes four
+> plans, which stay at their paths, marked superseded, because applied
+> migrations and older decisions entries cite them; their designs and
+> decisions are the detailed record behind each phase here:
+> [benchmarks-rework.md](benchmarks-rework.md) (phases 3 to 7),
+> [benchmark-chat-mode.md](benchmark-chat-mode.md),
+> [retrieval-benchmarks.md](retrieval-benchmarks.md) and
+> [math-stats-benchmarks.md](math-stats-benchmarks.md) (phases 3 and 4).
+
+## What the owner asked for
+
+On 2026-12-18 the owner noted that three benchmark plans, all written in
+December, had never been checked against each other, and asked for one
+unified plan. The three reach into the same section: the rework replaces
+the eight tabs with an overview and three pages, chat mode changes the
+Tests page and moves serving out, and retrieval adds a page of its own. The
+owner folded in the on-hold math and statistics phases too.
+
+When the plan is done:
+- Serving and its live telemetry are on a top-level **Server** page.
+- **Benchmarks** opens on an Overview, with Run, Tune, Results and
+  Retrieval pages instead of eight tabs.
+- A Tests run answers each item as a temporary chat through a Workspace
+  model entry by default (the bare model stays an option), against a local
+  or an OpenRouter target kept apart in the results.
+- Retrieval is scored on its own, and the embedding model and reranker in
+  use are the ones that scored best.
+- Statistics is measured, beside coding, data analysis and math.
+
+Each page is built once, inside the approved layout, so no page is built
+twice.
+
+## What exists today
+
+| Piece | Today |
+|---|---|
+| The section | Eight tabs in workflow order: Serve, Live, Tests, Compare, Answers, Report, Tune, Pre-screen (#1053). The rework's phases 1 and 2 are built (#1192, #1225). |
+| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the sandbox's four code tools, local `llama-server` only) is reachable only through the API (`harness_model`). |
+| Results | Compare and Report leave harness results out until they group by `harness_sha`; `params.max_tokens = "context"` marks full-context results. |
+| Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
+| Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
+| Serving | One `llama-server` on port 8090, started from Benchmarks > Serve. |
+
+## How the three plans conflicted, and how this plan settles it
+
+| Conflict | Settled as |
+|---|---|
+| The rework's **Run** page held Serve, Live and Tests; chat mode moved Serve and Live out. | Serve and Live are the top-level **Server** page (phase 10). Run holds Tests only. |
+| Chat mode's Tests form changes (phase 3 of that plan) and the rework's Run page (phase 5) would each rebuild the Tests form. | Built once, in the Run page (phase 11). |
+| Chat mode needs Compare and Report to group by `harness_sha` and target; the rework rebuilds them as Results. | The grouping is a back-end change (phase 3); the Results page shows it (phase 12). |
+| Retrieval planned "a Retrieval page in Benchmarks", which the rework's structure had no place for. | Retrieval is a page of the section, placed by the mockup (phases 1 and 14). |
+| Retrieval's embedding `llama-server` is started "from the Server page", which did not exist yet. | Its profile kind and launcher are back-end work (phase 6); its controls go on the Server page (phase 10). |
+| Retrieval's throwaway collections belong to the benchmark user, which chat mode creates. | Phase 2 comes before phase 5. |
+| Recording the reasoning effort a run used (#1264, decided 2026-12-18), chat mode's target and the Workspace entry all change the grouping key. | One back-end change to the key (phase 3), applied to every run, bare and Tune included. |
+| Phase 3 changes the keys before the Results page exists. | The current Compare and Report tabs keep working and show the new keys as plain labels until phase 12. |
+| Retrieval's served embedders (phase 6) feed the Retrieval page. | Phase 14 offers them once phase 6 is in; it works with in-process models alone before that. |
+| The math and statistics phases add items to every tier, and chat mode makes items slower. | Both are measured; the tier sizes are revisited after phase 11 if runs are too long. |
+
+## Phases
+
+Three stages, in this order (owner decision): the layout, then the back
+ends, then the pages, then end to end. Within the back-end stage the order
+is free except where a phase names a dependency.
+
+### Stage 1: the layout
+
+1. **The clickable mockup of the whole section.** A throwaway route on its
+   own branch, built with the app's real components and theme and invented
+   data, from the throwaway stack: Overview, Run, Tune, Results and
+   Retrieval, plus the top-level Server page. The Overview shows what is
+   running now (linking to the Server page) and the current leader per
+   tier; Run's Tests and Run item forms include "Answer as" (Chat or Bare
+   model), the model entry and the target; in Results, Answers opens beside
+   a Compare row and Report is the "write it up" action on a selection. It
+   follows the interface standard, and anything the standard lacks is added
+   to the document, the tokens and `/ui` together. Old URLs redirect with
+   their parameters (NAV-1). Revised until the owner approves; nothing in
+   stage 3 starts before that. (Rework phase 3.)
+
+### Stage 2: the back ends
+
+2. **The chat harness offers what a chat offers.** Every builtin tool but
+   the exclusions (`search_web`, `fetch_url`, `ask_user`, the automation
+   and calendar tools, `notify`), as an empty `lllm-benchmark` user that
+   cannot sign in, a `benchmark_chat` flag beside `internal`, all skills,
+   both sandbox images, the `delegate_task` check under a `temporary:`
+   parent, each entry's file-context setting (whole file or retrieval)
+   recorded in the harness spec for phase 15, and a schema note. (Chat
+   mode phase 1.)
+3. **Targets and result keys.** A `cloud` target for OpenRouter entries
+   with its own routing check; Compare and Report group by `harness_sha`,
+   target, Workspace entry and the reasoning effort a run used, so none of
+   them pool, and stop leaving harness results out. Every run records its
+   effort, bare runs and Tune included (the server default when the
+   request sets none). The current Compare and Report tabs keep working
+   until phase 12: the new keys show there as plain labels. Keying by
+   Workspace entry also lets the Arena's ratings join later (see "Not in
+   this plan"). (Chat mode phase 2, the back end of its phase 3, and
+   #1264's benchmark decision.)
+4. **Retrieval made ready to compare.** The code default moves to the
+   configured bge-m3; Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B join the
+   download guide; the query prefix; embedding throughput of both models
+   measured. Nothing the app runs changes. (Retrieval phase 1.)
+5. **The retrieval runner.** A public dataset (SciFact first, licence
+   confirmed), the app's own retrieval code under a flag in throwaway
+   collections owned by the benchmark user, recall@1/3/5/10, nDCG@10, MRR
+   and timings, its tables (a migration), the dimension guard, and an API.
+   Depends on phase 2. (Retrieval phase 2, back end.)
+6. **Embedding models served by `llama-server`.** An `embedding` profile
+   kind, a second CPU-only `llama-server` on `LLLM_EMBED_PORT` (8092) with
+   `--pooling last`, reached through the `openai` engine, following the
+   `serving-change` skill. (Retrieval phase 3, back end.)
+7. **MMLU statistics and econometrics**, one multiple-choice benchmark in
+   every tier, the licence confirmed. (Math and statistics phase 3.)
+8. **DS-1000 SciPy and Sklearn**, a new adapter over the vendored file;
+   scikit-learn becomes a direct dependency. (Math and statistics phase 4.)
+
+### Stage 3: the pages, one per pull request
+
+9. **Navigation and the Overview**, with redirects from the old URLs.
+   (Rework phase 4.)
+10. **The Server page**, `/server` in the sidebar: Serve and Live as they
+    are today, and the embedding server's controls from phase 6; Benchmarks
+    keeps a one-line status of what is served. (Chat mode phase 4.)
+11. **The Run page**: Tests and Run item, both with Answer as, the model
+    entry and the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
+    phase 5 and chat mode phase 3's form.)
+12. **The Results page**: Compare, Answers and Report, grouped and labelled
+    by the keys of phase 3, and Answers showing a chat-mode item's tool
+    steps. (Rework phase 6 and chat mode phase 3's results.)
+13. **The Tune page**: Pre-screen and Tune as two stages of one search.
+    (Rework phase 7.)
+14. **The Retrieval page**: pick a dataset and configurations, run,
+    compare. The first comparisons are the configured setup against
+    Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B, no reranker, a wider
+    candidate net and smaller chunks. The owner then picks the winner,
+    applied in Admin > Settings > Documents with a reindex. Depends on
+    phase 5, and on phase 6 for the served-embedder option (without it,
+    in-process models only). (Retrieval phase 2, page.)
+
+### Stage 4: end to end
+
+15. **Retrieval end to end.** Chat-mode items with attached documents,
+    graded on the answer, measuring each entry's file-context setting and
+    the embedding configuration together. Depends on phases 2, 3 and 11.
+    (Retrieval phase 4.)
+
+Every phase carries its tests and docs as its source plan describes, and
+every page phase carries dark-first screenshots at 1440×810 and 390×693.
+
+## Not in this plan
+
+- **The Arena** (owner direction, 2026-12-18): the benchmarks make a short
+  list, then blind side-by-side replies in ordinary chats pick among it,
+  and Results shows both. It needs its own plan and waits for local models
+  worth comparing; phase 3 keys results by Workspace entry so it can join.
+  See benchmark-chat-mode.md, "Arena and Playground".
+- **The reasoning-effort dropdown in the chat** (#1264): its own issue; only
+  its benchmark decision (every run records its effort) is in phase 3.
+- **All local models in the model picker** (#1240): its own issue; it
+  links to the Server page of phase 10.
+
+## Decisions
+
+Made by the owner on 2026-12-18:
+
+| Question | Decision |
+|---|---|
+| Scope | The rework, chat mode and retrieval plans, and the math and statistics phases 3 and 4. |
+| The old plan files | Superseded by this one; their decisions stay on record. (They stay at their paths, marked superseded, rather than move to `docs/history/`: applied migrations and older decisions entries cite those paths, and both are append-only. Decided here from AGENTS.md.) |
+| Order | The layout first, then the back ends, then each page once inside it. |
+| Tracking | One parent issue for this plan, #1265; the still-valid phase issues move under it in phase order (phase 14 is the new #1266), and the four old parents and chat mode's old Tests issue (#1245) close as superseded. |
+
+Every decision recorded in the four source plans still holds, except where
+the conflicts table above settles it differently. Most notably, Serve and
+Live leave the Run page for the Server page.
+
+## Risks
+
+- **The mockup becomes the bottleneck.** Stage 2 does not wait for it, so
+  back-end work can go on while the layout is settled.
+- **Chat-mode runs are slower,** and the new benchmarks add items to every
+  tier. The per-item time limit bounds each item; tier sizes are revisited
+  after phase 11 if needed.
+- **A page phase grows.** Each moves existing logic rather than rewriting
+  it, and keeps or ports every existing test (the PR gate counts them).
+
+## Docs that move with it
+
+- This plan's PR: this file; "Superseded" notes at the top of the four
+  source plans; a decisions entry; the timeline and ROADMAP rows; MAP.md,
+  AGENTS.md "Measuring" and `docs/guides/benchmarks.md` where they point at
+  the superseded plans for planned work.
+- Each phase: as its source plan lists.

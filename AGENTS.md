@@ -126,7 +126,7 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   and the run goes on. Compare ranks configurations by
   pass rate and passes per minute; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis and math are covered;
-  statistics is not yet (planned in `docs/plans/math-stats-benchmarks.md`).
+  statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
 - **Last measured** (historical, WSL2, llama.cpp build 10472): `qwen36` at
   about 7-8 tokens/s generation and 72-78 tokens/s prompt processing, bound
   by system-RAM bandwidth for the CPU-resident experts. That is roughly an

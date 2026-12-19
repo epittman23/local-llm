@@ -1,5 +1,9 @@
 # Benchmark chat mode, and a Server page of its own
 
+> **Superseded on 2026-12-18 by [benchmarks.md](benchmarks.md),** the one
+> live plan for the Benchmarks section. This file stays as the record of its
+> design and decisions; where the two differ, benchmarks.md holds.
+
 > **Status: planned, not built.** Written 2026-12-18 from the owner's
 > answers of the same day (see "Decisions"). Each phase is one pull request.
 > It revises two earlier plans: the Tests switch planned as PR 2 of

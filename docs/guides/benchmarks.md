@@ -785,9 +785,9 @@ breaks math answers, not to rank capable models.
 
 **Coverage gap:** [AGENTS.md](../../AGENTS.md#why) lists math and statistics among four primary use
 cases. Since 2026-12-08 MATH-500 measures math; statistics is not measured
-yet. The plan in [docs/plans/math-stats-benchmarks.md](../plans/math-stats-benchmarks.md)
+yet. The plan in [docs/plans/benchmarks.md](../plans/benchmarks.md) (phases 7 and 8)
 adds MMLU's statistics and econometrics questions and DS-1000's SciPy and
-Sklearn problems next. Until then, a pass rate here says nothing about the
+Sklearn problems. Until then, a pass rate here says nothing about the
 statistics work this assistant is also for.
 
 ## Tiers

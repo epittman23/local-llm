@@ -1,5 +1,9 @@
 # Retrieval benchmarks, and Qwen3-Embedding-0.6B as the embedding model
 
+> **Superseded on 2026-12-18 by [benchmarks.md](benchmarks.md),** the one
+> live plan for the Benchmarks section. This file stays as the record of its
+> design and decisions; where the two differ, benchmarks.md holds.
+
 > **Status: planned, not built.** Written 2026-12-18 from the owner's
 > answers of the same day (see "Decisions"). Each phase is one pull request.
 > It follows [benchmark-chat-mode.md](benchmark-chat-mode.md), which sends
