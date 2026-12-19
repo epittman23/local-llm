@@ -115,4 +115,23 @@ describe('the floating button (COL-5, SHP-2, #1237)', () => {
 		const body = rule(':root :is(button, a)[data-variant="floating"]:hover');
 		expect(body).toContain('background-color: var(--surface-3);');
 	});
+
+	it('is made transparent by no other rule that could reach it (the cause of #1237)', () => {
+		// Every rule whose selector names the floating variant, or any variant at all, except the
+		// disabled one (which fills with surface-3). The outline rule names its own variant only.
+		const reaching = [...css.matchAll(/\n([^\n{}]*\[data-variant(?:="floating")?\][^\n{}]*)\{([^}]*)\}/g)].filter(
+			([, selector]) => !selector.includes(':disabled')
+		);
+		expect(reaching.length).toBeGreaterThan(0);
+		for (const [, selector, body] of reaching)
+			expect(body, selector.trim()).not.toMatch(/background(-color)?:\s*transparent/);
+	});
+
+	for (const theme of ['dark', 'black', 'light'])
+		it(`${theme}: its label is readable on its fill and its hover fill (COL-2)`, () => {
+			for (const fill of ['--surface-2', '--surface-3']) {
+				const ratio = contrastRatio(color(theme, '--foreground-strong'), color(theme, fill));
+				expect(ratio, `${fill}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+			}
+		});
 });

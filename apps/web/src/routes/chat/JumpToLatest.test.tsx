@@ -48,6 +48,8 @@ describe('JumpToLatest', () => {
 		const onJump = vi.fn();
 		render(<Harness onJump={onJump} streaming />);
 		const button = screen.getByRole('button', { name: 'New text below' });
+		// The pill is the same opaque floating layer as the round button (#1237).
+		expect(button.getAttribute('data-variant')).toBe('floating');
 		expect(button.querySelector('.rounded-full.bg-brand')).not.toBeNull();
 		fireEvent.click(button);
 		expect(onJump).toHaveBeenCalledTimes(1);
