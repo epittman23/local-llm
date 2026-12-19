@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test';
+import { documentOverflow, escapedFromScrollers, longMarkdown } from './scroll-helpers';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
 const json = (route: any, d: unknown, status = 200) =>
@@ -72,6 +73,21 @@ test('chat: builds a conversation, runs it with the system prompt and parameters
 	await page.getByLabel('user message 1').fill('Hi again');
 	await page.getByRole('button', { name: 'Delete message 2' }).click();
 	await expect(page.getByRole('region', { name: 'Assistant message 2' })).toHaveCount(0);
+});
+
+test('chat: a long reply scrolls inside the conversation, never the page past its end (#1239, LAY-7)', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 693 });
+	await mockWorkspaceBackend(page);
+	await mockPlayground(page, [1, 2, 3, 4].map(longMarkdown));
+	await page.goto('/playground');
+	await page.getByLabel('New message').fill('Hi there');
+	await page.getByRole('button', { name: 'Run' }).click();
+	await expect(page.getByText('Answer 4')).toBeVisible();
+	// A task's sr-only "Done:" once escaped the conversation's scroller and made the whole page scroll.
+	expect(await escapedFromScrollers(page)).toEqual([]);
+	expect(await documentOverflow(page)).toBe(0);
 });
 
 test('chat: parameters set in Controls go under params, the field the backend reads (#208)', async ({ page }) => {

@@ -67,7 +67,7 @@ function FilesTreeDemo() {
 				onOpen={(entry) => toast.success(`Opened ${entry.name} in the canvas`)}
 				onDownload={async (path, kind) => {
 					await new Promise((resolve) => setTimeout(resolve, 600));
-					toast.success(kind === 'zip' ? `Downloaded ${path || 'the workspace'} as a zip` : `Downloaded ${path}`);
+					toast.success(kind === 'zip' ? `Downloaded ${path || 'the sandbox'} as a zip` : `Downloaded ${path}`);
 				}}
 			/>
 		</Panel>

@@ -40,9 +40,7 @@ describe('downloadWorkspace', () => {
 describe('downloadFailure', () => {
 	it('says why when the status tells, and what failed otherwise', () => {
 		const status = (n: number) => new WorkspaceRequestError(n, 'x');
-		expect(downloadFailure('a.py', status(409), false)).toBe(
-			'The agent is using the workspace. Try again in a moment.'
-		);
+		expect(downloadFailure('a.py', status(409), false)).toBe('The agent is using the sandbox. Try again in a moment.');
 		expect(downloadFailure('a.py', status(404), false)).toBe(
 			"Couldn't download “a.py”. It may have been moved or removed."
 		);
