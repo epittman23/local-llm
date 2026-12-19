@@ -148,7 +148,8 @@ Start here for "how do I run/use this."
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
-  `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
+  `chat-sidebar.md` (one header button opening one chat sidebar, now called
+  Activity, with Plan,
   Agents, Files, Context and Controls tabs, and the pinned plan restyled as
   step lines; approved 2026-12-13; built),
   `skills.md` (`/` in the chat box offers skills and prompts move to the

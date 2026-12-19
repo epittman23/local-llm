@@ -237,8 +237,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   the agent is using the sandbox, with Try again. A chat that never had
   a sandbox shows an empty sandbox rather than starting one. Where
   neither the code interpreter nor code execution is on, the tab says the
-  chat has no sandbox and lists nothing. The chat calls this folder the
-  sandbox, so "Workspace" means only the left sidebar's page (#1238). Uploading, deleting and renaming are not built. The routes,
+  chat has no sandbox and lists nothing. Uploading, deleting and renaming
+  are not built. (The chat calls this folder the sandbox, so "Workspace"
+  means only the left sidebar's page; #1238.) The routes,
   scripts and caps are in sandbox.md, "Browsing the workspace".
 - **Memory.** With memory on, saved memories are added to the system
   context. The background review that writes memories every tenth turn is
