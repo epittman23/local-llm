@@ -150,7 +150,10 @@ def route(monkeypatch):
         return shared
 
     async def get_filtered_models(models, user, db=None):
-        return models
+        # As the real one does: a model with no Workspace row (a bare alias) is the admins' only.
+        if user.role == 'admin':
+            return models
+        return [m for m in models if isinstance(m.get('info'), dict) and m['info'].get('id') == m['id']]
 
     async def profile_aliases():
         return ALIASES
@@ -181,7 +184,10 @@ def test_the_route_marks_local_models_for_an_admin(route):
 def test_the_route_hides_unserved_local_models_from_a_member_only(route):
     call, shared = route
 
-    assert 'qwen4-chat' not in _by_id(call(USER))
+    member = _by_id(call(USER))
+    assert 'qwen4-chat' not in member
+    # Marked before access filtering removed its bare alias, so the served entry stays served and listed.
+    assert member['ling3-chat']['local']['served'] is True
     # The list get_all_models shares with chat requests keeps it, so an admin still has it.
     assert 'qwen4-chat' in _by_id(shared)
     assert 'qwen4-chat' in _by_id(call(ADMIN))

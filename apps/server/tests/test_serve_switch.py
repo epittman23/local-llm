@@ -98,9 +98,14 @@ def _serve(client, profile='qwen25c'):
 
 
 def test_every_new_route_is_admin_only():
-    for route in serve_router.router.routes:
-        if route.path in {'/switch', '/check'}:
-            assert get_admin_user in [d.call for d in route.dependant.dependencies], route.path
+    checked = [r for r in serve_router.router.routes if r.path in {'/switch', '/check'}]
+    assert sorted((r.path, sorted(r.methods)) for r in checked) == [
+        ('/check', ['GET']),
+        ('/switch', ['GET']),
+        ('/switch', ['POST']),
+    ]
+    for route in checked:
+        assert get_admin_user in [d.call for d in route.dependant.dependencies], route.path
 
 
 def test_preview_names_the_current_model_and_the_jobs_and_starts_nothing(client, world):
@@ -163,13 +168,20 @@ def test_switch_refuses_jobs_the_caller_has_not_confirmed(client, world):
 
 def test_switch_stops_the_confirmed_jobs_then_the_server_then_starts_the_profile(client, world):
     old = _serve(client)
+    stop_server = old.stop
+
+    async def record_and_stop():
+        world.events.append('stop server')
+        await stop_server()
+
+    old.stop = record_and_stop
     world.state.update(tests=True, tune=True, prescreen=True)
 
     resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': True})
 
     assert resp.status_code == 200
     assert resp.json()['started'] is True
-    assert world.events == ['stop tests', 'stop tune', 'stop prescreen']
+    assert world.events == ['stop tests', 'stop tune', 'stop prescreen', 'stop server']
     assert old.stopped
     new = _StubServeProcess.instances[-1]
     assert new is serve_router._job and new.running
