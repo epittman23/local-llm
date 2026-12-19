@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-19**: **Local models in the chat's model picker
+  ([docs/plans/local-models-in-picker.md](plans/local-models-in-picker.md),
+  #1240); planned, nothing built.** The picker lists only what the
+  connections return, so while one local model is served the others are
+  missing, and a Workspace entry on a local model that is not served shows
+  anyway and fails. The owner decided on 2026-12-18: list the local models
+  that have a Workspace entry; show them to admins only, everyone else
+  seeing only what is served; group the picker under Cloud and Local;
+  dim a model that is not served, and offer to serve it from a dialog; and
+  switch the chat to it once it has loaded. On 2026-12-19 the owner
+  approved the plan and decided that a running Tests job, Tune sweep or
+  pre-screen is named in the dialog and stopped only when confirmed. Two
+  phases: the backend (which models are local and served, and one switch
+  action), then the picker and its dialog.
 - **2026-12-19**: **The chat's side panel is "Activity", and a chat's code
   folder is its "sandbox" (#1238).** Two things read as "Workspace": the
   left sidebar's Workspace page (models, knowledge, prompts, tools, skills)
