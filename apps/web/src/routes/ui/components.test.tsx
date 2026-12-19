@@ -153,13 +153,32 @@ describe('/ui components', () => {
 		const options = within(list).getAllByRole('option');
 		expect(options.map((o) => o.textContent)).toEqual([
 			expect.stringContaining('Writes, reviews and debugs code.'),
-			expect.stringContaining('qwen/qwen3.6-27b')
+			expect.stringContaining('qwen/qwen3.6-27b'),
+			expect.stringContaining('ling-3.0-tiny'),
+			expect.stringContaining('Not being served')
 		]);
 		expect(within(options[1]).getByText('qwen/qwen3.6-27b')).toHaveClass('font-mono');
 		expect(options[0].textContent).toContain('(current)');
 		fireEvent.click(options[1]);
 		expect(within(list).getAllByRole('option')[1].textContent).toContain('(current)');
 		expect(within(list).getAllByRole('option')[0].textContent).not.toContain('(current)');
+	});
+
+	it('groups the picker under Cloud and Local, a local model not served dimmed and saying so (NAV-5, #1240)', () => {
+		const info = vi.spyOn(toast, 'info').mockImplementation(() => 0);
+		inProvider(<NavigationSection />);
+		const list = screen.getByText('Writes, reviews and debugs code.').closest('[role="listbox"]') as HTMLElement;
+		expect(Array.from(list.querySelectorAll('[cmdk-group-heading]')).map((h) => h.textContent)).toEqual([
+			'Cloud',
+			'Local'
+		]);
+		const unserved = within(list).getByRole('option', { name: /Qwen 4/ });
+		expect(unserved).toHaveAttribute('data-not-served', 'true');
+		expect(unserved).toHaveClass('text-foreground-muted');
+		fireEvent.click(unserved);
+		expect(info).toHaveBeenCalledWith('In a chat, this opens “Serve it now?” for Qwen 4 (local)');
+		expect(unserved.textContent).not.toContain('(current)');
+		info.mockRestore();
 	});
 
 	it('shows a chip: a secondary pill of size chip that names its value (ACT-6, LAY-3)', () => {

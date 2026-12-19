@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeft, Check, ChevronDown, Minus, Plus, Star } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
@@ -22,19 +22,22 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { useKeybindings } from '@/lib/useShortcuts';
 import { cn } from '@/lib/utils';
+import { groupModels, notServed } from './localModels';
 import { useModelPickerStore } from './modelPickerStore';
+import { ServeModelDialog } from './ServeModelDialog';
 import type { ChatModel } from './useModels';
 
 export const modelImage = (id: string) =>
 	`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${encodeURIComponent(id)}`;
 
 /**
- * The muted second line under a model's name (#990): what an Arena entry
- * does, else the entry's description, else the base model of a workspace
- * entry (an identifier, so monospaced: DAT-4). Where a model runs is not in
- * the model list, so it is not guessed.
+ * The muted second line under a model's name (#990): "Not being served" for
+ * a local model the local server does not hold now (#1240), what an Arena
+ * entry does, else the entry's description, else the base model of a
+ * workspace entry (an identifier, so monospaced: DAT-4).
  */
 export function modelDetail(model: ChatModel): { text: string; mono?: boolean } | null {
+	if (notServed(model)) return { text: 'Not being served' };
 	if (model.owned_by === 'arena') return { text: 'Answers with a random model' };
 	const description = model.info?.meta?.description?.replace(/\s+/g, ' ').trim();
 	if (description) return { text: description };
@@ -104,22 +107,40 @@ type Extra = { id: string; label: string; icon: ReactNode; onSelect: () => void 
 
 /**
  * The searchable list of models (NAV-5): the field keeps focus, the arrows
- * move the highlight, Enter chooses. `extras` (Make default, Add model)
- * follow the models while nothing is typed.
+ * move the highlight, Enter chooses. Models are grouped under Cloud and
+ * Local when both are present (#1240); a local model that is not served is
+ * dimmed, says so in its second line, and choosing it calls `onServe`
+ * instead. `extras` (Make default, Add model) follow the models while nothing
+ * is typed.
  */
-function ModelList({
+export function ModelList({
 	models,
 	value,
 	onPick,
+	onServe,
 	extras
 }: {
 	models: ChatModel[];
 	value: string;
 	onPick: (id: string) => void;
+	onServe: (model: ChatModel) => void;
 	extras: Extra[];
 }) {
 	const [query, setQuery] = useState('');
 	const q = query.trim();
+	const { cloud, local } = groupModels(models);
+	const item = (m: ChatModel) => (
+		<CommandItem
+			key={m.id}
+			value={m.id}
+			keywords={[m.name, ...(m.info?.meta?.tags ?? []).map((t) => t.name)]}
+			onSelect={() => (notServed(m) ? onServe(m) : onPick(m.id))}
+			className={cn(notServed(m) && 'text-foreground-muted')}
+			data-not-served={notServed(m) || undefined}
+		>
+			<ModelRow model={m} current={m.id === value} />
+		</CommandItem>
+	);
 	return (
 		<Command filter={matchModel} label="Search models">
 			<CommandInput value={query} onValueChange={setQuery} placeholder="Search models" />
@@ -127,16 +148,14 @@ function ModelList({
 				<CommandEmpty>
 					{q ? `No models match “${q}”` : 'No models yet. Connections are in Admin > Settings > Connections.'}
 				</CommandEmpty>
-				{models.map((m) => (
-					<CommandItem
-						key={m.id}
-						value={m.id}
-						keywords={[m.name, ...(m.info?.meta?.tags ?? []).map((t) => t.name)]}
-						onSelect={() => onPick(m.id)}
-					>
-						<ModelRow model={m} current={m.id === value} />
-					</CommandItem>
-				))}
+				{cloud.length > 0 && local.length > 0 ? (
+					<>
+						<CommandGroup heading="Cloud">{cloud.map(item)}</CommandGroup>
+						<CommandGroup heading="Local">{local.map(item)}</CommandGroup>
+					</>
+				) : (
+					models.map(item)
+				)}
 				{!q && extras.length > 0 && (
 					<>
 						<CommandSeparator className="my-1" />
@@ -193,7 +212,13 @@ export function ModelSelector({
 	const multiple =
 		user?.role === 'admin' ||
 		((user?.permissions as { chat?: { multiple_models?: boolean } } | undefined)?.chat?.multiple_models ?? true);
-	const visible = useMemo(() => models.filter((m) => !m.info?.meta?.hidden), [models]);
+	// Only an admin can serve a model, so only an admin is offered one that is not served (#1240, decision 2).
+	// The backend leaves these out for everyone else already; this holds if a list ever carries one.
+	const isAdmin = user?.role === 'admin';
+	const visible = useMemo(
+		() => models.filter((m) => !m.info?.meta?.hidden && (isAdmin || !notServed(m))),
+		[models, isAdmin]
+	);
 
 	const [adding, setAdding] = useState(false);
 	/** The slot whose list is open (compact: the slot being changed while the popover is open). */
@@ -225,6 +250,30 @@ export function ModelSelector({
 		setOpenSlot(null);
 		setCompactOpen(false);
 	};
+	/** A local model that is not served, chosen in a slot: the dialog offers to serve it (#1240). */
+	const [serving, setServing] = useState<{ model: ChatModel; slot: number } | null>(null);
+	const [serveOpen, setServeOpen] = useState(false);
+	const serve = (slot: number, model: ChatModel) => {
+		setAdding(false);
+		setOpenSlot(null);
+		setCompactOpen(false);
+		setServing({ model, slot });
+		setServeOpen(true);
+	};
+	// The load can outlast this render: the chat changes with the selection as it is then.
+	const latestPick = useRef(pick);
+	latestPick.current = pick;
+	const servingDone = useCallback(() => setServing(null), []);
+	const serveDialog = serving && (
+		<ServeModelDialog
+			key={serving.model.id}
+			model={serving.model}
+			open={serveOpen}
+			onOpenChange={setServeOpen}
+			onServed={(id) => latestPick.current(serving.slot, id)}
+			onDone={servingDone}
+		/>
+	);
 	const remove = (slot: number) => {
 		if (slot >= selected.length) setAdding(false);
 		else onChange(selected.filter((_, i) => i !== slot));
@@ -307,6 +356,7 @@ export function ModelSelector({
 									models={visible}
 									value={slots[editing] ?? ''}
 									onPick={(id) => pick(editing, id)}
+									onServe={(m) => serve(editing, m)}
 									extras={extrasFor(editing)}
 								/>
 							</>
@@ -355,6 +405,7 @@ export function ModelSelector({
 						)}
 					</PopoverContent>
 				</Popover>
+				{serveDialog}
 			</div>
 		);
 	}
@@ -398,7 +449,13 @@ export function ModelSelector({
 									</PopoverTrigger>
 								</Tip>
 								<PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-1.5">
-									<ModelList models={visible} value={id} onPick={(m) => pick(idx, m)} extras={extrasFor(idx)} />
+									<ModelList
+										models={visible}
+										value={id}
+										onPick={(m) => pick(idx, m)}
+										onServe={(m) => serve(idx, m)}
+										extras={extrasFor(idx)}
+									/>
 								</PopoverContent>
 							</Popover>
 							{idx === 0 && multiple && (
@@ -439,6 +496,7 @@ export function ModelSelector({
 					</div>
 				);
 			})}
+			{serveDialog}
 		</div>
 	);
 }

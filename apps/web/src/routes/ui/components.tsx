@@ -87,7 +87,7 @@ import { SubTabs } from '@/routes/admin/AdminLayout';
 import { AgentsList } from '@/routes/chat/AgentsList';
 import { ResponseMessage } from '@/routes/chat/ChatMessages';
 import { ErrorReply } from '@/routes/chat/ErrorReply';
-import { ModelRow } from '@/routes/chat/ModelSelector';
+import { ModelList } from '@/routes/chat/ModelSelector';
 import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
 import {
@@ -926,20 +926,16 @@ export function NavigationSection() {
 			</Example>
 			<Example
 				title="The model picker's rows"
-				note="Each row is left aligned: the model's name over a muted second line, its description or, for a workspace entry, the model it wraps in mono. The current one is checked. Ctrl+Shift+M opens the picker in a chat."
+				note="Each row is left aligned: the model's name over a muted second line, its description or, for a workspace entry, the model it wraps in mono. The current one is checked. Cloud and Local are headed groups when both are present. A local model that is not being served is still listed and choosable, its row dimmed and its second line saying 'Not being served' in words; choosing it opens the dialog that offers to serve it. Ctrl+Shift+M opens the picker in a chat."
 			>
 				<Panel className="max-w-[32rem]">
-					<Command label="Choose a model" className="gap-2">
-						<CommandInput placeholder="Search models" />
-						<CommandList>
-							<CommandEmpty>No model matches.</CommandEmpty>
-							{DEMO_MODELS.map((m) => (
-								<CommandItem key={m.id} value={m.id} keywords={[m.name]} onSelect={() => setPicked(m.id)}>
-									<ModelRow model={m} current={m.id === picked} />
-								</CommandItem>
-							))}
-						</CommandList>
-					</Command>
+					<ModelList
+						models={DEMO_MODELS}
+						value={picked}
+						onPick={setPicked}
+						onServe={(m) => toast.info(`In a chat, this opens “Serve it now?” for ${m.name}`)}
+						extras={[]}
+					/>
 				</Panel>
 			</Example>
 		</Section>
@@ -955,7 +951,19 @@ const DEMO_MODELS: ChatModel[] = [
 			base_model_id: 'qwen/qwen-2.5-coder-32b-instruct'
 		}
 	},
-	{ id: 'demo-math', name: 'Math and statistics', info: { base_model_id: 'qwen/qwen3.6-27b' } }
+	{ id: 'demo-math', name: 'Math and statistics', info: { base_model_id: 'qwen/qwen3.6-27b' } },
+	{
+		id: 'demo-ling3',
+		name: 'Ling 3 (local)',
+		info: { base_model_id: 'ling-3.0-tiny' },
+		local: { profile: 'ling3', alias: 'ling-3.0-tiny', served: true }
+	},
+	{
+		id: 'demo-qwen4',
+		name: 'Qwen 4 (local)',
+		info: { base_model_id: 'qwen4-35b-a3b' },
+		local: { profile: 'qwen4', alias: 'qwen4-35b-a3b', served: false }
+	}
 ];
 
 export function FeedbackSection() {
