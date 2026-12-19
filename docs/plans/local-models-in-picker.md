@@ -118,8 +118,9 @@ Decided while planning (from the code and the standard, not asked):
     run row is still open (a server recorded by another process).
 - **The switch.** A new `POST /serve/switch` takes `{profile,
   stop_jobs}`. Under the start lock it:
-  1. refuses with 409 and the same `jobs` list when jobs are running and
-     `stop_jobs` is false;
+  1. refuses with 409 when jobs are running and `stop_jobs` is false, its
+     detail naming them in words (the dialog reads the list from `GET
+     /serve/switch`);
   2. otherwise stops them and waits for each, through the awaitable
      helpers the backend's shutdown already uses, each bounded by a
      timeout: `tests.shutdown()` for a Tests job, `tune.shutdown()` for a
