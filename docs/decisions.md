@@ -20,7 +20,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   page and a Retrieval page), then the back ends, then each page once inside
   it, then retrieval end to end; one parent tracking issue, with the
   still-valid phase issues moved under it and the four old parents closed as
-  superseded. The owner also chose to retire the old plan files; they stay
+  superseded (parent #1265, phases #1253, #1243, #1244, #1248 to #1250,
+  #1259, #1260, #1254, #1246, #1255 to #1257, #1266 and #1251; #1242,
+  #1245, #1247, #1252 and #1258 closed). The owner also chose to retire the old plan files; they stay
   at their paths, marked superseded, because applied migrations and older
   decisions entries cite them, and both are append-only. Every decision in
   them holds except where the new plan's conflicts table settles it.

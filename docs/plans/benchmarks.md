@@ -173,7 +173,7 @@ Made by the owner on 2026-12-18:
 | Scope | The rework, chat mode and retrieval plans, and the math and statistics phases 3 and 4. |
 | The old plan files | Superseded by this one; their decisions stay on record. (They stay at their paths, marked superseded, rather than move to `docs/history/`: applied migrations and older decisions entries cite those paths, and both are append-only. Decided here from AGENTS.md.) |
 | Order | The layout first, then the back ends, then each page once inside it. |
-| Tracking | One parent issue for this plan; the still-valid phase issues move under it, and the four old parents close as superseded. |
+| Tracking | One parent issue for this plan, #1265; the still-valid phase issues move under it in phase order (phase 14 is the new #1266), and the four old parents and chat mode's old Tests issue (#1245) close as superseded. |
 
 Every decision recorded in the four source plans still holds, except where
 the conflicts table above settles it differently. Most notably, Serve and
