@@ -213,6 +213,37 @@ export const checkServe = async (token: string = '') => {
 	return res;
 };
 
+/** A benchmark job a switch would stop (#1240). */
+export type ServeJob = 'tests' | 'tune' | 'prescreen';
+
+/** What serving another profile from the chat would stop, and why it cannot happen at all, if it cannot. Starts nothing. */
+export type SwitchPreview = {
+	current: { profile: string; model: string } | null;
+	jobs: ServeJob[];
+	blocked: string | null;
+};
+
+const servingJson = async (token: string, path: string, init: RequestInit = {}) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/serve/${path}`, {
+		...init,
+		headers: { Accept: 'application/json', 'Content-Type': 'application/json', authorization: `Bearer ${token}` }
+	}).catch((err) => {
+		throw requestError(err);
+	});
+	if (!res.ok) throw errorDetail(await errorBody(res));
+	return res.json();
+};
+
+export const previewSwitch = (token: string, profile: string): Promise<SwitchPreview> =>
+	servingJson(token, `switch?${new URLSearchParams({ profile })}`);
+
+/**
+ * Stops the jobs named in `stopJobs` (the ones the owner was shown) and the served model, then serves `profile`;
+ * /check's `ready` says when it has loaded. A running job not named is refused with a 409, never stopped.
+ */
+export const switchServe = (token: string, profile: string, stopJobs: ServeJob[]): Promise<{ started: boolean }> =>
+	servingJson(token, 'switch', { method: 'POST', body: JSON.stringify({ profile, stop_jobs: stopJobs }) });
+
 /** What Start would launch for a form, and the config_id the run would be recorded under. Starts nothing. */
 export type ServePreview = {
 	profile: string;

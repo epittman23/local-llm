@@ -4,6 +4,9 @@ import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 
+/** A local model's serving profile, its alias, and whether the local connection lists it now. */
+export type LocalModel = { profile: string; alias: string; served: boolean };
+
 export type ChatModel = {
 	id: string;
 	name: string;
@@ -20,6 +23,8 @@ export type ChatModel = {
 		params?: Record<string, unknown>;
 		base_model_id?: string | null;
 	};
+	/** Set on a local model, served by `llama-server` under a serving profile's alias (#1240). */
+	local?: LocalModel;
 	/** The Action functions attached to the model (the server resolves `meta.actionIds` into these): a button each under its replies. */
 	actions?: { id: string; name: string; description?: string | null; icon?: string | null }[];
 	[k: string]: unknown;

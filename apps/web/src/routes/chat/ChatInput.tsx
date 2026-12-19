@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/useDebouncedValue';
 import { extractInputVariables } from '@/lib/utils/variables';
 import { InputVariablesDialog } from './InputVariablesDialog';
+import { notServed } from './localModels';
 import { ModelRow, modelImage } from './ModelSelector';
 import type { ChatModel } from './useModels';
 
@@ -333,7 +334,11 @@ export const ChatInput = forwardRef<
 		if (active.trigger === '@')
 			return models
 				.filter(
-					(m) => !m.info?.meta?.hidden && (m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query))
+					// A local model that is not served is chosen in the picker, which offers to serve it (#1240).
+					(m) =>
+						!m.info?.meta?.hidden &&
+						!notServed(m) &&
+						(m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query))
 				)
 				.slice(0, 20)
 				.map((m) => ({ kind: 'model', key: m.id, label: m.name, detail: 'Model', model: m }));

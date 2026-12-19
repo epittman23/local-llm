@@ -630,6 +630,13 @@ highlighted whenever the list fills, also when its items come from the server.
 The model picker is `routes/chat/ModelSelector.tsx` on `Command`: rows are
 left aligned, the model's name over a muted second line (its description, or
 a workspace entry's base model in mono), and the current one is checked.
+Cloud and Local models are headed groups when both are present (#1240). A
+choice that cannot be taken now but can be made ready stays in the list and
+choosable, with the reason in words, not by fading alone: a local model that
+is not being served is dimmed (`text-foreground-muted`, which keeps COL-2's
+contrast), its second line reads "Not being served", and choosing it opens
+`ServeModelDialog`, which says what serving it stops and offers Serve now,
+Open the Server page and Cancel (OVL-2). `/ui` shows both rows.
 Ctrl+Shift+M (Open model selector) opens the picker on screen;
 `openModelPicker()` opens it from code.
 A toolbar of tools (the note editor's formatting bar) is one tab stop: the

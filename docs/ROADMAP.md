@@ -163,6 +163,7 @@ timeline
       2026-12-19 : Local models in the chat's picker planned : every local model with a Workspace entry listed under Local, for admins : one not served is dimmed and offers Serve now, which stops the current model and any confirmed runs, then switches the chat
       2026-12-19 (later) : New chat tools planned : tool search, background sandbox jobs that resume the chat, fetch_url paging and a data preview tool : a chart, a quiz, a comparison card and an HTML widget drawn in the reply
       2026-12-19 (later) : The model list marks local models served or not : members see only the served ones : one switch action stops confirmed jobs and the current server, then serves another profile
+      2026-12-19 (latest) : The chat's picker serves a local model : Cloud and Local groups : a model not served is dimmed and opens Serve now, which switches the chat once it has loaded
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : a mockup of the whole section and a Server page, then the back ends (chat harness, cloud targets, retrieval scoring, statistics), then each page once, then retrieval end to end
