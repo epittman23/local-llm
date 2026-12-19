@@ -125,11 +125,20 @@ dialog is planned in [local-models-in-picker.md](../plans/local-models-in-picker
 would stop (`current`, the running `jobs` among `tests`, `tune` and
 `prescreen`, and `blocked` when a server this backend did not start holds
 the port or a run row is open with no server of ours) and starts nothing.
-`POST /benchmarks/serve/switch` with `{profile, stop_jobs}` refuses (409)
-jobs not confirmed; otherwise it stops each through the helpers the
-backend's shutdown uses (60 s each), then the current server, refuses if a
-job started meanwhile, and starts the profile as Start does with an empty
-form, so the launch flags and `config_id` are Start's. `GET
+`POST /benchmarks/serve/switch` with `{profile, stop_jobs}`, where
+`stop_jobs` names the jobs the owner confirmed, refuses (409) while any
+running job is not named, so a job begun after the dialog asked is never
+stopped unconfirmed. Otherwise it stops each through the helpers the
+backend's shutdown uses (60 s each; a Tests job's log then ends with "a
+model was served from the chat, which stopped this job"), then the current
+server, refuses if a job started meanwhile, and starts the profile as Start
+does with an empty form, so the launch flags and `config_id` are Start's.
+Tests and Tune refuse to start while a Start or a switch is under way, as
+Pre-screen already did. What a switch stopped stays stopped when it then
+fails: a job that does not stop in time leaves the ones stopped before it
+stopped, and a start that is refused after the old server stopped says
+"the previous model was stopped, but the new one did not start" before its
+reason. `GET
 /benchmarks/serve/check` carries `ready`, from `llama-server`'s `/health`
 (503 while the model loads), since its `model` falls back to the alias
 while loading. Admin only, like every serving route.
