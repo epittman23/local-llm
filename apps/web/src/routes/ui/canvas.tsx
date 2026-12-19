@@ -280,7 +280,7 @@ export function CanvasSection() {
 	// `pending` is what was asked for: a document id, or null for Close.
 	const [pending, setPending] = useState<{ id: string | null } | null>(null);
 	const editor = useRef<HTMLTextAreaElement>(null);
-	// CNV-6: Save to workspace. The demo alternates the two answers the server's `changed` 409 gives, so both show.
+	// CNV-6: Save to sandbox. The demo alternates the two answers the server's `changed` 409 gives, so both show.
 	const [workspaceAsk, setWorkspaceAsk] = useState<{ missing: boolean } | null>(null);
 	const workspacePresses = useRef(0);
 	const saveToWorkspace = () => setWorkspaceAsk({ missing: workspacePresses.current++ % 2 === 1 });
@@ -354,7 +354,7 @@ export function CanvasSection() {
 		<Section
 			id="canvas"
 			title="Canvas"
-			lead="A document the model provides, whether a file or a page of HTML, is a card in the reply and opens beside the chat, where it can be read, inspected as source and, for text and pages, edited. The viewer, the editor and the page editor with its preview beside the source are built, and the side panel they open in is shared with the chat sidebar; the documents below are invented and nothing is saved."
+			lead="A document the model provides, whether a file or a page of HTML, is a card in the reply and opens beside the chat, where it can be read, inspected as source and, for text and pages, edited. The viewer, the editor and the page editor with its preview beside the source are built, and the side panel they open in is shared with Activity; the documents below are invented and nothing is saved."
 			rules={[
 				'CNV-1',
 				'CNV-2',
@@ -486,7 +486,7 @@ export function CanvasSection() {
 											{!isBlock && doc.kind !== 'CSV' && (
 												<DropdownMenuItem onSelect={saveToWorkspace}>
 													<HardDriveUploadIcon aria-hidden />
-													Save to workspace
+													Save to sandbox
 												</DropdownMenuItem>
 											)}
 											{csvTable && (
@@ -522,7 +522,7 @@ export function CanvasSection() {
 											{!isBlock && doc.kind !== 'CSV' && (
 												<DropdownMenuItem onSelect={saveToWorkspace}>
 													<HardDriveUploadIcon aria-hidden />
-													Save to workspace
+													Save to sandbox
 												</DropdownMenuItem>
 											)}
 											{csvTable && (
@@ -749,7 +749,7 @@ export function CanvasSection() {
 			</Example>
 			<Example
 				title="The side panel"
-				note="The real component that holds the chat sidebar and the canvas beside a chat. Drag the separator, or focus it and use the arrow keys (Shift for bigger steps), Home and End; the width is remembered. Escape from inside closes it and focus returns to the button that opened it. Where this box cannot hold the panel and 24 rem beside it, the panel is a full-screen sheet instead."
+				note="The real component that holds Activity and the canvas beside a chat. Drag the separator, or focus it and use the arrow keys (Shift for bigger steps), Home and End; the width is remembered. Escape from inside closes it and focus returns to the button that opened it. Where this box cannot hold the panel and 24 rem beside it, the panel is a full-screen sheet instead."
 			>
 				<SidePanelDemo />
 			</Example>
@@ -789,7 +789,7 @@ function SidePanelDemo() {
 				minWidth={240}
 			>
 				<div className="text-foreground-muted flex flex-col gap-2 overflow-y-auto p-4">
-					<p>An occupant's own content: the chat sidebar, or the canvas.</p>
+					<p>An occupant's own content: Activity, or the canvas.</p>
 					<p>Each occupant keeps its own width.</p>
 				</div>
 			</SidePanel>

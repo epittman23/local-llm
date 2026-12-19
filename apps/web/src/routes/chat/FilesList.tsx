@@ -68,21 +68,21 @@ function problemOf(
 		return {
 			tone: 'danger',
 			title: 'This folder is no longer there',
-			text: 'The agent may have moved or removed it. Refresh the files to see the workspace as it is now.',
+			text: 'The agent may have moved or removed it. Refresh the files to see the sandbox as it is now.',
 			details: false
 		};
 	switch (status) {
 		case 409:
 			return {
 				tone: 'warning',
-				title: 'The agent is using the workspace',
+				title: 'The agent is using the sandbox',
 				text: 'A reply is running a command in it. Try again in a moment.',
 				details: false
 			};
 		case 503:
 			return {
 				tone: 'danger',
-				title: "The sandbox couldn't open the workspace",
+				title: "Couldn't open the sandbox",
 				text: "The code sandbox may not be set up on this machine, or it couldn't read the files. Details has the server's reason.",
 				// No sandbox, or a running one that could not read the workspace: the server's words say which.
 				details: true
@@ -90,8 +90,8 @@ function problemOf(
 		case 404:
 			return {
 				tone: 'danger',
-				title: "Couldn't load the workspace files",
-				text: "This chat's workspace isn't available. It may have been removed.",
+				title: "Couldn't load the sandbox files",
+				text: "This chat's sandbox isn't available. It may have been removed.",
 				details: true
 			};
 		default:
@@ -130,7 +130,7 @@ function FolderProblem({
 }) {
 	const problem = problemOf(error, root);
 	if (!problem && root)
-		return <LoadFailed what="the workspace files" error={error} onRetry={onRetry} retrying={retrying} />;
+		return <LoadFailed what="the sandbox files" error={error} onRetry={onRetry} retrying={retrying} />;
 	const shown = problem ?? {
 		tone: 'danger' as const,
 		title: "Couldn't open this folder",
@@ -416,7 +416,7 @@ export function FilesList({
 		return (
 			<div className="flex flex-col gap-2 py-2" data-testid="files-loading">
 				<p className="text-dense text-foreground-muted px-1" role="status">
-					Opening the workspace. A stopped workspace starts first, which can take a few seconds.
+					Opening the sandbox. A stopped sandbox starts first, which can take a few seconds.
 				</p>
 				{['a', 'b', 'c', 'd'].map((k) => (
 					<div key={k} aria-hidden className="bg-surface-3 h-9 animate-pulse rounded-lg" />
@@ -475,11 +475,11 @@ export function FilesList({
 				) : null}
 				{listing.entries.length === 0 ? (
 					<ListEmptyState
-						title="The workspace is empty"
+						title="The sandbox is empty"
 						description="Files the model writes while it works in this chat show here."
 					/>
 				) : (
-					<Entries listing={listing} label="Workspace files" />
+					<Entries listing={listing} label="Sandbox files" />
 				)}
 			</div>
 		</FilesContext.Provider>

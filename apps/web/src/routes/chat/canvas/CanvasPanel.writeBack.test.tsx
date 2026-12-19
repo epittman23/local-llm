@@ -84,7 +84,7 @@ async function openMenu(name: string) {
 	fireEvent.pointerDown(await screen.findByRole('button', { name }), { button: 0, pointerType: 'mouse' });
 	return screen.findByRole('menu');
 }
-const item = (menu: HTMLElement) => within(menu).queryByRole('menuitem', { name: 'Save to workspace' });
+const item = (menu: HTMLElement) => within(menu).queryByRole('menuitem', { name: 'Save to sandbox' });
 const settled = () => screen.findByRole('button', { name: 'Edit document' });
 
 beforeEach(() => {
@@ -105,7 +105,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Save to workspace', () => {
+describe('Save to sandbox', () => {
 	it('is in the Copy menu of a sandbox output and writes the file shown, once', async () => {
 		show();
 		await settled();
@@ -114,7 +114,7 @@ describe('Save to workspace', () => {
 		expect(api.write).toHaveBeenCalledTimes(1);
 		expect(api.write).toHaveBeenCalledWith('', FIT, false);
 		expect(toast.success).toHaveBeenCalledWith(
-			'Saved to the workspace. The model sees it the next time it reads the file.'
+			'Saved to the sandbox. The model sees it the next time it reads the file.'
 		);
 	});
 
@@ -151,13 +151,13 @@ describe('Save to workspace', () => {
 		show();
 		await settled();
 		fireEvent.click(item(await openMenu('Copy')) as HTMLElement);
-		expect(await screen.findByRole('alertdialog')).toHaveTextContent('Replace the workspace file?');
+		expect(await screen.findByRole('alertdialog')).toHaveTextContent('Replace the sandbox file?');
 		fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
 		await waitFor(() => expect(api.write).toHaveBeenLastCalledWith('', FIT, true));
 		await waitFor(() => expect(toast.success).toHaveBeenCalled());
 	});
 
-	it('offers Save to workspace beside Attach to next message after a save', async () => {
+	it('offers Save to sandbox beside Attach to next message after a save', async () => {
 		api.create.mockResolvedValue({ id: V2, filename: 'fit.py', data: {}, meta: { version: 2, size: 6 } });
 		show();
 		fireEvent.click(await settled());
@@ -169,7 +169,7 @@ describe('Save to workspace', () => {
 			cancel: { label: string; onClick: () => void };
 		};
 		expect(options.action.label).toBe('Attach to next message');
-		expect(options.cancel.label).toBe('Save to workspace');
+		expect(options.cancel.label).toBe('Save to sandbox');
 		options.cancel.onClick();
 		await waitFor(() => expect(api.write).toHaveBeenCalledWith('', V2, false));
 	});

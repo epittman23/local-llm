@@ -5,20 +5,20 @@ import { toastFailure } from '@/components/common/failureToast';
 import { writeBackOutput } from '@/lib/apis/sandbox';
 import { useAuthStore } from '@/lib/stores/authStore';
 
-export const SAVED_TO_WORKSPACE = 'Saved to the workspace. The model sees it the next time it reads the file.';
-export const WORKSPACE_BUSY = 'The workspace is busy. Try again when the reply has finished.';
+export const SAVED_TO_WORKSPACE = 'Saved to the sandbox. The model sees it the next time it reads the file.';
+export const WORKSPACE_BUSY = 'The sandbox is busy. Try again when the reply has finished.';
 
 /** The words of the dialog the server's `changed` answer opens (WRD-1); `/ui` shows the same ones. */
 export const workspaceDialog = (missing: boolean) =>
 	missing
 		? {
-				title: 'Create the workspace file?',
-				body: 'The file is no longer in the workspace. Create it with this version?',
+				title: 'Create the sandbox file?',
+				body: 'The file is no longer in the sandbox. Create it with this version?',
 				confirm: 'Create'
 			}
 		: {
-				title: 'Replace the workspace file?',
-				body: 'The file in the workspace changed after this version. Replace it with this version?',
+				title: 'Replace the sandbox file?',
+				body: 'The file in the sandbox changed after this version. Replace it with this version?',
 				confirm: 'Replace'
 			};
 
@@ -56,7 +56,7 @@ export function useWriteBack(): WriteBack {
 			else if (result.status === 'busy') toast.error(WORKSPACE_BUSY);
 			else setAsking({ id, missing: result.missing });
 		} catch (error) {
-			toastFailure('Could not save to the workspace. Try again.', error);
+			toastFailure('Could not save to the sandbox. Try again.', error);
 		} finally {
 			busy.current = false;
 			setPending(false);

@@ -7,7 +7,7 @@ import { baseName } from '@/lib/chat/workspaceTree';
 export function downloadFailure(name: string, error: unknown, zip: boolean): string {
 	switch (WorkspaceRequestError.statusOf(error)) {
 		case 409:
-			return 'The agent is using the workspace. Try again in a moment.';
+			return 'The agent is using the sandbox. Try again in a moment.';
 		case 413:
 			return zip
 				? `“${name}” is over 500 MiB, too large to download as a zip.`

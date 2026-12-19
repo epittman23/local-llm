@@ -65,7 +65,7 @@ const setup = (
 /** Opens the chat sidebar from its one button and goes to its Files tab (it first opens on Plan). */
 async function openFiles(page: Page) {
 	await page.getByTestId('chat-sidebar-button').click();
-	const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+	const panel = page.getByRole('complementary', { name: 'Activity' });
 	await panel.getByRole('tab', { name: 'Files' }).click();
 	return panel;
 }
@@ -83,12 +83,12 @@ test.describe('the Files tab, wide', () => {
 		// Nothing is listed (and no sandbox started) until the tab is opened.
 		expect(chat.seen.workspace).toEqual([]);
 		await page.getByTestId('chat-sidebar-button').click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
 		expect(chat.seen.workspace).toEqual([]);
 		await panel.getByRole('tab', { name: 'Files' }).click();
 		await expect(panel.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
-		const list = panel.getByRole('list', { name: 'Workspace files' });
+		const list = panel.getByRole('list', { name: 'Sandbox files' });
 		await expect(list.getByTestId('workspace-entry')).toHaveCount(7);
 		expect(chat.seen.workspace).toEqual(['tree:']);
 		await expect(panel.getByRole('button', { name: 'fit.py Python · 12 kB' })).toBeVisible();
@@ -112,7 +112,7 @@ test.describe('the Files tab, wide', () => {
 		// A file opens read-only in the canvas, which takes the side panel's place (CNV-2).
 		await panel.getByRole('button', { name: 'survey.csv CSV · 2.0 kB' }).click();
 		const canvas = page.getByRole('complementary', { name: 'Canvas' });
-		await expect(canvas.getByRole('heading', { name: 'survey.csv CSV, from the workspace' })).toBeVisible();
+		await expect(canvas.getByRole('heading', { name: 'survey.csv CSV, from the sandbox' })).toBeVisible();
 		await expect(page).toHaveURL(/canvas=ws%3A%2Fworkspace%2Fdata%2Fsurvey\.csv/);
 		await expect(panel).toHaveCount(0);
 		await expect(canvas.getByTestId('canvas-csv')).toContainText('51000');
@@ -132,7 +132,7 @@ test.describe('the Files tab, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const panel = await openFiles(page);
-		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
+		await expect(panel.getByRole('list', { name: 'Sandbox files' })).toBeVisible();
 
 		let download = page.waitForEvent('download');
 		await panel.getByRole('button', { name: 'Download fit.py' }).click();
@@ -160,7 +160,7 @@ test.describe('the Files tab, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const panel = await openFiles(page);
-		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
+		await expect(panel.getByRole('list', { name: 'Sandbox files' })).toBeVisible();
 		chat.workspace.c1.status = 413;
 		await panel.getByRole('button', { name: 'Download data as a zip' }).click();
 		await expect(page.getByText('“data” is over 500 MiB, too large to download as a zip.')).toBeVisible();
@@ -189,14 +189,14 @@ test.describe('the Files tab, wide', () => {
 	test('says the agent is using the workspace, and lists it on Try again', async ({ page }) => {
 		const chat = await setup(page);
 		chat.workspace.c1.status = 409;
-		chat.workspace.c1.detail = 'The agent is using the workspace. Try again in a moment.';
+		chat.workspace.c1.detail = 'The agent is using the sandbox. Try again in a moment.';
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const panel = await openFiles(page);
-		await expect(panel.getByRole('status')).toContainText('The agent is using the workspace');
+		await expect(panel.getByRole('status')).toContainText('The agent is using the sandbox');
 		chat.workspace.c1.status = undefined;
 		await panel.getByRole('button', { name: 'Try again' }).click();
-		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
+		await expect(panel.getByRole('list', { name: 'Sandbox files' })).toBeVisible();
 	});
 
 	test("says while it lists that a stopped workspace starts first, and when the sandbox can't open it", async ({
@@ -207,11 +207,11 @@ test.describe('the Files tab, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const panel = await openFiles(page);
-		await expect(panel.getByTestId('files-loading')).toContainText('A stopped workspace starts first');
-		await expect(panel.getByRole('list', { name: 'Workspace files' })).toBeVisible();
+		await expect(panel.getByTestId('files-loading')).toContainText('A stopped sandbox starts first');
+		await expect(panel.getByRole('list', { name: 'Sandbox files' })).toBeVisible();
 		chat.workspace.c1 = { status: 503, detail: 'No sandbox' };
 		await panel.getByRole('button', { name: 'Refresh the files' }).click();
-		await expect(panel.getByRole('status')).toContainText("The sandbox couldn't open the workspace");
+		await expect(panel.getByRole('status')).toContainText("Couldn't open the sandbox");
 	});
 
 	test('a chat with a running sub-agent opens on Agents, with Files beside it; an empty workspace says so', async ({
@@ -240,11 +240,11 @@ test.describe('the Files tab, wide', () => {
 		const button = page.getByTestId('chat-sidebar-button');
 		await expect(button).toHaveAccessibleName('1 agent running');
 		await button.click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 		expect(chat.seen.workspace).toEqual([]);
 		await panel.getByRole('tab', { name: 'Files' }).click();
-		await expect(panel.getByText('The workspace is empty')).toBeVisible();
+		await expect(panel.getByText('The sandbox is empty')).toBeVisible();
 	});
 
 	test('a chat where code cannot run says it has no workspace, and lists nothing', async ({ page }) => {
@@ -252,8 +252,8 @@ test.describe('the Files tab, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const panel = await openFiles(page);
-		await expect(panel.getByRole('heading', { name: 'This chat has no workspace' })).toBeVisible();
-		await expect(panel.getByRole('list', { name: 'Workspace files' })).toHaveCount(0);
+		await expect(panel.getByRole('heading', { name: 'This chat has no sandbox' })).toBeVisible();
+		await expect(panel.getByRole('list', { name: 'Sandbox files' })).toHaveCount(0);
 		expect(chat.seen.workspace).toEqual([]);
 	});
 });
@@ -267,12 +267,12 @@ test.describe('the Files tab, phone', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		const button = page.getByRole('button', { name: 'Chat sidebar', exact: true });
+		const button = page.getByRole('button', { name: 'Activity', exact: true });
 		const box = await button.boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await button.tap();
-		const sheet = page.getByRole('dialog', { name: 'Chat sidebar', exact: true });
+		const sheet = page.getByRole('dialog', { name: 'Activity', exact: true });
 		const tab = sheet.getByRole('tab', { name: 'Files' });
 		await tab.tap();
 		await expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -293,7 +293,7 @@ test.describe('the Files tab, phone', () => {
 		expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
 		await sheet.getByRole('button', { name: 'fit.py Python · 12 kB' }).tap();
-		const canvas = page.getByRole('dialog', { name: 'fit.py Python, from the workspace' });
+		const canvas = page.getByRole('dialog', { name: 'fit.py Python, from the sandbox' });
 		await expect(canvas.getByRole('code')).toContainText('print("fitted")');
 		const back = canvas.getByRole('button', { name: 'Back to files' });
 		expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
