@@ -96,7 +96,11 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   request timing into the app's own Postgres. Out-of-range overrides are a
   422, as is a `spec` override holding anything but speculative-decoding
   options (since 2026-11-20), and the read-only `GET /benchmarks/serve/preview` shows the command
-  and `config_id` a Start would use (since 2026-11-16).
+  and `config_id` a Start would use (since 2026-11-16). `POST
+  /benchmarks/serve/switch` (since 2026-12-19, #1240) serves another
+  profile in place of the current one, stopping confirmed Tests, Tune and
+  pre-screen jobs first, with Start's flags; `/serve/check`'s `ready` says
+  when its model has loaded.
 - **Power caps** (since 2026-12-09): the host holds the GPU to a 1575 MHz
   SM clock ceiling, about 100 W at peak, and keeps CPU turbo off. Both are
   applied by a root systemd unit at boot and after resume

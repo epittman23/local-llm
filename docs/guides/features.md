@@ -95,7 +95,13 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Models.** The picker, or `@` in the input, chooses a Workspace model
   entry. Each entry wraps one connection model with its own system prompt
   and params; the entries in use are in
-  [README.md's Model setup](../../README.md#model-setup).
+  [README.md's Model setup](../../README.md#model-setup). A model is
+  local when its id, or its entry's base model, is a serving profile's
+  alias; the list marks it `local: {profile, alias, served}`, served
+  meaning the local connection lists it. Anyone but an admin is shown only
+  the served local models (#1240); grouping them in the picker and serving
+  one from it are planned
+  ([local-models-in-picker.md](../plans/local-models-in-picker.md)).
 - **Context.** Upload files, attach a knowledge base with `#`, pick a
   skill for one message with `/`, insert a saved prompt from the `+`
   menu's Insert prompt, or open a chat with `?load-url=` or `?youtube=`.

@@ -98,6 +98,13 @@ def _refuse_alongside_other_jobs() -> None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
         )
+    from local_llm.routers.benchmarks import serve as serve_router
+
+    if serve_router._start_lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Serve page'),
+        )
 
 
 @router.post('/start')
