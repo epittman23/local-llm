@@ -1,6 +1,6 @@
 # Local models in the chat's model picker
 
-Status: planned, not built (#1240), approved by the owner on 2026-12-19.
+Status: built (#1240): phase 1 in #1287, phase 2 in its PR; approved by the owner on 2026-12-19.
 Two phases, one PR each, after this plan's own docs PR.
 
 ## What the owner asked for

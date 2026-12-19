@@ -119,8 +119,9 @@ a profile from the app's own **Serve** page at `/benchmarks/serve` (admin
 only) once `make backend` is running — see [benchmarks.md](benchmarks.md) for
 what that page and its siblings do.
 
-**Switching from the chat** (#1240, backend only so far; the picker's
-dialog is planned in [local-models-in-picker.md](../plans/local-models-in-picker.md)):
+**Switching from the chat** (#1240, [local-models-in-picker.md](../plans/local-models-in-picker.md);
+the chat's model picker offers it for a local model that is not served,
+through the Serve now dialog described in features.md):
 `GET /benchmarks/serve/switch?profile=` says what serving another profile
 would stop (`current`, the running `jobs` among `tests`, `tune` and
 `prescreen`, and `blocked` when a server this backend did not start holds
