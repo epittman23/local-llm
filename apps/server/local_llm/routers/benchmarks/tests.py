@@ -252,6 +252,22 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
         await log.put({'type': 'error', 'message': str(exc)})
 
 
+_STOPPED_WITH_THE_BACKEND = 'the backend stopped this job'
+#: What a cancelled job's log ends with: why it was stopped (shutdown() sets it).
+_stop_reason = _STOPPED_WITH_THE_BACKEND
+
+
+def _refuse_during_a_switch() -> None:
+    """409 while a model is being started from the Serve page or the chat's picker, as Pre-screen does."""
+    from local_llm.routers.benchmarks import serve as serve_router
+
+    if serve_router._start_lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Serve page'),
+        )
+
+
 def active() -> bool:
     """Whether a Tests job (a run, fetch, selfcheck or one item) is running."""
     return _task is not None and not _task.done()
@@ -264,7 +280,7 @@ def _start(kind: str, job) -> dict:
     would change the datasets under a run, and any of them would compete
     with a sweep for the server, the GPU and the CPU it is measuring.
     """
-    global _task, _log, _cancel
+    global _task, _log, _cancel, _stop_reason
     from local_llm.routers.benchmarks import prescreen as prescreen_router
     from local_llm.routers.benchmarks import tune as tune_router
 
@@ -280,15 +296,17 @@ def _start(kind: str, job) -> dict:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
         )
+    _refuse_during_a_switch()
     log = _log = _JobLog(kind)
     _cancel = False
+    _stop_reason = _STOPPED_WITH_THE_BACKEND
 
     async def run() -> None:
         try:
             await job(log)
         except asyncio.CancelledError:
             # Stopped with the backend: end the log, so no reader waits on it forever.
-            log.put_nowait({'type': 'error', 'message': 'the backend stopped this job'})
+            log.put_nowait({'type': 'error', 'message': _stop_reason})
             raise
 
     _task = asyncio.create_task(run())
@@ -540,18 +558,19 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
     return _start('item', job)
 
 
-async def shutdown() -> None:
-    """Cancel a running Tests job and wait for it.
+async def shutdown(reason: str = 'the backend stopped this job') -> None:
+    """Cancel a running Tests job and wait for it; its log ends with `reason`.
 
     The cooperative flag first, so a run stops between items, then the task
     itself. A grade already in its worker thread finishes on its own timeout
     and kills its subprocess's group on the way out
     (benchmarks.evaluation.grading). The caller bounds the wait.
     """
-    global _cancel
+    global _cancel, _stop_reason
     if not active():
         return
     _cancel = True
+    _stop_reason = reason
     _task.cancel()
     await asyncio.wait({_task})
 

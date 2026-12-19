@@ -72,7 +72,7 @@ def world(monkeypatch):
         monkeypatch.setattr(module, flag, lambda name=name: state[name])
 
     def stopper(name):
-        async def stop():
+        async def stop(**_):
             events.append(f'stop {name}')
             state[name] = False
 
@@ -177,7 +177,7 @@ def test_switch_stops_the_confirmed_jobs_then_the_server_then_starts_the_profile
     old.stop = record_and_stop
     world.state.update(tests=True, tune=True, prescreen=True)
 
-    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': True})
+    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': ['tests', 'tune', 'prescreen']})
 
     assert resp.status_code == 200
     assert resp.json()['started'] is True
@@ -186,6 +186,74 @@ def test_switch_stops_the_confirmed_jobs_then_the_server_then_starts_the_profile
     new = _StubServeProcess.instances[-1]
     assert new is serve_router._job and new.running
     assert new.config.name == 'ling3'
+
+
+def test_switch_refuses_a_running_job_the_caller_did_not_name(client, world):
+    """The dialog named a Tests run; a Tune sweep begun since was never confirmed, so nothing is stopped."""
+    old = _serve(client)
+    world.state.update(tests=True, tune=True)
+
+    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': ['tests']})
+
+    assert resp.status_code == 409
+    assert 'stopping the Tune sweep was not confirmed' in resp.json()['detail']
+    assert world.events == []
+    assert old.running
+
+
+def test_a_failed_start_after_the_switch_stopped_the_old_server_says_so(client, world, monkeypatch):
+    old = _serve(client)
+    world.state['active_run'] = SimpleNamespace(run_id='still-closing')
+
+    resp = client.post('/switch', json={'profile': 'ling3'})
+
+    assert resp.status_code == 409
+    detail = resp.json()['detail']
+    assert detail.startswith('the previous model was stopped, but the new one did not start: ')
+    assert 'another process' in detail
+    assert old.stopped
+    assert not (serve_router._job is not None and serve_router._job.running)
+
+
+@pytest.mark.parametrize('start', ['tests', 'tune'])
+def test_tests_and_tune_refuse_to_start_while_a_switch_holds_the_start_lock(start, monkeypatch):
+    """The window between the switch's recheck and its spawn: a job starting then is refused, not raced."""
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(tests, 'active', lambda: False)
+    monkeypatch.setattr(tune, 'running', lambda: False)
+    monkeypatch.setattr(prescreen, 'running', lambda: False)
+
+    async def attempt():
+        async with serve_router._start_lock:
+            if start == 'tests':
+                tests._start('item', None)
+            else:
+                tune._refuse_alongside_other_jobs()
+
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(attempt())
+    assert e.value.status_code == 409
+    assert 'a model is being started from the Serve page' in e.value.detail
+
+
+def test_a_tests_job_stopped_by_a_switch_says_so_in_its_log(monkeypatch):
+    monkeypatch.setattr(tune, 'running', lambda: False)
+    monkeypatch.setattr(prescreen, 'running', lambda: False)
+
+    async def scenario():
+        async def job(log):
+            await asyncio.sleep(10)
+
+        tests._start('item', job)
+        log = tests._log
+        await asyncio.sleep(0)
+        await tests.shutdown(reason='a model was served from the chat, which stopped this job')
+        return log
+
+    log = asyncio.run(scenario())
+    assert log.events[-1]['type'] == 'error'
+    assert log.events[-1]['message'] == 'a model was served from the chat, which stopped this job'
 
 
 def test_switch_with_nothing_served_just_starts(client, world):
@@ -199,14 +267,14 @@ def test_switch_refuses_a_job_started_while_it_was_stopping_the_others(client, w
     _serve(client)
     world.state['tests'] = True
 
-    async def stop_tests_and_start_a_sweep():
+    async def stop_tests_and_start_a_sweep(**_):
         world.events.append('stop tests')
         world.state['tests'] = False
         world.state['tune'] = True
 
     monkeypatch.setattr(tests, 'shutdown', stop_tests_and_start_a_sweep)
 
-    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': True})
+    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': ['tests']})
 
     assert resp.status_code == 409
     assert 'a Tune sweep started during the switch' in resp.json()['detail']
@@ -222,7 +290,7 @@ def test_switch_refuses_when_a_job_does_not_stop_in_time(client, world, monkeypa
 
     monkeypatch.setattr(tune, 'shutdown', never_stops)
 
-    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': True})
+    resp = client.post('/switch', json={'profile': 'ling3', 'stop_jobs': ['tune']})
 
     assert resp.status_code == 409
     assert 'the Tune sweep did not stop in time; try again' in resp.json()['detail']

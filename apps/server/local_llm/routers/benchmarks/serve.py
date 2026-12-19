@@ -22,7 +22,7 @@ import collections
 import contextlib
 import json
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -332,7 +332,11 @@ async def _stop_jobs(jobs: list[str]) -> None:
     from local_llm.routers.benchmarks import prescreen, tests
     from local_llm.routers.benchmarks import tune as tune_router
 
-    stops = {'tests': tests.shutdown, 'tune': tune_router.shutdown, 'prescreen': prescreen.stop_sweep}
+    stops = {
+        'tests': lambda: tests.shutdown(reason='a model was served from the chat, which stopped this job'),
+        'tune': tune_router.shutdown,
+        'prescreen': prescreen.stop_sweep,
+    }
     for job in jobs:
         try:
             await asyncio.wait_for(stops[job](), timeout=_SWITCH_JOB_STOP_TIMEOUT)
@@ -384,10 +388,15 @@ async def switch_preview(profile: str, user=Depends(get_admin_user)):
 
 
 class ServeSwitchForm(BaseModel):
-    """Serve this profile in place of whatever is served; `stop_jobs` confirms stopping the running jobs."""
+    """Serve this profile in place of whatever is served.
+
+    `stop_jobs` names the running jobs the owner confirmed stopping (the
+    ones `GET /switch` listed). A job running that it does not name is never
+    stopped: a job begun after the dialog asked has not been confirmed.
+    """
 
     profile: str
-    stop_jobs: bool = False
+    stop_jobs: list[Literal['tests', 'tune', 'prescreen']] = []
 
     model_config = ConfigDict(extra='forbid')
 
@@ -403,24 +412,37 @@ async def switch_serve(form_data: ServeSwitchForm, user=Depends(get_admin_user))
         if await BenchmarkProfiles.get_by_name(form_data.profile) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
         jobs = _running_jobs()
-        if jobs and not form_data.stop_jobs:
+        unconfirmed = [j for j in jobs if j not in form_data.stop_jobs]
+        if unconfirmed:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=ERROR_MESSAGES.DEFAULT(
-                    'stopping the ' + ' and the '.join(_JOB_WORDS[j] for j in jobs) + ' was not confirmed'
+                    'stopping the ' + ' and the '.join(_JOB_WORDS[j] for j in unconfirmed) + ' was not confirmed'
                 ),
             )
         await _stop_jobs(jobs)
-        if _job is not None and _job.running:
-            await _job.stop()
-        # Tune and Tests start without this lock: one begun meanwhile is refused, not raced.
+        old = _job
+        stopped_server = old is not None and old.running
+        if old is not None and old.running:
+            await old.stop()
+        # Tests and Tune refuse to start while this lock is held, as Pre-screen does; this
+        # catches one that began before they could see it.
         started = _running_jobs()
         if started:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=ERROR_MESSAGES.DEFAULT(f'a {_JOB_WORDS[started[0]]} started during the switch'),
             )
-        return await _start_serve_locked(ServeStartForm(profile=form_data.profile))
+        try:
+            return await _start_serve_locked(ServeStartForm(profile=form_data.profile))
+        except HTTPException as e:
+            if not (stopped_server or jobs):
+                raise
+            # What was stopped stays stopped: say so, or the refusal reads as if nothing changed.
+            was = 'the previous model was stopped' if stopped_server else 'the confirmed jobs were stopped'
+            raise HTTPException(
+                status_code=e.status_code, detail=f'{was}, but the new one did not start: {e.detail}'
+            ) from e
 
 
 @router.get('/stream')
