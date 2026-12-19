@@ -41,11 +41,12 @@ export function JumpToLatest({
 	}, [scroller]);
 
 	if (!shown) return null;
-	// A floating layer over the conversation: opaque, so the text under it does not show through.
-	const look = 'bg-surface-2 rounded-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200';
+	// A floating layer over the conversation: the floating variant is opaque (COL-5, SHP-2), so the
+	// text under it does not show through (#1237).
+	const look = 'rounded-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200';
 	if (streaming)
 		return (
-			<Button type="button" variant="outline" size="sm" className={cn(look, className)} onClick={onJump}>
+			<Button type="button" variant="floating" size="sm" className={cn(look, className)} onClick={onJump}>
 				<span aria-hidden className="bg-brand size-2 rounded-full" />
 				New text below
 				<ArrowDown aria-hidden />
@@ -55,7 +56,7 @@ export function JumpToLatest({
 		<Tip content="Jump to latest">
 			<Button
 				type="button"
-				variant="outline"
+				variant="floating"
 				size="icon"
 				aria-label="Jump to latest"
 				className={cn(look, className)}

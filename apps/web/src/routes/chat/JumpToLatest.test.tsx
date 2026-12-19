@@ -33,8 +33,9 @@ describe('JumpToLatest', () => {
 		render(<Harness onJump={onJump} />);
 		const button = screen.getByRole('button', { name: 'Jump to latest' });
 		expect(button.className).toContain('rounded-full');
-		// Opaque, floating over the conversation.
-		expect(button.className).toContain('bg-surface-2');
+		// Opaque, floating over the conversation (#1237): the floating variant, whose fill, edge and
+		// shadow standard.css sets.
+		expect(button.getAttribute('data-variant')).toBe('floating');
 		expect(button.className).toContain('absolute');
 		// MOT-1, MOT-2: it fades in, except under reduced motion.
 		expect(button.className).toContain('motion-safe:fade-in-0');
@@ -47,6 +48,8 @@ describe('JumpToLatest', () => {
 		const onJump = vi.fn();
 		render(<Harness onJump={onJump} streaming />);
 		const button = screen.getByRole('button', { name: 'New text below' });
+		// The pill is the same opaque floating layer as the round button (#1237).
+		expect(button.getAttribute('data-variant')).toBe('floating');
 		expect(button.querySelector('.rounded-full.bg-brand')).not.toBeNull();
 		fireEvent.click(button);
 		expect(onJump).toHaveBeenCalledTimes(1);

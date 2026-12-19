@@ -334,7 +334,11 @@ checkboxes, inline code. 8 px (`rounded-lg`): buttons, fields, menu items.
 switches. Not one radius on everything.
 
 **SHP-2. Two shadows, only on floating layers** (menus and popovers; dialogs),
-and always together with an edge (COL-5). Panels and cards have no shadow.
+and always together with an edge (COL-5). Panels and cards have no shadow. A
+control that floats over scrolling content (the chat's jump to latest) is
+a floating layer too: the `floating` button variant, an opaque `--surface-2`
+fill with the divider edge and the popover's shadow, set in `standard.css`.
+The outline variant is transparent and never floats.
 
 ## Actions
 
