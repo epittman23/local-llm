@@ -142,6 +142,9 @@ Start here for "how do I run/use this."
   keys, retrieval scoring and served embedders, MMLU statistics and DS-1000
   SciPy/Sklearn, then the Server, Run, Results, Tune and Retrieval pages, in
   15 phases; planned),
+  `chat-tools.md` (new chat tools, 2026-12-19: tool search, background
+  sandbox jobs, `fetch_url` paging, a `preview_data` tool, `replace_all`
+  and PDF pages, and display widgets, in 10 phases; planned),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
   and 2 built; superseded by `benchmarks.md` 2026-12-18),
