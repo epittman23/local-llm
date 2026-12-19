@@ -59,15 +59,15 @@ test('on load, a workspace unused too long is shown with its contents, and Remov
 	const answers = await mockPending(page, { ids: [W1], pending: [expired] });
 	await page.goto('/');
 
-	const dialog = page.getByRole('dialog', { name: 'Code workspaces waiting for your answer' });
+	const dialog = page.getByRole('dialog', { name: 'Sandboxes waiting for your answer' });
 	await expect(dialog).toBeVisible();
-	const item = dialog.getByRole('region', { name: 'Workspace of Sales analysis' });
+	const item = dialog.getByRole('region', { name: 'Sandbox of Sales analysis' });
 	await expect(item).toContainText('Not used for more than 7 days');
 	await expect(item.getByRole('cell', { name: 'data/sales.csv' })).toBeVisible();
 	await expect(item.getByRole('cell', { name: 'outputs/plot.png' })).toBeVisible();
 	await expect(item.getByTestId('workspace-totals')).toHaveText('2 files, 2.5 KB');
 
-	await item.getByRole('button', { name: 'Remove workspace of Sales analysis' }).click();
+	await item.getByRole('button', { name: 'Remove sandbox of Sales analysis' }).click();
 	await expect(dialog).toHaveCount(0);
 	expect(answers).toEqual([{ id: W1, body: { action: 'remove', since: 1_700_000_000 } }]);
 });
@@ -80,7 +80,7 @@ test('a reply whose code hit the workspace limit opens the dialog, where another
 	const answers = await mockPending(page, state);
 	await page.goto('/c/c1');
 	await chat.socket.connected;
-	const dialog = page.getByRole('dialog', { name: 'Code workspaces waiting for your answer' });
+	const dialog = page.getByRole('dialog', { name: 'Sandboxes waiting for your answer' });
 	await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 	await expect(dialog).toHaveCount(0);
 
@@ -93,11 +93,11 @@ test('a reply whose code hit the workspace limit opens the dialog, where another
 	await chat.stream('Your workspace limit is reached; remove one and I will run it.');
 
 	await expect(dialog).toBeVisible();
-	const item = dialog.getByRole('region', { name: 'Workspace of Sales analysis' });
-	await expect(item).toContainText('"\u2068Code\u2069" needs a code workspace, and you have the most allowed (20)');
-	await item.getByRole('combobox', { name: 'Workspace to remove' }).click();
+	const item = dialog.getByRole('region', { name: 'Sandbox of Sales analysis' });
+	await expect(item).toContainText('"\u2068Code\u2069" needs a sandbox, and you have the most allowed (20)');
+	await item.getByRole('combobox', { name: 'Sandbox to remove' }).click();
 	await page.getByRole('option', { name: /Old notebook/ }).click();
-	await item.getByRole('button', { name: 'Remove workspace of Sales analysis' }).click();
+	await item.getByRole('button', { name: 'Remove sandbox of Sales analysis' }).click();
 	await expect(dialog).toHaveCount(0);
 	expect(answers).toEqual([{ id: W1, body: { action: 'remove', since: 1_700_000_000, workspace: W2 } }]);
 });
@@ -106,7 +106,7 @@ test('Decide later closes the dialog and Keep answers without deleting', async (
 	await mockChat(page, { chats: [savedChat('c1', 'Code', [])] });
 	const answers = await mockPending(page, { ids: [W1], pending: [expired] });
 	await page.goto('/');
-	const dialog = page.getByRole('dialog', { name: 'Code workspaces waiting for your answer' });
+	const dialog = page.getByRole('dialog', { name: 'Sandboxes waiting for your answer' });
 	await dialog.getByRole('button', { name: 'Decide later' }).click();
 	await expect(dialog).toHaveCount(0);
 	expect(answers).toEqual([]);
@@ -114,8 +114,8 @@ test('Decide later closes the dialog and Keep answers without deleting', async (
 	// Shown again on the next load, since nothing was answered.
 	await page.reload();
 	await dialog
-		.getByRole('region', { name: 'Workspace of Sales analysis' })
-		.getByRole('button', { name: 'Keep workspace of Sales analysis' })
+		.getByRole('region', { name: 'Sandbox of Sales analysis' })
+		.getByRole('button', { name: 'Keep sandbox of Sales analysis' })
 		.click();
 	await expect(dialog).toHaveCount(0);
 	expect(answers).toEqual([{ id: W1, body: { action: 'keep', since: 1_700_000_000 } }]);
@@ -151,10 +151,10 @@ test('a Run that hit the workspace limit opens the dialog too', async ({ page })
 	});
 	await page.goto('/c/c1');
 	await expect(page.getByTestId('code-block')).toBeVisible();
-	const dialog = page.getByRole('dialog', { name: 'Code workspaces waiting for your answer' });
+	const dialog = page.getByRole('dialog', { name: 'Sandboxes waiting for your answer' });
 	await expect(dialog).toHaveCount(0);
 	await page.getByTestId('code-block').getByRole('button', { name: 'Run' }).click();
-	await expect(dialog.getByRole('region', { name: 'Workspace of Sales analysis' })).toBeVisible();
+	await expect(dialog.getByRole('region', { name: 'Sandbox of Sales analysis' })).toBeVisible();
 });
 
 test('a very long chat title does not make the dialog scroll sideways, and its buttons stay in view', async ({
@@ -171,13 +171,13 @@ test('a very long chat title does not make the dialog scroll sideways, and its b
 	});
 	await page.goto('/');
 
-	const dialog = page.getByRole('dialog', { name: 'Code workspaces waiting for your answer' });
+	const dialog = page.getByRole('dialog', { name: 'Sandboxes waiting for your answer' });
 	await expect(dialog).toBeVisible();
 	const sideways = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
 	expect(sideways).toBeLessThanOrEqual(0);
-	const remove = dialog.getByRole('button', { name: /^Remove workspace of / });
+	const remove = dialog.getByRole('button', { name: /^Remove sandbox of / });
 	await expect(remove).toBeInViewport();
-	const choice = dialog.getByRole('combobox', { name: 'Workspace to remove' });
+	const choice = dialog.getByRole('combobox', { name: 'Sandbox to remove' });
 	await expect(choice).toBeInViewport();
 	await choice.click();
 	const option = page.getByRole('option').first();

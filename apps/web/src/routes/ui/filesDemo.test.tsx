@@ -17,11 +17,11 @@ describe('FilesTabDemo', () => {
 		expect(screen.getByRole('button', { name: 'survey.csv CSV · 178 kB' })).toBeInTheDocument();
 		expect(screen.getByTestId('workspace-more')).toBeInTheDocument();
 		expect(
-			screen.getByText('Opening the workspace. A stopped workspace starts first, which can take a few seconds.')
+			screen.getByText('Opening the sandbox. A stopped sandbox starts first, which can take a few seconds.')
 		).toBeInTheDocument();
-		expect(screen.getByText('The workspace is empty')).toBeInTheDocument();
-		expect(screen.getByText('The agent is using the workspace')).toBeInTheDocument();
-		expect(screen.getByText("The sandbox couldn't open the workspace")).toBeInTheDocument();
+		expect(screen.getByText('The sandbox is empty')).toBeInTheDocument();
+		expect(screen.getByText('The agent is using the sandbox')).toBeInTheDocument();
+		expect(screen.getByText("Couldn't open the sandbox")).toBeInTheDocument();
 		fireEvent.click(data);
 		expect(data).toHaveAttribute('aria-expanded', 'false');
 		fireEvent.click(screen.getByRole('button', { name: 'outputs' }));

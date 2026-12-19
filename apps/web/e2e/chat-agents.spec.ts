@@ -84,7 +84,7 @@ test.describe('the Agents tab, wide', () => {
 		await expect(button).toHaveAccessibleName('1 agent running');
 		await expect(button).toHaveText('1');
 		await button.click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel).toBeVisible();
 		await expect(panel.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
 		const rows = panel.getByTestId('subagent-row');
@@ -109,7 +109,7 @@ test.describe('the Agents tab, wide', () => {
 		subagentEvent(chat, { id: 's2', state: 'cancelled' });
 		await expect(fit).toContainText('Cancelled');
 		await expect(fit.getByRole('button', { name: /^Stop/ })).toHaveCount(0);
-		await expect(button).toHaveAccessibleName('Chat sidebar');
+		await expect(button).toHaveAccessibleName('Activity');
 		await expect(button.getByTestId('chat-sidebar-badge')).toHaveCount(0);
 
 		// A row opens the sub-agent's chat, which says whose it is and links back.
@@ -137,7 +137,7 @@ test.describe('the Agents tab, wide', () => {
 		await chat.socket.connected;
 		const button = page.getByTestId('chat-sidebar-button');
 		await button.click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		// None runs, so the first time it opens on Plan.
 		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
 		await panel.getByRole('tab', { name: 'Controls' }).click();
@@ -161,10 +161,10 @@ test.describe('the Agents tab, wide', () => {
 		await expect.poll(() => chat.seen.subagentLists).toContain('c1');
 		await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 		const button = page.getByTestId('chat-sidebar-button');
-		await expect(button).toHaveAccessibleName('Chat sidebar');
+		await expect(button).toHaveAccessibleName('Activity');
 		await expect(button.getByTestId('chat-sidebar-badge')).toHaveCount(0);
 		await button.click();
-		const panel = page.getByRole('complementary', { name: 'Chat sidebar' });
+		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await panel.getByRole('tab', { name: 'Agents' }).click();
 		await expect(panel.getByRole('heading', { name: 'No sub-agents in this chat yet' })).toBeVisible();
 	});
@@ -256,7 +256,7 @@ test.describe('the Agents tab, phone', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		await button.tap();
-		const sheet = page.getByRole('dialog', { name: 'Chat sidebar' });
+		const sheet = page.getByRole('dialog', { name: 'Activity' });
 		await expect(sheet).toBeVisible();
 		const tab = sheet.getByRole('tab', { name: 'Agents' });
 		await expect(tab).toHaveAttribute('aria-selected', 'true');

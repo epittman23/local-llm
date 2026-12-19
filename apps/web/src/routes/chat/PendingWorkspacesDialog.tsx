@@ -66,7 +66,7 @@ function reasonText(item: PendingWorkspace, data: PendingWorkspaces): string {
 		return `Not used${days} (last used ${formatSecondsTimestamp(item.last_used_at)}). Remove it to free its disk, or keep it.`;
 	}
 	const limit = data.max_workspaces ? ` (${data.max_workspaces})` : '';
-	return `"${isolated(title(item.waiting_chat_title))}" needs a code workspace, and you have the most allowed${limit}. Remove one to make room, or keep them all: that chat then runs no code until you remove one.`;
+	return `"${isolated(title(item.waiting_chat_title))}" needs a sandbox, and you have the most allowed${limit}. Remove one to make room, or keep them all: that chat then runs no code until you remove one.`;
 }
 
 /**
@@ -149,7 +149,7 @@ function PendingItem({
 		setBusy(true);
 		try {
 			await answerPendingWorkspace(token, item.id, action, item.since ?? 0, action === 'remove' ? target : undefined);
-			toast.success(action === 'remove' ? 'Workspace removed.' : 'Workspace kept.');
+			toast.success(action === 'remove' ? 'Sandbox removed.' : 'Sandbox kept.');
 			onAnswered(item.id, action === 'remove' ? target : null);
 		} catch (err) {
 			toast.error(errorMessage(err, 'The answer could not be saved.'));
@@ -163,7 +163,7 @@ function PendingItem({
 	return (
 		<section
 			className="min-w-0 space-y-2 rounded-lg border p-3"
-			aria-label={`Workspace of ${title(item.chat_title)}`}
+			aria-label={`Sandbox of ${title(item.chat_title)}`}
 			data-testid="pending-workspace"
 		>
 			<div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -171,7 +171,7 @@ function PendingItem({
 					<bdi>{title(item.chat_title)}</bdi>
 				</h3>
 				<span className="text-muted-foreground text-xs">
-					{item.reason === 'cap' ? 'Workspace limit reached' : 'Unused'}
+					{item.reason === 'cap' ? 'Sandbox limit reached' : 'Unused'}
 				</span>
 			</div>
 			<p className="text-xs break-words">{reasonText(item, data)}</p>
@@ -179,7 +179,7 @@ function PendingItem({
 			{others.length > 0 && (
 				<div className="flex min-w-0 flex-col gap-1 text-xs">
 					<Label htmlFor={`workspace-to-remove-${item.id}`} className="text-caption">
-						Workspace to remove
+						Sandbox to remove
 					</Label>
 					<SettingSelect
 						id={`workspace-to-remove-${item.id}`}
@@ -205,7 +205,7 @@ function PendingItem({
 					variant="outline"
 					disabled={busy}
 					onClick={() => answer('keep')}
-					aria-label={`Keep workspace of ${title(item.chat_title)}`}
+					aria-label={`Keep sandbox of ${title(item.chat_title)}`}
 				>
 					Keep
 				</Button>
@@ -214,7 +214,7 @@ function PendingItem({
 					variant="destructive"
 					disabled={busy}
 					onClick={() => answer('remove')}
-					aria-label={`Remove workspace of ${title(item.chat_title)}`}
+					aria-label={`Remove sandbox of ${title(item.chat_title)}`}
 				>
 					{busy ? <Spinner className="size-3" /> : null}
 					Remove
@@ -283,20 +283,18 @@ export function PendingWorkspacesDialog() {
 		<Dialog open={open} onOpenChange={(next) => !next && close()}>
 			<DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>Code workspaces waiting for your answer</DialogTitle>
+					<DialogTitle>Sandboxes waiting for your answer</DialogTitle>
 					<DialogDescription>
-						Each saved chat that ran code keeps its files in a workspace. Nothing is deleted until you choose.
+						Each saved chat that ran code keeps its files in a sandbox. Nothing is deleted until you choose.
 					</DialogDescription>
 				</DialogHeader>
 				{details.isPending ? (
 					<div className="flex items-center gap-2 text-sm">
-						<Spinner className="size-4" /> Listing the workspaces...
+						<Spinner className="size-4" /> Listing the sandboxes...
 					</div>
 				) : details.isError ? (
 					<div className="flex items-center gap-2">
-						<p className="text-destructive text-sm">
-							The workspaces could not be listed: {errorMessage(details.error)}
-						</p>
+						<p className="text-destructive text-sm">The sandboxes could not be listed: {errorMessage(details.error)}</p>
 						<Button size="sm" variant="outline" onClick={() => void details.refetch()}>
 							Retry
 						</Button>

@@ -148,7 +148,8 @@ Start here for "how do I run/use this."
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
-  `chat-sidebar.md` (one header button opening one chat sidebar with Plan,
+  `chat-sidebar.md` (one header button opening one chat sidebar, now called
+  Activity, with Plan,
   Agents, Files, Context and Controls tabs, and the pinned plan restyled as
   step lines; approved 2026-12-13; built),
   `skills.md` (`/` in the chat box offers skills and prompts move to the
@@ -621,11 +622,11 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/lib/chat/replySteps.ts`.
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
   message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
-  also the chat sidebar's Plan tab), its state in `src/lib/chat/tasks.ts`.
+  also Activity's Plan tab), its state in `src/lib/chat/tasks.ts`.
   `src/components/chat/ContextMeter.tsx` is the context meter beside Send
-  and the breakdown behind it (`ContextBreakdown`, the chat sidebar's
+  and the breakdown behind it (`ContextBreakdown`, Activity's
   Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
-  `src/routes/chat/ChatSidebar.tsx` is the chat sidebar, the side panel's
+  `src/routes/chat/ChatSidebar.tsx` is Activity (the chat sidebar until 2026-12-19), the side panel's
   occupant beside the canvas, and its one header button
   (`ChatSidebarButton`); its open state and last tab are in
   `src/lib/stores/uiStore.ts` (`chatPanel`), where the Controls shortcut
@@ -673,7 +674,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   standard's demo page (public, static); its `canvas.tsx` is a mock of
   the canvas's editor and its Changes view (`docs/plans/canvas.md`, Phases 3 and 4; the real one is in
   `routes/chat/canvas/`), beside a demo of the real `SidePanel`; its
-  `chatSidebarDemo.tsx` shows the real chat sidebar with invented contents.
+  `chatSidebarDemo.tsx` shows the real Activity panel with invented contents.
 - **`e2e/`** — Playwright, against the built app: `static-server.ts` serves
   the build (made into `.astro/e2e-dist/` by `playwright.config.ts`'s
   `webServer`) the way `main.py`'s `SPAStaticFiles` serves `dist/`, with a

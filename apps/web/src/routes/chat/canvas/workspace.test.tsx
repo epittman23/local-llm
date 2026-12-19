@@ -84,7 +84,7 @@ describe('CanvasPanel with a workspace file', () => {
 		const back = vi.fn();
 		renderWithRouter(<CanvasPanel canvas={state('/workspace/fit.py')} onBackToFiles={back} />);
 		const region = screen.getByRole('complementary', { name: 'Canvas' });
-		expect(within(region).getByRole('heading', { name: 'fit.py Python, from the workspace' })).toBeInTheDocument();
+		expect(within(region).getByRole('heading', { name: 'fit.py Python, from the sandbox' })).toBeInTheDocument();
 		expect(await screen.findByText(/print/)).toBeInTheDocument();
 		expect(api.text).toHaveBeenCalledWith('tok', 'c1', '/workspace/fit.py', 256 * 1024, expect.any(AbortSignal));
 		expect(api.outputText).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe('CanvasPanel with a workspace file', () => {
 		await screen.findByText(/print/);
 		fireEvent.pointerDown(screen.getByRole('button', { name: 'Copy' }), { button: 0, pointerType: 'mouse' });
 		let menu = await screen.findByRole('menu');
-		expect(within(menu).queryByRole('menuitem', { name: 'Save to workspace' })).toBeNull();
+		expect(within(menu).queryByRole('menuitem', { name: 'Save to sandbox' })).toBeNull();
 		fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy' }));
 		await waitFor(() => expect(write).toHaveBeenCalledWith('print("fit")'));
 		fireEvent.pointerDown(screen.getByRole('button', { name: 'Copy' }), { button: 0, pointerType: 'mouse' });

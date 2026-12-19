@@ -365,6 +365,20 @@
 :root :is(button, a)[data-variant="outline"]:hover {
 	background-color: var(--surface-3);
 }
+/*
+ * COL-5, SHP-2: a control floating over content (the chat's jump to latest) is
+ * a floating layer: opaque surface-2, the divider edge and the popover shadow,
+ * so nothing under it shows through. The outline variant above is
+ * transparent by design and cannot be made opaque from a call site.
+ */
+:root :is(button, a)[data-variant="floating"] {
+	border-color: var(--border-divider);
+	background-color: var(--surface-2);
+	box-shadow: 0 12px 32px -12px oklch(0 0 0 / 50%);
+}
+:root :is(button, a)[data-variant="floating"]:hover {
+	background-color: var(--surface-3);
+}
 /* ACT-3: the destructive action is filled in the danger colour, not tinted. */
 :root :is(button, a)[data-variant="destructive"] {
 	background-color: var(--danger-fill);
