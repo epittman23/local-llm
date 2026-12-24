@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -451,4 +452,11 @@ test.describe('admin groups', () => {
 		await confirm.getByRole('button', { name: 'Delete group' }).click();
 		await expect.poll(() => calls.some((c) => c.path === '/groups/id/group_1/delete')).toBe(true);
 	});
+});
+
+test('/admin/users/overview has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockAdminApi(page, { users: [user(1, { role: 'admin' }), user(2)], groups: [group(1)] });
+	await page.goto('/admin/users/overview');
+	await expectAccessible(page, page.getByText('User 2', { exact: true }));
 });

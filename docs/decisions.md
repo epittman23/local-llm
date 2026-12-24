@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (interface checks): **The Playwright suite scans pages for
+  accessibility and compares pictures of `/ui`,** the two checks the
+  interface standard listed as planned. The scan is axe's WCAG 2.2 A and AA
+  rules on `/ui`, a chat and eleven pages, in dark and light; it found
+  nothing to fix, and one case is left out (initials drawn as a profile
+  picture, which axe takes for a button's label). `/ui` is compared by
+  section, at 1440 and 390 px, in dark only, so a failure names the part
+  that changed. The 22 pictures are about 4.7 MB in the repository, and a
+  meant change to a shared component now records new ones. Adds
+  `@axe-core/playwright` (MPL-2.0) as a dev dependency.
 - **2026-12-24** (`ling3` files): **`ling3` now gets attached files whole
   (#1262).** Its Workspace entry on the owner's install has the upload mode
   Entire document and a context window of 131072, the context its profile

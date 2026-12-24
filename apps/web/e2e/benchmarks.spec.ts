@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { documentOverflow, escapedFromScrollers, longMarkdown } from './scroll-helpers';
 import { expect, test } from './test';
 
@@ -1226,4 +1227,9 @@ test('the Benchmarks tabs follow the workflow, and the chip names what is served
 	await page.getByRole('link', { name: 'Compare', exact: true }).click();
 	await chip.click();
 	await expect(page).toHaveURL(onServe);
+});
+
+test('/benchmarks/serve has no accessibility findings', async ({ page }) => {
+	await page.goto('/benchmarks/serve');
+	await expectAccessible(page, page.getByRole('heading', { name: 'Serve' }));
 });

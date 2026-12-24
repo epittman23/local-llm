@@ -1404,12 +1404,20 @@ the owner accepts an exception.** When replacing a bypass seems wrong, stop
 and put the case to the owner with the justification; do not add the entry
 yourself.
 
-## Planned checks
+## What the Playwright suite checks
 
-Not built yet:
+Two checks run with the rest of the suite, in CI too (since 2026-12-24):
 
-- An accessibility scan (axe) of `/ui` and the main pages in the Playwright
-  suite, in dark and light.
-- Screenshot comparison of `/ui` in the Playwright suite, so a change to a
-  shared component shows up as a diff, at the review sizes (1440×810 and
-  390×693).
+- **An accessibility scan** (axe, the WCAG 2.2 A and AA rules) of `/ui`, a
+  chat and eleven main pages, each in dark and light
+  (`apps/web/e2e/accessibility.ts`). A page is scanned in its own spec, on
+  that spec's data, once something only the loaded page shows is visible: an
+  empty or crashed page has nothing to find. A new page gets a scan in its
+  spec. One case is left out: initials drawn as a profile picture inside an
+  `ImageButton`, which axe reads as a label missing from the button's name.
+  axe finds only what a machine can, so the keyboard check stays by hand.
+- **A screenshot comparison** of `/ui`, one picture per section at 1440 and
+  390 px wide, in dark (`apps/web/e2e/ui-screenshots.spec.ts`), so a change
+  to a shared component shows as a diff. After a change that was meant,
+  record the new pictures and look at them before committing:
+  `cd apps/web && bunx playwright test ui-screenshots --project=chromium --update-snapshots`.

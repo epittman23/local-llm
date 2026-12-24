@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -315,4 +316,11 @@ test.describe('workspace skills', () => {
 		await expect(page.getByText('12.3 KiB')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Download as zip' })).toBeVisible();
 	});
+});
+
+test('/workspace/skills has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockSkillsApi(page, [skill(1), skill(2, { is_active: false }), skill(3, { write_access: false })]);
+	await page.goto('/workspace/skills');
+	await expectAccessible(page, page.getByText('Skill 1', { exact: true }));
 });

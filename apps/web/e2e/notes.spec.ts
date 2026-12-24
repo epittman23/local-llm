@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -316,4 +317,11 @@ test('a note without write access is read-only; an unknown note says so in place
 	await expect(page).toHaveURL(/\/notes\/missing$/);
 	await page.getByRole('link', { name: 'Back to notes' }).click();
 	await expect(page).toHaveURL(/\/notes$/);
+});
+
+test('/notes has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page, enabled);
+	await mockNotes(page, [note('a', 'Groceries')]);
+	await page.goto('/notes');
+	await expectAccessible(page, page.getByText('Groceries').first());
 });

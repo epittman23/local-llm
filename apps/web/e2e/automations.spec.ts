@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -332,4 +333,11 @@ test('an unknown id says so in place (NAV-3); import skips incomplete entries', 
 			is_active: true
 		}
 	]);
+});
+
+test('/automations has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page, { role: 'user', ...enabled, featurePermissions: { automations: true } });
+	await mockAutomations(page, [automation('a1', 'Morning digest')]);
+	await page.goto('/automations');
+	await expectAccessible(page, page.getByText('Morning digest').first());
 });

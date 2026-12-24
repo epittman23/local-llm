@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -290,4 +291,11 @@ test.describe('workspace tools', () => {
 		// The admin tab is hidden, and the page itself redirects on to Models.
 		await expect(page).toHaveURL(/\/workspace\/models$/);
 	});
+});
+
+test('/workspace/tools has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockToolsApi(page, [tool(1), tool(2, { write_access: false })]);
+	await page.goto('/workspace/tools');
+	await expectAccessible(page, page.getByText('Tool 1', { exact: true }));
 });

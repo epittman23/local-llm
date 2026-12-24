@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -118,4 +119,10 @@ test('home works from the keyboard and fits a phone', async ({ page }) => {
 	// <main> scrolls both ways, so a page too wide for a phone shows up as main's own overflow.
 	const overflow = await page.getByRole('main').evaluate((m) => m.scrollWidth - m.clientWidth);
 	expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('/home has no accessibility findings', async ({ page }) => {
+	await mockHome(page);
+	await page.goto('/home');
+	await expectAccessible(page, page.getByRole('list', { name: 'Quick actions' }));
 });

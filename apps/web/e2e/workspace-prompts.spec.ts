@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -333,4 +334,11 @@ test.describe('workspace prompts', () => {
 		// A public item offers the write switch (roles include write here).
 		await expect(dialog.getByRole('switch', { name: 'Allow public write access' })).toBeVisible();
 	});
+});
+
+test('/workspace/prompts has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockPromptsApi(page, [makePrompt(1), makePrompt(2)]);
+	await page.goto('/workspace/prompts');
+	await expectAccessible(page, page.getByText('Prompt 1', { exact: true }));
 });
