@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (`ling3` files): **`ling3` now gets attached files whole
+  (#1262).** Its Workspace entry on the owner's install has the upload mode
+  Entire document and a context window of 131072, the context its profile
+  serves, set by the agent account at the owner's request. Nothing else in
+  the entry changed. The reason is
+  [the experiment](../experiments/ling3-files-and-tools/report.md): it
+  answers far better from the whole file than from retrieved passages, and
+  its prompt processing is fast enough to read one. A file that would not
+  fit the window is searched instead. This completes
+  [the per-model file context plan](plans/per-model-file-context.md); other
+  models keep the account's setting.
 - **2026-12-24** (effort): **The chat has a reasoning-effort menu in the
   message box, offering what the served model supports (#1264).** It edits the
   chat's existing `reasoning_effort`, which llama-server honours per request,
