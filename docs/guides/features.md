@@ -183,15 +183,17 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Reasoning effort.** The brain icon in the message box sets how much the
   model thinks: Default, Off, or a level. It is the chat's own
   `reasoning_effort`, kept with the chat, and the same value as in
-  Activity's Controls; Default sends none, so the model's entry or its
-  server decides. For a local model the choices are what the served model
+  Activity's Controls. Default leaves the chat without one, so your own
+  default parameter in Settings applies, else the model's entry, else its
+  server; the menu names the level when one of the first two sets it. For a local model the choices are what the served model
   supports, read from llama-server's `GET /props` (`GET
   /api/v1/models/model/reasoning`), so a model that only thinks or does not
   offers Default and Off, and one with no control shows no icon. A cloud
   model is offered Off, Low, Medium and High, whether or not its provider
   honours them. With several models chosen, the menu holds the levels they
-  share. A level kept from another model that this one does not support
-  stays visible in the warning colour until it is changed.
+  share. A level the model does not offer (kept from another model,
+  or your own default) stays visible, in the warning colour with an alert
+  icon.
 - **The context meter.** Beside Send, a ring shows how much of the model's
   context window the reply's latest request used, with a tick where
   compaction starts summarizing earlier steps, and the percentage. Before

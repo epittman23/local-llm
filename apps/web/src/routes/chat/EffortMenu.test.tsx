@@ -31,19 +31,20 @@ beforeEach(() => {
 	);
 });
 
-const show = (models: ChatModel[], value?: string) => {
+const show = (models: ChatModel[], value?: string, personalDefault?: unknown) => {
 	const onChange = vi.fn();
 	render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<TooltipProvider>
-				<EffortMenu models={models} value={value} onChange={onChange} />
+				<EffortMenu models={models} value={value} personalDefault={personalDefault} onChange={onChange} />
 			</TooltipProvider>
 		</QueryClientProvider>
 	);
 	return onChange;
 };
 /** Radix opens a menu from the keyboard; jsdom has no pointer events for a click to. */
-const openMenu = async (name: string) => fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
+const openMenu = async (name: string) =>
+	fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
 const options = () => screen.getAllByRole('menuitemradio').map((o) => o.textContent);
 
 describe('the choices', () => {
@@ -79,7 +80,9 @@ describe('EffortMenu', () => {
 	});
 
 	it('clears the value with Default, which names the level of the model entry', async () => {
-		const onChange = show([{ ...cloud, info: { params: { reasoning_effort: 'medium' } } }], 'high');
+		// The server strips params from the models it lists, so the entry's effort comes with its controls.
+		answers.cloud = { known: false, levels: [], off: false, default: 'medium' };
+		const onChange = show([cloud], 'high');
 		await openMenu('Reasoning effort: High');
 		await waitFor(() => expect(options()).toEqual(['Default (Medium)', 'Off', 'Low', 'Medium', 'High']));
 		fireEvent.click(screen.getByRole('menuitemradio', { name: 'Default (Medium)' }));
@@ -99,11 +102,11 @@ describe('EffortMenu', () => {
 		expect(screen.queryByRole('button')).toBeNull();
 	});
 
-	it('keeps a value the model does not support in view, marked, so it can be cleared', async () => {
+	it('keeps a value the model does not offer in view, marked, so it can be cleared', async () => {
 		answers.a = { known: true, levels: [], off: false };
 		show([local('a')], 'high');
-		await openMenu('Reasoning effort: High, not supported by this model');
-		expect(options()).toEqual(['Default', 'High (not supported)']);
+		await openMenu('Reasoning effort: High, not offered for this model');
+		expect(options()).toEqual(['Default', 'High (not offered)']);
 	});
 
 	it('treats a stored off as Off', async () => {
@@ -111,5 +114,28 @@ describe('EffortMenu', () => {
 		show([local('a')], 'off');
 		await openMenu('Reasoning effort: Off');
 		await waitFor(() => expect(options()).toEqual(['Default', 'Off']));
+	});
+
+	it('names the personal default ahead of the entry, since that is what is sent', async () => {
+		answers.cloud = { known: false, levels: [], off: false, default: 'medium' };
+		show([cloud], undefined, 'low');
+		expect(await screen.findByRole('button', { name: 'Reasoning effort: Default (Low)' })).toBeTruthy();
+	});
+
+	it('shows an inherited effort the model does not offer, even with no control of its own', async () => {
+		answers.a = { known: true, levels: [], off: false };
+		show([local('a')], undefined, 'high');
+		const name = 'Reasoning effort: Default (High), not offered for this model';
+		expect((await screen.findByRole('button', { name })).textContent).toBe('High');
+		await openMenu(name);
+		expect(options()).toEqual(['Default (High)']);
+	});
+
+	it('says so when only some of the chosen models offer the level', async () => {
+		answers.a = { known: true, levels: ['low', 'high'], off: true };
+		answers.b = { known: true, levels: ['low'], off: true };
+		show([local('a'), local('b')], 'high');
+		await openMenu('Reasoning effort: High, not offered for every chosen model');
+		expect(options()).toEqual(['Default', 'Off', 'Low', 'High (not offered)']);
 	});
 });

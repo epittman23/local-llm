@@ -217,7 +217,12 @@ export const createNewModel = async (token: string, model: object) => {
 };
 
 /** What a model does with `reasoning_effort`: `known` is false when its connection does not say (a cloud model). */
-export type ModelReasoning = { known: boolean; levels: string[]; off: boolean };
+export type ModelReasoning = {
+	known: boolean;
+	levels: string[];
+	off: boolean /** What a chat that sets none gets from the model's entry. */;
+	default?: string | null;
+};
 
 /** The effort levels the served model supports, as its llama-server reports them. */
 export const getModelReasoning = async (token: string, id: string): Promise<ModelReasoning> => {

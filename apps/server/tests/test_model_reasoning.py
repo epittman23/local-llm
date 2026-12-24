@@ -55,6 +55,22 @@ def _ask(monkeypatch, answers, call):
     return asyncio.run(go()), hits
 
 
+@pytest.fixture(autouse=True)
+def _entries(monkeypatch):
+    """The stored entry's params and the default model parameters, both empty unless a test fills them."""
+    stored = SimpleNamespace(entry={}, defaults={})
+
+    async def get_model_by_id(model_id, db=None):
+        return SimpleNamespace(params=SimpleNamespace(model_dump=lambda: dict(stored.entry)))
+
+    async def get(key, default=None):
+        return stored.defaults if key == 'models.default_params' else default
+
+    monkeypatch.setattr(models_router.Models, 'get_model_by_id', get_model_by_id)
+    monkeypatch.setattr(models_router.Config, 'get', get)
+    return stored
+
+
 async def _route(request):
     return (await models_router.get_model_reasoning(request, 'm', user=ADMIN)).model_dump()
 
@@ -62,21 +78,24 @@ async def _route(request):
 @pytest.mark.parametrize(
     ('props', 'expected'),
     [
-        (_props(['low', 'medium', 'high'], 'x'), {'known': True, 'levels': ['low', 'medium', 'high'], 'off': False}),
+        (
+            _props(['low', 'medium', 'high'], 'x'),
+            {'known': True, 'levels': ['low', 'medium', 'high'], 'off': False, 'default': None},
+        ),
         # `none` among the levels is Off, not a level of its own.
-        (_props(['none', 'low', 'max'], 'x'), {'known': True, 'levels': ['low', 'max'], 'off': True}),
+        (_props(['none', 'low', 'max'], 'x'), {'known': True, 'levels': ['low', 'max'], 'off': True, 'default': None}),
         # A template that writes any level into its prompt (gpt-oss): the model knows three, and still thinks at `none`.
         (
             _props(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'], 'Reasoning: {{ reasoning_effort }}'),
-            {'known': True, 'levels': ['low', 'medium', 'high'], 'off': False},
+            {'known': True, 'levels': ['low', 'medium', 'high'], 'off': False, 'default': None},
         ),
         # On or off only.
-        (_props([], '{% if enable_thinking %}'), {'known': True, 'levels': [], 'off': True}),
+        (_props([], '{% if enable_thinking %}'), {'known': True, 'levels': [], 'off': True, 'default': None}),
         # No reasoning control at all.
-        (_props([], 'plain'), {'known': True, 'levels': [], 'off': False}),
+        (_props([], 'plain'), {'known': True, 'levels': [], 'off': False, 'default': None}),
         # A build that does not report capabilities.
-        (_props(None, 'enable_thinking'), {'known': False, 'levels': [], 'off': False}),
-        (_props('low', 'plain'), {'known': True, 'levels': [], 'off': False}),
+        (_props(None, 'enable_thinking'), {'known': False, 'levels': [], 'off': False, 'default': None}),
+        (_props('low', 'plain'), {'known': True, 'levels': [], 'off': False, 'default': None}),
     ],
 )
 def test_the_levels_and_off_come_from_props(monkeypatch, props, expected):
@@ -99,7 +118,7 @@ def test_a_connection_without_props_is_unknown_and_left_alone(monkeypatch):
         return [await _route(request), await _route(request)]
 
     result, hits = _ask(monkeypatch, [(404, {})], twice)
-    assert result == [{'known': False, 'levels': [], 'off': False}] * 2
+    assert result == [{'known': False, 'levels': [], 'off': False, 'default': None}] * 2
     assert len(hits) == 1
 
 
@@ -119,3 +138,32 @@ def test_a_model_the_user_cannot_reach_is_not_found(monkeypatch):
         with pytest.raises(HTTPException) as raised:
             asyncio.run(models_router.get_model_reasoning(request, model_id, user=member))
         assert raised.value.status_code == 404
+
+
+def test_the_default_is_the_entrys_effort_over_the_default_parameters(monkeypatch, _entries):
+    _entries.defaults = {'reasoning_effort': 'low'}
+    result, _ = _ask(monkeypatch, [(200, _props(['low']))], _route)
+    assert result['default'] == 'low'
+    _entries.entry = {'reasoning_effort': 'medium', 'system': 'private'}
+    result, _ = _ask(monkeypatch, [(200, _props(['low']))], _route)
+    assert result == {'known': True, 'levels': ['low'], 'off': False, 'default': 'medium'}
+
+
+def test_a_failed_read_keeps_the_window_a_chat_compacts_by(monkeypatch):
+    async def ask(request):
+        first = await cc.served_context_length(request, MODEL)
+        controls = await cc.served_reasoning(request, MODEL)
+        return first, controls, await cc.served_context_length(request, MODEL)
+
+    result, hits = _ask(monkeypatch, [(200, _props(['low'], n_ctx=4096)), (503, {})], ask)
+    assert result == (4096, None, 4096)
+    assert len(hits) == 2
+
+
+def test_the_models_are_loaded_first_after_a_restart(monkeypatch):
+    async def load(request, user=None):
+        request.app.state.MODELS = {'m': {'id': 'm'}}
+
+    monkeypatch.setattr(models_router, 'get_all_models', load)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(MODELS={}, OPENAI_MODELS={})))
+    assert asyncio.run(_route(request))['known'] is False
