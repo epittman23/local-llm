@@ -93,10 +93,11 @@ test('Start Options shows alone, keeps its title, and sends the choices', async 
 	expect([page.$('options-view').hidden, page.$('progress-view').hidden]).toEqual([false, true]);
 	expect(page.$('options-start').focused).toBe(true);
 
+	page.$('option-update').checked = true;
 	page.$('option-verbose').checked = true;
 	page.$('option-dont-ask').checked = true;
 	page.$('options-form').handlers.submit?.({ preventDefault: () => {} });
-	expect(page.started).toEqual([{ verboseBoot: true, showStartOptions: false }]);
+	expect(page.started).toEqual([{ autoUpdate: true, verboseBoot: true, showStartOptions: false }]);
 	expect(page.$('details').open).toBe(true);
 });
 

@@ -49,6 +49,18 @@ export function isAllowedPermission(
 	return true;
 }
 
+/**
+ * Whether a call over `window.lllmDesktop` comes from the server's own page:
+ * its top frame, from the origin the app shows, over HTTPS or from this
+ * machine (docs/guides/desktop.md). A page changed on its way over plain
+ * http could otherwise make the app act here.
+ */
+export function isAppPage(frame: { origin: string; top: boolean } | null, appOrigin: string): boolean {
+	if (!frame?.top || !appOrigin || frame.origin !== appOrigin) return false;
+	const url = parse(appOrigin);
+	return url?.protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(url?.hostname ?? '');
+}
+
 /** Whether a URL is a document of the page's own making: `about:srcdoc` (an iframe's `srcdoc`) or `about:blank`. */
 function isInlineDocument(url: string): boolean {
 	const parsed = parse(url);

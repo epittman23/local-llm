@@ -76,12 +76,14 @@ signals it again).
 
 **Start Options** opens first, and nothing starts until **Start** (or Enter):
 
+- **Automatically Fetch Updates** looks for changes while the app runs and
+  says so in the page (see "Updates"). Nothing is updated until you click.
 - **Enable verbose boot** opens the progress dialog with its log showing,
   while starting and while stopping. The steps fold into the running one and
   a count of those done, so the log gets the room.
 - **Don't ask again** starts straight away from the next launch on.
 
-Both are saved in `config.json` and can be changed in File > Settings, where
+All are saved in `config.json` and can be changed in File > Settings, where
 **Show start options when the app opens** brings the window back. Quit, or
 closing the window, starts nothing, and leaves a stack that a crashed launch
 left running as it is. It is skipped when the server is on
@@ -131,8 +133,8 @@ The sources it compares with `dist/` are `apps/web`'s `src/` and `public/`
 
 The backend it starts runs `make backend LLLM_UVICORN_FLAGS='--timeout-graceful-shutdown 10'`
 with `LLLM_STOP_JOBS_ON_SHUTDOWN=true`.
-- **No `--reload`:** backend code edits don't take effect while the app owns
-  the stack. Use a terminal `make backend` while working on the backend; the
+- **No `--reload` on the code:** backend code edits don't take effect while the
+  app owns the stack, until you apply them as an update (below). Use a terminal `make backend` while working on the backend; the
   app then attaches to it.
 - **A bounded shutdown:** without the timeout, uvicorn waits forever on an
   open stream, such as the Serve page's log.
@@ -146,6 +148,91 @@ It runs `make` through your login shell (`$SHELL -lc`), so `uv`, `bun`, `node`
 and `docker` are found as in a terminal. An app started from the launcher
 otherwise has a minimal PATH. The requirements are the same as for
 `make backend` (README, "Running it").
+
+## Updates
+
+With **Automatically Fetch Updates** on, the app looks for changes to the
+stack it started: every 30 s in the checkout, and every 5 minutes on GitHub
+(`git fetch` of `main`, which never prompts). When something that runs has
+changed, a small **Update available** appears at the top right of the page.
+Clicking it updates. If that would stop or lose something, a dialog lists it
+first, with **Cancel** and **Update Anyway**. Dismissing the notice hides it
+until something newer changes. The app never updates by itself.
+
+There is no notice for a terminal's backend, a remote server or dev-server
+mode, and none for a stack that was started with the option off: turn it on,
+then restart the app. An installed app from before this feature has no
+notice either.
+
+What an update does depends on the files that changed (`RULES` in
+`src/updates.ts`):
+
+| Changed | What happens | Asks first |
+|---|---|---|
+| `apps/web`'s sources | builds the interface, then the page reloads | no |
+| `apps/server/local_llm`, or `apps/web/public/static` and `icon-512.png` (which the backend copies at start) | replaces the backend process, building first if the interface changed; the served model keeps running | if a chat reply, a benchmark job, an upload or a Playground reply is running |
+| `benchmarks/serving/` | the same, and the served model stops, since its results could change | also if a model is served |
+| the Makefile, `pyproject.toml`, `uv.lock`, and what `make backend` reads in `infra/` (the Compose file, `searxng/`, `sandbox/mirror/`) | stops everything and starts the app again | if anything is running, the model included, or a window holds unsaved work |
+| `apps/desktop` | nothing here can apply it: rebuild and reinstall the app | no |
+| anything else (docs, tests, scripts) | no notice | no |
+
+What is running comes from `GET /api/running`, which only an admin may read.
+When the server does not say, the dialog says so instead of assuming that
+nothing is. Replies, Tests runs, Tune sweeps (which can be resumed),
+pre-screens and running chat sandboxes always stop with the backend process.
+So does the Optuna dashboard, which the dialog does not name: it only shows
+stored results, and Benchmarks > Pre-screen starts it again.
+
+- **Unsaved work survives an update.** The page that asked reloads itself only
+  when it holds nothing a reload would lose: no unsaved edits, no temporary
+  chat, no message being edited, no unsent attachments. Otherwise it stays as
+  it is, on the new backend, with a **Reload** button that asks. Until then, parts of that page
+  it had not opened yet (a settings tab, a diagram) may not load. A full
+  restart does close the windows, so its dialog names unsaved work first; it
+  does not name what the Playground's boxes hold, which is lost.
+- **The page can be used while the interface is built.** When the backend is
+  to be replaced after a build, the page asks once more what is running, and
+  the dialog comes back only if more would stop than you agreed to.
+
+- **What counts as changed** is content, not commits: the watched files are
+  compared with how they were when the stack started, or was last updated.
+  Committing an edit that already runs is not an update, and a manual
+  `git pull` is one. A local edit is offered once it has not changed between
+  two looks. The comparison writes only to the app's own folder.
+- **GitHub's changes** come in only as a fast-forward of a checkout on
+  `main`. On another branch, or with commits GitHub does not have, the notice
+  says why it cannot. Git refuses when a file you edited would be
+  overwritten, and the notice names it. The app never stashes, resets or
+  switches branches.
+- **More changed than was offered?** If the files changed after the click so
+  that the update would take more than the notice said, it stops and offers
+  again.
+- **A build that fails** changes nothing in use: it goes to a folder under
+  `node_modules/.cache` and replaces `dist/` only when it succeeds.
+- **A backend that does not come back** (new code that fails to import) is
+  noticed within seconds. The notice then has **Open log** and **Restart
+  local-llm**. Fix the code first, or the restart stops at the same error.
+  Closing the app instead offers to stop the model that was served, and so
+  does closing it after such a restart has failed (`llama.json` names it until
+  then).
+- **Closing during an update** waits up to 60 s for the backend to be
+  replaced, so that the one SIGINT reaches a process that can still stop the
+  model.
+- **Other app windows** say "local-llm was updated" and have **Reload**.
+- **A backend that is not replaced** (too busy to answer, or it did not react
+  within 45 s) goes on as it was, with the interface it had, and the notice offers
+  **Try again**.
+- **`infra/.env`** is not in git, so a change to it is never offered. Restart
+  the app for it.
+
+How the process is replaced: with the option on, uvicorn runs with
+`--reload --reload-dir ~/.config/Local LLM/reload`, a folder that holds one
+file the app rewrites. The Makefile and the services are not involved. A
+marker written just before (`LLLM_REFRESH_MARKER`) tells the old process to
+leave the served model, which the new one takes back
+(`apps/server/local_llm/utils/refresh.py`; llama-cpp.md, Serving). uvicorn's
+reloader outlives a backend that fails to start, so the app watches `/proc`
+for that, at the first start too.
 
 ## What happens when it closes
 
@@ -196,7 +283,7 @@ together with `src/progress.ts`.
 
 ## Settings, and moving to the remote server
 
-**File > Settings…** (Ctrl+,) has two fields and two start options:
+**File > Settings…** (Ctrl+,) has two fields and three start options:
 - **Server URL.** At `http://127.0.0.1` or `http://localhost` (plain
   `http:`, any port), the app manages the local stack, because that is what
   `make backend` serves. At any other address, it only connects and never
@@ -206,8 +293,9 @@ together with `src/progress.ts`.
   without progress (the backend log not growing), rather than waiting forever;
   attaching to a running backend waits 5 minutes in all for `/ready`.
 - **Repository folder.** The checkout whose `make backend` it runs.
-- **Enable verbose boot** and **Show start options when the app opens** (see
-  "What happens when it opens").
+- **Automatically Fetch Updates**, **Enable verbose boot** and **Show start
+  options when the app opens** (see "What happens when it opens"). They apply
+  from the next start.
 
 Opened from the menu once the app is running, its **Back** reads
 **Close**. **Help > About local-llm** shows the app's version, the commit it
@@ -240,12 +328,15 @@ Everything lives in `~/.config/Local LLM/`, the same for the packaged app and
 - `owned.json`: the process group of the stack it started, and the server
   address and checkout it was started for, while it runs; `"stopping": true`
   from just before its one SIGINT, until it is gone; `llama`, the pid and start
-  time of the `llama-server` the stack served (#434). While a launch stops a
+  time of the `llama-server` the stack served (#434); `baseline`, what the stack
+  runs, for finding updates after a crash. While a launch stops a
   stack an earlier launch started, it names that earlier stack. It is written
   to `owned.json.tmp` and renamed into place, so it is never left half
   written;
 - `logs/backend.log`: the build and `make backend` output of the stack it
-  started (the previous run's is `backend.log.1`).
+  started (the previous run's is `backend.log.1`);
+- `updates/`, `reload/` and `refresh`: the snapshots, the reload trigger and the
+  marker described under "Updates".
 
 The rest of the directory is the window's browser profile, including local
 storage with the login.
@@ -275,9 +366,15 @@ storage with the login.
 - **The two bridges:**
   - the dialog's bridge (`src/status-preload.ts`) exists only in its own
     window, and its handlers refuse any sender but the bundled page;
-  - the app window's bridge (`src/preload.ts`) exposes only
-    `window.lllmDesktop = { platform, version }`, so the frontend can tell
-    where it runs.
+  - the app window's bridge (`src/preload.ts`) exposes
+    `window.lllmDesktop = { platform, version, updates }`: where the frontend
+    runs, and the update on offer. `updates` can read its state, apply it,
+    dismiss it and open the log. Apply and dismiss take only the number of
+    the offer the page was shown, so a page can name no path, command or
+    commit, and at most applies what is already in the checkout or on
+    GitHub's `main`. The handlers refuse anything but the top frame of the
+    configured server's page, over `https:` or loopback (`isAppPage` in
+    `src/policy.ts`).
 - **Adding a native feature** (a local coding-agent tool, say) goes through
   `src/preload.ts` and an `ipcMain` handler, and the handler **must**:
   - check `event.senderFrame.origin` against the configured server, as the
@@ -297,6 +394,9 @@ sign-in would break in the desktop app only.
 and an unpacked package. The unit tests cover:
 - `src/config.ts`, `src/policy.ts` and `src/stack.ts`'s decisions and stop
   sequence;
+- `src/updates.ts`, against real git repositories: what each kind of change
+  takes, a refused fast-forward, a failed build and a backend that does not
+  come back;
 - `static/status.js`, the dialog's page script, against a stand-in DOM
   (`src/status-page.test.ts`);
 - `src/progress.ts`, replayed against logs from real runs in

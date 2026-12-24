@@ -7,8 +7,9 @@ import type { ChatFile } from '@/lib/chat/history';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
-import type { ChatModel } from './useModels';
+import { useUnsavedWork } from '@/lib/ui/unsavedWork';
 import { uuid } from '@/lib/utils/uuid';
+import type { ChatModel } from './useModels';
 
 const readAsDataUrl = (file: Blob) =>
 	new Promise<string>((resolve, reject) => {
@@ -299,5 +300,6 @@ export function useAttachments({
 		[setFiles]
 	);
 
+	useUnsavedWork(files.length > 0, 'Files attached to a message you have not sent');
 	return { files, setFiles, addFiles, addWeb, addItem, remove: drop, clear: () => setFiles([]) };
 }

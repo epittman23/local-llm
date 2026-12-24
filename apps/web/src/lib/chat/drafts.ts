@@ -44,6 +44,15 @@ export function loadDraft(key: string): string {
 	}
 }
 
+/** Whether this window keeps any unsent message: a reload puts it back, a new window does not. */
+export function hasDrafts(): boolean {
+	try {
+		return Object.keys(sessionStorage).some(isDraftKey);
+	} catch {
+		return false;
+	}
+}
+
 /** Forgets the draft for `key`. */
 export function clearDraft(key: string): void {
 	saveDraft(key, '');

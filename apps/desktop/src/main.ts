@@ -6,8 +6,17 @@
 // connected to as it is and left running. docs/guides/desktop.md has the
 // whole picture.
 
-import type { ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { type ChildProcess, execFile } from 'node:child_process';
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,6 +30,7 @@ import {
 	screen,
 	session,
 	shell,
+	type WebContents,
 	type WebPreferences
 } from 'electron';
 import {
@@ -39,7 +49,7 @@ import {
 	serverOverride,
 	updateConfig
 } from './config';
-import { classifyOpen, isAllowedFrameNavigation, isAllowedPermission } from './policy';
+import { classifyOpen, isAllowedFrameNavigation, isAllowedPermission, isAppPage } from './policy';
 import {
 	createProgress,
 	type Progress,
@@ -52,7 +62,9 @@ import {
 	startupRemote
 } from './progress';
 import {
+	bootId,
 	buildUiCommand,
+	buildUpdateCommand,
 	childEnv,
 	composeDownCommand,
 	DEV_SERVER_IDENTITY_PATH,
@@ -67,6 +79,7 @@ import {
 	type LlamaRecord,
 	LogTail,
 	listenerPid,
+	loginShell,
 	makeBackendCommand,
 	type OwnedRecord,
 	ownedAction,
@@ -81,10 +94,22 @@ import {
 	type StopResult,
 	servedLlama,
 	servicesUp,
+	shellQuote,
 	spawnInGroup,
 	stopGroup,
-	waitUntilReady
+	swapBuild,
+	waitUntilReady,
+	watchBackend
 } from './stack';
+import {
+	type Baseline,
+	Checkout,
+	NO_UPDATE,
+	type RefreshFailure,
+	type RunGit,
+	type UpdateState,
+	Updates
+} from './updates';
 
 const STATUS_HTML = join(__dirname, '..', 'static', 'status.html');
 const ICON = app.isPackaged
@@ -97,6 +122,13 @@ const USER_DATA = app.getPath('userData');
 const CONFIG_FILE = join(USER_DATA, 'config.json');
 const OWNED_FILE = join(USER_DATA, 'owned.json');
 const LOG_FILE = join(USER_DATA, 'logs', 'backend.log');
+/** uvicorn's reloader watches this folder alone; rewriting the file in it replaces the backend process. */
+const RELOAD_DIR = join(USER_DATA, 'reload');
+const RELOAD_TRIGGER = join(RELOAD_DIR, 'refresh.py');
+/** There while the backend is replaced rather than stopped, so it leaves the served model (utils/refresh.py). */
+const REFRESH_MARKER = join(USER_DATA, 'refresh');
+/** A served model that outlived its backend into the next launch, by pid and start time, until a backend is ready to take it back. */
+const LEFT_LLAMA_FILE = join(USER_DATA, 'llama.json');
 
 // 'stopped': a forced stop left a llama-server and the dialog offers to stop it;
 // nothing of the stack is left to stop, so any way of quitting just exits (#421).
@@ -112,7 +144,13 @@ type StatusView = 'options' | 'progress' | 'settings';
 let statusView: StatusView = 'progress';
 let progress: Progress = createProgress('startup', 'Starting local-llm', [], Date.now());
 /** The stack this app started (or adopted) and so must stop. */
-let owned: { pgid: number; child?: ChildProcess; exitCode?: number | null } | null = null;
+let owned: {
+	pgid: number;
+	child?: ChildProcess;
+	exitCode?: number | null;
+	/** Its one SIGINT is sent already; a second would make uvicorn skip its teardown. */
+	interrupted?: boolean;
+} | null = null;
 let buildChild: ChildProcess | null = null;
 let tail: LogTail | null = null;
 let startAbort: AbortController | null = null;
@@ -143,7 +181,7 @@ function activeOverride(): ServerOverride | null {
 	return overrideReplaced ? null : serverOverride(process.argv, process.env);
 }
 
-type StartOptions = Pick<DesktopConfig, 'verboseBoot' | 'showStartOptions'>;
+type StartOptions = Pick<DesktopConfig, 'autoUpdate' | 'verboseBoot' | 'showStartOptions'>;
 
 /** What the Start Options window chose, used by this launch even when it could not be saved; Settings replaces it. */
 let launchOptions: StartOptions = {};
@@ -319,7 +357,10 @@ function openApp(url: string): Promise<void> {
 			win.show();
 			dispatch({ type: 'complete', at: Date.now() });
 			phase = 'running';
+			// A backend is up here, this app's or a terminal's, and has taken back what an earlier one left.
+			if (isLocalOrigin(new URL(config.serverUrl).origin)) rmSync(LEFT_LLAMA_FILE, { force: true });
 			if (owned) pollLlama();
+			startLooking();
 			if (statusView === 'progress') statusWindow?.destroy();
 			resolve();
 		});
@@ -474,9 +515,9 @@ function followLog(fromEnd: boolean): void {
 	tail.start(fromEnd);
 }
 
-function runBuild(repo: string, signal: AbortSignal): Promise<number | null> {
+function runBuild(command: string, signal: AbortSignal): Promise<number | null> {
 	return new Promise((resolve, reject) => {
-		const child = spawnInGroup(buildUiCommand(repo), LOG_FILE, childEnv(process.env));
+		const child = spawnInGroup(command, LOG_FILE, childEnv(process.env));
 		buildChild = child;
 		child.once('error', reject);
 		child.once('exit', (code) => {
@@ -506,6 +547,7 @@ function begin(): void {
 /** The choices among `input` that are really booleans; an absent one leaves the stored value alone. */
 function startOptions(input: StartOptions | undefined): StartOptions {
 	const options: StartOptions = {};
+	if (typeof input?.autoUpdate === 'boolean') options.autoUpdate = input.autoUpdate;
 	if (typeof input?.verboseBoot === 'boolean') options.verboseBoot = input.verboseBoot;
 	if (typeof input?.showStartOptions === 'boolean') options.showStartOptions = input.showStartOptions;
 	return options;
@@ -533,6 +575,8 @@ function startFromOptions(input: StartOptions): void {
 async function startup(): Promise<void> {
 	phase = 'starting';
 	config = loadConfig();
+	updates = null;
+	backendLost = false;
 	const origin = config.serverUrl;
 	// A stored server URL set aside for the default is said, not silent (#437);
 	// not while an override is what this launch uses instead.
@@ -617,13 +661,18 @@ async function startup(): Promise<void> {
 			if (adopted) {
 				owned = { pgid: adopted };
 				followLog(true);
+				if (config.autoUpdate && record?.baseline && plan.loadUrl === origin) {
+					updates = createUpdates(repo, origin, record.baseline);
+				}
 			}
+			const ended = adopted ? watchBackend(adopted) : () => false;
 			// A terminal's backend may take its time; the adopted one must still be there.
-			await waitReady(origin, abort.signal, () =>
-				adopted && !groupAlive(adopted)
+			await waitReady(origin, abort.signal, () => {
+				if (ended()) interruptOwned();
+				return adopted && !groupAlive(adopted)
 					? 'The backend this app started earlier has stopped. Retry to start it again.'
-					: null
-			);
+					: null;
+			});
 			dispatch({ type: 'finish', step: 'ready', at: now() });
 			return await openApp(plan.loadUrl);
 		}
@@ -637,10 +686,13 @@ async function startup(): Promise<void> {
 		dispatch({ type: 'finish', step: 'check', at: now() });
 		rotateLog();
 		followLog(false);
+		// Before the build and the start, so an edit made during them is still found.
+		const baseline = config.autoUpdate && plan.loadUrl === origin ? await firstBaseline(repo) : null;
+		if (abort.signal.aborted) throw new Cancelled();
 
 		if (plan.buildUi) {
 			dispatch({ type: 'begin', step: 'build', at: now() });
-			const code = await runBuild(repo, abort.signal);
+			const code = await runBuild(buildUiCommand(repo), abort.signal);
 			if (code !== 0) return fail(`Building the interface stopped (exit code ${code}). The log below shows the cause.`);
 			dispatch({ type: 'finish', step: 'build', at: now() });
 		} else {
@@ -652,8 +704,11 @@ async function startup(): Promise<void> {
 			});
 		}
 
-		const env = childEnv(process.env, { LLLM_STOP_JOBS_ON_SHUTDOWN: 'true' });
-		const child = spawnInGroup(makeBackendCommand(repo, port), LOG_FILE, env);
+		const env = childEnv(process.env, {
+			LLLM_STOP_JOBS_ON_SHUTDOWN: 'true',
+			...(baseline && { LLLM_REFRESH_MARKER: REFRESH_MARKER })
+		});
+		const child = spawnInGroup(makeBackendCommand(repo, port, baseline ? RELOAD_DIR : undefined), LOG_FILE, env);
 		// A login shell that cannot be spawned gives no pid and then emits
 		// 'error', which with no listener is an uncaught exception (#433).
 		const spawnError = new Promise<Error>((resolve) => child.once('error', resolve));
@@ -666,7 +721,15 @@ async function startup(): Promise<void> {
 		}
 		const started = { pgid: child.pid, child, exitCode: undefined as number | null | undefined };
 		owned = started;
-		writeOwned({ pgid: child.pid, startTicks: readProcStat(child.pid)?.startTicks ?? '', origin, repo });
+		writeOwned({
+			pgid: child.pid,
+			startTicks: readProcStat(child.pid)?.startTicks ?? '',
+			origin,
+			repo,
+			...(baseline && { baseline })
+		});
+		if (baseline) updates = createUpdates(repo, origin, baseline);
+		const ended = baseline ? watchBackend(child.pid) : () => false;
 		child.once('exit', (code) => {
 			started.exitCode = code;
 		});
@@ -674,10 +737,13 @@ async function startup(): Promise<void> {
 		await waitReady(
 			origin,
 			abort.signal,
-			() =>
-				started.exitCode === undefined
+			() => {
+				// Under the reloader `make` outlives a backend that failed to start: ended here, it exits as it would have.
+				if (ended()) interruptOwned();
+				return started.exitCode === undefined
 					? null
-					: `The server stopped before it was ready (exit code ${started.exitCode}). The log below shows the cause.`,
+					: `The server stopped before it was ready (exit code ${started.exitCode}). The log below shows the cause.`;
+			},
 			true
 		);
 		dispatch({ type: 'finish', step: 'backend', at: now() });
@@ -709,6 +775,7 @@ async function stopEarlier(record: OwnedRecord): Promise<string | null> {
 				: undefined
 	});
 	// One an earlier launch began stopping was sent its SIGINT then (#649).
+	clearMarker();
 	if (!record.stopping) markStopping(record);
 	followLog(true);
 	const repo = record.repo ?? config.repoPath;
@@ -760,6 +827,256 @@ async function stopEarlier(record: OwnedRecord): Promise<string | null> {
 		: null;
 }
 
+// --- Updates ---------------------------------------------------------------------
+
+/** Finds and applies updates to the stack this app started, when that is on; null otherwise. */
+let updates: Updates | null = null;
+let lookTimer: ReturnType<typeof setInterval> | null = null;
+/** A refresh failed and nothing has brought the backend back since. */
+let backendLost = false;
+/** This launch ends in another one. */
+let relaunching = false;
+/** App windows that still show the page from before an update. */
+const outdated = new Set<number>();
+
+/** How often the checkout is looked at, and every how many looks GitHub is asked. */
+const LOOK_MS = 30_000;
+const FETCH_EVERY = 10;
+/** How long an old backend may go on answering before the update counts as not begun. */
+const REFRESH_BEGIN_MS = 45_000;
+/** How long a quit waits for a backend being replaced. */
+const UPDATE_QUIT_MS = 60_000;
+/** How often, half a second apart, a backend about to be replaced is asked which one it is. */
+const BOOT_ID_TRIES = 20;
+const NOT_REPLACED = 'The server did not restart for the update.';
+
+function clearMarker(): void {
+	try {
+		rmSync(REFRESH_MARKER, { force: true });
+	} catch {
+		// The backend clears it at its next start too.
+	}
+}
+
+/** Sends the group its one SIGINT, for a backend that failed under a reloader that lives on. */
+function interruptOwned(): void {
+	if (!owned || owned.interrupted) return;
+	owned.interrupted = true;
+	const record = readOwned();
+	if (record?.pgid === owned.pgid) markStopping(record);
+	try {
+		process.kill(-owned.pgid, 'SIGINT');
+	} catch {
+		// Gone already.
+	}
+}
+
+const runGit =
+	(repo: string): RunGit =>
+	(args, extra, shell = false) =>
+		new Promise((resolve) => {
+			const env = childEnv(process.env, { GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C', ...extra });
+			const full = ['-C', repo, ...args];
+			const [file, argv] = shell ? [loginShell(env), ['-lc', `git ${full.map(shellQuote).join(' ')}`]] : ['git', full];
+			execFile(file, argv, { env, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+				const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
+				resolve({ code, stdout, stderr: stderr || (error && code !== 0 ? error.message : '') });
+			});
+		});
+
+const checkoutOf = (repo: string) => new Checkout(repo, join(USER_DATA, 'updates'), runGit(repo));
+
+function logLine(line: string): void {
+	try {
+		appendFileSync(LOG_FILE, `${line}\n`);
+	} catch {
+		// The log is a help, not a condition.
+	}
+}
+
+/** What the stack about to start runs; null, with a line in the log, when updates cannot be offered for it. */
+async function firstBaseline(repo: string): Promise<Baseline | null> {
+	try {
+		const checkout = checkoutOf(repo);
+		checkout.clear();
+		const tree = await checkout.snapshot();
+		if (!tree) throw new Error('the checkout is in the middle of a merge');
+		// uvicorn has to find the folder, and a marker left by a crash must not count.
+		mkdirSync(RELOAD_DIR, { recursive: true });
+		clearMarker();
+		return { tree, desktop: tree };
+	} catch (error) {
+		logLine(`Updates are off for this run: ${error instanceof Error ? error.message : String(error)}`);
+		return null;
+	}
+}
+
+function createUpdates(repo: string, origin: string, baseline: Baseline): Updates {
+	return new Updates(baseline, {
+		checkout: checkoutOf(repo),
+		build: async () => {
+			const code = await runBuild(buildUpdateCommand(repo), new AbortController().signal);
+			return code === 0;
+		},
+		prepare: () => prepareRefresh(origin),
+		swap: () => swapBuild(repo),
+		refresh: (keepModel) => refreshBackend(origin, keepModel),
+		stopModel: async () => {
+			const llama = readOwned()?.llama;
+			await stopLlama(llama);
+			// Gone before the next backend looks, or it would take it back.
+			for (let i = 0; i < 40 && recordedLlamaPids(llama, readProcStat).length > 0; i++) await sleep(250);
+		},
+		restart: () => {
+			relaunching = true;
+			// The same launch again, its --server-url and LLLM_SERVER_URL included, with nothing to ask.
+			process.env[SKIP_START_OPTIONS] = '1';
+			app.relaunch({ args: process.argv.slice(1) });
+			void shutdown();
+		},
+		changed: () => {
+			for (const win of appWindows()) win.webContents.send('updates:state', updateStateFor(win.webContents.id));
+		},
+		applied: (next) => {
+			const record = readOwned();
+			if (record && record.pgid === owned?.pgid) writeOwned({ ...record, baseline: next });
+		},
+		log: logLine
+	});
+}
+
+const appWindows = () => BrowserWindow.getAllWindows().filter((win) => win !== statusWindow && !win.isDestroyed());
+
+function updateStateFor(contentsId: number): UpdateState {
+	const state = updates?.state ?? NO_UPDATE;
+	if (state.status === 'none') return outdated.has(contentsId) ? { ...NO_UPDATE, status: 'updated' } : state;
+	return { ...state, otherWindows: appWindows().length > 1 };
+}
+
+function startLooking(): void {
+	if (!updates || lookTimer) return;
+	let looks = 0;
+	const look = () => void updates?.look(looks++ % FETCH_EVERY === 0);
+	look();
+	lookTimer = setInterval(look, LOOK_MS);
+	lookTimer.unref();
+}
+
+function stopLooking(): void {
+	if (lookTimer) clearInterval(lookTimer);
+	lookTimer = null;
+}
+
+/** Which process the backend about to be replaced is; null when none is left. */
+let replacing: string | null = null;
+
+/**
+ * Learns that, before anything is replaced: a busy backend that does not
+ * answer in time would otherwise pass for its own successor at its next
+ * answer. Gives why it cannot be replaced now, or null.
+ */
+async function prepareRefresh(origin: string): Promise<string | null> {
+	const ended = owned ? watchBackend(owned.pgid) : () => true;
+	replacing = await bootId(origin);
+	for (let tries = 0; replacing === null && !backendLost && !ended() && tries < BOOT_ID_TRIES; tries++) {
+		await sleep(500);
+		replacing = await bootId(origin);
+	}
+	return replacing === null && !backendLost && !ended()
+		? 'The server is too busy to be updated now. Try again in a moment.'
+		: null;
+}
+
+/** Replaces the backend process while make and the services stay up. */
+async function refreshBackend(origin: string, keepModel: boolean): Promise<RefreshFailure | null> {
+	const pgid = owned?.pgid;
+	if (!pgid) return { reason: 'The server is no longer running.', down: true };
+	// So a backend that does not come back leaves the model it served known here.
+	await learnLlama();
+	const ended = watchBackend(pgid);
+	const began = Date.now();
+	let answered: string | null = null;
+	if (keepModel) writeFileSync(REFRESH_MARKER, '');
+	else clearMarker();
+	// Once: a change while the old process stops would restart the new one again.
+	writeFileSync(RELOAD_TRIGGER, `# Rewritten to replace the backend process: ${new Date().toISOString()}\n`);
+	try {
+		await waitUntilReady(
+			{
+				ready: async () => {
+					answered = await bootId(origin);
+					return answered !== null && answered !== replacing && (await probe(`${origin}/ready`)) === 200;
+				},
+				cancelled: () => false,
+				stopped: () => {
+					if (!groupAlive(pgid)) return 'The server stopped during the update.';
+					if (ended()) return 'The server did not start with the update. The log shows why.';
+					return answered !== null && answered === replacing && Date.now() - began > REFRESH_BEGIN_MS
+						? NOT_REPLACED
+						: null;
+				},
+				activity: () => statSync(LOG_FILE, { throwIfNoEntry: false })?.size,
+				sleep,
+				now: Date.now
+			},
+			origin
+		);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		// The old one goes on; a marker it still comes to use later is still the right one.
+		if (reason === NOT_REPLACED) return { reason, down: false };
+		backendLost = true;
+		return { reason, down: true };
+	}
+	backendLost = false;
+	void learnLlama();
+	return null;
+}
+
+/** A call over window.lllmDesktop, from the server's own page only. */
+function fromApp<A extends unknown[], R>(handler: (contents: WebContents, ...args: A) => R) {
+	return (event: IpcMainInvokeEvent, ...args: A): R => {
+		const frame = event.senderFrame;
+		if (!isAppPage(frame && { origin: frame.origin, top: frame.parent === null }, appOrigin))
+			throw new Error('refused');
+		return handler(event.sender, ...args);
+	};
+}
+
+function registerUpdateIpc(): void {
+	ipcMain.handle(
+		'updates:get',
+		fromApp((contents) => updateStateFor(contents.id))
+	);
+	ipcMain.handle(
+		'updates:apply',
+		fromApp((_contents, offer: unknown) => {
+			updates?.apply(Number(offer), () => {
+				// Each page reloads itself: only it knows whether that would lose something.
+				for (const { webContents } of appWindows()) {
+					outdated.add(webContents.id);
+					webContents.send('updates:state', updateStateFor(webContents.id));
+				}
+			});
+		})
+	);
+	ipcMain.handle(
+		'updates:dismiss',
+		fromApp((contents, offer: unknown) => {
+			if (updateStateFor(contents.id).status === 'updated') {
+				outdated.delete(contents.id);
+				contents.send('updates:state', updateStateFor(contents.id));
+			} else updates?.dismiss(Number(offer));
+		})
+	);
+	ipcMain.handle(
+		'updates:open-log',
+		fromApp(async () => {
+			await shell.openPath(LOG_FILE);
+		})
+	);
+}
+
 function forgetOwned(): void {
 	owned = null;
 	forgetRecord();
@@ -780,6 +1097,7 @@ async function shutdown(): Promise<void> {
 	if (phase === 'stopping') return;
 	phase = 'stopping';
 	startAbort?.abort();
+	void updates?.close();
 	if (buildChild?.pid) {
 		try {
 			process.kill(-buildChild.pid, 'SIGTERM');
@@ -791,13 +1109,32 @@ async function shutdown(): Promise<void> {
 		// Its one SIGINT is sent: see that stop through, so it can still be forced.
 		if (earlierStop) await earlierStop;
 		tail?.stop();
+		// A start that failed after a restart for an update: the model it was to take back is still there.
+		offerableLlama = relaunching ? undefined : takeLeftLlama();
+		if (recordedLlamaPids(offerableLlama, readProcStat).length > 0) {
+			setProgress(createProgress('shutdown', 'Stopping local-llm', [], Date.now()));
+			openStatus('progress');
+			dispatch({ type: 'offer-stop-llama' });
+			dispatch({ type: 'complete', at: Date.now() });
+			phase = 'stopped';
+			return;
+		}
 		app.exit(0);
 		return;
 	}
 
 	setProgress(createProgress('shutdown', 'Stopping local-llm', SHUTDOWN, Date.now()));
 	openStatus('progress');
-	dispatch({ type: 'begin', step: 'window', at: Date.now() });
+	dispatch({
+		type: 'begin',
+		step: 'window',
+		at: Date.now(),
+		detail: updates?.busy ? 'waiting for the update to finish restarting the server' : undefined
+	});
+	// A backend being replaced is already stopping: a signal now would reach it as a
+	// second one, or its successor before it can stop anything. Not waited for forever.
+	if (updates) await Promise.race([updates.close(), sleep(UPDATE_QUIT_MS)]);
+	stopLooking();
 	// destroy() fires no unload events, so each page first goes to a blank one:
 	// its pagehide then sends the saves still in their autosave pause (#803).
 	// A page that takes longer than 2 s is not waited for.
@@ -819,9 +1156,10 @@ async function shutdown(): Promise<void> {
 	await learnLlama();
 	const record = readOwned();
 	// What a forced stop may offer, kept past forgetOwned() (#434).
-	offerableLlama = record?.llama;
+	offerableLlama = record?.llama ?? takeLeftLlama();
+	clearMarker();
 	if (record?.pgid === owned.pgid) markStopping(record);
-	const result = await stopGroup(owned.pgid, {
+	const stopDeps: Parameters<typeof stopGroup>[1] = {
 		kill: process.kill,
 		sleep,
 		now: Date.now,
@@ -837,14 +1175,20 @@ async function shutdown(): Promise<void> {
 				detail: 'killing the process group, then docker compose down'
 			});
 		}
-	});
+	};
+	const result = await stopGroup(owned.pgid, stopDeps, { interrupt: !owned.interrupted });
+	// Normally its backend stopped it. One whose backend failed, or was replaced only half way,
+	// is offered here, as after a forced stop; a restart leaves it for the next backend to take back.
+	const orphaned = recordedLlamaPids(offerableLlama, readProcStat);
+	if (relaunching && offerableLlama && orphaned.length > 0) keepLeftLlama(offerableLlama);
+	const llamaLeft = result.forced ? result.llama : relaunching ? [] : orphaned;
 	tail?.stop();
 	forgetOwned();
 	// compose down ran (make's trap, or the forced path itself), but nothing says
 	// whether it worked, so compose is asked what is left (#435).
 	const left = await runningServices(repo, env);
 	if (left !== 0) {
-		const llama = result.forced && result.llama.length > 0 ? ' A llama-server is still running too.' : '';
+		const llama = llamaLeft.length > 0 ? ' A llama-server is still running too.' : '';
 		dispatch({
 			type: 'fail',
 			step: result.forced ? 'force' : 'services',
@@ -859,7 +1203,7 @@ async function shutdown(): Promise<void> {
 		phase = 'stopped';
 		return;
 	}
-	if (result.forced && result.llama.length > 0) {
+	if (llamaLeft.length > 0) {
 		// Its own session keeps it out of the group; offer, don't kill unasked.
 		dispatch({ type: 'offer-stop-llama' });
 		dispatch({ type: 'complete', at: Date.now() });
@@ -873,9 +1217,27 @@ async function shutdown(): Promise<void> {
 
 let offerableLlama: LlamaRecord | undefined;
 
+function keepLeftLlama(llama: LlamaRecord): void {
+	try {
+		writeFileSync(LEFT_LLAMA_FILE, JSON.stringify(llama));
+	} catch {
+		// Then a next start that fails cannot offer to stop it.
+	}
+}
+
+function takeLeftLlama(): LlamaRecord | undefined {
+	try {
+		const { pid, startTicks } = JSON.parse(readFileSync(LEFT_LLAMA_FILE, 'utf8'));
+		rmSync(LEFT_LLAMA_FILE, { force: true });
+		return Number.isInteger(pid) && pid > 1 && typeof startTicks === 'string' ? { pid, startTicks } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Stops the llama-server this stack served, if it is still that same process (#434); no other. */
-async function stopLlama(): Promise<void> {
-	for (const pid of recordedLlamaPids(offerableLlama, readProcStat)) {
+async function stopLlama(llama: LlamaRecord | undefined): Promise<void> {
+	for (const pid of recordedLlamaPids(llama, readProcStat)) {
 		try {
 			process.kill(pid, 'SIGTERM');
 		} catch {
@@ -934,7 +1296,12 @@ function saveSettings(input: SettingsInput): { error?: string; restart?: boolean
 function registerIpc(): void {
 	ipcMain.handle(
 		'status:ready',
-		fromStatus(() => ({ progress, view: statusView, verbose: config.verboseBoot === true }))
+		fromStatus(() => ({
+			progress,
+			view: statusView,
+			verbose: config.verboseBoot === true,
+			autoUpdate: config.autoUpdate === true
+		}))
 	);
 	ipcMain.handle(
 		'status:get-settings',
@@ -943,6 +1310,7 @@ function registerIpc(): void {
 			return {
 				serverUrl: stored.serverUrl,
 				repoPath: stored.repoPath,
+				autoUpdate: stored.autoUpdate === true,
 				verboseBoot: stored.verboseBoot === true,
 				showStartOptions: stored.showStartOptions !== false,
 				running: phase === 'running',
@@ -987,12 +1355,13 @@ function registerIpc(): void {
 				case 'open-log':
 					return shell.openPath(LOG_FILE);
 				case 'stop-llama':
-					await stopLlama();
+					await stopLlama(offerableLlama);
 					return app.exit(0);
 				case 'restart':
 					// Another launch, which --server-url and LLLM_SERVER_URL were not for (#424).
 					delete process.env.LLLM_SERVER_URL;
 					process.env[SKIP_START_OPTIONS] = '1';
+					relaunching = true;
 					app.relaunch({ args: relaunchArgs(process.argv) });
 					// shutdown() saves the window size, and with nothing owned just quits.
 					return shutdown();
@@ -1010,6 +1379,8 @@ function registerIpc(): void {
 function applyPolicy(): void {
 	app.on('web-contents-created', (_event, contents) => {
 		const isStatus = () => statusWindow?.webContents.id === contents.id;
+		// A window loaded anew shows the interface as it is now.
+		contents.on('did-navigate', () => outdated.delete(contents.id));
 		contents.on('will-navigate', (event, url) => {
 			if (isStatus()) {
 				if (!isStatusPage(url)) event.preventDefault();
@@ -1151,6 +1522,7 @@ if (!app.requestSingleInstanceLock()) {
 
 	void app.whenReady().then(() => {
 		registerIpc();
+		registerUpdateIpc();
 		applyPolicy();
 		buildMenu();
 		begin();

@@ -37,6 +37,7 @@ import { isTemporaryChatId } from '@/lib/chat/request';
 import { skillTagPrefix, splitSkillTags } from '@/lib/chat/skillTags';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
+import { useUnsavedWork } from '@/lib/ui/unsavedWork';
 import { cn } from '@/lib/utils';
 import type { ExtraActionsContext, MessageHandlers } from './ChatMessages';
 import { GenerationInfo } from './GenerationInfo';
@@ -70,6 +71,7 @@ function EditBox({ message, onDone, session }: { message: Message; onDone: () =>
 		user ? splitSkillTags(message.content) : { skills: [], text: message.content }
 	);
 	const [text, setText] = useState(initial);
+	useUnsavedWork(text !== initial, 'The message you are editing');
 	const run = async (mode: 'save' | 'resend' | 'copy') => {
 		onDone();
 		await session.editMessage(message, skillTagPrefix(skills) + text, mode);

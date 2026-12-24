@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyOpen, isAllowedFrameNavigation, isAllowedPermission, isAppUrl } from './policy';
+import { classifyOpen, isAllowedFrameNavigation, isAllowedPermission, isAppPage, isAppUrl } from './policy';
 
 const app = 'http://127.0.0.1:4000';
 
@@ -94,5 +94,20 @@ describe('isAllowedFrameNavigation', () => {
 		expect(
 			isAllowedFrameNavigation('https://www.youtube.com/embed/x', 'https://www.youtube.com/watch', null, app)
 		).toBe(true);
+	});
+});
+
+describe('the page that may use the bridge', () => {
+	it.each([
+		['http://127.0.0.1:4000', true],
+		['http://localhost:4000', true],
+		['https://llm.example.test', true],
+		['http://llm.example.test', false],
+		['', false]
+	])('for a server at %s: %s', (origin, allowed) => {
+		expect(isAppPage({ origin, top: true }, origin)).toBe(allowed);
+		expect(isAppPage({ origin, top: false }, origin)).toBe(false);
+		expect(isAppPage({ origin: 'http://127.0.0.1:9', top: true }, origin)).toBe(false);
+		expect(isAppPage(null, origin)).toBe(false);
 	});
 });

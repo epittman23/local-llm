@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { chatCompletion } from '@/lib/apis/openai';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { useUnsavedWork } from '@/lib/ui/unsavedWork';
 import { type PlaygroundStats, readCompletionStream, type StreamUsage } from './playgroundModel';
 
 /** Starts the request: a chat completion by default, or a text completion. */
@@ -30,6 +31,8 @@ const sendChat: StreamRequest = (token, body, controller) => chatCompletion(toke
 export function useStreamRunner(send: StreamRequest = sendChat) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const [running, setRunning] = useState(false);
+	// The reply comes straight to this page: no server task keeps it (lib/desktop/updates.ts).
+	useUnsavedWork(running, 'A reply in the Playground', true);
 	const controller = useRef<AbortController | null>(null);
 	useEffect(() => () => controller.current?.abort(), []);
 	const run = async (body: object, onText: (t: string) => void): Promise<RunResult> => {

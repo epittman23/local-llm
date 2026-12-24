@@ -179,7 +179,10 @@ sudo apt install ./release/local-llm-desktop_*.deb
 `.rpm`, Arch, Windows and macOS packages have their own commands but are
 untested (see [docs/guides/desktop.md](docs/guides/desktop.md#other-packages)).
 
-or run it from the checkout with `make desktop`. Its server address is a
+or run it from the checkout with `make desktop`. With **Automatically Fetch
+Updates** on, it shows "Update available" when GitHub's `main` or the checkout
+has something newer than what runs, and applies it when you click. Its server
+address is a
 setting, so moving to a remote server is one change in File > Settings
 (see [docs/guides/desktop.md](docs/guides/desktop.md)).
 

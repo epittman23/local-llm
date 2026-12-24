@@ -31,13 +31,15 @@ const EDGE_OFFSET = 24;
 const KEEP_CLEAR_GAP = 8;
 /**
  * Below 768 px toasts sit at the top, 8 px under the app bar and the page's
- * header, and under the connection banner while it shows (FBK-2): AppShell
- * (components/layout/topBand.ts) and ConnectionBanner keep these two
+ * header, and under the connection banner and the desktop app's update notice
+ * while they show (FBK-2): AppShell (components/layout/topBand.ts),
+ * ConnectionBanner and UpdateNotice keep these
  * variables current, and each is 0 when its layer is absent.
  * Sonner's own phone layout starts at 600 px and reads `mobileOffset`; from
  * 600 to 767 px it reads `offset`, so both are set.
  */
-export const PHONE_TOP = 'calc(var(--top-band-bottom, 0px) + var(--connection-banner-space, 0px) + 8px)';
+export const PHONE_TOP =
+	'calc(var(--top-band-bottom, 0px) + var(--connection-banner-space, 0px) + var(--update-notice-space, 0px) + 8px)';
 
 /**
  * What a toast keeps clear of (FBK-2): composite fields (the chat's message

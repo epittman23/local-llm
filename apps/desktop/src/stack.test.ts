@@ -1,4 +1,14 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { type AddressInfo, createServer as createTcpServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -6,6 +16,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+	backendEnded,
 	childEnv,
 	composeRunningCommand,
 	composeUpCommand,
@@ -14,6 +25,7 @@ import {
 	DEV_SERVER_URL,
 	decideStart,
 	fetchText,
+	groupProcesses,
 	isAdoptable,
 	isOwnDevServer,
 	isUiStale,
@@ -32,9 +44,12 @@ import {
 	servedLlama,
 	shellQuote,
 	stopGroup,
+	swapBuild,
 	UI_SOURCES,
+	UPDATE_BUILD,
 	uiBuildIsStale,
-	waitUntilReady
+	waitUntilReady,
+	watchBackend
 } from './stack';
 
 const base: StartInput = {
@@ -318,6 +333,23 @@ describe('commands', () => {
 		expect(makeBackendCommand('/home/user/local llm', 4000)).toBe(
 			"exec make -C '/home/user/local llm' backend 'LLLM_UVICORN_FLAGS=--timeout-graceful-shutdown 10' LLLM_BACKEND_PORT=4000"
 		);
+	});
+
+	it('runs the reloader on the trigger folder alone, whatever its path holds', () => {
+		const command = makeBackendCommand('/repo', 4000, "/home/u/.config/Local LLM/it's $5");
+		const flags = execFileSync('/bin/sh', ['-c', command.replace('exec make', "printf '%s\\n'")], { encoding: 'utf8' })
+			.split('\n')
+			.find((line) => line.startsWith('LLLM_UVICORN_FLAGS='))
+			?.slice('LLLM_UVICORN_FLAGS='.length)
+			.replaceAll('$$', '$'); // as make does
+		const argv = execFileSync('/bin/sh', ['-c', `printf '%s\\n' ${flags}`], { encoding: 'utf8' });
+		expect(argv.trim().split('\n')).toEqual([
+			'--reload',
+			'--reload-dir',
+			"/home/u/.config/Local LLM/it's $5",
+			'--timeout-graceful-shutdown',
+			'10'
+		]);
 	});
 
 	it('keeps Electron’s own variables out of what it starts', () => {
@@ -686,4 +718,67 @@ describe('waitUntilReady', () => {
 			)
 		).toBe(false);
 	});
+});
+
+describe('a backend under the reloader', () => {
+	const proc = (pid: number, ppid: number, argv: string[], state = 'S') => ({ pid, ppid, pgrp: 1, state, argv });
+	const make = proc(1, 0, ['make', 'backend']);
+	// The recipe's shell holds the whole command line in one argument.
+	const shell = proc(2, 1, ['/bin/bash', '-c', 'python -m uvicorn local_llm.main:app --reload']);
+	const reloader = proc(3, 2, ['python', '-m', 'uvicorn', 'local_llm.main:app', '--reload']);
+	const tracker = proc(4, 3, ['python', '-c', 'from multiprocessing.resource_tracker import main;main(5)']);
+	const backend = proc(5, 3, ['python', '-c', 'from multiprocessing.spawn import spawn_main; spawn_main()']);
+
+	it('has ended only when the reloader is left without it', () => {
+		expect(backendEnded([make, shell])).toBe(false); // not started yet
+		expect(backendEnded([make, shell, reloader, tracker, backend])).toBe(false);
+		expect(backendEnded([make, shell, reloader, tracker])).toBe(true);
+		expect(backendEnded([make, shell, reloader, tracker, { ...backend, state: 'Z' }])).toBe(true);
+	});
+
+	it('counts as ended after 3 s without one, not in between two', () => {
+		let now = 0;
+		let processes = [reloader];
+		const ended = watchBackend(
+			1,
+			() => now,
+			() => processes
+		);
+		expect(ended()).toBe(false);
+		now = 2000;
+		processes = [reloader, backend];
+		expect(ended()).toBe(false);
+		processes = [reloader];
+		now = 4000;
+		expect(ended()).toBe(false);
+		now = 7000;
+		expect(ended()).toBe(true);
+	});
+
+	it('finds this process in its own group', () => {
+		const group = Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(process.pid)], { encoding: 'utf8' }));
+		expect(groupProcesses(group).map((p) => p.pid)).toContain(process.pid);
+	});
+});
+
+describe('putting a build in place', () => {
+	it('replaces dist whole, and keeps it when there is nothing to put there', () => {
+		const repo = mkdtempSync(join(tmpdir(), 'lllm-swap-'));
+		const web = join(repo, 'apps', 'web');
+		mkdirSync(join(web, 'dist'), { recursive: true });
+		writeFileSync(join(web, 'dist', 'index.html'), 'old');
+		expect(() => swapBuild(repo)).toThrow('left no interface');
+		expect(readFileSync(join(web, 'dist', 'index.html'), 'utf8')).toBe('old');
+		mkdirSync(join(web, UPDATE_BUILD, 'new'), { recursive: true });
+		writeFileSync(join(web, UPDATE_BUILD, 'new', 'index.html'), 'new');
+		swapBuild(repo);
+		expect(readFileSync(join(web, 'dist', 'index.html'), 'utf8')).toBe('new');
+		rmSync(repo, { recursive: true, force: true });
+	});
+});
+
+it('keeps the baseline of an updatable stack in owned.json', () => {
+	const record = { pgid: 9, startTicks: '1', baseline: { tree: 'a', desktop: 'b' } };
+	expect(parseOwned(JSON.stringify(record))).toEqual(record);
+	expect(parseOwned(JSON.stringify({ ...record, baseline: { tree: 1 } }))).toEqual({ pgid: 9, startTicks: '1' });
 });

@@ -1,7 +1,7 @@
 # Desktop start options and in-place updates
 
-Status: phases 1 and 2 **built** (2026-12-24); phase 3 **planned, not
-built**. Approved by the owner on 2026-12-24. Three phases, one PR each, after this plan's
+Status: **built**, all three phases (2026-12-24). "What exists today" is how it
+was before. Approved by the owner on 2026-12-24. Three phases, one PR each, after this plan's
 own docs PR.
 
 ## What the owner asked for
@@ -107,9 +107,12 @@ the steps fold to the running one and a count of those done.
 | `apps/web` only | rebuild, then reload the page | only if the page holds unsaved work |
 | `apps/server` code | rebuild if needed, restart the backend process, reload the page; the served model stays | if anything it ends is running, or the page holds unsaved work |
 | anything that shapes inference: `benchmarks/serving/**` | as above, and the served model is stopped | also names the model |
-| `uv.lock`, `pyproject.toml`, `Makefile`, `infra/` | the full restart the app already has | if anything is running, the model included |
+| `uv.lock`, `pyproject.toml`, `Makefile`, and what `make backend` reads in `infra/` (narrowed while building: the rest changes nothing that runs) | the full restart the app already has | if anything is running, the model included |
 | `apps/desktop` | cannot be applied in place; the notification says to rebuild and reinstall the app | none |
 | only docs or tests | no notification | none |
+
+As built, only a full restart asks about unsaved work: otherwise the page keeps
+it and offers Reload instead of reloading itself.
 
 A reload throws away unsaved edits and a temporary chat, and the browser's own
 "leave this page?" question is off in the desktop app. So the page checks its
@@ -134,8 +137,8 @@ on under a changed harness. The model process is not affected by it.
    folder that holds only a trigger file, and rewrites that file. It must be
    a non-hidden `.py` file, the only kind uvicorn watches by default. Editing
    code therefore restarts nothing by itself. This goes through
-   `LLLM_UVICORN_FLAGS`, so the Makefile does not change. The folder needs a
-   path without spaces (`~/.config/Local LLM` has one) and must exist first,
+   `LLLM_UVICORN_FLAGS`, so the Makefile does not change. The folder's
+   path is quoted, since `~/.config/Local LLM` has a space, and it must exist first,
    or uvicorn watches its working directory instead.
 4. **Wait for the new process.** The old one still answers `/ready` just
    after the trigger, so the backend reports an id made at each start and

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Tip } from '@/components/common/Tip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useUnsavedWork } from '@/lib/ui/unsavedWork';
 
 /**
  * Temporary chat on or off, for a new chat (#1080): a toggle whose icon
@@ -57,6 +58,7 @@ export function TemporaryNotice() {
  * would silently refuse to close.
  */
 export function useLeaveWarning(active: boolean) {
+	useUnsavedWork(active, 'This temporary chat');
 	useEffect(() => {
 		if (!active || 'lllmDesktop' in window) return;
 		const ask = (event: BeforeUnloadEvent) => event.preventDefault();

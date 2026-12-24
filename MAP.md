@@ -147,7 +147,7 @@ Start here for "how do I run/use this."
   and PDF pages, and display widgets, in 10 phases; planned),
   `desktop-start-options.md` (the desktop app's Start Options window,
   verbose boot, and updates applied in place from a notification, in three
-  phases; approved 2026-12-24; phases 1 and 2 built),
+  phases; approved 2026-12-24; built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
   and 2 built; superseded by `benchmarks.md` 2026-12-18),
@@ -462,7 +462,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   account menu with the theme, and `SidebarRail`, the 48 px rail a closed
   sidebar becomes), `SectionTabs` (the tab strip of
   Benchmarks, Workspace, Admin and Playground), `BootSplash`,
-  `ConnectionBanner` (the lost-connection pill, FBK-1), `SidePanel` (the
+  `ConnectionBanner` (the lost-connection pill, FBK-1), `UpdateNotice` (the
+  desktop app's "Update available", FBK-5; its bridge is `src/lib/desktop/updates.ts`), `SidePanel` (the
   right-hand panel beside a page: a resizable column, or a full-screen sheet
   when there is no room; it holds the chat's Controls and the canvas, CNV-2) and
   `ShellBarSlot` (`ShellBarPortal`: a page's own header buttons in the phone's
@@ -676,7 +677,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `apps/web/`), which only shrinks. **`src/lib/ui/contrast.ts`** is
   the WCAG arithmetic both use; `src/lib/ui/useCopy.ts` is every copy
   control's "Copied" and refusal toast (FBK-3); `src/lib/ui/useUnsavedChanges.ts`
-  is a page's 'Discard changes?' guard (FRM-3); `src/lib/ui/pageTitle.ts` is the route
+  is a page's 'Discard changes?' guard (FRM-3); `src/lib/ui/unsavedWork.ts` is
+  whether a reload would lose something; `src/lib/ui/pageTitle.ts` is the route
   `handle` and title format (LAY-5), `focusSource.ts` marks keyboard focus
   (A11Y-1) and `returnFocus.ts` returns focus to what opened a layer (NAV-4). **`src/routes/ui/`** is `/ui`, the
   standard's demo page (public, static); its `canvas.tsx` is a mock of
@@ -716,13 +718,16 @@ structural summary.
     bounded wait;
   - `probe()`, `fetchText()` and `LogTail`;
   - `isOwnDevServer()`, whether `:5174` is this checkout's `make frontend`.
+- **`src/updates.ts`**: finding, classifying and applying an update in place
+  (snapshots through git, `RULES`, the offer the page sees), with the parts
+  that touch the stack passed in.
 - **`src/progress.ts`**: the progress dialog's step reducer, driven by the
   Makefile's and the backend's `==> ` markers.
 - **`src/config.ts`** (settings in `~/.config/Local LLM/config.json`: pure
   parsing, plus reading it and writing changed fields over it) and
   **`src/policy.ts`** (navigation and permission rules, pure).
-- **`src/preload.ts`**: the app window's bridge (`window.lllmDesktop`), the
-  seam for future native features. **`src/status-preload.ts`** is the
+- **`src/preload.ts`**: the app window's bridge (`window.lllmDesktop`, with the
+  update on offer), the seam for future native features. **`src/status-preload.ts`** is the
   dialog's bridge.
 - **`static/`**: `status.html`/`.css`/`.js`, the progress and settings
   dialog and the Start Options window; `static/fonts/` holds its Atkinson Hyperlegible Next and Mono

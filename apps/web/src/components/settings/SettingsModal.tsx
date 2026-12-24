@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
+import { useUnsavedWork } from '@/lib/ui/unsavedWork';
 import { cn } from '@/lib/utils';
 import { implementedTabIds } from './adminTabComponents';
 import { SettingsDialogHost, settingSlug } from './controls';
@@ -66,6 +67,7 @@ export function SettingsModal() {
 
 	useDocumentTitle(open ? 'Settings' : null);
 
+	useUnsavedWork(open && dirty, 'Unsaved settings');
 	// FRM-3: reloading or closing the page would lose unsaved changes too, so the
 	// browser asks first. Not in the desktop app: Electron cancels a prevented
 	// unload without asking, so its window would silently refuse to close.

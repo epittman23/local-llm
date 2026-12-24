@@ -1,6 +1,7 @@
 import { createElement, type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import { type Blocker, type BlockerFunction, useBlocker } from 'react-router';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { useUnsavedWork } from './unsavedWork';
 
 const DEFAULT_MESSAGE = 'Your changes are not saved. They are lost if you leave this page.';
 
@@ -109,6 +110,7 @@ function useLeaveGuard(
 		[rememberFocus]
 	);
 	const blocker = useGuardBlocker(shouldBlock);
+	useUnsavedWork(dirty);
 
 	useEffect(() => {
 		if (!dirty || !askOnUnload || 'lllmDesktop' in window) return;
