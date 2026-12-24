@@ -102,7 +102,7 @@ export function FilesTabDemo() {
 				<FilesState
 					root={{
 						status: 'failed',
-						error: new WorkspaceRequestError(409, 'The agent is using the workspace. Try again in a moment.'),
+						error: new WorkspaceRequestError(409, 'The agent is using the sandbox. Try again in a moment.'),
 						retrying: false
 					}}
 				/>

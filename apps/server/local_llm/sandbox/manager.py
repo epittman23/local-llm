@@ -145,14 +145,14 @@ LISTING_CACHE_SIZE: Final = 128
 PRUNE_AFTER_S: Final = 3600
 
 # What the model is told when a database error keeps the manager from checking a chat's workspace record.
-_RECORD_FAILED: Final = "the sandbox could not check this chat's workspace; try again in a moment"
+_RECORD_FAILED: Final = "this chat's sandbox could not be checked; try again in a moment"
 
 
 def cap_message(limit: int) -> str:
     """What the model is told when a chat's new workspace would be one more than the user's `limit` (Q15)."""
     return (
-        f'this chat has no code workspace yet, and none was created: the user already has {limit} saved '
-        'workspaces, the most allowed. The user has been asked in the app to remove one of them (or to keep them '
+        f'this chat has no code sandbox yet, and none was created: the user already has {limit} saved '
+        'sandboxes, the most allowed. The user has been asked in the app to remove one of them (or to keep them '
         'all). Tell the user, and run the code again once they have removed one.'
     )
 
@@ -160,8 +160,8 @@ def cap_message(limit: int) -> str:
 def cap_unanswered_message(limit: int) -> str:
     """What the model is told at the cap when every workspace is already asked about for other chats (Q15)."""
     return (
-        f'this chat has no code workspace yet, and none was created: the user already has {limit} saved '
-        'workspaces, the most allowed, and has not yet answered the requests to remove one that the app already '
+        f'this chat has no code sandbox yet, and none was created: the user already has {limit} saved '
+        'sandboxes, the most allowed, and has not yet answered the requests to remove one that the app already '
         'shows for other chats. Tell the user to answer those first, then run the code again.'
     )
 
