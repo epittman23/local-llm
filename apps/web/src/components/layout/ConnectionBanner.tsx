@@ -1,5 +1,6 @@
 import { WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { useUpdateStore } from '@/lib/desktop/updates';
 import { useConnectionStore } from '@/lib/socket/connectionStore';
 
 /**
@@ -14,7 +15,9 @@ import { useConnectionStore } from '@/lib/socket/connectionStore';
  * on <html> holds its height plus a gap, so toasts on a phone start below it.
  */
 export function ConnectionBanner() {
-	const lost = useConnectionStore((state) => state.lost);
+	// While an update replaces the server, its own notice says why it does not answer.
+	const updating = useUpdateStore((state) => state.update.status === 'applying');
+	const lost = useConnectionStore((state) => state.lost) && !updating;
 	const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 	const banner = useRef<HTMLParagraphElement>(null);
 	useEffect(() => {

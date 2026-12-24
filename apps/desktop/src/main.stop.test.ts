@@ -77,13 +77,30 @@ const h = vi.hoisted(() => {
 		spawnChild: null as (() => unknown) | null,
 		/** owned.json operations that fail, as a full disk or a read-only directory would (#649). */
 		ownedFails: { rename: false, rm: false },
+		/** The backend's boot id, as /api/version gives it. */
+		bootId: 'first' as string | null,
+		/** Whether the backend process has ended under a reloader that lives on. */
+		backendEnded: false,
+		/** Snapshots of the checkout, in the order they are taken; the last one repeats. */
+		trees: ['t0'],
+		/** The files that differ between any two trees. */
+		changes: [] as { path: string; id: string }[],
+		/** The reload flag's folder, as each start was given it. */
+		reloadDirs: [] as unknown[],
 		/** How the app page's own load settles; it loads at once by default (#803). */
 		pageLoad: null as (() => Promise<void>) | null
 	};
 	let nextId = 1;
 
 	class FakeWindow extends Emitter {
-		webContents = { id: nextId++, send: () => {} };
+		reloads = 0;
+		sent: unknown[][] = [];
+		webContents = {
+			id: nextId++,
+			send: (...args: unknown[]) => void this.sent.push(args),
+			reload: () => void this.reloads++,
+			isDestroyed: () => this.destroyed
+		};
 		destroyed = false;
 		loaded = '';
 		constructor(public opts: unknown) {
@@ -187,6 +204,11 @@ const h = vi.hoisted(() => {
 		state.spawnChild = null;
 		state.ownedFails = { rename: false, rm: false };
 		state.pageLoad = null;
+		state.bootId = 'first';
+		state.backendEnded = false;
+		state.trees = ['t0'];
+		state.changes = [];
+		state.reloadDirs = [];
 	}
 
 	return { state, FakeWindow, Emitter, electron, reset, start: () => markReady() };
@@ -243,9 +265,33 @@ vi.mock('./stack', async (original) => ({
 		await h.state.stopHold;
 		return h.state.stopResult;
 	},
+	bootId: async () => h.state.bootId,
+	watchBackend: () => () => h.state.backendEnded,
+	swapBuild: () => {},
+	makeBackendCommand: (_repo: string, _port: number, reloadDir?: string) => {
+		h.state.reloadDirs.push(reloadDir);
+		return 'make';
+	},
 	runningServices: async () => h.state.servicesLeft,
 	portState: async () => h.state.port,
 	servicesUp: async () => h.state.servicesUp
+}));
+
+vi.mock('./updates', async (original) => ({
+	...(await original<typeof import('./updates')>()),
+	Checkout: class {
+		clear() {}
+		async snapshot() {
+			return h.state.trees.length > 1 ? h.state.trees.shift() : h.state.trees[0];
+		}
+		async changed(from: string, to: string) {
+			return from === to ? [] : h.state.changes;
+		}
+		async fetch() {}
+		async incoming() {
+			return null;
+		}
+	}
 }));
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1228,4 +1274,166 @@ test('Settings brings the window back, and Restart now does not show it', async 
 	expect(process.env.LLLM_SKIP_START_OPTIONS).toBe('1');
 	await tick(800);
 	expect(h.state.relaunches).toHaveLength(1);
+});
+
+// --- Updates -----------------------------------------------------------------------
+
+const SERVER = { path: 'apps/server/local_llm/main.py', id: '1' };
+const SERVING = { path: 'apps/server/local_llm/benchmarks/serving/launcher.py', id: '1' };
+const userFile = (name: string) => join(h.state.userData, name);
+
+/** An app window's page calling window.lllmDesktop.updates. */
+function pageCall(name: string, arg?: unknown, frame: unknown = { origin: 'http://127.0.0.1:4000', parent: null }) {
+	const win = appWindows()[0];
+	return h.state.handlers.get(name)?.({ sender: win?.webContents, senderFrame: frame }, arg);
+}
+const updateState = () => pageCall('updates:get') as { status: string; offer: number; message?: string };
+
+/** Launches with updates on, then has the checkout change. `look` is what the 30 s timer runs. */
+async function launchWithUpdates(...changes: { path: string; id: string }[]) {
+	writeFileSync(userFile('config.json'), JSON.stringify({ autoUpdate: true }));
+	h.state.changes = changes;
+	const timer = vi.spyOn(globalThis, 'setInterval');
+	await launch();
+	h.state.trees = ['t1'];
+	appWindows()[0]?.emit('ready-to-show');
+	await tick(20);
+	const look = timer.mock.calls.find(([, ms]) => ms === 30_000)?.[0] as (() => void) | undefined;
+	look?.();
+	await tick(20);
+}
+
+test('with updates off the backend runs without the reloader and nothing is looked for', async () => {
+	h.state.changes = [SERVER];
+	await launch();
+	h.state.trees = ['t1'];
+	appWindows()[0]?.emit('ready-to-show');
+	await tick(20);
+	expect(h.state.reloadDirs).toEqual([undefined]);
+	expect(updateState().status).toBe('none');
+});
+
+test('an update replaces the backend, keeps the model, and reloads only the page that asked', async () => {
+	await launchWithUpdates(SERVER);
+	expect(h.state.reloadDirs).toEqual([userFile('reload')]);
+	expect(updateState()).toMatchObject({ status: 'available', effect: 'backend', stopsModel: false });
+	const other = new h.FakeWindow({});
+	other.loaded = 'http://127.0.0.1:4000/notes';
+
+	pageCall('updates:apply', updateState().offer);
+	await tick(20);
+	// The marker comes with the trigger, so the old backend leaves the model.
+	expect(existsSync(userFile('refresh'))).toBe(true);
+	expect(existsSync(userFile('reload/refresh.py'))).toBe(true);
+	expect(updateState().status).toBe('applying');
+	h.state.bootId = 'second';
+	await tick(600);
+
+	expect(updateState().status).toBe('none');
+	expect([appWindows()[0]?.reloads, other.reloads]).toEqual([1, 0]);
+	expect(other.sent.at(-1)).toEqual(['updates:state', expect.objectContaining({ status: 'updated' })]);
+	// What runs now is recorded, for a launch that finds this stack after a crash.
+	expect(JSON.parse(readFileSync(userFile('owned.json'), 'utf8')).baseline).toEqual({ tree: 't1', desktop: 't0' });
+	expect(h.state.stops).toEqual([]);
+});
+
+test('an update that changes how the model is served leaves no marker, so the model stops', async () => {
+	await launchWithUpdates(SERVING);
+	expect(updateState()).toMatchObject({ stopsModel: true });
+	pageCall('updates:apply', updateState().offer);
+	await tick(20);
+	expect(existsSync(userFile('reload/refresh.py'))).toBe(true);
+	expect(existsSync(userFile('refresh'))).toBe(false);
+	h.state.bootId = 'second';
+	await tick(600);
+});
+
+test('a quit during a refresh waits for the new backend, then stops it once without the marker', async () => {
+	await launchWithUpdates(SERVER);
+	pageCall('updates:apply', updateState().offer);
+	await tick(20);
+	appWindows()[0]?.userClose();
+	await tick(300);
+	expect(h.state.stops).toEqual([]);
+
+	h.state.bootId = 'second';
+	await tick(700);
+	expect(h.state.stopCalls).toMatchObject([{ pgid: 990201, interrupt: true }]);
+	expect(existsSync(userFile('refresh'))).toBe(false);
+	await tick(700);
+	expect(h.state.exits).toEqual([0]);
+});
+
+test('after a refresh that did not come back, a quit offers to stop the model nobody else would', async () => {
+	h.state.served = { pid: 555, startTicks: '9' };
+	h.state.procs.set(555, { comm: 'llama-server', startTicks: '9' });
+	await launchWithUpdates(SERVER);
+	pageCall('updates:apply', updateState().offer);
+	h.state.bootId = null;
+	h.state.backendEnded = true;
+	await tick(50);
+	expect(updateState()).toMatchObject({ status: 'failed', needsRestart: true });
+	expect(updateState().message).toContain('did not start');
+
+	appWindows()[0]?.userClose();
+	await tick(100);
+	expect(h.state.exits).toEqual([]);
+	await statusCall('status:action', 'stop-llama');
+	expect(llamaKills()).toEqual([555]);
+	expect(h.state.exits).toEqual([0]);
+});
+
+test('a full restart keeps this launch, and leaves a model for the next backend', async () => {
+	vi.stubEnv('LLLM_SERVER_URL', 'http://127.0.0.1:4000');
+	h.state.served = { pid: 555, startTicks: '9' };
+	h.state.procs.set(555, { comm: 'llama-server', startTicks: '9' });
+	await launchWithUpdates(SERVER);
+	pageCall('updates:apply', updateState().offer);
+	h.state.bootId = null;
+	h.state.backendEnded = true;
+	await tick(50);
+	pageCall('updates:apply', updateState().offer);
+	await tick(800);
+	expect(h.state.relaunches).toEqual([process.argv.slice(1)]);
+	expect(process.env.LLLM_SERVER_URL).toBe('http://127.0.0.1:4000');
+	expect(process.env.LLLM_SKIP_START_OPTIONS).toBe('1');
+	expect(h.state.exits).toEqual([0]);
+	expect(llamaKills()).toEqual([]);
+});
+
+test('a backend that fails to start under the reloader is interrupted once, and Cancel does not repeat it', async () => {
+	writeFileSync(userFile('config.json'), JSON.stringify({ autoUpdate: true }));
+	h.state.ready = () => Promise.resolve(null);
+	h.state.backendEnded = true;
+	await launch();
+	await tick(1100);
+	const interrupts = () => vi.mocked(process.kill).mock.calls.filter(([, signal]) => signal === 'SIGINT');
+	expect(interrupts()).toEqual([[-990201, 'SIGINT']]);
+	expect(JSON.parse(readFileSync(userFile('owned.json'), 'utf8')).stopping).toBe(true);
+	void statusCall('status:action', 'cancel');
+	await tick(100);
+	expect(h.state.stopCalls).toMatchObject([{ interrupt: false }]);
+	await tick(800);
+});
+
+test('a marker left by a crash is gone before an earlier stack is stopped', async () => {
+	writeFileSync(userFile('refresh'), '');
+	writeFileSync(
+		userFile('owned.json'),
+		JSON.stringify({ pgid: 42, startTicks: '1', origin: 'http://127.0.0.1:4999', repo: '/elsewhere' })
+	);
+	await launch();
+	expect(h.state.stops).toEqual([42]);
+	expect(existsSync(userFile('refresh'))).toBe(false);
+});
+
+test.each([
+	['another origin', { origin: 'http://evil.test', parent: null }],
+	['a frame inside the page', { origin: 'http://127.0.0.1:4000', parent: {} }],
+	['a frame that is gone', null]
+])('the update bridge refuses %s', async (_name, frame) => {
+	await launchWithUpdates(SERVER);
+	for (const name of ['updates:get', 'updates:apply', 'updates:dismiss', 'updates:open-log']) {
+		expect(() => pageCall(name, 1, frame)).toThrow('refused');
+	}
 });

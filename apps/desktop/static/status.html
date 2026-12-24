@@ -41,7 +41,12 @@
 				</div>
 			</header>
 			<form id="options-form">
-				<label class="check" for="option-verbose">
+				<label class="check" for="option-update">
+					<input id="option-update" type="checkbox" aria-describedby="option-update-help" />
+					<span>Automatically Fetch Updates</span>
+				</label>
+				<p id="option-update-help" class="muted check-help">Checks GitHub and this checkout for changes and tells you when there is an update. Nothing is updated until you click it.</p>
+			<label class="check" for="option-verbose">
 					<input id="option-verbose" type="checkbox" aria-describedby="option-verbose-help" />
 					<span>Enable verbose boot</span>
 				</label>
@@ -80,7 +85,12 @@
 					<button type="button" id="browse">Browse…</button>
 				</div>
 				<p class="muted">The local-llm checkout whose <code>make backend</code> runs the local stack.</p>
-				<label class="check" for="settings-verbose">
+				<label class="check" for="settings-update">
+					<input id="settings-update" type="checkbox" aria-describedby="settings-update-help" />
+					<span>Automatically Fetch Updates</span>
+				</label>
+				<p id="settings-update-help" class="muted check-help">Checks GitHub and this checkout for changes and tells you when there is an update. Nothing is updated until you click it.</p>
+			<label class="check" for="settings-verbose">
 					<input id="settings-verbose" type="checkbox" aria-describedby="settings-verbose-help" />
 					<span>Enable verbose boot</span>
 				</label>

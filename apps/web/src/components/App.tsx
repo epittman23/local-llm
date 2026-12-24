@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ConnectionBanner } from '@/components/layout/ConnectionBanner';
+import { UpdateNotice } from '@/components/layout/UpdateNotice';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/lib/auth/AuthProvider';
@@ -27,6 +28,7 @@ export default function App() {
 						<TooltipProvider>
 							<AppRouter />
 							<ConnectionBanner />
+							<UpdateNotice />
 							<Toaster />
 						</TooltipProvider>
 					</SocketProvider>

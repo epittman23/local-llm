@@ -163,6 +163,7 @@ async function loadSettings() {
 	const settings = await api.getSettings();
 	$('server-url').value = settings.serverUrl;
 	$('repo-path').value = settings.repoPath;
+	$('settings-update').checked = settings.autoUpdate;
 	$('settings-verbose').checked = settings.verboseBoot;
 	$('settings-ask').checked = settings.showStartOptions;
 	settingsRunning = settings.running;
@@ -210,6 +211,7 @@ $('settings-form').addEventListener('submit', async (event) => {
 		result = await api.saveSettings({
 			serverUrl: $('server-url').value,
 			repoPath: $('repo-path').value,
+			autoUpdate: $('settings-update').checked,
 			verboseBoot: $('settings-verbose').checked,
 			showStartOptions: $('settings-ask').checked
 		});
@@ -240,7 +242,11 @@ $('settings-form').addEventListener('submit', async (event) => {
 $('options-form').addEventListener('submit', (event) => {
 	event.preventDefault();
 	setVerbose($('option-verbose').checked);
-	void api.start({ verboseBoot: verbose, showStartOptions: !$('option-dont-ask').checked });
+	void api.start({
+		autoUpdate: $('option-update').checked,
+		verboseBoot: verbose,
+		showStartOptions: !$('option-dont-ask').checked
+	});
 });
 
 $('options-quit').addEventListener('click', () => void api.action('quit'));
@@ -265,7 +271,8 @@ $('log').addEventListener('scroll', () => {
 
 api.onUpdate(onProgress);
 api.onView(showView);
-void api.ready().then(({ progress: initial, view, verbose: verboseBoot }) => {
+void api.ready().then(({ progress: initial, view, verbose: verboseBoot, autoUpdate }) => {
+	$('option-update').checked = autoUpdate;
 	setVerbose(verboseBoot);
 	$('option-verbose').checked = verboseBoot;
 	if (initial) onProgress(initial);

@@ -338,6 +338,14 @@ change:
    "Stop the backend an earlier launch started" instead of adopting it, and
    `backend.log.1` shows the backend's own shutdown steps finishing, not a
    forced exit.
+7. **An update:** with Automatically Fetch Updates on and a model served, edit
+   a backend file. Within a minute or so "Update available" appears at the
+   top right. Click it: the page reloads, says "local-llm was updated", and
+   `pgrep -a llama-server` shows the same pid. With a Tests run going it asks
+   first.
+8. **An update that fails:** add an import that does not exist to
+   `local_llm/main.py`, and update. The notice offers the log and a restart.
+   Close the app: it offers to stop the model. Undo the edit.
 
 On 2026-10-23 steps 1 to 5 were run this way, with Playwright's Electron
 driver, against a real stack (no model served: llama.cpp was not built).
@@ -347,6 +355,13 @@ second launch with "Don't ask again" were run in the real app, headless
 (`--ozone-platform=headless`, its own `--user-data-dir`), against a stand-in
 checkout whose `make backend` prints the same step lines and serves a page,
 not the real stack.
+
+On 2026-12-24 steps 7 and 8 were run the same way against a scratch clone with
+a stand-in GitHub, the throwaway stack's database and Redis, the real backend,
+and a stand-in for `llama-server`: an update from GitHub that kept the model, a
+change to `benchmarks/serving/` that asked first, a quit in the middle of an
+update, and a broken import followed by a close. No real model was served, and
+the owner's own stack was not used.
 
 ## Backend (`apps/server`)
 

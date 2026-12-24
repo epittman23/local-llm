@@ -19,6 +19,8 @@ export interface DesktopConfig {
 	serverUrl: string;
 	repoPath: string;
 	bounds?: Bounds;
+	/** Look for updates while the app runs, and offer them. Off unless set. */
+	autoUpdate?: boolean;
 	/** Open the progress dialog with its log showing. Off unless set. */
 	verboseBoot?: boolean;
 	/** Ask for the start options before starting. On unless set to false ("Don't ask again"). */
@@ -136,6 +138,7 @@ export function parseConfig(text: string | null, defaults: DesktopConfig): Deskt
 		config.serverUrl = normalizeServerUrl(stored.serverUrl) ?? defaults.serverUrl;
 	}
 	if (typeof stored.repoPath === 'string' && stored.repoPath) config.repoPath = stored.repoPath;
+	if (typeof stored.autoUpdate === 'boolean') config.autoUpdate = stored.autoUpdate;
 	if (typeof stored.verboseBoot === 'boolean') config.verboseBoot = stored.verboseBoot;
 	if (typeof stored.showStartOptions === 'boolean') config.showStartOptions = stored.showStartOptions;
 	const b = stored.bounds as Partial<Bounds> | undefined;

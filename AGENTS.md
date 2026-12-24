@@ -357,6 +357,11 @@ applies it in the same change.
 - **The `==> ` lines** printed by `make backend` and by the backend's
   `LLLM_STOP_JOBS_ON_SHUTDOWN` teardown drive its progress dialog
   (`src/progress.ts`). Change their text in both places together.
+- **Updates in place** (`src/updates.ts`, since 2026-12-24): `RULES` says what
+  each changed file takes (a page reload, a new backend process, a full
+  restart) and whether the served model outlives it. A file the running stack
+  comes to depend on, or serving code outside `benchmarks/serving/`, needs its
+  row there and in docs/guides/desktop.md's table.
 - It runs `make backend` itself (through the login shell, in its own process
   group). Never send that group a second SIGINT: uvicorn then skips the
   teardown that stops the served model.

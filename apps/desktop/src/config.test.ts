@@ -94,12 +94,13 @@ describe('parseConfig', () => {
 	});
 
 	it('takes the start options only as booleans', () => {
-		expect(parseConfig('{"verboseBoot": true, "showStartOptions": false}', defaults)).toEqual({
+		expect(parseConfig('{"autoUpdate": true, "verboseBoot": true, "showStartOptions": false}', defaults)).toEqual({
 			...defaults,
+			autoUpdate: true,
 			verboseBoot: true,
 			showStartOptions: false
 		});
-		expect(parseConfig('{"verboseBoot": "yes", "showStartOptions": 0}', defaults)).toEqual(defaults);
+		expect(parseConfig('{"autoUpdate": 1, "verboseBoot": "yes", "showStartOptions": 0}', defaults)).toEqual(defaults);
 	});
 
 	it('reads a valid file', () => {

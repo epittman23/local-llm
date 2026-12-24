@@ -28,6 +28,7 @@ import { toastFailure } from '@/components/common/failureToast';
 import { Gone } from '@/components/common/Gone';
 import { ListEmptyState } from '@/components/common/ListChrome';
 import { LoadFailed } from '@/components/common/LoadFailed';
+import { UpdateNoticeCard } from '@/components/layout/UpdateNotice';
 import { SETTINGS_PANEL_ID, SettingsNav, settingsTabId } from '@/components/settings/SettingsNav';
 import type { SettingsTab } from '@/components/settings/settingsTabs';
 import {
@@ -81,6 +82,7 @@ import { parseContextReading } from '@/lib/chat/contextMeter';
 import type { History, Message } from '@/lib/chat/history';
 import { parseSubagents } from '@/lib/chat/subagents';
 import { parsePlan } from '@/lib/chat/tasks';
+import { NO_UPDATE, type UpdateState } from '@/lib/desktop/updates';
 import { THEMES, type ThemeId } from '@/lib/theme';
 import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
 import { SubTabs } from '@/routes/admin/AdminLayout';
@@ -751,6 +753,16 @@ const DEMO_CHATS = [
 ];
 
 /** A labelled switch with its help line, for the disabled states (ACT-5). */
+const UPDATE_DEMOS: Partial<UpdateState>[] = [
+	{ status: 'available', effect: 'backend' },
+	{ status: 'applying', effect: 'backend', step: 'Restarting the server' },
+	{
+		status: 'failed',
+		effect: 'page',
+		message: 'The interface did not build, so nothing was changed. The log shows why.'
+	}
+];
+
 function DemoSwitchRow({
 	id,
 	label,
@@ -972,7 +984,7 @@ export function FeedbackSection() {
 			id="feedback"
 			title="Feedback and overlays"
 			lead="A message appears where the thing it is about is. A toast only confirms something that already finished; an error stays until you have dealt with it and says what to do. Escape closes the top layer only, and focus returns to what opened it."
-			rules={['FBK-1', 'FBK-2', 'FBK-4', 'STA-4', 'COL-3', 'ACT-3', 'OVL-1', 'OVL-2', 'OVL-3', 'NAV-4']}
+			rules={['FBK-1', 'FBK-2', 'FBK-4', 'FBK-5', 'STA-4', 'COL-3', 'ACT-3', 'OVL-1', 'OVL-2', 'OVL-3', 'NAV-4']}
 		>
 			<Example
 				title="Toasts"
@@ -1012,6 +1024,22 @@ export function FeedbackSection() {
 							Run buttons are hidden until it starts. Start it with <code>make backend</code>.
 						</p>
 					</div>
+				</div>
+			</Example>
+			<Example
+				title="A lasting notice that offers something"
+				note="The desktop app's update. At the top right, under the page's header, until it is used or dismissed. It moves nothing on the page. Pressing it acts, after a question when that would stop or lose something."
+			>
+				<div className="flex max-w-[40rem] flex-wrap items-start gap-3">
+					{UPDATE_DEMOS.map((update) => (
+						<UpdateNoticeCard
+							key={`${update.status}-${update.message}`}
+							update={{ ...NO_UPDATE, ...update }}
+							onUpdate={() => toast.success('The update would start')}
+							onDismiss={() => toast.success('Hidden until there is a newer change')}
+							onOpenLog={() => toast.success('The log would open')}
+						/>
+					))}
 				</div>
 			</Example>
 			<Example

@@ -6,11 +6,23 @@
 // as arguments, so they are unit-tested without spawning anything.
 
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
+import {
+	closeSync,
+	existsSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	statSync
+} from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import type { Baseline } from './updates';
 
 export const DEV_SERVER_URL = 'http://localhost:5174';
 
@@ -214,6 +226,8 @@ export interface OwnedRecord {
 	 * `/check` while the stack ran (#434); the one a forced stop may offer to stop.
 	 */
 	llama?: LlamaRecord;
+	/** What it runs, when it was started so that an update can be applied in place (updates.ts). */
+	baseline?: Baseline;
 }
 
 /** A process by pid and start time, so a reused pid is not mistaken for it. */
@@ -269,6 +283,9 @@ export function parseOwned(text: string | null): OwnedRecord | null {
 		if (raw.stopping === true) record.stopping = true;
 		if (Number.isInteger(raw.llama?.pid) && raw.llama.pid > 1 && typeof raw.llama.startTicks === 'string') {
 			record.llama = { pid: raw.llama.pid, startTicks: raw.llama.startTicks };
+		}
+		if (typeof raw.baseline?.tree === 'string' && typeof raw.baseline.desktop === 'string') {
+			record.baseline = { tree: raw.baseline.tree, desktop: raw.baseline.desktop };
 		}
 		return record;
 	} catch {
@@ -332,19 +349,53 @@ export function loginShell(env: NodeJS.ProcessEnv): string {
 	return env.SHELL || '/bin/bash';
 }
 
-export function makeBackendCommand(repo: string, port: number): string {
+/**
+ * With `reloadDir`, uvicorn runs its reloader on that folder alone, so writing
+ * a `.py` file there replaces the backend process while make and the services
+ * stay up (updates.ts). It has to exist already: uvicorn would watch its
+ * working directory in place of a missing one.
+ */
+export function makeBackendCommand(repo: string, port: number, reloadDir?: string): string {
+	// make expands the value into its recipe, so the path is quoted for that shell and its $ kept from make.
+	const reload = reloadDir ? `--reload --reload-dir ${shellQuote(reloadDir).replaceAll('$', '$$$$')} ` : '';
 	// exec: make becomes the group leader, which owned.json records.
 	return [
 		'exec make -C',
 		shellQuote(repo),
 		'backend',
-		shellQuote(`LLLM_UVICORN_FLAGS=--timeout-graceful-shutdown ${GRACEFUL_SHUTDOWN_SECONDS}`),
+		shellQuote(`LLLM_UVICORN_FLAGS=${reload}--timeout-graceful-shutdown ${GRACEFUL_SHUTDOWN_SECONDS}`),
 		`LLLM_BACKEND_PORT=${port}`
 	].join(' ');
 }
 
 export function buildUiCommand(repo: string): string {
 	return `cd ${shellQuote(join(repo, 'apps', 'web'))} && bun install --frozen-lockfile && bun run build`;
+}
+
+/**
+ * Builds the interface into `outDir` instead of the one in use. A relative
+ * path, from apps/web, where node_modules is ignored by git and on the same disk.
+ */
+export const UPDATE_BUILD = join('node_modules', '.cache', 'lllm-update');
+
+export function buildUpdateCommand(repo: string): string {
+	return `${buildUiCommand(repo)} --outDir ${shellQuote(join(UPDATE_BUILD, 'new'))}`;
+}
+
+/** Puts an update's build in place of the interface in use; the one before is put back if that fails. */
+export function swapBuild(repo: string): void {
+	const web = join(repo, 'apps', 'web');
+	const [dist, next, old] = [join(web, 'dist'), join(web, UPDATE_BUILD, 'new'), join(web, UPDATE_BUILD, 'old')];
+	if (!existsSync(join(next, 'index.html'))) throw new Error('The build left no interface to put in place.');
+	rmSync(old, { recursive: true, force: true });
+	if (existsSync(dist)) renameSync(dist, old);
+	try {
+		renameSync(next, dist);
+	} catch (error) {
+		if (existsSync(old)) renameSync(old, dist);
+		throw error;
+	}
+	rmSync(old, { recursive: true, force: true });
 }
 
 export function composeDownCommand(repo: string): string {
@@ -564,6 +615,70 @@ export async function stopGroup(
 		await deps.sleep(pollMs);
 	}
 	return { forced: false, llama: [] };
+}
+
+// --- The backend process under uvicorn's reloader ---------------------------------
+
+export interface ProcInfo {
+	pid: number;
+	ppid: number;
+	pgrp: number;
+	state: string;
+	argv: string[];
+}
+
+/** The live processes of one group, from /proc. */
+export function groupProcesses(pgid: number): ProcInfo[] {
+	const found: ProcInfo[] = [];
+	for (const name of readdirSync('/proc')) {
+		if (!/^\d+$/.test(name)) continue;
+		try {
+			const stat = readFileSync(`/proc/${name}/stat`, 'utf8');
+			const [state = '', ppid, pgrp] = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+			if (Number(pgrp) !== pgid) continue;
+			const argv = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0');
+			found.push({ pid: Number(name), ppid: Number(ppid), pgrp: pgid, state, argv });
+		} catch {
+			// Gone while looking.
+		}
+	}
+	return found;
+}
+
+/**
+ * Whether uvicorn's reloader is there but its backend process is not: it
+ * failed to start. The reloader then waits for a change, so `make` never
+ * exits and only this tells. Multiprocessing's other helper, the resource
+ * tracker, is a child too and does not count.
+ */
+export function backendEnded(processes: ProcInfo[]): boolean {
+	const live = processes.filter((p) => p.state !== 'Z');
+	const reloader = live.find((p) => p.argv.includes('--reload') && p.argv.includes('uvicorn'));
+	if (!reloader) return false;
+	return !live.some((p) => p.ppid === reloader.pid && p.argv.some((arg) => arg.includes('spawn_main')));
+}
+
+/** backendEnded, once it has held for 3 s: between two backend processes there is none for a moment. */
+export function watchBackend(pgid: number, now: () => number = Date.now, processes = groupProcesses): () => boolean {
+	let since: number | null = null;
+	return () => {
+		if (!backendEnded(processes(pgid))) {
+			since = null;
+			return false;
+		}
+		since ??= now();
+		return now() - since >= 3000;
+	};
+}
+
+/** The id the backend makes at each start, or null when none answers. */
+export async function bootId(origin: string): Promise<string | null> {
+	try {
+		const id = JSON.parse((await fetchText(`${origin}/api/version`)) ?? 'null')?.boot_id;
+		return typeof id === 'string' ? id : null;
+	} catch {
+		return null;
+	}
 }
 
 // --- Probing and reading the log -----------------------------------------------

@@ -6,6 +6,12 @@
 
 import { contextBridge, ipcRenderer } from 'electron';
 
+interface StartOptions {
+	autoUpdate: boolean;
+	verboseBoot: boolean;
+	showStartOptions: boolean;
+}
+
 contextBridge.exposeInMainWorld('lllmStatus', {
 	ready: () => ipcRenderer.invoke('status:ready'),
 	onUpdate: (callback: (progress: unknown) => void) =>
@@ -13,8 +19,8 @@ contextBridge.exposeInMainWorld('lllmStatus', {
 	onView: (callback: (view: string) => void) => ipcRenderer.on('status:view', (_event, view) => callback(view)),
 	action: (name: string) => ipcRenderer.invoke('status:action', name),
 	getSettings: () => ipcRenderer.invoke('status:get-settings'),
-	saveSettings: (settings: { serverUrl: string; repoPath: string; verboseBoot: boolean; showStartOptions: boolean }) =>
+	saveSettings: (settings: StartOptions & { serverUrl: string; repoPath: string }) =>
 		ipcRenderer.invoke('status:save-settings', settings),
-	start: (options: { verboseBoot: boolean; showStartOptions: boolean }) => ipcRenderer.invoke('status:start', options),
+	start: (options: StartOptions) => ipcRenderer.invoke('status:start', options),
 	browseRepo: () => ipcRenderer.invoke('status:browse-repo')
 });

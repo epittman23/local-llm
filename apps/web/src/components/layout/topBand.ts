@@ -14,7 +14,12 @@ export const PHONE_QUERY = '(max-width: 767.98px)';
  */
 export function topBandBottom(bar: HTMLElement): number {
 	const menu = bar.querySelector('button')?.getBoundingClientRect().bottom ?? 0;
-	let bottom = Math.max(bar.getBoundingClientRect().bottom, menu);
+	return Math.max(Math.ceil(Math.max(bar.getBoundingClientRect().bottom, menu)), pageTopBottom());
+}
+
+/** The bottom edge of the lowest page header in view, at any width; 0 without one. */
+export function pageTopBottom(): number {
+	let bottom = 0;
 	for (const top of document.querySelectorAll('[data-page-top]')) {
 		const rect = top.getBoundingClientRect();
 		if (rect.height === 0 || rect.bottom <= 0) continue;

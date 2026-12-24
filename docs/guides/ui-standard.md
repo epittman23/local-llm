@@ -835,6 +835,18 @@ server's own words (`errorText`) sit behind a closed 'Details'
 The Playground shows a failed run with the same `ErrorReply`, under the
 message that caused it, with Retry; no toast.
 
+**FBK-5. A lasting notice that offers something sits at the top right.** The
+only one is the desktop app's update (`components/layout/UpdateNotice`), which
+the owner asked for there on 2026-12-24. It is neither a toast (nothing
+finished, and it does not expire) nor a banner (nothing is wrong). It floats
+under the page's header, on `--surface-2` with an edge and a shadow, moves
+nothing, and stays until it is used or dismissed. Its height is in
+`--update-notice-space`, so toasts on a phone start below it. Pressing it acts
+at once, or asks first in a `ConfirmDialog` that names what would stop or be
+lost. While it works it shows the step; a failure says why, with Open log and
+the way on. The owner's own labels, "Update Anyway" and "Automatically Fetch
+Updates", are the exceptions to TYP-7.
+
 ## Loading, empty and failed
 
 **STA-1. Anything that shows data is designed in four states:** loading,

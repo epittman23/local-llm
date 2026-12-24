@@ -7,6 +7,22 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (updates): **The desktop app offers updates and applies them in
+  place (phase 3, the last, of
+  [desktop-start-options.md](plans/desktop-start-options.md)).** With
+  Automatically Fetch Updates on, it compares what runs with the checkout and
+  GitHub's `main`, and shows "Update available" at the top right of the page.
+  The comparison is of file contents through git, not of commits, so it finds
+  a manual `git pull` and ignores a commit of what already runs. A click
+  applies the least that will do: a page reload, a new backend process, or a
+  full restart. The served model stops only when `benchmarks/serving/` changed
+  or everything restarts. The backend is replaced by uvicorn's own reloader,
+  pointed at a folder with one file in it, because that needs no Makefile
+  change and leaves the services up. This is the first capability on the
+  page-to-app bridge: the page sends only the number of the offer it was
+  shown. The interface standard gains FBK-5 for the notice, since toasts and
+  banners each mean something else. Of `infra/`, only what `make backend`
+  reads counts, which narrows the plan.
 - **2026-12-24** (latest): **A restarted backend takes back the model it was
   serving (phase 2 of
   [desktop-start-options.md](plans/desktop-start-options.md)).** The served
