@@ -147,7 +147,7 @@ Start here for "how do I run/use this."
   and PDF pages, and display widgets, in 10 phases; planned),
   `desktop-start-options.md` (the desktop app's Start Options window,
   verbose boot, and updates applied in place from a notification, in three
-  phases; approved 2026-12-24; planned),
+  phases; approved 2026-12-24; phase 1 built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
   and 2 built; superseded by `benchmarks.md` 2026-12-18),
@@ -723,7 +723,7 @@ structural summary.
   seam for future native features. **`src/status-preload.ts`** is the
   dialog's bridge.
 - **`static/`**: `status.html`/`.css`/`.js`, the progress and settings
-  dialog; `static/fonts/` holds its Atkinson Hyperlegible Next and Mono
+  dialog and the Start Options window; `static/fonts/` holds its Atkinson Hyperlegible Next and Mono
   (latin woff2) with their OFL licences, and `mark.svg` is a copy of the
   web app's `favicon.svg` (the mark) for its header.
 - **`test/fixtures/`**: `make backend` logs the progress tests replay.

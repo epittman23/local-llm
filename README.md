@@ -163,7 +163,8 @@ hot reload, proxying API/WebSocket calls to the backend (see
 [docs/guides/frontend.md](docs/guides/frontend.md)).
 
 **The desktop app** (`apps/desktop`, Linux; a `.deb` for Ubuntu) shows the same pages in a window
-of their own and needs no terminal. Opened from the app launcher, it starts the
+of their own and needs no terminal. Opened from the app launcher, it
+first shows its start options (until told not to ask again), then starts the
 stack above when nothing is running, showing each step, and stops it again
 when it closes. With a stack already started from a terminal, it just
 connects and leaves that stack running; one still starting or reloading is

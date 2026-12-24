@@ -1,6 +1,7 @@
 # Desktop start options and in-place updates
 
-Status: **planned, not built**; approved by the owner on 2026-12-24. Three phases, one PR each, after this plan's
+Status: phase 1 **built** (2026-12-24); phases 2 and 3 **planned, not
+built**. Approved by the owner on 2026-12-24. Three phases, one PR each, after this plan's
 own docs PR.
 
 ## What the owner asked for
@@ -81,7 +82,8 @@ in the desktop app, with three options:
 ### Verbose boot
 
 The progress view opens with the log section expanded, during startup and
-shutdown. The window's size does not change; the log scrolls inside it.
+shutdown. The window's size does not change: the log scrolls inside it, and
+the steps fold to the running one and a count of those done.
 
 ### Finding updates
 

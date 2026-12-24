@@ -19,6 +19,10 @@ export interface DesktopConfig {
 	serverUrl: string;
 	repoPath: string;
 	bounds?: Bounds;
+	/** Open the progress dialog with its log showing. Off unless set. */
+	verboseBoot?: boolean;
+	/** Ask for the start options before starting. On unless set to false ("Don't ask again"). */
+	showStartOptions?: boolean;
 }
 
 /** The origin of an http(s) URL, or null for anything else (including garbage). */
@@ -132,6 +136,8 @@ export function parseConfig(text: string | null, defaults: DesktopConfig): Deskt
 		config.serverUrl = normalizeServerUrl(stored.serverUrl) ?? defaults.serverUrl;
 	}
 	if (typeof stored.repoPath === 'string' && stored.repoPath) config.repoPath = stored.repoPath;
+	if (typeof stored.verboseBoot === 'boolean') config.verboseBoot = stored.verboseBoot;
+	if (typeof stored.showStartOptions === 'boolean') config.showStartOptions = stored.showStartOptions;
 	const b = stored.bounds as Partial<Bounds> | undefined;
 	if (b && [b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n))) {
 		config.bounds = { x: b.x as number, y: b.y as number, width: b.width as number, height: b.height as number };

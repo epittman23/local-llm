@@ -288,6 +288,8 @@ beforeEach(() => {
 	h.reset();
 	// A server URL exported for the real app would send startup down the remote path.
 	vi.stubEnv('LLLM_SERVER_URL', '');
+	// Straight to startup, as after Restart now; the Start Options tests ask for the window.
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '1');
 	h.state.userData = mkdtempSync(join(tmpdir(), 'lllm-desktop-'));
 	h.state.statusHtml = join(__dirname, '..', 'static', 'status.html');
 	vi.spyOn(process, 'kill').mockImplementation((() => true) as never);
@@ -1116,4 +1118,114 @@ test('a sub-frame showing an inline document may not navigate away from it unles
 	expect(
 		prevented({ isMainFrame: true, url: 'https://example.com/', frame: { url: 'about:srcdoc' }, initiator: null })
 	).toBe(false);
+});
+
+// --- The Start Options window -------------------------------------------------
+
+const storedSettings = () => JSON.parse(readFileSync(join(h.state.userData, 'config.json'), 'utf8'));
+const storeSettings = (settings: unknown) =>
+	writeFileSync(join(h.state.userData, 'config.json'), JSON.stringify(settings));
+
+test('a launch asks for the start options first and starts nothing until Start', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	await launch();
+	expect(statusCall('status:ready')).toMatchObject({ view: 'options', verbose: false });
+	expect(h.state.spawned).toBe(0);
+
+	statusCall('status:start', { verboseBoot: true, showStartOptions: false });
+	statusCall('status:start', { verboseBoot: false, showStartOptions: true });
+	await tick(50);
+	// Started once, with the first click's choices saved.
+	expect(h.state.spawned).toBe(1);
+	expect(storedSettings()).toEqual({ verboseBoot: true, showStartOptions: false });
+});
+
+test('closing the Start Options window quits without starting or stopping anything', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	await launch();
+	expect(statusWindows()[0]?.userClose()).toBe(true);
+	h.state.appEvents.emit('window-all-closed');
+	await tick(20);
+	expect(h.state.exits).toEqual([0]);
+	expect(h.state.spawned).toBe(0);
+	expect(h.state.stops).toEqual([]);
+});
+
+test("Don't ask again starts at once, and verbose boot reaches the stop dialog", async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	storeSettings({ showStartOptions: false, verboseBoot: true });
+	h.state.stopHold = new Promise(() => {});
+	await launch();
+	expect(h.state.spawned).toBe(1);
+	sigint();
+	await tick(50);
+	expect(statusCall('status:ready')).toMatchObject({ view: 'progress', verbose: true });
+});
+
+test('a remote server skips the start options, which would not apply', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	storeSettings({ serverUrl: 'https://llm.example' });
+	await launch();
+	expect(statusCall('status:ready')).toMatchObject({ view: 'progress' });
+});
+
+test('Retry after a failed start does not ask again', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	h.state.port = 'held';
+	await launch();
+	statusCall('status:start', { verboseBoot: false, showStartOptions: true });
+	await tick(50);
+	h.state.port = 'refused';
+	void statusCall('status:action', 'retry');
+	await tick(50);
+	expect(h.state.spawned).toBe(1);
+});
+
+test('choices that cannot be saved still start the app, and it says so', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	// A folder where the temporary file goes makes the write fail.
+	mkdirSync(join(h.state.userData, 'config.json.tmp'));
+	h.state.port = 'held';
+	await launch();
+	statusCall('status:start', { verboseBoot: true, showStartOptions: true });
+	await tick(50);
+	const { progress, verbose } = statusCall('status:ready') as {
+		progress: { steps: { id: string; detail?: string }[] };
+		verbose: boolean;
+	};
+	expect(verbose).toBe(true);
+	expect(JSON.stringify(progress)).toContain('Could not save the start options');
+});
+
+test('a config.json that is not settings is left alone, and the unsaved choices are named', async () => {
+	vi.stubEnv('LLLM_SKIP_START_OPTIONS', '');
+	storeSettings([]);
+	h.state.stopHold = new Promise(() => {});
+	h.state.ready = () => new Promise(() => {});
+	await launch();
+	statusCall('status:start', { verboseBoot: true, showStartOptions: false });
+	await tick(50);
+	const { progress } = statusCall('status:ready') as { progress: { steps: { id: string; detail?: string }[] } };
+	expect(progress.steps.find((s) => s.id === 'check')?.detail).toContain('The start options were not saved');
+	expect(storedSettings()).toEqual([]);
+});
+
+test('Settings brings the window back, and Restart now does not show it', async () => {
+	storeSettings({ showStartOptions: false });
+	await launch();
+	clickMenu('Settings…');
+	expect(statusCall('status:get-settings')).toMatchObject({ showStartOptions: false, verboseBoot: false });
+	statusCall('status:save-settings', {
+		serverUrl: 'http://127.0.0.1:4000',
+		repoPath: '/repo',
+		verboseBoot: true,
+		showStartOptions: true
+	});
+	expect(storedSettings()).toMatchObject({ showStartOptions: true, verboseBoot: true });
+	// Read once: nothing it starts inherits it until Restart now sets it for the next launch.
+	expect(process.env.LLLM_SKIP_START_OPTIONS).toBeUndefined();
+	void statusCall('status:action', 'restart');
+	expect(process.env.LLLM_SKIP_START_OPTIONS).toBe('1');
+	await tick(800);
+	expect(h.state.relaunches).toHaveLength(1);
 });

@@ -12,7 +12,7 @@
 		<script src="status.js" defer></script>
 	</head>
 	<body>
-		<main id="progress-view">
+		<main id="progress-view" hidden>
 			<header>
 				<div class="brand">
 					<img class="mark" src="mark.svg" alt="" width="24" height="24" />
@@ -31,6 +31,31 @@
 				<pre id="log"></pre>
 			</details>
 			<footer id="actions"></footer>
+		</main>
+
+		<main id="options-view" hidden>
+			<header>
+				<div class="brand">
+					<img class="mark" src="mark.svg" alt="" width="24" height="24" />
+					<h1>Start Options</h1>
+				</div>
+			</header>
+			<form id="options-form">
+				<label class="check" for="option-verbose">
+					<input id="option-verbose" type="checkbox" aria-describedby="option-verbose-help" />
+					<span>Enable verbose boot</span>
+				</label>
+				<p id="option-verbose-help" class="muted check-help">Shows the terminal output while local-llm starts and stops.</p>
+				<label class="check" for="option-dont-ask">
+					<input id="option-dont-ask" type="checkbox" aria-describedby="option-dont-ask-help" />
+					<span>Don't ask again</span>
+				</label>
+				<p id="option-dont-ask-help" class="muted check-help">Starts straight away from now on. Change these options any time in File &gt; Settings.</p>
+				<footer>
+					<button type="button" id="options-quit">Quit</button>
+					<button type="submit" id="options-start" class="primary">Start</button>
+				</footer>
+			</form>
 		</main>
 
 		<main id="settings-view" hidden>
@@ -55,6 +80,16 @@
 					<button type="button" id="browse">Browse…</button>
 				</div>
 				<p class="muted">The local-llm checkout whose <code>make backend</code> runs the local stack.</p>
+				<label class="check" for="settings-verbose">
+					<input id="settings-verbose" type="checkbox" aria-describedby="settings-verbose-help" />
+					<span>Enable verbose boot</span>
+				</label>
+				<p id="settings-verbose-help" class="muted check-help">Shows the terminal output while local-llm starts and stops.</p>
+				<label class="check" for="settings-ask">
+					<input id="settings-ask" type="checkbox" aria-describedby="settings-ask-help" />
+					<span>Show start options when the app opens</span>
+				</label>
+				<p id="settings-ask-help" class="muted check-help">Not shown for a server on another machine.</p>
 				<p id="settings-message" role="status"></p>
 				<footer>
 					<button type="button" id="settings-back">Back</button>

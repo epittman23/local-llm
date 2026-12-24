@@ -13,7 +13,8 @@ contextBridge.exposeInMainWorld('lllmStatus', {
 	onView: (callback: (view: string) => void) => ipcRenderer.on('status:view', (_event, view) => callback(view)),
 	action: (name: string) => ipcRenderer.invoke('status:action', name),
 	getSettings: () => ipcRenderer.invoke('status:get-settings'),
-	saveSettings: (settings: { serverUrl: string; repoPath: string }) =>
+	saveSettings: (settings: { serverUrl: string; repoPath: string; verboseBoot: boolean; showStartOptions: boolean }) =>
 		ipcRenderer.invoke('status:save-settings', settings),
+	start: (options: { verboseBoot: boolean; showStartOptions: boolean }) => ipcRenderer.invoke('status:start', options),
 	browseRepo: () => ipcRenderer.invoke('status:browse-repo')
 });

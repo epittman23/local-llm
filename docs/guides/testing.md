@@ -318,7 +318,8 @@ Launching and stopping the real stack has no automated suite, since it needs
 Docker and a display. Check it by hand when `src/main.ts` or `src/stack.ts`
 change:
 
-1. **Nothing running:** `make desktop`. The dialog ticks through every
+1. **Nothing running:** `make desktop`. Start Options opens first (unless
+   turned off) and nothing starts until Start. The dialog ticks through every
    startup step, and the app opens at `http://127.0.0.1:4000`.
 2. **Close it.** The dialog shows the shutdown steps. Afterwards
    `pgrep -a -x make` and `docker compose -f infra/docker-compose.yml ps`
@@ -340,6 +341,12 @@ change:
 
 On 2026-10-23 steps 1 to 5 were run this way, with Playwright's Electron
 driver, against a real stack (no model served: llama.cpp was not built).
+
+On 2026-12-24 the Start Options window, verbose boot, a start, a close and a
+second launch with "Don't ask again" were run in the real app, headless
+(`--ozone-platform=headless`, its own `--user-data-dir`), against a stand-in
+checkout whose `make backend` prints the same step lines and serves a page,
+not the real stack.
 
 ## Backend (`apps/server`)
 

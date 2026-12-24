@@ -93,6 +93,15 @@ describe('parseConfig', () => {
 		expect(parseConfig(text, defaults)).toEqual({ serverUrl: DEFAULT_SERVER_URL, repoPath: '/home/user/local-llm' });
 	});
 
+	it('takes the start options only as booleans', () => {
+		expect(parseConfig('{"verboseBoot": true, "showStartOptions": false}', defaults)).toEqual({
+			...defaults,
+			verboseBoot: true,
+			showStartOptions: false
+		});
+		expect(parseConfig('{"verboseBoot": "yes", "showStartOptions": 0}', defaults)).toEqual(defaults);
+	});
+
 	it('reads a valid file', () => {
 		const stored = {
 			serverUrl: 'https://llm.example.ts.net/',

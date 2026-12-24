@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (later): **The desktop app asks for start options before it
+  starts anything (phase 1 of
+  [desktop-start-options.md](plans/desktop-start-options.md)).** Start
+  Options opens first, with verbose boot and "Don't ask again"; both are kept
+  in `config.json` and in File > Settings. Verbose boot folds the progress
+  steps so the log gets the room, since the window's fixed size is what makes
+  tiling compositors float it. Restart now, Retry and a remote server skip
+  the window. The updates option joins it when updates are built (phase 3).
 - **2026-12-24**: **Start options and in-place updates planned for the
   desktop app ([docs/plans/desktop-start-options.md](plans/desktop-start-options.md));
   planned, nothing built.** The owner asked for a Start Options window that
