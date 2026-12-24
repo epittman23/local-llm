@@ -213,7 +213,8 @@ and `experiments/` holds one folder per experiment (report, scripts, output).
 - `make wheelhouse`: downloads the code sandbox's allowlisted wheels (the
   mirror serves an empty directory until it runs; docs/guides/sandbox.md
   "Mirror and wheelhouse"). `make sandbox-images` builds its images.
-- `make desktop`: the desktop app from this checkout. It starts the stack
+- `make desktop`: the desktop app from this checkout. It asks for its start
+  options (until told not to), then starts the stack
   itself when nothing answers on `:4000` and stops it on close; a stack
   started from a terminal is attached to and left alone. The installed app
   is `cd apps/desktop && bun run package` (a `.deb`; `package:rpm`,

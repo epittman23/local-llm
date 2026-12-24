@@ -108,7 +108,8 @@ let config: DesktopConfig;
 let appOrigin = '';
 let mainWindow: BrowserWindow | null = null;
 let statusWindow: BrowserWindow | null = null;
-let statusView: 'progress' | 'settings' = 'progress';
+type StatusView = 'options' | 'progress' | 'settings';
+let statusView: StatusView = 'progress';
 let progress: Progress = createProgress('startup', 'Starting local-llm', [], Date.now());
 /** The stack this app started (or adopted) and so must stop. */
 let owned: { pgid: number; child?: ChildProcess; exitCode?: number | null } | null = null;
@@ -142,11 +143,18 @@ function activeOverride(): ServerOverride | null {
 	return overrideReplaced ? null : serverOverride(process.argv, process.env);
 }
 
+type StartOptions = Pick<DesktopConfig, 'verboseBoot' | 'showStartOptions'>;
+
+/** What the Start Options window chose, used by this launch even when it could not be saved; Settings replaces it. */
+let launchOptions: StartOptions = {};
+/** Why those choices were not saved, for the startup dialog's first step. */
+let optionsProblem: string | undefined;
+
 /** The stored settings, with `--server-url` / LLLM_SERVER_URL applied on top (never saved). */
 function loadConfig(): DesktopConfig {
 	const stored = storedConfig();
 	const [argv, env] = overrideReplaced ? [[], {}] : [process.argv, process.env];
-	return { ...stored, serverUrl: resolveServerUrl(argv, env, stored.serverUrl) };
+	return { ...stored, ...launchOptions, serverUrl: resolveServerUrl(argv, env, stored.serverUrl) };
 }
 
 /** config.json as written, or null when there is none to read. */
@@ -176,7 +184,7 @@ function setProgress(next: Progress): void {
 	}, 100);
 }
 
-function openStatus(view: 'progress' | 'settings'): void {
+function openStatus(view: StatusView): void {
 	statusView = view;
 	if (!statusWindow) {
 		statusWindow = new BrowserWindow({
@@ -479,13 +487,57 @@ function runBuild(repo: string, signal: AbortSignal): Promise<number | null> {
 	});
 }
 
+/** Set by Restart now for the launch it begins, which has been asked for already; read once. */
+const SKIP_START_OPTIONS = 'LLLM_SKIP_START_OPTIONS';
+
+/**
+ * The first thing a launch does: asks for the start options, or starts at once
+ * when "Don't ask again" was ticked, when Restart now began this launch, or
+ * when the server is remote, where nothing is started here.
+ */
+function begin(): void {
+	const skip = Boolean(process.env[SKIP_START_OPTIONS]);
+	delete process.env[SKIP_START_OPTIONS];
+	config = loadConfig();
+	if (skip || config.showStartOptions === false || !isLocalOrigin(config.serverUrl)) void startup();
+	else openStatus('options');
+}
+
+/** The choices among `input` that are really booleans; an absent one leaves the stored value alone. */
+function startOptions(input: StartOptions | undefined): StartOptions {
+	const options: StartOptions = {};
+	if (typeof input?.verboseBoot === 'boolean') options.verboseBoot = input.verboseBoot;
+	if (typeof input?.showStartOptions === 'boolean') options.showStartOptions = input.showStartOptions;
+	return options;
+}
+
+/** Start in the Start Options window: saves the choices and starts, saved or not. */
+function startFromOptions(input: StartOptions): void {
+	if (phase !== 'idle') return;
+	launchOptions = startOptions(input);
+	try {
+		if (!updateConfig(CONFIG_FILE, launchOptions)) {
+			optionsProblem =
+				'The start options were not saved, because config.json cannot be read as settings. Save them in Settings.';
+		}
+	} catch (error) {
+		optionsProblem = `Could not save the start options: ${error instanceof Error ? error.message : String(error)}`;
+	}
+	// Shown at once: the first checks can take a second or two before they have a step to show.
+	progress = createProgress('startup', 'Starting local-llm', [], Date.now());
+	statusWindow?.webContents.send('status:update', progress);
+	openStatus('progress');
+	void startup();
+}
+
 async function startup(): Promise<void> {
 	phase = 'starting';
 	config = loadConfig();
 	const origin = config.serverUrl;
 	// A stored server URL set aside for the default is said, not silent (#437);
 	// not while an override is what this launch uses instead.
-	const problem = activeOverride() ? undefined : (configProblem(storedText()) ?? undefined);
+	const problem =
+		[activeOverride() ? null : configProblem(storedText()), optionsProblem].filter(Boolean).join(' ') || undefined;
 	const abort = new AbortController();
 	startAbort = abort;
 	const now = Date.now;
@@ -853,7 +905,7 @@ function fromStatus<A extends unknown[], R>(handler: (...args: A) => R) {
 	};
 }
 
-interface SettingsInput {
+interface SettingsInput extends StartOptions {
 	serverUrl: string;
 	repoPath: string;
 }
@@ -866,7 +918,7 @@ function saveSettings(input: SettingsInput): { error?: string; restart?: boolean
 		return { error: `${repoPath || 'That folder'} is not a local-llm checkout (no Makefile and apps/server).` };
 	}
 	try {
-		updateConfig(CONFIG_FILE, { serverUrl, repoPath }, true);
+		updateConfig(CONFIG_FILE, { serverUrl, repoPath, ...startOptions(input) }, true);
 	} catch (error) {
 		// Shown in the dialog, which otherwise would say nothing (#426).
 		return { error: `Could not save the settings: ${error instanceof Error ? error.message : String(error)}` };
@@ -874,13 +926,15 @@ function saveSettings(input: SettingsInput): { error?: string; restart?: boolean
 	// What the user saved is what Retry starts with, not the override (#424).
 	const replaced = activeOverride() ?? undefined;
 	overrideReplaced = true;
+	launchOptions = {};
+	optionsProblem = undefined;
 	return { restart: phase === 'running', replaced };
 }
 
 function registerIpc(): void {
 	ipcMain.handle(
 		'status:ready',
-		fromStatus(() => ({ progress, view: statusView }))
+		fromStatus(() => ({ progress, view: statusView, verbose: config.verboseBoot === true }))
 	);
 	ipcMain.handle(
 		'status:get-settings',
@@ -889,6 +943,8 @@ function registerIpc(): void {
 			return {
 				serverUrl: stored.serverUrl,
 				repoPath: stored.repoPath,
+				verboseBoot: stored.verboseBoot === true,
+				showStartOptions: stored.showStartOptions !== false,
 				running: phase === 'running',
 				override: activeOverride(),
 				// What the field cannot show: a stored URL set aside for the default (#437).
@@ -899,6 +955,10 @@ function registerIpc(): void {
 	ipcMain.handle(
 		'status:save-settings',
 		fromStatus((input: SettingsInput) => saveSettings(input))
+	);
+	ipcMain.handle(
+		'status:start',
+		fromStatus((input: StartOptions) => startFromOptions(input))
 	);
 	ipcMain.handle(
 		'status:browse-repo',
@@ -932,6 +992,7 @@ function registerIpc(): void {
 				case 'restart':
 					// Another launch, which --server-url and LLLM_SERVER_URL were not for (#424).
 					delete process.env.LLLM_SERVER_URL;
+					process.env[SKIP_START_OPTIONS] = '1';
 					app.relaunch({ args: relaunchArgs(process.argv) });
 					// shutdown() saves the window size, and with nothing owned just quits.
 					return shutdown();
@@ -1092,6 +1153,6 @@ if (!app.requestSingleInstanceLock()) {
 		registerIpc();
 		applyPolicy();
 		buildMenu();
-		void startup();
+		begin();
 	});
 }

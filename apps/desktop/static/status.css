@@ -282,15 +282,18 @@ button.primary {
 	background: var(--accent);
 	color: var(--accent-fg);
 }
+#options-view,
 #settings-view {
 	height: 100%;
 	padding: 20px 22px 16px;
+	/* Settings with every message showing is taller than the window. */
+	overflow: auto;
 }
 form {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	height: calc(100% - 24px);
+	min-height: calc(100% - 24px);
 }
 form footer {
 	margin-top: auto;
@@ -299,7 +302,32 @@ label {
 	margin-top: 6px;
 	font-weight: 550;
 }
-input {
+.check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: fit-content;
+	cursor: pointer;
+}
+/* Under the label's words, past the box and its gap. */
+.check-help {
+	margin-left: 24px;
+}
+input[type="checkbox"] {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+#options-form {
+	min-height: calc(100% - 36px);
+	margin-top: 12px;
+}
+#options-form .check-help {
+	margin-bottom: 8px;
+}
+input:not([type="checkbox"]) {
 	width: 100%;
 	padding: 6px 8px;
 	border: 1px solid var(--line);
@@ -329,6 +357,7 @@ pre:focus-visible {
 }
 /* Last, so it beats the display each of these sets above. */
 #progress-view[hidden],
+#options-view[hidden],
 #settings-view[hidden],
 #error[hidden],
 #notice[hidden],

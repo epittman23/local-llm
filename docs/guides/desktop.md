@@ -74,7 +74,21 @@ signals it again).
 
 ## What happens when it opens
 
-A progress dialog lists each step as it runs, with its time, the latest line
+**Start Options** opens first, and nothing starts until **Start** (or Enter):
+
+- **Enable verbose boot** opens the progress dialog with its log showing,
+  while starting and while stopping. The steps fold into the running one and
+  a count of those done, so the log gets the room.
+- **Don't ask again** starts straight away from the next launch on.
+
+Both are saved in `config.json` and can be changed in File > Settings, where
+**Show start options when the app opens** brings the window back. Quit, or
+closing the window, starts nothing, and leaves a stack that a crashed launch
+left running as it is. It is skipped when the server is on
+another machine, after **Restart now** in Settings, and by Retry. Choices
+that cannot be saved still apply to that launch, and the first step says so.
+
+Then a progress dialog lists each step as it runs, with its time, the latest line
 of output (replaced by a hint when a step runs long), and **Show log** for
 the whole log. If the start fails, the finished steps fold into one line, the
 alert leads with the log's last error line in plain words, and Retry is the
@@ -182,7 +196,7 @@ together with `src/progress.ts`.
 
 ## Settings, and moving to the remote server
 
-**File > Settings…** (Ctrl+,) has two fields:
+**File > Settings…** (Ctrl+,) has two fields and two start options:
 - **Server URL.** At `http://127.0.0.1` or `http://localhost` (plain
   `http:`, any port), the app manages the local stack, because that is what
   `make backend` serves. At any other address, it only connects and never
@@ -192,6 +206,8 @@ together with `src/progress.ts`.
   without progress (the backend log not growing), rather than waiting forever;
   attaching to a running backend waits 5 minutes in all for `/ready`.
 - **Repository folder.** The checkout whose `make backend` it runs.
+- **Enable verbose boot** and **Show start options when the app opens** (see
+  "What happens when it opens").
 
 Opened from the menu once the app is running, its **Back** reads
 **Close**. **Help > About local-llm** shows the app's version, the commit it
@@ -281,12 +297,15 @@ sign-in would break in the desktop app only.
 and an unpacked package. The unit tests cover:
 - `src/config.ts`, `src/policy.ts` and `src/stack.ts`'s decisions and stop
   sequence;
+- `static/status.js`, the dialog's page script, against a stand-in DOM
+  (`src/status-page.test.ts`);
 - `src/progress.ts`, replayed against logs from real runs in
   `test/fixtures/`;
 - `src/main.ts`'s start and stop: a Cancel during startup, a quit while the
   window loads, Retry during a stop, the "Leave it running" offer, services left
   after a stop, a stack an earlier launch left running or was stopping, and
-  a login shell that cannot be spawned, the sub-frame navigation
+  a login shell that cannot be spawned, the Start Options window (shown,
+  skipped, closed, and choices that cannot be saved), the sub-frame navigation
   handler's wiring, and Help > About and the menu layout, run against a
   fake Electron in
   `src/main.stop.test.ts`.
