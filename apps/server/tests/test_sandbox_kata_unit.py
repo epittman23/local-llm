@@ -937,7 +937,7 @@ def test_ready_none_when_everything_is_there(backend: KataDockerBackend, docker_
         ('data', f'The sandbox image {IMAGES["data"]} is missing; build it with make sandbox-images'),
         ('web', f'The sandbox image {IMAGES["web"]} is missing; build it with make sandbox-images'),
         ('network', 'The sandbox network local-llm_sandbox does not exist; make backend creates it'),
-        ('tools', 'The host lacks udisksctl, mkfs.ext4 or debugfs, which the workspace volumes need'),
+        ('tools', 'The host lacks udisksctl, mkfs.ext4 or debugfs, which the sandbox volumes need'),
         ('mirror', 'The sandbox-mirror container is not running; make backend starts it'),
         ('mirror stopped', 'The sandbox-mirror container is not running; make backend starts it'),
     ],

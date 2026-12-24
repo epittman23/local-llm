@@ -268,7 +268,7 @@ def test_a_changed_workspace_file_needs_force_and_a_missing_one_is_created_with_
         {
             'code': 'changed',
             'missing': False,
-            'detail': 'The file in the workspace changed after this version. Replace it anyway?',
+            'detail': 'The file in the sandbox changed after this version. Replace it anyway?',
         },
     )
     assert kept == b'model newer'
@@ -291,7 +291,7 @@ def test_a_busy_workspace_is_409_within_the_wait(monkeypatch):
     status, body = asyncio.run(go())
 
     assert (status, body['code']) == (409, 'busy')
-    assert body['detail'] == 'The workspace is busy. Try again when the reply has finished.'
+    assert body['detail'] == 'The sandbox is busy. Try again when the reply has finished.'
     assert rig.guest() == b'v1'
 
 
@@ -320,7 +320,7 @@ def test_a_symlink_a_directory_and_a_read_only_file_are_503_without_internals(da
     status, body = asyncio.run(go())
 
     assert status == 503
-    assert body['detail'] == 'The file could not be written to the workspace'
+    assert body['detail'] == 'The file could not be written to the sandbox'
     assert rig.guest('/etc/passwd') != b'edit'
 
 
