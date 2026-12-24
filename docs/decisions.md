@@ -7,6 +7,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (`ling3` micro-batch): **`ling3` serves with a micro-batch
+  of 512 instead of 256** (profile version 5, owner decision). As served it
+  reads prompts 11 to 18% faster, for about 100 MiB more VRAM; it loaded at
+  its full 131072 context and answered. Runs from here have a new
+  `config_id`. The owner also had the weights of the retired `qwen38` and
+  `qwen25c` deleted, so restoring any retired profile now needs a download.
 - **2026-12-24** (local models): **Local evaluation is down to `qwen4` and
   `ling3`; `qwen38`, `qwen36`, `qwen25c` and `qwen3c` are retired** (owner
   decision). They are archived in the app, not deleted, so their runs stay

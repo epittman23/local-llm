@@ -217,8 +217,8 @@ under "Preflight sweeps". `qwen4` is the default profile.
   24 layers have attention with a KV cache, and that cache is compressed
   (multi-head latent attention, `kv_lora_rank` 512), so the model's full
   131072 context loaded with 677 MiB of VRAM still free. Its Pre-screen grid
-  sweeps batch sizes and threads. The profile (version 4) serves with
-  `-b 512 -ub 256 -t 6` and `--spec-type ngram-mod`.
+  sweeps batch sizes and threads. The profile (version 5) serves with
+  `-b 512 -ub 512 -t 6` and `--spec-type ngram-mod`.
   The file has no MTP block (no `nextn` tensors or `nextn_predict_layers`
   key), so `draft-mtp` cannot run on it, and there is no draft model for it.
   N-gram speculation needs neither: by hand on 2026-12-09 (build 13085, the
@@ -292,8 +292,8 @@ Their grids stay in `data/prescreen/` and `data/tuning/` for that.
 
 | profile | arch | model | size | ctx | flags | weights here on 2026-12-24 |
 |---|---|---|---:|---|---|---|
-| `qwen38` | dense | `Qwen3.8-27B-UD-Q3_K_XL.gguf` | 12.24 GiB | 16384 | `-ngl 20 -t 12`, the `-ot` pins and MTP drafting described above | on disk |
-| `qwen25c` | dense | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | 4.36 GiB | 16384 | `-ngl 99 -t 6` | on disk |
+| `qwen38` | dense | `Qwen3.8-27B-UD-Q3_K_XL.gguf` | 12.24 GiB | 16384 | `-ngl 20 -t 12`, the `-ot` pins and MTP drafting described above | deleted that day |
+| `qwen25c` | dense | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | 4.36 GiB | 16384 | `-ngl 99 -t 6` | deleted that day |
 | `qwen36` | MoE | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` | 20.81 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6` | gone |
 | `qwen3c` | MoE | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | 17.87 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6`, copied from `qwen36`, never measured | gone |
 
@@ -408,7 +408,7 @@ In tokens/s; two numbers are two measurements of the same point:
 |---|---|---|---|---|---|
 | `qwen25c` (`Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf`) | `1798142005-15a58e`, 2026-12-24, 29 points, 6.5 min | its own, `-b 512 -ub 512 -t 6` | 2,154 / 2,150 | 63.1 / 61.9 | loads, 1,163 MiB free |
 | `ling3` (`Ling-3.0-tiny-Q4_K_M.gguf`) | `1796926106-913f73`, 2026-12-10, 29 points, 3 min | its own then, `-b 1024 -ub 256 -t 4` | 3,916 | 186.9 | not checked in the sweep |
-| | | `-b 512 -ub 256 -t 6`, its own since that day | 3,926 / 3,908 | 190.8 / 190.8 | loads, 775 MiB free |
+| | | `-b 512 -ub 256 -t 6`, its own until 2026-12-24 | 3,926 / 3,908 | 190.8 / 190.8 | loads, 775 MiB free |
 | | | `-b 512 -ub 512 -t 6` | 4,843 | 190.7 | loads, 677 MiB free |
 | | | `-b 1024 -ub 1024 -t 4` | 4,845 | 190.7 | loads, 481 MiB free |
 | `qwen4` (`Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf`) | `1798142413-92fecc`, 2026-12-24, 43 points, 27.5 min | its own, `--n-cpu-moe 40 -b 512 -ub 512 -t 6` | 302 | 26.8 | not checked in the sweep |
@@ -419,13 +419,13 @@ In tokens/s; two numbers are two measurements of the same point:
   across the whole grid, within the spread of one setting measured twice.
   The profile was retired the same day. Tests and builds ran on the laptop during this sweep.
 - **`ling3`:** generation hardly moves (186.9 to 190.8), but a micro-batch of
-  512 or more reads a prompt about 24% faster than the profile's 256. Served
+  512 or more reads a prompt about 24% faster than the 256 the profile then had. Served
   by hand on 2026-12-24 with the profile's flags, `-ub 512` against `-ub 256`
   read a 2,341-token prompt at 4,214 and 4,226 against 3,567 and 3,559
   tokens/s (18% faster), and a 14,862-token one at 3,310 and 3,309 against
   2,984 and 2,983 (11%), for about 100 MiB more VRAM (5,489 against 5,387 MiB
   used). Each number is the median of 4 requests to one server start, in the
-  order 256, 512, 512, 256. The profile is unchanged until the owner decides.
+  order 256, 512, 512, 256. The owner chose 512 the same day (version 5).
 - **`qwen4`:** all three leaders kept 36 layers' experts in system RAM, and
   all three ran out of memory at the 175000 context. 37 to 39 generated 25.8
   to 28.9 against 26.8 for the profile's own settings, all of them measured
