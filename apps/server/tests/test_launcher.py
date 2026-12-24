@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.benchmarks.serving.build_info import parse_build
 from local_llm.benchmarks.serving.fingerprint import FIT, config_id, config_lines
 from local_llm.benchmarks.serving.launcher import (
@@ -301,6 +302,8 @@ def test_telemetry_argv_carries_the_fingerprint_and_model_split(profiles):
 
     assert argv[0] == '-m'
     assert argv[1] == 'local_llm.benchmarks.serving.telemetry_recorder'
+    # What tells a live recorder from a leftover run (recorded_run.py).
+    assert recorded_run._RECORDER.decode() in argv[1]
     # The configuration's own fingerprint (nine lines since #127, so not the
     # shell's captured id), with every line it was hashed over.
     assert value_after('--config-id') == config_id(config)

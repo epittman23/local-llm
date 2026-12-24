@@ -44,7 +44,7 @@ def world(monkeypatch):
     async def get_by_name(name, db=None):
         return _entry(name=name) if name in {'qwen25c', 'ling3'} else None
 
-    async def get_any_active_run(db=None):
+    async def active_run_now(db=None):
         return state['active_run']
 
     async def port_answers(port):
@@ -57,7 +57,7 @@ def world(monkeypatch):
         return prof['alias']
 
     monkeypatch.setattr(BenchmarkProfiles, 'get_by_name', get_by_name)
-    monkeypatch.setattr(recorded_run, 'active_run', get_any_active_run)
+    monkeypatch.setattr(recorded_run, 'active_run', active_run_now)
     monkeypatch.setattr(serve_router, '_port_answers', port_answers)
     monkeypatch.setattr(env_profile, 'profile', profile)
     monkeypatch.setattr(env_profile, 'served_model', served_model)
