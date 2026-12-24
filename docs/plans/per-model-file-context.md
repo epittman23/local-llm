@@ -1,8 +1,8 @@
 # Plan: per-model file context
 
-> **Status: Phases 1, 2 and 3 built (retrieval placement, upload mode and
-> the fall-back to retrieval, per model); setting `ling3` on the owner's
-> install remains.** Written 2026-12-10 from the owner's answers of the
+> **Status: complete.** Phases 1, 2 and 3 are built (retrieval placement,
+> upload mode and the fall-back to retrieval, per model), and `ling3` was
+> set on the owner's install on 2026-12-24. Written 2026-12-10 from the owner's answers of the
 > same day (see "Decisions").
 
 ## What the owner asked for
@@ -225,7 +225,7 @@ Each phase is one pull request, stacked on the last, one open at a time.
 ### After the merges
 
 - Set `ling3` on the owner's install: Entire document, context window
-  131072 (section F of the workflow skill).
+  131072 (section F of the workflow skill). Done on 2026-12-24.
 - Docs that move with it: a `docs/decisions.md` entry (per-model file
   context adopted; ling3 set to whole files) with its roadmap milestone,
   AGENTS.md's `ling3` row, and the experiment record's next steps pointed

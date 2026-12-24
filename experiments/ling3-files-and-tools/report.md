@@ -254,7 +254,7 @@ The sentence did not get ling3 to call tools in the app.
 
 ## Possible next steps (not built)
 
-- **A default upload mode per Workspace model entry.** ling3 would get the whole file while slower models, whose prompt processing is about 12× slower, keep retrieval. Today the setting is per account.
+- **A default upload mode per Workspace model entry.** ling3 would get the whole file while slower models, whose prompt processing is about 12× slower, keep retrieval. Today the setting is per account. *Built since: each entry has an upload mode, and ling3's has been set to the whole file since 2026-12-24 ([plan](../../docs/plans/per-model-file-context.md)).*
 - **Check `RAG_SYSTEM_CONTEXT=true` on the other models** before considering it as a default. It fixed ling3's first turn in the replay.
 - **A dedicated decision model as router** (for example JevK5), measured on the CPU, if a router is still wanted for files too large for full context.
 - **Report the `tool_choice: "required"` behaviour upstream**, or re-test it on a newer llama.cpp build.
