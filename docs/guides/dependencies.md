@@ -5,6 +5,9 @@ This repo has exactly one Python environment now:
 `apps/server/pyproject.toml` + `apps/server/uv.lock` (`uv sync --frozen`)
 on every run. Those two files are the only place backend dependencies are
 declared; add or change one with `uv add` / `uv lock` from `apps/server/`.
+Write names in lowercase (`pyjwt`, not `PyJWT`): Dependabot's Brotli updates
+failed from 2026-10-24 to 2026-12-24 because it added its new pin beside the
+capitalised one instead of replacing it, so a critical fix never arrived.
 
 The backend needs **Python 3.12**: `requires-python = ">= 3.12, < 3.13.0a1"`
 (3.11 was listed until 2026-10-09, but the pinned scipy 1.18 already needed

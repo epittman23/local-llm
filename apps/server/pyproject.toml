@@ -17,7 +17,7 @@ dependencies = [
     "cryptography==51.0.1",
     "bcrypt==5.1.0",
     "argon2-cffi==25.1.0",
-    "PyJWT[crypto]==2.15.1",
+    "pyjwt[crypto]==2.15.1",
     "authlib==1.9.11",
     "joserfc==1.8.0",
 
@@ -28,7 +28,7 @@ dependencies = [
     "aiocache==0.12.3",
     "aiofiles==25.1.0",
     "starlette-compress==3.0.2",
-    "Brotli==1.2.0",
+    "brotli==1.2.1",
     "brotlicffi==1.2.1.0",
     "httpx[socks,http2,zstd,cli,brotli]==0.29.0",
     "starsessions[redis]==2.2.1",
@@ -43,7 +43,7 @@ dependencies = [
     "hiredis==3.5.0",
 
     "pytz==2026.6",
-    "APScheduler==3.11.2",
+    "apscheduler==3.11.2",
 
     "loguru==0.8.0",
     "asgiref==3.13.0",
@@ -62,7 +62,7 @@ dependencies = [
     "langchain-text-splitters==1.2.0",
 
     "fake-useragent==2.2.0",
-    "PyMySQL==1.2.0",
+    "pymysql==1.2.0",
     "boto3==1.44.23",
     
     "transformers==5.27.1",
@@ -80,7 +80,7 @@ dependencies = [
     "python-docx==1.2.0",
     "python-pptx==1.0.2",
     "msoffcrypto-tool==6.1.0",
-    "Markdown==3.10.2",
+    "markdown==3.10.2",
     "beautifulsoup4==4.15.0",
     "lxml==6.2.1",
     "pypandoc==1.17",
