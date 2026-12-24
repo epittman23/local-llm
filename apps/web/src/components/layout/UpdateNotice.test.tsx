@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRunningWork, type RunningWork } from '@/lib/apis/running';
@@ -105,15 +105,58 @@ describe('UpdateNotice', () => {
 		expect(bridge.apply).not.toHaveBeenCalled();
 	});
 
-	it('asks about unsaved changes for the interface alone, without asking the server', async () => {
+	it('updates the interface at once and keeps unsaved work: the page waits for Reload', async () => {
 		await show({ ...BACKEND, effect: 'page' }, <Unsaved />);
 		await press('Update available');
-		expect(screen.getByRole('alertdialog')).toHaveTextContent('Unsaved changes on this page');
 		expect(getRunningWork).not.toHaveBeenCalled();
+		expect(bridge.apply).toHaveBeenCalledWith(3);
+		await act(async () => send({ ...NO_UPDATE, status: 'updated' }));
+		expect(sessionStorage.getItem('lllm-updated')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+	});
+
+	it('reloads by itself only in the window that asked, with nothing to lose', async () => {
+		await show(BACKEND);
+		await act(async () => send({ ...NO_UPDATE, status: 'updated' }));
+		expect(sessionStorage.getItem('lllm-updated')).toBeNull();
+		await act(async () => send(BACKEND));
+		await press('Update available');
+		await act(async () => send({ ...BACKEND, status: 'applying' }));
+		await act(async () => send(NO_UPDATE));
+		await act(async () => send({ ...NO_UPDATE, status: 'updated' }));
+		expect(sessionStorage.getItem('lllm-updated')).toBe('1');
+	});
+
+	it('looks again once it is built, and asks only about what began since', async () => {
+		await show(BACKEND);
+		await press('Update available');
+		await act(async () => send({ ...BACKEND, offer: 4, built: true }));
+		expect(bridge.apply).toHaveBeenLastCalledWith(4);
+
+		await act(async () => send({ ...BACKEND, offer: 5 }));
+		await press('Update available');
+		vi.mocked(getRunningWork).mockResolvedValue({ ...IDLE, replies: 1 });
+		await act(async () => send({ ...BACKEND, offer: 6, built: true }));
+		expect(screen.getByRole('alertdialog')).toHaveTextContent('1 reply being written');
+		expect(bridge.apply).not.toHaveBeenCalledWith(6);
+	});
+
+	it('names a reply only this page receives, and for a full restart everything the window holds', () => {
+		renderHook(() => useUnsavedWork(true, 'A reply in the Playground', true));
+		renderHook(() => useUnsavedWork(true));
+		sessionStorage.setItem('chat-draft:u:c', 'hi');
+		expect(whatUpdatingEnds(BACKEND, IDLE)).toEqual(['A reply in the Playground']);
+		expect(whatUpdatingEnds({ ...BACKEND, effect: 'restart', otherWindows: true }, IDLE)).toEqual([
+			'A reply in the Playground',
+			'Unsaved changes on this page',
+			'Messages you have typed but not sent',
+			'Anything unsaved in your other local-llm windows'
+		]);
 	});
 
 	it('closes the question when the offer changes under it', async () => {
-		await show(BACKEND, <Unsaved />);
+		vi.mocked(getRunningWork).mockResolvedValue({ ...IDLE, replies: 1 });
+		await show(BACKEND);
 		await press('Update available');
 		await act(async () => send({ ...BACKEND, offer: 4, stopsModel: true }));
 		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -156,10 +199,10 @@ describe('UpdateNotice', () => {
 
 	it('says that it worked once the page is back', async () => {
 		const success = vi.spyOn(toast, 'success');
-		sessionStorage.setItem('lllm-update-applying', '1');
+		sessionStorage.setItem('lllm-updated', '1');
 		await act(async () => void render(<UpdateNotice />));
 		expect(success).toHaveBeenCalledWith('local-llm was updated');
-		expect(sessionStorage.getItem('lllm-update-applying')).toBeNull();
+		expect(sessionStorage.getItem('lllm-updated')).toBeNull();
 	});
 
 	it('has another window reload itself, asking about its own unsaved changes', async () => {
@@ -171,6 +214,6 @@ describe('UpdateNotice', () => {
 });
 
 it('counts a served model as stopped by a full restart', () => {
-	const lines = whatUpdatingEnds({ ...BACKEND, effect: 'restart' }, { ...IDLE, served: 'ling3' }, false);
+	const lines = whatUpdatingEnds({ ...BACKEND, effect: 'restart' }, { ...IDLE, served: 'ling3' });
 	expect(lines).toEqual(['The served model, ling3']);
 });

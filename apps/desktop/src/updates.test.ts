@@ -188,6 +188,7 @@ describe('offering and applying', () => {
 			build: step('build', true),
 			swap: vi.fn(() => void order.push('swap')),
 			refresh: step('refresh', null),
+			stopModel: step('stop model', undefined),
 			restart: vi.fn(),
 			changed: vi.fn(),
 			applied: vi.fn(),
@@ -195,6 +196,7 @@ describe('offering and applying', () => {
 		};
 		updates = new Updates({ tree: 'start', desktop: 'start' }, deps as unknown as Deps);
 	});
+	const DOWN = { reason: 'did not start', down: true };
 	const apply = async () => {
 		updates.apply(updates.state.offer, done);
 		await settle();
@@ -255,6 +257,10 @@ describe('offering and applying', () => {
 		await updates.look(false);
 		local = [SERVER, PAGE];
 		await apply();
+		// Built, and waiting for the page to look again at what is running.
+		expect(order).toEqual(['merge', 'build']);
+		expect(updates.state).toMatchObject({ status: 'available', offer: 2, built: true, effect: 'backend' });
+		await apply();
 		expect(order).toEqual(['merge', 'build', 'swap', 'refresh']);
 		expect(deps.refresh).toHaveBeenCalledWith(true);
 		expect(deps.applied).toHaveBeenCalledWith({ tree: JSON.stringify(local), desktop: 'start' });
@@ -285,7 +291,87 @@ describe('offering and applying', () => {
 		expect(order).toEqual([]);
 		expect(done).not.toHaveBeenCalled();
 		await apply();
+		expect(updates.state).toMatchObject({ built: true });
+		await apply();
 		expect(done).toHaveBeenCalledTimes(1);
+	});
+
+	it('builds again when something changed while a build waited', async () => {
+		local = [PAGE, SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		await apply();
+		local = [{ ...PAGE, id: '2' }, SERVER];
+		await apply();
+		expect(order).toEqual(['build', 'build']);
+	});
+
+	it('withdraws a failure once the change is undone, and an offer undone at the click', async () => {
+		local = [PAGE];
+		await updates.look(false);
+		await updates.look(false);
+		deps.build.mockResolvedValueOnce(false);
+		await apply();
+		local = [];
+		await updates.look(false);
+		expect(updates.state.status).toBe('none');
+
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		local = [];
+		await apply();
+		expect(updates.state.status).toBe('none');
+		expect(done).not.toHaveBeenCalled();
+	});
+
+	it('throws away a look that an apply overtook', async () => {
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		let fetched: () => void = () => {};
+		deps.checkout.fetch = () => new Promise<void>((resolve) => (fetched = resolve));
+		const look = updates.look(true);
+		await apply();
+		const snapshot = vi.spyOn(deps.checkout, 'snapshot');
+		fetched();
+		await look;
+		expect(snapshot).not.toHaveBeenCalled();
+		expect(updates.state.status).toBe('none');
+	});
+
+	it('does not apply what was dismissed', async () => {
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		updates.dismiss(updates.state.offer);
+		await apply();
+		expect(order).toEqual([]);
+	});
+
+	it('offers another try, not a restart, when the old backend was not replaced', async () => {
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		deps.refresh.mockResolvedValueOnce({ reason: 'busy', down: false });
+		await apply();
+		expect(updates.state).toMatchObject({ status: 'failed', needsRestart: false, message: 'busy' });
+		await apply();
+		expect(deps.restart).not.toHaveBeenCalled();
+		expect(done).toHaveBeenCalledTimes(1);
+	});
+
+	it('stops the model itself for a serving change when no backend is left to', async () => {
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		deps.refresh.mockResolvedValueOnce(DOWN);
+		await apply();
+		local = [{ path: 'apps/server/local_llm/benchmarks/serving/launcher.py', id: '1' }];
+		await updates.look(false);
+		await updates.look(false);
+		await apply();
+		expect(order).toEqual(['stop model', 'refresh']);
 	});
 
 	it('stops at a refused fast-forward and says why', async () => {
@@ -332,7 +418,7 @@ describe('offering and applying', () => {
 		local = [SERVER];
 		await updates.look(false);
 		await updates.look(false);
-		deps.refresh.mockResolvedValueOnce('did not start');
+		deps.refresh.mockResolvedValueOnce(DOWN);
 		await apply();
 		expect(updates.state).toMatchObject({ status: 'failed', needsRestart: true, message: 'did not start' });
 		// The fix leaves only the interface changed, but there is no backend to serve it.
@@ -349,7 +435,7 @@ describe('offering and applying', () => {
 		local = [SERVER];
 		await updates.look(false);
 		await updates.look(false);
-		deps.refresh.mockResolvedValueOnce('did not start');
+		deps.refresh.mockResolvedValueOnce(DOWN);
 		await apply();
 		await apply();
 		expect(deps.restart).toHaveBeenCalledTimes(1);
@@ -390,7 +476,7 @@ describe('offering and applying', () => {
 		local = [SERVER];
 		await updates.look(false);
 		await updates.look(false);
-		let answer: (reason: null) => void = () => {};
+		let answer: (failure: null) => void = () => {};
 		deps.refresh.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
 		await apply();
 		expect(updates.busy).toBe(true);

@@ -111,6 +111,9 @@ the steps fold to the running one and a count of those done.
 | `apps/desktop` | cannot be applied in place; the notification says to rebuild and reinstall the app | none |
 | only docs or tests | no notification | none |
 
+As built, only a full restart asks about unsaved work: otherwise the page keeps
+it and offers Reload instead of reloading itself.
+
 A reload throws away unsaved edits and a temporary chat, and the browser's own
 "leave this page?" question is off in the desktop app. So the page checks its
 own unsaved state (the stores behind `useUnsavedChanges` and

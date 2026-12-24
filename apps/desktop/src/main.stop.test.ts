@@ -47,6 +47,8 @@ const h = vi.hoisted(() => {
 		handlers: new Map<string, (...args: unknown[]) => unknown>(),
 		appEvents: new Emitter(),
 		stops: [] as number[],
+		/** Whether the refresh marker was there when a stop began. */
+		markerAtStop: null as boolean | null,
 		/** Each stop's interrupt option, and owned.json as it was when the stop began (#649). */
 		stopCalls: [] as { pgid: number; interrupt: boolean; owned: unknown }[],
 		spawned: 0,
@@ -255,6 +257,7 @@ vi.mock('./stack', async (original) => ({
 	},
 	stopGroup: async (pgid: number, _deps: unknown, options?: { interrupt?: boolean }) => {
 		h.state.stops.push(pgid);
+		h.state.markerAtStop = existsSync(join(h.state.userData, 'refresh'));
 		let owned: unknown = null;
 		try {
 			owned = JSON.parse(readFileSync(join(h.state.userData, 'owned.json'), 'utf8'));
@@ -1313,7 +1316,7 @@ test('with updates off the backend runs without the reloader and nothing is look
 	expect(updateState().status).toBe('none');
 });
 
-test('an update replaces the backend, keeps the model, and reloads only the page that asked', async () => {
+test('an update replaces the backend, keeps the model, and leaves reloading to each page', async () => {
 	await launchWithUpdates(SERVER);
 	expect(h.state.reloadDirs).toEqual([userFile('reload')]);
 	expect(updateState()).toMatchObject({ status: 'available', effect: 'backend', stopsModel: false });
@@ -1329,8 +1332,8 @@ test('an update replaces the backend, keeps the model, and reloads only the page
 	h.state.bootId = 'second';
 	await tick(600);
 
-	expect(updateState().status).toBe('none');
-	expect([appWindows()[0]?.reloads, other.reloads]).toEqual([1, 0]);
+	expect(updateState().status).toBe('updated');
+	expect([appWindows()[0]?.reloads, other.reloads]).toEqual([0, 0]);
 	expect(other.sent.at(-1)).toEqual(['updates:state', expect.objectContaining({ status: 'updated' })]);
 	// What runs now is recorded, for a launch that finds this stack after a crash.
 	expect(JSON.parse(readFileSync(userFile('owned.json'), 'utf8')).baseline).toEqual({ tree: 't1', desktop: 't0' });
@@ -1395,6 +1398,7 @@ test('a full restart keeps this launch, and leaves a model for the next backend'
 	pageCall('updates:apply', updateState().offer);
 	await tick(800);
 	expect(h.state.relaunches).toEqual([process.argv.slice(1)]);
+	expect(JSON.parse(readFileSync(userFile('llama.json'), 'utf8'))).toEqual({ pid: 555, startTicks: '9' });
 	expect(process.env.LLLM_SERVER_URL).toBe('http://127.0.0.1:4000');
 	expect(process.env.LLLM_SKIP_START_OPTIONS).toBe('1');
 	expect(h.state.exits).toEqual([0]);
@@ -1424,7 +1428,32 @@ test('a marker left by a crash is gone before an earlier stack is stopped', asyn
 	);
 	await launch();
 	expect(h.state.stops).toEqual([42]);
-	expect(existsSync(userFile('refresh'))).toBe(false);
+	expect(h.state.markerAtStop).toBe(false);
+});
+
+test('a backend too busy to say which one it is is not replaced', async () => {
+	await launchWithUpdates(SERVER);
+	h.state.bootId = null;
+	vi.useFakeTimers();
+	pageCall('updates:apply', updateState().offer);
+	await vi.advanceTimersByTimeAsync(11_000);
+	vi.useRealTimers();
+	expect(updateState()).toMatchObject({ status: 'failed', needsRestart: false });
+	expect(updateState().message).toContain('too busy');
+	expect(existsSync(userFile('reload/refresh.py'))).toBe(false);
+});
+
+test('a start that fails after such a restart still offers to stop the model on quitting', async () => {
+	h.state.procs.set(555, { comm: 'llama-server', startTicks: '9' });
+	writeFileSync(userFile('llama.json'), JSON.stringify({ pid: 555, startTicks: '9' }));
+	h.state.ready = () => Promise.resolve(null);
+	await launch();
+	statusWindows()[0]?.userClose();
+	await tick(100);
+	expect(h.state.exits).toEqual([]);
+	void statusCall('status:action', 'stop-llama');
+	await tick(20);
+	expect(llamaKills()).toEqual([555]);
 });
 
 test.each([

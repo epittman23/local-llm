@@ -169,10 +169,10 @@ What an update does depends on the files that changed (`RULES` in
 
 | Changed | What happens | Asks first |
 |---|---|---|
-| `apps/web`'s sources | builds the interface, reloads the page | if the page holds unsaved work |
-| `apps/server/local_llm`, or `apps/web/public/static` (which the backend copies at start) | replaces the backend process, building first if the interface changed; the served model keeps running | if a reply, a benchmark job or an upload is running, or the page holds unsaved work |
+| `apps/web`'s sources | builds the interface, then the page reloads | no |
+| `apps/server/local_llm`, or `apps/web/public/static` and `icon-512.png` (which the backend copies at start) | replaces the backend process, building first if the interface changed; the served model keeps running | if a chat reply, a benchmark job, an upload or a Playground reply is running |
 | `benchmarks/serving/` | the same, and the served model stops, since its results could change | also if a model is served |
-| the Makefile, `pyproject.toml`, `uv.lock`, and what `make backend` reads in `infra/` (the Compose file, `searxng/`, `sandbox/mirror/`) | stops everything and starts the app again | if anything is running, the model included, or the page holds unsaved work |
+| the Makefile, `pyproject.toml`, `uv.lock`, and what `make backend` reads in `infra/` (the Compose file, `searxng/`, `sandbox/mirror/`) | stops everything and starts the app again | if anything is running, the model included, or a window holds unsaved work |
 | `apps/desktop` | nothing here can apply it: rebuild and reinstall the app | no |
 | anything else (docs, tests, scripts) | no notice | no |
 
@@ -180,6 +180,18 @@ What is running comes from `GET /api/running`, which only an admin may read.
 When the server does not say, the dialog says so instead of assuming that
 nothing is. Replies, Tests runs, Tune sweeps (which can be resumed),
 pre-screens and running chat sandboxes always stop with the backend process.
+So does the Optuna dashboard, which the dialog does not name: it only shows
+stored results, and Benchmarks > Pre-screen starts it again.
+
+- **Unsaved work survives an update.** The page that asked reloads itself only
+  when it holds nothing a reload would lose: no unsaved edits, no temporary
+  chat, no message being edited, no unsent attachments. Otherwise it stays as
+  it is, on the new backend, with a **Reload** button that asks. A full
+  restart does close the windows, so its dialog names unsaved work first; it
+  does not name what the Playground's boxes hold, which is lost.
+- **The page can be used while the interface is built.** When the backend is
+  to be replaced after a build, the page asks once more what is running, and
+  the dialog comes back only if something new has begun.
 
 - **What counts as changed** is content, not commits: the watched files are
   compared with how they were when the stack started, or was last updated.
@@ -199,11 +211,17 @@ pre-screens and running chat sandboxes always stop with the backend process.
 - **A backend that does not come back** (new code that fails to import) is
   noticed within seconds. The notice then has **Open log** and **Restart
   local-llm**. Fix the code first, or the restart stops at the same error.
-  Closing the app instead offers to stop the model that was served.
+  Closing the app instead offers to stop the model that was served, and so
+  does closing it after such a restart has failed (`llama.json` names it until
+  then).
 - **Closing during an update** waits up to 60 s for the backend to be
   replaced, so that the one SIGINT reaches a process that can still stop the
   model.
 - **Other app windows** say "local-llm was updated" and have **Reload**.
+- **A backend that is not replaced** (too busy to answer, or it did not react
+  within 45 s) goes on as it was, and the notice offers **Try again**.
+- **`infra/.env`** is not in git, so a change to it is never offered. Restart
+  the app for it.
 
 How the process is replaced: with the option on, uvicorn runs with
 `--reload --reload-dir ~/.config/Local LLM/reload`, a folder that holds one

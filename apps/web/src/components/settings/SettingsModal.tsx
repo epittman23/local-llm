@@ -67,7 +67,7 @@ export function SettingsModal() {
 
 	useDocumentTitle(open ? 'Settings' : null);
 
-	useUnsavedWork(open && dirty);
+	useUnsavedWork(open && dirty, 'Unsaved settings');
 	// FRM-3: reloading or closing the page would lose unsaved changes too, so the
 	// browser asks first. Not in the desktop app: Electron cancels a prevented
 	// unload without asking, so its window would silently refuse to close.

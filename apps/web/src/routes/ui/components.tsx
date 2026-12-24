@@ -752,7 +752,7 @@ const DEMO_CHATS = [
 	{ group: 'Previous 7 days', titles: ['Bootstrap confidence interval', 'Refactor the CSV reader'] }
 ];
 
-/** A labelled switch with its help line, for the disabled states (ACT-5). */
+/** The update notice's states. */
 const UPDATE_DEMOS: Partial<UpdateState>[] = [
 	{ status: 'available', effect: 'backend' },
 	{ status: 'applying', effect: 'backend', step: 'Restarting the server' },
@@ -763,6 +763,7 @@ const UPDATE_DEMOS: Partial<UpdateState>[] = [
 	}
 ];
 
+/** A labelled switch with its help line, for the disabled states (ACT-5). */
 function DemoSwitchRow({
 	id,
 	label,

@@ -20,7 +20,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   pointed at a folder with one file in it, because that needs no Makefile
   change and leaves the services up. This is the first capability on the
   page-to-app bridge: the page sends only the number of the offer it was
-  shown. The interface standard gains FBK-5 for the notice, since toasts and
+  shown. Unsaved work is never thrown away by an update that only reloads: the
+  page then keeps it and offers Reload. The interface standard gains FBK-5 for the notice, since toasts and
   banners each mean something else. Of `infra/`, only what `make backend`
   reads counts, which narrows the plan.
 - **2026-12-24** (latest): **A restarted backend takes back the model it was

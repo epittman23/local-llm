@@ -101,7 +101,15 @@ import {
 	waitUntilReady,
 	watchBackend
 } from './stack';
-import { type Baseline, Checkout, NO_UPDATE, type RunGit, type UpdateState, Updates } from './updates';
+import {
+	type Baseline,
+	Checkout,
+	NO_UPDATE,
+	type RefreshFailure,
+	type RunGit,
+	type UpdateState,
+	Updates
+} from './updates';
 
 const STATUS_HTML = join(__dirname, '..', 'static', 'status.html');
 const ICON = app.isPackaged
@@ -119,6 +127,8 @@ const RELOAD_DIR = join(USER_DATA, 'reload');
 const RELOAD_TRIGGER = join(RELOAD_DIR, 'refresh.py');
 /** There while the backend is replaced rather than stopped, so it leaves the served model (utils/refresh.py). */
 const REFRESH_MARKER = join(USER_DATA, 'refresh');
+/** A served model that outlived its backend into the next launch, by pid and start time, until a backend is ready to take it back. */
+const LEFT_LLAMA_FILE = join(USER_DATA, 'llama.json');
 
 // 'stopped': a forced stop left a llama-server and the dialog offers to stop it;
 // nothing of the stack is left to stop, so any way of quitting just exits (#421).
@@ -347,7 +357,11 @@ function openApp(url: string): Promise<void> {
 			win.show();
 			dispatch({ type: 'complete', at: Date.now() });
 			phase = 'running';
-			if (owned) pollLlama();
+			if (owned) {
+				// Its backend is up, and has taken back what an earlier one left.
+				rmSync(LEFT_LLAMA_FILE, { force: true });
+				pollLlama();
+			}
 			startLooking();
 			if (statusView === 'progress') statusWindow?.destroy();
 			resolve();
@@ -824,7 +838,7 @@ let lookTimer: ReturnType<typeof setInterval> | null = null;
 let backendLost = false;
 /** This launch ends in another one. */
 let relaunching = false;
-/** App windows that still show the page from before an update another window asked for. */
+/** App windows that still show the page from before an update. */
 const outdated = new Set<number>();
 
 /** How often the checkout is looked at, and every how many looks GitHub is asked. */
@@ -834,6 +848,9 @@ const FETCH_EVERY = 10;
 const REFRESH_BEGIN_MS = 45_000;
 /** How long a quit waits for a backend being replaced. */
 const UPDATE_QUIT_MS = 60_000;
+/** How often, half a second apart, a backend about to be replaced is asked which one it is. */
+const BOOT_ID_TRIES = 20;
+const NOT_REPLACED = 'The server did not restart for the update.';
 
 function clearMarker(): void {
 	try {
@@ -905,6 +922,12 @@ function createUpdates(repo: string, origin: string, baseline: Baseline): Update
 		},
 		swap: () => swapBuild(repo),
 		refresh: (keepModel) => refreshBackend(origin, keepModel),
+		stopModel: async () => {
+			const llama = readOwned()?.llama;
+			await stopLlama(llama);
+			// Gone before the next backend looks, or it would take it back.
+			for (let i = 0; i < 40 && recordedLlamaPids(llama, readProcStat).length > 0; i++) await sleep(250);
+		},
 		restart: () => {
 			relaunching = true;
 			// The same launch again, its --server-url and LLLM_SERVER_URL included, with nothing to ask.
@@ -927,7 +950,8 @@ const appWindows = () => BrowserWindow.getAllWindows().filter((win) => win !== s
 
 function updateStateFor(contentsId: number): UpdateState {
 	const state = updates?.state ?? NO_UPDATE;
-	return state.status === 'none' && outdated.has(contentsId) ? { ...NO_UPDATE, status: 'updated' } : state;
+	if (state.status === 'none') return outdated.has(contentsId) ? { ...NO_UPDATE, status: 'updated' } : state;
+	return { ...state, otherWindows: appWindows().length > 1 };
 }
 
 function startLooking(): void {
@@ -944,20 +968,25 @@ function stopLooking(): void {
 	lookTimer = null;
 }
 
-/** Replaces the backend process while make and the services stay up; gives why it did not come back, or null. */
-async function refreshBackend(origin: string, keepModel: boolean): Promise<string | null> {
+/** Replaces the backend process while make and the services stay up. */
+async function refreshBackend(origin: string, keepModel: boolean): Promise<RefreshFailure | null> {
 	const pgid = owned?.pgid;
-	if (!pgid) return 'The server is no longer running.';
+	if (!pgid) return { reason: 'The server is no longer running.', down: true };
 	// So a backend that does not come back leaves the model it served known here.
 	await learnLlama();
-	const before = await bootId(origin);
+	// Known before anything is replaced: a busy backend that does not answer in time would
+	// otherwise pass for its own successor at its next answer.
 	const ended = watchBackend(pgid);
+	let before = await bootId(origin);
+	for (let tries = 0; before === null && !backendLost && !ended() && tries < BOOT_ID_TRIES; tries++) {
+		await sleep(500);
+		before = await bootId(origin);
+	}
+	if (before === null && !backendLost && !ended()) {
+		return { reason: 'The server is too busy to be updated now. Try again in a moment.', down: false };
+	}
 	const began = Date.now();
 	let answered: string | null = null;
-	const failed = (reason: string) => {
-		backendLost = true;
-		return reason;
-	};
 	if (keepModel) writeFileSync(REFRESH_MARKER, '');
 	else clearMarker();
 	// Once: a change while the old process stops would restart the new one again.
@@ -974,7 +1003,7 @@ async function refreshBackend(origin: string, keepModel: boolean): Promise<strin
 					if (!groupAlive(pgid)) return 'The server stopped during the update.';
 					if (ended()) return 'The server did not start with the update. The log shows why.';
 					return answered !== null && answered === before && Date.now() - began > REFRESH_BEGIN_MS
-						? 'The server did not restart for the update.'
+						? NOT_REPLACED
 						: null;
 				},
 				activity: () => statSync(LOG_FILE, { throwIfNoEntry: false })?.size,
@@ -984,7 +1013,11 @@ async function refreshBackend(origin: string, keepModel: boolean): Promise<strin
 			origin
 		);
 	} catch (error) {
-		return failed(error instanceof Error ? error.message : String(error));
+		const reason = error instanceof Error ? error.message : String(error);
+		// The old one goes on; a marker it still comes to use later is still the right one.
+		if (reason === NOT_REPLACED) return { reason, down: false };
+		backendLost = true;
+		return { reason, down: true };
 	}
 	backendLost = false;
 	void learnLlama();
@@ -1008,16 +1041,13 @@ function registerUpdateIpc(): void {
 	);
 	ipcMain.handle(
 		'updates:apply',
-		fromApp((contents, offer: unknown) => {
+		fromApp((_contents, offer: unknown) => {
 			updates?.apply(Number(offer), () => {
-				// The window that asked was asked about its unsaved work; any other says for itself when to reload.
-				for (const win of appWindows()) {
-					if (win.webContents.id !== contents.id) {
-						outdated.add(win.webContents.id);
-						win.webContents.send('updates:state', updateStateFor(win.webContents.id));
-					}
+				// Each page reloads itself: only it knows whether that would lose something.
+				for (const { webContents } of appWindows()) {
+					outdated.add(webContents.id);
+					webContents.send('updates:state', updateStateFor(webContents.id));
 				}
-				if (!contents.isDestroyed()) contents.reload();
 			});
 		})
 	);
@@ -1070,6 +1100,16 @@ async function shutdown(): Promise<void> {
 		// Its one SIGINT is sent: see that stop through, so it can still be forced.
 		if (earlierStop) await earlierStop;
 		tail?.stop();
+		// A start that failed after a restart for an update: the model it was to take back is still there.
+		offerableLlama = relaunching ? undefined : takeLeftLlama();
+		if (recordedLlamaPids(offerableLlama, readProcStat).length > 0) {
+			setProgress(createProgress('shutdown', 'Stopping local-llm', [], Date.now()));
+			openStatus('progress');
+			dispatch({ type: 'offer-stop-llama' });
+			dispatch({ type: 'complete', at: Date.now() });
+			phase = 'stopped';
+			return;
+		}
 		app.exit(0);
 		return;
 	}
@@ -1107,7 +1147,7 @@ async function shutdown(): Promise<void> {
 	await learnLlama();
 	const record = readOwned();
 	// What a forced stop may offer, kept past forgetOwned() (#434).
-	offerableLlama = record?.llama;
+	offerableLlama = record?.llama ?? takeLeftLlama();
 	clearMarker();
 	if (record?.pgid === owned.pgid) markStopping(record);
 	const stopDeps: Parameters<typeof stopGroup>[1] = {
@@ -1128,10 +1168,11 @@ async function shutdown(): Promise<void> {
 		}
 	};
 	const result = await stopGroup(owned.pgid, stopDeps, { interrupt: !owned.interrupted });
-	// With no backend left to stop it, the model it served is offered here, as after a forced
-	// stop; a restart leaves it for the next backend, which takes it back.
-	const orphaned = backendLost && !relaunching ? recordedLlamaPids(offerableLlama, readProcStat) : [];
-	const llamaLeft = result.forced ? result.llama : orphaned;
+	// Normally its backend stopped it. One whose backend failed, or was replaced only half way,
+	// is offered here, as after a forced stop; a restart leaves it for the next backend to take back.
+	const orphaned = recordedLlamaPids(offerableLlama, readProcStat);
+	if (relaunching && offerableLlama && orphaned.length > 0) keepLeftLlama(offerableLlama);
+	const llamaLeft = result.forced ? result.llama : relaunching ? [] : orphaned;
 	tail?.stop();
 	forgetOwned();
 	// compose down ran (make's trap, or the forced path itself), but nothing says
@@ -1167,9 +1208,27 @@ async function shutdown(): Promise<void> {
 
 let offerableLlama: LlamaRecord | undefined;
 
+function keepLeftLlama(llama: LlamaRecord): void {
+	try {
+		writeFileSync(LEFT_LLAMA_FILE, JSON.stringify(llama));
+	} catch {
+		// Then a next start that fails cannot offer to stop it.
+	}
+}
+
+function takeLeftLlama(): LlamaRecord | undefined {
+	try {
+		const { pid, startTicks } = JSON.parse(readFileSync(LEFT_LLAMA_FILE, 'utf8'));
+		rmSync(LEFT_LLAMA_FILE, { force: true });
+		return Number.isInteger(pid) && pid > 1 && typeof startTicks === 'string' ? { pid, startTicks } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Stops the llama-server this stack served, if it is still that same process (#434); no other. */
-async function stopLlama(): Promise<void> {
-	for (const pid of recordedLlamaPids(offerableLlama, readProcStat)) {
+async function stopLlama(llama: LlamaRecord | undefined): Promise<void> {
+	for (const pid of recordedLlamaPids(llama, readProcStat)) {
 		try {
 			process.kill(pid, 'SIGTERM');
 		} catch {
@@ -1287,12 +1346,13 @@ function registerIpc(): void {
 				case 'open-log':
 					return shell.openPath(LOG_FILE);
 				case 'stop-llama':
-					await stopLlama();
+					await stopLlama(offerableLlama);
 					return app.exit(0);
 				case 'restart':
 					// Another launch, which --server-url and LLLM_SERVER_URL were not for (#424).
 					delete process.env.LLLM_SERVER_URL;
 					process.env[SKIP_START_OPTIONS] = '1';
+					relaunching = true;
 					app.relaunch({ args: relaunchArgs(process.argv) });
 					// shutdown() saves the window size, and with nothing owned just quits.
 					return shutdown();

@@ -1,5 +1,5 @@
 import { CircleArrowUpIcon, CircleCheckIcon, Loader2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { pageTopBottom } from '@/components/layout/topBand';
@@ -7,10 +7,15 @@ import { Button } from '@/components/ui/button';
 import { getRunningWork, type RunningWork } from '@/lib/apis/running';
 import { stopsModel, type UpdateState, updatesBridge, useUpdateStore, whatUpdatingEnds } from '@/lib/desktop/updates';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { hasUnsavedWork } from '@/lib/ui/unsavedWork';
+import { unsavedWork } from '@/lib/ui/unsavedWork';
 
-/** Set just before an update reloads this page, so the page after it can say that it worked. */
-const APPLYING_KEY = 'lllm-update-applying';
+/** Set just before an updated page reloads itself, so the page after it can say that it worked. */
+const UPDATED_KEY = 'lllm-updated';
+
+function reload() {
+	sessionStorage.setItem(UPDATED_KEY, '1');
+	window.location.reload();
+}
 
 /**
  * The desktop app's "Update available" (FBK-5): a small lasting notice at the
@@ -23,10 +28,16 @@ export function UpdateNotice() {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const [asking, setAsking] = useState<{ offer: number; ends: string[]; work: RunningWork | null } | null>(null);
 	const [checking, setChecking] = useState(false);
+	/** What this window agreed to end when it started the update under way; null when it started none. */
+	const agreed = useRef<string[] | null>(null);
 
 	useEffect(() => {
 		const bridge = updatesBridge();
 		if (!bridge) return;
+		if (sessionStorage.getItem(UPDATED_KEY)) {
+			sessionStorage.removeItem(UPDATED_KEY);
+			toast.success('local-llm was updated');
+		}
 		let told = false;
 		const show = (next: UpdateState) => useUpdateStore.setState({ update: next });
 		const stop = bridge.onChange((next) => {
@@ -38,45 +49,52 @@ export function UpdateNotice() {
 			.then((now) => {
 				// Anything sent meanwhile is newer than this answer.
 				if (!told) show(now);
-				const applied = sessionStorage.getItem(APPLYING_KEY) !== null;
-				sessionStorage.removeItem(APPLYING_KEY);
-				if (applied && now.status === 'none') toast.success('local-llm was updated');
 			})
 			// Refused for a server the app does not start: it has no updates to offer.
 			.catch(() => {});
 		return stop;
 	}, []);
 
-	useEffect(() => {
-		if (update.status === 'failed') sessionStorage.removeItem(APPLYING_KEY);
-	}, [update.status]);
-
-	const apply = () => {
+	const apply = (ends: string[]) => {
 		setAsking(null);
 		if (update.status === 'updated') {
-			window.location.reload();
+			reload();
 			return;
 		}
-		sessionStorage.setItem(APPLYING_KEY, '1');
+		agreed.current = ends;
 		void updatesBridge()?.apply(update.offer);
 	};
 
-	const ask = async () => {
+	/** Updates, after a question unless nothing ends but what `accepted` names already. */
+	const ask = async (accepted: string[] = []) => {
 		if (checking) return;
-		// The server is down already, or this window only has to load the page it is behind on.
-		const reloadsOnly = update.effect === 'page' || update.status === 'updated' || update.needsRestart === true;
+		let ends: string[];
 		let work: RunningWork | null = null;
-		if (!reloadsOnly) {
-			setChecking(true);
-			work = await getRunningWork(token).catch(() => null);
-			setChecking(false);
-			// Another offer came while the server was asked: what was clicked is no longer what is shown.
-			if (useUpdateStore.getState().update.offer !== update.offer) return;
+		if (update.status === 'updated') ends = unsavedWork();
+		else {
+			if (update.effect !== 'page' && !update.needsRestart) {
+				setChecking(true);
+				work = await getRunningWork(token).catch(() => null);
+				setChecking(false);
+				// Another offer came while the server was asked: what was clicked is no longer what is shown.
+				if (useUpdateStore.getState().update.offer !== update.offer) return;
+			}
+			ends = whatUpdatingEnds(update, work);
 		}
-		const ends = whatUpdatingEnds(reloadsOnly ? { ...update, effect: 'page' } : update, work, hasUnsavedWork());
-		if (ends.length === 0) apply();
+		if (ends.every((line) => accepted.includes(line))) apply(ends);
 		else setAsking({ offer: update.offer, ends, work });
 	};
+
+	const askAgain = useEffectEvent((accepted: string[]) => void ask(accepted));
+	useEffect(() => {
+		const accepted = agreed.current;
+		if (!accepted || update.status === 'applying' || update.status === 'none') return;
+		agreed.current = null;
+		// This page stayed in use while the update was built: something may have begun since.
+		if (update.status === 'available' && update.built) askAgain(accepted);
+		// In place. A page with work a reload would lose keeps it, and offers Reload instead.
+		if (update.status === 'updated' && unsavedWork().length === 0) reload();
+	}, [update]);
 
 	const reloading = update.status === 'updated';
 	return (
@@ -98,10 +116,10 @@ export function UpdateNotice() {
 				title={reloading ? 'Reload this window?' : 'Update local-llm now?'}
 				confirmLabel={reloading ? 'Reload Anyway' : 'Update Anyway'}
 				destructive
-				onConfirm={apply}
+				onConfirm={() => apply(asking?.ends ?? [])}
 			>
 				<p>{reloading ? 'Reloading loses:' : 'Updating now stops or loses:'}</p>
-				<ul className="my-2 list-disc pl-5">
+				<ul className="my-2 list-disc pl-5 text-left">
 					{asking?.ends.map((line) => (
 						<li key={line}>{line}</li>
 					))}

@@ -35,8 +35,8 @@ const RULES: [RegExp, FileImpact][] = [
 		/^apps\/desktop\/(src|static)\/|^apps\/desktop\/(package\.json|bun\.lock|electron-builder\.yml)$/,
 		{ effect: 'desktop' }
 	],
-	// The backend copies these into the folder it serves as /static when it starts.
-	[/^apps\/web\/public\/static\//, { effect: 'backend', buildsUi: true }],
+	// The backend copies these into the folder it serves as /static when it starts (config.py).
+	[/^apps\/web\/public\/(static\/|icon-512\.png$)/, { effect: 'backend', buildsUi: true }],
 	// UI_SOURCES in stack.ts.
 	[
 		/^apps\/web\/(src|public)\/|^apps\/web\/(package\.json|bun\.lock|astro\.config\.mjs|tsconfig\.json)$/,
@@ -134,6 +134,9 @@ export function parseRawDiff(output: string): Change[] {
  * Only fetch() (which moves origin/main) and fastForward() change it.
  */
 export class Checkout {
+	/** The snapshot under way: two at once would share, and break, one index. */
+	private taking: Promise<unknown> = Promise.resolve();
+
 	constructor(
 		private readonly repo: string,
 		private readonly scratch: string,
@@ -168,7 +171,13 @@ export class Checkout {
 	 * tree. Content, not commits: committing an edit that already runs is not
 	 * an update. Null in the middle of a conflicted merge.
 	 */
-	async snapshot(): Promise<string | null> {
+	snapshot(): Promise<string | null> {
+		const taken = this.taking.then(() => this.take());
+		this.taking = taken.catch(() => {});
+		return taken;
+	}
+
+	private async take(): Promise<string | null> {
 		if (await this.git(['ls-files', '-u'])) return null;
 		const index = join(this.scratch, 'index');
 		const env = { ...(await this.objects()), GIT_INDEX_FILE: index };
@@ -254,6 +263,10 @@ export interface UpdateState {
 	stopsModel: boolean;
 	/** The desktop app itself changed too, which takes a rebuild and a reinstall. */
 	desktop: boolean;
+	/** The interface is built and waits: the page that asked looks once more at what is running, then applies this offer. */
+	built?: boolean;
+	/** Another app window is open, whose unsaved work a full restart would lose. */
+	otherWindows?: boolean;
 	/** The step under way. */
 	step?: string;
 	/** Why it is blocked or failed, or what else to know. */
@@ -272,14 +285,22 @@ export interface Baseline {
 
 type CheckoutLike = Pick<Checkout, 'snapshot' | 'changed' | 'fetch' | 'incoming' | 'fastForward'>;
 
+export interface RefreshFailure {
+	reason: string;
+	/** No backend is left; otherwise the old one goes on as it was. */
+	down: boolean;
+}
+
 export interface Deps {
 	checkout: CheckoutLike;
 	/** Builds the interface beside the one in use; false when it failed. */
 	build: () => Promise<boolean>;
 	/** Puts the built interface in place. */
 	swap: () => void;
-	/** Replaces the backend process; gives why it did not come back, or null. */
-	refresh: (keepModel: boolean) => Promise<string | null>;
+	/** Replaces the backend process; null when the new one answers. */
+	refresh: (keepModel: boolean) => Promise<RefreshFailure | null>;
+	/** Stops the served model itself, for when no backend is left to do it. */
+	stopModel: () => Promise<void>;
 	/** Stops everything and starts it again. */
 	restart: () => void;
 	changed: (state: UpdateState) => void;
@@ -308,6 +329,10 @@ export class Updates {
 	private critical = false;
 	private closing = false;
 	private lastProblem = '';
+	/** Counts applies, so a look that one overtook is thrown away. */
+	private applies = 0;
+	/** The snapshot the build waiting to be put in place was made from. */
+	private builtTree = '';
 	/** A refresh failed, so any update has to bring the backend back too. */
 	private serverDown = false;
 
@@ -325,12 +350,19 @@ export class Updates {
 	async look(fetch: boolean): Promise<void> {
 		if (this.looking || this.running || this.closing) return;
 		this.looking = true;
+		const applies = this.applies;
+		const stale = () => applies !== this.applies || this.closing;
 		try {
 			if (fetch)
 				await this.deps.checkout.fetch().catch((error) => this.problem(`could not ask GitHub: ${text(error)}`));
+			if (stale()) return;
 			const offer = await this.find();
 			// An update that began meanwhile, or a quit, makes this look stale.
-			if (offer === undefined || this.running || this.closing) return;
+			if (stale()) {
+				this.lastLocal = '';
+				return;
+			}
+			if (offer === undefined) return;
 			this.show(offer);
 		} catch (error) {
 			this.problem(text(error));
@@ -375,8 +407,8 @@ export class Updates {
 	private show(offer: Offer | null): void {
 		if (!offer) {
 			this.offer = null;
-			// A failure stays until it is dismissed: the server may be down.
-			if (this.state.status === 'available') this.set(NO_UPDATE);
+			// Nothing is left to try again, unless the server is down.
+			if (this.state.status !== 'none' && !this.state.needsRestart) this.set(NO_UPDATE);
 			return;
 		}
 		const key = offer.key + (offer.blocked ?? '');
@@ -385,7 +417,7 @@ export class Updates {
 		this.propose(offer);
 	}
 
-	private propose(offer: Offer, message = offer.blocked): void {
+	private propose(offer: Offer, message = offer.blocked, built = false): void {
 		this.offer = offer;
 		this.count += 1;
 		this.set({
@@ -394,27 +426,26 @@ export class Updates {
 			effect: offer.blocked ? 'blocked' : offer.effect,
 			stopsModel: offer.stopsModel,
 			desktop: offer.desktop,
-			message
+			message,
+			...(built && { built })
 		});
 	}
 
 	dismiss(offer: number): void {
 		if (offer !== this.state.offer || this.running) return;
 		if (this.offer) this.dismissed = this.offer.key + (this.offer.blocked ?? '');
+		this.offer = null;
 		this.set(NO_UPDATE);
 	}
 
 	/** Applies the offer the page showed; `done` runs once it is in place. */
 	apply(offer: number, done: () => void): void {
 		if (offer !== this.state.offer || this.running || this.closing) return;
-		if (this.state.needsRestart) {
-			this.step('Restarting local-llm');
-			this.deps.restart();
-			return;
-		}
 		const agreed = this.offer;
-		if (!agreed || agreed.blocked || agreed.effect === 'desktop' || agreed.effect === 'none') return;
-		this.running = this.run(agreed)
+		const { needsRestart } = this.state;
+		if (!needsRestart && (!agreed || agreed.blocked || agreed.effect === 'desktop' || agreed.effect === 'none')) return;
+		this.applies += 1;
+		this.running = (needsRestart || !agreed ? this.recover() : this.run(agreed))
 			.then((applied) => {
 				if (applied && !this.closing) done();
 			})
@@ -425,17 +456,33 @@ export class Updates {
 			});
 	}
 
+	/** Restarts everything after a refresh that left no backend. */
+	private async recover(): Promise<boolean> {
+		this.step('Restarting local-llm');
+		const tree = await this.deps.checkout.snapshot().catch(() => null);
+		if (tree && impactOf(await this.local(tree)).stopsModel) await this.deps.stopModel();
+		if (!this.closing) this.deps.restart();
+		return false;
+	}
+
 	private step(step: string): void {
-		this.set({ ...this.state, status: 'applying', step, message: undefined, needsRestart: undefined });
+		this.set({
+			...this.state,
+			status: 'applying',
+			built: undefined,
+			step,
+			message: undefined,
+			needsRestart: undefined
+		});
 	}
 
 	private fail(message: string, needsRestart = false): void {
 		this.deps.log(`The update failed: ${message}`);
-		this.set({ ...this.state, status: 'failed', step: undefined, message, needsRestart });
+		this.set({ ...this.state, status: 'failed', built: undefined, step: undefined, message, needsRestart });
 	}
 
 	private async run(agreed: Offer): Promise<boolean> {
-		const { checkout, build, swap, refresh, restart, applied } = this.deps;
+		const { checkout, build, swap, refresh, restart, applied, stopModel } = this.deps;
 		this.step('Getting the changes');
 		if (agreed.sha) {
 			const refused = await checkout.fastForward(agreed.sha);
@@ -456,27 +503,48 @@ export class Updates {
 			return false;
 		}
 		if (this.closing) return false;
+		if (!this.serverDown && (now.effect === 'none' || now.effect === 'desktop')) {
+			// Undone since the offer.
+			if (now.effect === 'desktop') this.propose(now);
+			else {
+				this.offer = null;
+				this.set(NO_UPDATE);
+			}
+			return false;
+		}
+		// A backend stops its own model; with none left, this app has to.
+		if (this.serverDown && now.stopsModel) await stopModel();
 		if (now.effect === 'restart') {
 			this.step('Restarting local-llm');
 			restart();
 			return false;
 		}
-		if (now.buildsUi) {
+		if (now.buildsUi && this.builtTree !== tree) {
+			this.builtTree = '';
 			this.step('Building the interface');
 			if (!(await build())) {
 				if (!this.closing) this.fail('The interface did not build, so nothing was changed. The log shows why.');
 				return false;
 			}
+			this.builtTree = tree;
+			if (now.effect === 'backend' && !this.serverDown && !this.closing) {
+				// The page stayed in use while this was built, so a reply or a job may have begun since.
+				this.propose(now, undefined, true);
+				return false;
+			}
 		}
 		if (this.closing) return false;
 		this.critical = true;
-		if (now.buildsUi) swap();
+		if (now.buildsUi) {
+			this.builtTree = '';
+			swap();
+		}
 		if (now.effect === 'backend' || this.serverDown) {
 			this.step('Restarting the server');
-			const reason = await refresh(!now.stopsModel);
-			this.serverDown = reason !== null;
-			if (reason) {
-				this.fail(reason, true);
+			const failure = await refresh(!now.stopsModel);
+			this.serverDown = failure?.down ?? false;
+			if (failure) {
+				this.fail(failure.reason, failure.down);
 				return false;
 			}
 		}

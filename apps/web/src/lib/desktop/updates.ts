@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type { RunningWork } from '@/lib/apis/running';
+import { hasDrafts } from '@/lib/chat/drafts';
+import { unsavedWork } from '@/lib/ui/unsavedWork';
 
 /** The desktop app's update, as apps/desktop/src/updates.ts sends it. */
 export type UpdateState = {
-	/** `updated`: another window of the app applied one, and this one still shows the page from before. */
+	/** `updated`: one was applied, and this window still shows the page from before. */
 	status: 'none' | 'available' | 'applying' | 'failed' | 'updated';
 	/** Names this offer; the app acts only on the one it last sent. */
 	offer: number;
@@ -11,6 +13,10 @@ export type UpdateState = {
 	effect: 'none' | 'desktop' | 'page' | 'backend' | 'restart' | 'blocked';
 	stopsModel: boolean;
 	desktop: boolean;
+	/** Built and waiting: the page that asked looks once more at what is running, then applies it. */
+	built?: boolean;
+	/** Another app window is open. */
+	otherWindows?: boolean;
 	step?: string;
 	message?: string;
 	/** After a failure: the server is down until everything is restarted. */
@@ -43,11 +49,15 @@ const JOBS: Record<RunningWork['jobs'][number], string> = {
 
 /**
  * What applying `update` ends or loses, one line each; empty when it can go
- * ahead unasked. `work` is null when the server could not say.
+ * ahead unasked. `work` is null when the server could not say. A page keeps
+ * its unsaved work through an update, since it then waits to be reloaded; only
+ * a full restart closes it.
  */
-export function whatUpdatingEnds(update: UpdateState, work: RunningWork | null, unsaved: boolean): string[] {
+export function whatUpdatingEnds(update: UpdateState, work: RunningWork | null): string[] {
+	if (update.effect === 'page') return [];
 	const lines: string[] = [];
-	if (update.effect !== 'page') {
+	// After a failure that left no server, nothing is running on it.
+	if (!update.needsRestart) {
 		if (!work) lines.push('Anything still running. The server did not say what is.');
 		if (work && work.replies > 0) {
 			const replies = work.replies === 1 ? '1 reply' : `${work.replies} replies`;
@@ -63,9 +73,15 @@ export function whatUpdatingEnds(update: UpdateState, work: RunningWork | null, 
 		}
 		if (work?.served && stopsModel(update)) lines.push(`The served model, ${work.served}`);
 	}
-	if (unsaved) lines.push('Unsaved changes on this page');
+	if (!restartsAll(update)) return [...lines, ...unsavedWork(true)];
+	lines.push(...unsavedWork());
+	if (hasDrafts()) lines.push('Messages you have typed but not sent');
+	if (update.otherWindows) lines.push('Anything unsaved in your other local-llm windows');
 	return lines;
 }
+
+/** Whether applying it closes the app and opens it again. */
+const restartsAll = (update: UpdateState) => update.effect === 'restart' || update.needsRestart === true;
 
 /** Whether the served model stops too: a full restart takes everything down. */
 export const stopsModel = (update: UpdateState) => update.stopsModel || update.effect === 'restart';

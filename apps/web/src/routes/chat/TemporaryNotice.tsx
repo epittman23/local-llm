@@ -58,7 +58,7 @@ export function TemporaryNotice() {
  * would silently refuse to close.
  */
 export function useLeaveWarning(active: boolean) {
-	useUnsavedWork(active);
+	useUnsavedWork(active, 'This temporary chat');
 	useEffect(() => {
 		if (!active || 'lllmDesktop' in window) return;
 		const ask = (event: BeforeUnloadEvent) => event.preventDefault();
