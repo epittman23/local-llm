@@ -696,7 +696,9 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   from `@playwright/test`: it auto-applies `no-socket-proxy.ts`, which
   answers the app's Socket.IO connection in the browser and never
   completes the handshake (it began as the fix for a proxied websocket
-  that crashed the dev server the suite used to run against). `workspace-helpers.ts` is the shared session/config mock for
+  that crashed the dev server the suite used to run against). `accessibility.ts`
+  is the axe scan the page specs call; `ui-screenshots.spec.ts` compares `/ui`
+  with the pictures in its `-snapshots/` folder. `workspace-helpers.ts` is the shared session/config mock for
   the workspace and admin specs; `fake-socket.ts` is a minimal Socket.IO
   server (over `page.routeWebSocket`) for specs that need live events.
 

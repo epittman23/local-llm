@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -409,4 +410,11 @@ test.describe('workspace model editor', () => {
 		await picker.getByRole('option', { name: /Handbook/ }).click();
 		await expect(page.getByRole('button', { name: 'Remove Handbook' })).toBeVisible();
 	});
+});
+
+test('/workspace/models has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockModelsApi(page, [model(1), model(2, { write_access: false })]);
+	await page.goto('/workspace/models');
+	await expectAccessible(page, page.getByRole('link', { name: 'New chat with Model 1' }));
 });

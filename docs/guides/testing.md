@@ -286,6 +286,10 @@ port, and never reuse a server already there, so with `make frontend`
 running they refuse to start. Stop it first: `global-teardown.ts` runs
 `astro dev stop`, which would stop it anyway.
 
+The suite also scans the main pages with axe and compares pictures of
+`/ui`. What each covers, and how to record new pictures after a change that
+was meant, is in [ui-standard.md](ui-standard.md#what-the-playwright-suite-checks).
+
 Because Playwright mocks the backend, a change that touches the
 frontend/backend seam also needs a real run against the backend: the
 owner's running stack with the agent account (below, "Agent account"), or

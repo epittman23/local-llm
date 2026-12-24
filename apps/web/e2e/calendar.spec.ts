@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { fakeSocketServer } from './fake-socket';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
@@ -263,4 +264,15 @@ test('a calendar reminder from the socket shows as a toast on any page, and open
 	await expect(toast).toContainText('Starting in 5 minutes');
 	await toast.getByRole('button', { name: 'Open' }).click();
 	await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test('/calendar has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page, {
+		role: 'user',
+		features: { enable_calendar: true },
+		featurePermissions: { calendar: true }
+	});
+	await mockCalendar(page, [event('e1', 'personal', 'Dentist', '2026-09-16T09:30:00')]);
+	await page.goto('/calendar');
+	await expectAccessible(page, page.getByText('Dentist').first());
 });

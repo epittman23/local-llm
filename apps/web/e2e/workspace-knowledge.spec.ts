@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectAccessible } from './accessibility';
 import { expect, test } from './test';
 import { mockWorkspaceBackend } from './workspace-helpers';
 
@@ -472,4 +473,11 @@ test.describe('workspace knowledge base', () => {
 		await expect(page.getByText('4 files added')).toBeVisible();
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
 	});
+});
+
+test('/workspace/knowledge has no accessibility findings', async ({ page }) => {
+	await mockWorkspaceBackend(page);
+	await mockKnowledgeApi(page, [kb(1), kb(2, { write_access: false })]);
+	await page.goto('/workspace/knowledge');
+	await expectAccessible(page, page.getByText('Base 1', { exact: true }));
 });

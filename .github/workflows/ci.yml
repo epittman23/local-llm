@@ -166,7 +166,7 @@ jobs:
       - run: bun install --frozen-lockfile
       # No --with-deps: ubuntu-latest already carries every library Chromium
       # loads, so all it added was nine CJK/Thai/X font packages, which no
-      # test needs (no screenshot or layout assertions), from an Ubuntu mirror
+      # test needs (the /ui pictures use the app's own fonts), from an Ubuntu mirror
       # that stalled the step at 6-12 min in 5 of 28 runs on 2026-11-06
       # (16-33 s otherwise). A runner image that drops a library fails at
       # browser launch with Playwright's "Host system is missing
