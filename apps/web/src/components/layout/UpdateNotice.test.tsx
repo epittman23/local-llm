@@ -141,6 +141,23 @@ describe('UpdateNotice', () => {
 		expect(bridge.apply).not.toHaveBeenCalledWith(6);
 	});
 
+	it('does not ask again when less is running than was agreed to', async () => {
+		vi.mocked(getRunningWork).mockResolvedValue({ ...IDLE, replies: 2 });
+		await show(BACKEND);
+		await press('Update available');
+		await press('Update Anyway');
+		vi.mocked(getRunningWork).mockResolvedValue({ ...IDLE, replies: 1 });
+		await act(async () => send({ ...BACKEND, offer: 4, built: true }));
+		expect(bridge.apply).toHaveBeenLastCalledWith(4);
+	});
+
+	it('names another window that opened after the offer', async () => {
+		await show({ ...BACKEND, effect: 'restart', otherWindows: false });
+		bridge.get.mockResolvedValueOnce({ ...BACKEND, effect: 'restart', otherWindows: true });
+		await press('Update available');
+		expect(screen.getByRole('alertdialog')).toHaveTextContent('your other local-llm windows');
+	});
+
 	it('names a reply only this page receives, and for a full restart everything the window holds', () => {
 		renderHook(() => useUnsavedWork(true, 'A reply in the Playground', true));
 		renderHook(() => useUnsavedWork(true));

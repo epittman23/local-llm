@@ -186,7 +186,11 @@ describe('offering and applying', () => {
 				fastForward: step('merge', null)
 			},
 			build: step('build', true),
-			swap: vi.fn(() => void order.push('swap')),
+			prepare: vi.fn(async () => null),
+			swap: vi.fn(() => {
+				order.push('swap');
+				return () => void order.push('swap back');
+			}),
 			refresh: step('refresh', null),
 			stopModel: step('stop model', undefined),
 			restart: vi.fn(),
@@ -359,6 +363,38 @@ describe('offering and applying', () => {
 		await apply();
 		expect(deps.restart).not.toHaveBeenCalled();
 		expect(done).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps the way back to a server when the offer that replaced the failure goes away', async () => {
+		local = [SERVER];
+		await updates.look(false);
+		await updates.look(false);
+		deps.refresh.mockResolvedValueOnce(DOWN);
+		await apply();
+		local = [PAGE];
+		await updates.look(false);
+		await updates.look(false);
+		expect(updates.state.status).toBe('available');
+		updates.dismiss(updates.state.offer);
+		expect(updates.state).toMatchObject({ status: 'failed', needsRestart: true });
+		local = [];
+		await updates.look(false);
+		await apply();
+		expect(deps.restart).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves the interface in use alone when the backend is not replaced', async () => {
+		local = [SERVER, PAGE];
+		await updates.look(false);
+		await updates.look(false);
+		await apply();
+		deps.prepare.mockResolvedValueOnce('busy');
+		await apply();
+		expect(order).toEqual(['build']);
+		expect(updates.state).toMatchObject({ status: 'failed', message: 'busy', needsRestart: false });
+		deps.refresh.mockResolvedValueOnce({ reason: 'not replaced', down: false });
+		await apply();
+		expect(order).toEqual(['build', 'swap', 'swap back']);
 	});
 
 	it('stops the model itself for a serving change when no backend is left to', async () => {

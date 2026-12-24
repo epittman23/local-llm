@@ -81,6 +81,7 @@ const h = vi.hoisted(() => {
 		ownedFails: { rename: false, rm: false },
 		/** The backend's boot id, as /api/version gives it. */
 		bootId: 'first' as string | null,
+		terminalBackend: false,
 		/** Whether the backend process has ended under a reloader that lives on. */
 		backendEnded: false,
 		/** Snapshots of the checkout, in the order they are taken; the last one repeats. */
@@ -207,6 +208,7 @@ const h = vi.hoisted(() => {
 		state.ownedFails = { rename: false, rm: false };
 		state.pageLoad = null;
 		state.bootId = 'first';
+		state.terminalBackend = false;
 		state.backendEnded = false;
 		state.trees = ['t0'];
 		state.changes = [];
@@ -243,13 +245,15 @@ vi.mock('./stack', async (original) => ({
 	isUiStale: async () => false,
 	readProcStat: (pid: number) => h.state.procs.get(pid) ?? { comm: 'make', startTicks: '1' },
 	servedLlama: async () => h.state.served,
-	// Nothing answers before the stack starts, so the app starts its own.
+	// Nothing answers before the stack starts, so the app starts its own, unless a terminal's backend is up.
 	probe: async (url: string) =>
 		url.endsWith('/ready')
 			? h.state.ready()
 			: url.startsWith('http://localhost:5174') && h.state.devServer
 				? 200
-				: null,
+				: url.endsWith('/health') && h.state.terminalBackend
+					? 200
+					: null,
 	fetchText: async (url: string) => h.state.devServer?.(url) ?? null,
 	spawnInGroup: () => {
 		h.state.spawned++;
@@ -1441,6 +1445,17 @@ test('a backend too busy to say which one it is is not replaced', async () => {
 	expect(updateState()).toMatchObject({ status: 'failed', needsRestart: false });
 	expect(updateState().message).toContain('too busy');
 	expect(existsSync(userFile('reload/refresh.py'))).toBe(false);
+});
+
+test('attaching to a terminal backend forgets a model it has taken back', async () => {
+	h.state.procs.set(555, { comm: 'llama-server', startTicks: '9' });
+	writeFileSync(userFile('llama.json'), JSON.stringify({ pid: 555, startTicks: '9' }));
+	h.state.terminalBackend = true;
+	await launch();
+	appWindows()[0]?.emit('ready-to-show');
+	await tick(20);
+	expect(h.state.spawned).toBe(0);
+	expect(existsSync(userFile('llama.json'))).toBe(false);
 });
 
 test('a start that fails after such a restart still offers to stop the model on quitting', async () => {

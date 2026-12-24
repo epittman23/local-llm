@@ -382,8 +382,8 @@ export function buildUpdateCommand(repo: string): string {
 	return `${buildUiCommand(repo)} --outDir ${shellQuote(join(UPDATE_BUILD, 'new'))}`;
 }
 
-/** Puts an update's build in place of the interface in use; the one before is put back if that fails. */
-export function swapBuild(repo: string): void {
+/** Puts an update's build in place of the interface in use; gives what puts the one before back, as a failure here does itself. */
+export function swapBuild(repo: string): () => void {
 	const web = join(repo, 'apps', 'web');
 	const [dist, next, old] = [join(web, 'dist'), join(web, UPDATE_BUILD, 'new'), join(web, UPDATE_BUILD, 'old')];
 	if (!existsSync(join(next, 'index.html'))) throw new Error('The build left no interface to put in place.');
@@ -395,7 +395,11 @@ export function swapBuild(repo: string): void {
 		if (existsSync(old)) renameSync(old, dist);
 		throw error;
 	}
-	rmSync(old, { recursive: true, force: true });
+	return () => {
+		if (!existsSync(old)) return;
+		rmSync(dist, { recursive: true, force: true });
+		renameSync(old, dist);
+	};
 }
 
 export function composeDownCommand(repo: string): string {

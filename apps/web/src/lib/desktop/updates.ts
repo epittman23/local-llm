@@ -80,6 +80,20 @@ export function whatUpdatingEnds(update: UpdateState, work: RunningWork | null):
 	return lines;
 }
 
+/** What someone agreed to end: the lines they read, and the work those were made from. */
+export type Agreed = { ends: string[]; work: RunningWork | null };
+
+/** Whether updating now would end more than that; fewer replies or uploads than agreed to is not more. */
+export function endsMore(update: UpdateState, work: RunningWork | null, agreed: Agreed): boolean {
+	const beyond = (now: number, before = 0) => (now > before ? now : 0);
+	const since = work && {
+		...work,
+		replies: beyond(work.replies, agreed.work?.replies),
+		uploads: beyond(work.uploads, agreed.work?.uploads)
+	};
+	return whatUpdatingEnds(update, since).some((line) => !agreed.ends.includes(line));
+}
+
 /** Whether applying it closes the app and opens it again. */
 const restartsAll = (update: UpdateState) => update.effect === 'restart' || update.needsRestart === true;
 

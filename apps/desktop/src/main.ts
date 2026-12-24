@@ -357,11 +357,9 @@ function openApp(url: string): Promise<void> {
 			win.show();
 			dispatch({ type: 'complete', at: Date.now() });
 			phase = 'running';
-			if (owned) {
-				// Its backend is up, and has taken back what an earlier one left.
-				rmSync(LEFT_LLAMA_FILE, { force: true });
-				pollLlama();
-			}
+			// A backend is up here, this app's or a terminal's, and has taken back what an earlier one left.
+			if (isLocalOrigin(new URL(config.serverUrl).origin)) rmSync(LEFT_LLAMA_FILE, { force: true });
+			if (owned) pollLlama();
 			startLooking();
 			if (statusView === 'progress') statusWindow?.destroy();
 			resolve();
@@ -920,6 +918,7 @@ function createUpdates(repo: string, origin: string, baseline: Baseline): Update
 			const code = await runBuild(buildUpdateCommand(repo), new AbortController().signal);
 			return code === 0;
 		},
+		prepare: () => prepareRefresh(origin),
 		swap: () => swapBuild(repo),
 		refresh: (keepModel) => refreshBackend(origin, keepModel),
 		stopModel: async () => {
@@ -968,23 +967,33 @@ function stopLooking(): void {
 	lookTimer = null;
 }
 
+/** Which process the backend about to be replaced is; null when none is left. */
+let replacing: string | null = null;
+
+/**
+ * Learns that, before anything is replaced: a busy backend that does not
+ * answer in time would otherwise pass for its own successor at its next
+ * answer. Gives why it cannot be replaced now, or null.
+ */
+async function prepareRefresh(origin: string): Promise<string | null> {
+	const ended = owned ? watchBackend(owned.pgid) : () => true;
+	replacing = await bootId(origin);
+	for (let tries = 0; replacing === null && !backendLost && !ended() && tries < BOOT_ID_TRIES; tries++) {
+		await sleep(500);
+		replacing = await bootId(origin);
+	}
+	return replacing === null && !backendLost && !ended()
+		? 'The server is too busy to be updated now. Try again in a moment.'
+		: null;
+}
+
 /** Replaces the backend process while make and the services stay up. */
 async function refreshBackend(origin: string, keepModel: boolean): Promise<RefreshFailure | null> {
 	const pgid = owned?.pgid;
 	if (!pgid) return { reason: 'The server is no longer running.', down: true };
 	// So a backend that does not come back leaves the model it served known here.
 	await learnLlama();
-	// Known before anything is replaced: a busy backend that does not answer in time would
-	// otherwise pass for its own successor at its next answer.
 	const ended = watchBackend(pgid);
-	let before = await bootId(origin);
-	for (let tries = 0; before === null && !backendLost && !ended() && tries < BOOT_ID_TRIES; tries++) {
-		await sleep(500);
-		before = await bootId(origin);
-	}
-	if (before === null && !backendLost && !ended()) {
-		return { reason: 'The server is too busy to be updated now. Try again in a moment.', down: false };
-	}
 	const began = Date.now();
 	let answered: string | null = null;
 	if (keepModel) writeFileSync(REFRESH_MARKER, '');
@@ -996,13 +1005,13 @@ async function refreshBackend(origin: string, keepModel: boolean): Promise<Refre
 			{
 				ready: async () => {
 					answered = await bootId(origin);
-					return answered !== null && answered !== before && (await probe(`${origin}/ready`)) === 200;
+					return answered !== null && answered !== replacing && (await probe(`${origin}/ready`)) === 200;
 				},
 				cancelled: () => false,
 				stopped: () => {
 					if (!groupAlive(pgid)) return 'The server stopped during the update.';
 					if (ended()) return 'The server did not start with the update. The log shows why.';
-					return answered !== null && answered === before && Date.now() - began > REFRESH_BEGIN_MS
+					return answered !== null && answered === replacing && Date.now() - began > REFRESH_BEGIN_MS
 						? NOT_REPLACED
 						: null;
 				},

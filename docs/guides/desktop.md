@@ -186,12 +186,13 @@ stored results, and Benchmarks > Pre-screen starts it again.
 - **Unsaved work survives an update.** The page that asked reloads itself only
   when it holds nothing a reload would lose: no unsaved edits, no temporary
   chat, no message being edited, no unsent attachments. Otherwise it stays as
-  it is, on the new backend, with a **Reload** button that asks. A full
+  it is, on the new backend, with a **Reload** button that asks. Until then, parts of that page
+  it had not opened yet (a settings tab, a diagram) may not load. A full
   restart does close the windows, so its dialog names unsaved work first; it
   does not name what the Playground's boxes hold, which is lost.
 - **The page can be used while the interface is built.** When the backend is
   to be replaced after a build, the page asks once more what is running, and
-  the dialog comes back only if something new has begun.
+  the dialog comes back only if more would stop than you agreed to.
 
 - **What counts as changed** is content, not commits: the watched files are
   compared with how they were when the stack started, or was last updated.
@@ -219,7 +220,8 @@ stored results, and Benchmarks > Pre-screen starts it again.
   model.
 - **Other app windows** say "local-llm was updated" and have **Reload**.
 - **A backend that is not replaced** (too busy to answer, or it did not react
-  within 45 s) goes on as it was, and the notice offers **Try again**.
+  within 45 s) goes on as it was, with the interface it had, and the notice offers
+  **Try again**.
 - **`infra/.env`** is not in git, so a change to it is never offered. Restart
   the app for it.
 

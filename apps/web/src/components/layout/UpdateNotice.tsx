@@ -5,7 +5,15 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { pageTopBottom } from '@/components/layout/topBand';
 import { Button } from '@/components/ui/button';
 import { getRunningWork, type RunningWork } from '@/lib/apis/running';
-import { stopsModel, type UpdateState, updatesBridge, useUpdateStore, whatUpdatingEnds } from '@/lib/desktop/updates';
+import {
+	type Agreed,
+	endsMore,
+	stopsModel,
+	type UpdateState,
+	updatesBridge,
+	useUpdateStore,
+	whatUpdatingEnds
+} from '@/lib/desktop/updates';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { unsavedWork } from '@/lib/ui/unsavedWork';
 
@@ -26,10 +34,10 @@ function reload() {
 export function UpdateNotice() {
 	const update = useUpdateStore((s) => s.update);
 	const token = useAuthStore((s) => s.token) ?? '';
-	const [asking, setAsking] = useState<{ offer: number; ends: string[]; work: RunningWork | null } | null>(null);
+	const [asking, setAsking] = useState<(Agreed & { offer: number }) | null>(null);
 	const [checking, setChecking] = useState(false);
 	/** What this window agreed to end when it started the update under way; null when it started none. */
-	const agreed = useRef<string[] | null>(null);
+	const agreed = useRef<Agreed | null>(null);
 
 	useEffect(() => {
 		const bridge = updatesBridge();
@@ -55,23 +63,26 @@ export function UpdateNotice() {
 		return stop;
 	}, []);
 
-	const apply = (ends: string[]) => {
+	const apply = (accepted: Agreed) => {
 		setAsking(null);
 		if (update.status === 'updated') {
 			reload();
 			return;
 		}
-		agreed.current = ends;
+		agreed.current = accepted;
 		void updatesBridge()?.apply(update.offer);
 	};
 
 	/** Updates, after a question unless nothing ends but what `accepted` names already. */
-	const ask = async (accepted: string[] = []) => {
+	const ask = async (accepted: Agreed = { ends: [], work: null }) => {
 		if (checking) return;
 		let ends: string[];
+		let more: boolean;
 		let work: RunningWork | null = null;
-		if (update.status === 'updated') ends = unsavedWork();
-		else {
+		if (update.status === 'updated') {
+			ends = unsavedWork();
+			more = ends.length > 0;
+		} else {
 			if (update.effect !== 'page' && !update.needsRestart) {
 				setChecking(true);
 				work = await getRunningWork(token).catch(() => null);
@@ -79,13 +90,19 @@ export function UpdateNotice() {
 				// Another offer came while the server was asked: what was clicked is no longer what is shown.
 				if (useUpdateStore.getState().update.offer !== update.offer) return;
 			}
-			ends = whatUpdatingEnds(update, work);
+			// Asked anew: a window may have opened or closed since the offer was sent.
+			const now = await updatesBridge()
+				?.get()
+				.catch(() => undefined);
+			const current = { ...update, otherWindows: now?.otherWindows };
+			ends = whatUpdatingEnds(current, work);
+			more = endsMore(current, work, accepted);
 		}
-		if (ends.every((line) => accepted.includes(line))) apply(ends);
+		if (!more) apply({ ends, work });
 		else setAsking({ offer: update.offer, ends, work });
 	};
 
-	const askAgain = useEffectEvent((accepted: string[]) => void ask(accepted));
+	const askAgain = useEffectEvent((accepted: Agreed) => void ask(accepted));
 	useEffect(() => {
 		const accepted = agreed.current;
 		if (!accepted || update.status === 'applying' || update.status === 'none') return;
@@ -116,7 +133,7 @@ export function UpdateNotice() {
 				title={reloading ? 'Reload this window?' : 'Update local-llm now?'}
 				confirmLabel={reloading ? 'Reload Anyway' : 'Update Anyway'}
 				destructive
-				onConfirm={() => apply(asking?.ends ?? [])}
+				onConfirm={() => asking && apply(asking)}
 			>
 				<p>{reloading ? 'Reloading loses:' : 'Updating now stops or loses:'}</p>
 				<ul className="my-2 list-disc pl-5 text-left">

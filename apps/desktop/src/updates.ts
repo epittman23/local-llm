@@ -255,7 +255,7 @@ export class Checkout {
 
 /** What the page is told (apps/web/src/lib/desktop/updates.ts reads the same shape). */
 export interface UpdateState {
-	/** `updated` is for a window other than the one that asked: it still shows the page from before. */
+	/** `updated`: one is in place, and this window still shows the page from before. */
 	status: 'none' | 'available' | 'applying' | 'failed' | 'updated';
 	/** Names this offer: apply and dismiss act only on the one the page has shown. */
 	offer: number;
@@ -295,8 +295,10 @@ export interface Deps {
 	checkout: CheckoutLike;
 	/** Builds the interface beside the one in use; false when it failed. */
 	build: () => Promise<boolean>;
-	/** Puts the built interface in place. */
-	swap: () => void;
+	/** Before anything is replaced: why the backend cannot be now, or null. */
+	prepare: () => Promise<string | null>;
+	/** Puts the built interface in place; gives what puts the one before back. */
+	swap: () => () => void;
 	/** Replaces the backend process; null when the new one answers. */
 	refresh: (keepModel: boolean) => Promise<RefreshFailure | null>;
 	/** Stops the served model itself, for when no backend is left to do it. */
@@ -408,7 +410,7 @@ export class Updates {
 		if (!offer) {
 			this.offer = null;
 			// Nothing is left to try again, unless the server is down.
-			if (this.state.status !== 'none' && !this.state.needsRestart) this.set(NO_UPDATE);
+			if (this.state.status !== 'none' && !this.state.needsRestart) this.withdraw();
 			return;
 		}
 		const key = offer.key + (offer.blocked ?? '');
@@ -435,7 +437,13 @@ export class Updates {
 		if (offer !== this.state.offer || this.running) return;
 		if (this.offer) this.dismissed = this.offer.key + (this.offer.blocked ?? '');
 		this.offer = null;
-		this.set(NO_UPDATE);
+		this.withdraw();
+	}
+
+	/** Nothing is on offer any more; without a server, the way to bring it back still is. */
+	private withdraw(): void {
+		if (this.serverDown) this.fail('The server is not running since the last update.', true);
+		else this.set(NO_UPDATE);
 	}
 
 	/** Applies the offer the page showed; `done` runs once it is in place. */
@@ -482,7 +490,7 @@ export class Updates {
 	}
 
 	private async run(agreed: Offer): Promise<boolean> {
-		const { checkout, build, swap, refresh, restart, applied, stopModel } = this.deps;
+		const { checkout, build, prepare, swap, refresh, restart, applied, stopModel } = this.deps;
 		this.step('Getting the changes');
 		if (agreed.sha) {
 			const refused = await checkout.fastForward(agreed.sha);
@@ -514,6 +522,7 @@ export class Updates {
 		}
 		// A backend stops its own model; with none left, this app has to.
 		if (this.serverDown && now.stopsModel) await stopModel();
+		if (this.closing) return false;
 		if (now.effect === 'restart') {
 			this.step('Restarting local-llm');
 			restart();
@@ -533,17 +542,26 @@ export class Updates {
 				return false;
 			}
 		}
+		const replaces = now.effect === 'backend' || this.serverDown;
+		const refused = replaces ? await prepare() : null;
+		if (refused) {
+			this.fail(refused);
+			return false;
+		}
 		if (this.closing) return false;
 		this.critical = true;
+		let undo = () => {};
 		if (now.buildsUi) {
 			this.builtTree = '';
-			swap();
+			undo = swap();
 		}
-		if (now.effect === 'backend' || this.serverDown) {
+		if (replaces) {
 			this.step('Restarting the server');
 			const failure = await refresh(!now.stopsModel);
 			this.serverDown = failure?.down ?? false;
 			if (failure) {
+				// The backend that goes on is the one the old interface was made for.
+				if (!failure.down) undo();
 				this.fail(failure.reason, failure.down);
 				return false;
 			}
