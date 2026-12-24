@@ -138,8 +138,8 @@ with `LLLM_STOP_JOBS_ON_SHUTDOWN=true`.
   open stream, such as the Serve page's log.
 - **The backend stops its own jobs on exit:** a Tests job, a tune sweep, a
   pre-screen and its Optuna dashboard, and then the served `llama-server`.
-  By default all of them but a pre-screen outlive the backend (llama-cpp.md,
-  Serving; benchmarks.md, The pre-screen). They are stopped under the same
+  By default the served model and the dashboard outlive the backend
+  (llama-cpp.md, Serving; benchmarks.md, The pre-screen). They are stopped under the same
   `==> Stopping benchmark jobs` step.
 
 It runs `make` through your login shell (`$SHELL -lc`), so `uv`, `bun`, `node`

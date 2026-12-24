@@ -17,6 +17,8 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from local_llm import main
 from local_llm import tasks as registry
 
@@ -75,7 +77,13 @@ def test_stop_all_tasks_does_not_wait_past_its_limit(monkeypatch):
     assert asyncio.run(scenario()) < 1
 
 
-def test_shutdown_stops_the_chat_tasks_before_closing_the_pool(monkeypatch):
+@pytest.mark.parametrize('refreshing', [False, True])
+def test_shutdown_stops_the_chat_tasks_before_closing_the_pool(monkeypatch, tmp_path, refreshing):
+    marker = tmp_path / 'refresh'
+    monkeypatch.setenv('LLLM_REFRESH_MARKER', str(marker))
+    if refreshing:
+        marker.touch()
+    kept: list[bool] = []
     order: list[str] = []
 
     async def stop_all_tasks(wait_seconds):
@@ -102,7 +110,8 @@ def test_shutdown_stops_the_chat_tasks_before_closing_the_pool(monkeypatch):
         scheduler_worker_loop=background,
     )
 
-    async def stop_jobs():
+    async def stop_jobs(*, keep_served):
+        kept.append(keep_served)
         order.append('stop served model and jobs')
 
     monkeypatch.setattr(main, 'LLLM_STOP_JOBS_ON_SHUTDOWN', True)
@@ -113,6 +122,9 @@ def test_shutdown_stops_the_chat_tasks_before_closing_the_pool(monkeypatch):
     # Replies first: one may be streaming from the served model.
     assert order.index('stop chat tasks') < order.index('stop served model and jobs')
     assert order.index('stop chat tasks') < order.index('close pool')
+    # Only a refresh, which the marker announces, leaves the served model running.
+    assert kept == [refreshing]
+    assert not marker.exists()
 
 
 def test_a_reply_started_while_stopping_is_stopped_too(monkeypatch):

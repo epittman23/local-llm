@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (latest): **A restarted backend takes back the model it was
+  serving (phase 2 of
+  [desktop-start-options.md](plans/desktop-start-options.md)).** The served
+  `llama-server` already outlived a restart, but the new backend did not know
+  it: Serve read "Stopped", and closing the app left it holding the GPU. The
+  Serve page's server and its recorder are now started outside asyncio, whose
+  subprocess kills a running child when its handle closes; the server writes
+  its own log file; and a record names both by pid and start time. A file was
+  chosen over a table because it describes processes of this machine, not
+  results. Nothing passed to `llama-server` changed, so neither did any
+  `config_id`. A refresh marker lets the desktop's backend stop everything
+  but the model when it is only being replaced, `/api/version` gives each
+  process an id, and `/api/running` says what a restart would end. The docs
+  had said that a tune sweep outlives the backend; it never did since it
+  became a task of the backend's process, and they now say so.
 - **2026-12-24** (later): **The desktop app asks for start options before it
   starts anything (phase 1 of
   [desktop-start-options.md](plans/desktop-start-options.md)).** Start

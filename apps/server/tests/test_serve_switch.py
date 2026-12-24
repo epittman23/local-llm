@@ -343,3 +343,17 @@ def test_check_reports_ready_from_llama_servers_health(world, monkeypatch):
     assert loading['ready'] is False
     assert loaded['ready'] is True
     assert gone['ready'] is False
+
+
+def test_the_old_servers_log_is_read_to_its_end_before_the_new_one_starts(client, world, monkeypatch):
+    first = _serve(client)
+    seen = []
+
+    async def finish_draining():
+        seen.append((serve_router._job is first, first.running))
+
+    monkeypatch.setattr(serve_router, '_finish_draining', finish_draining)
+
+    assert client.post('/switch', json={'profile': 'ling3', 'stop_jobs': []}).status_code == 200
+    assert seen == [(True, False)]
+    assert serve_router._job is not first

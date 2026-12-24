@@ -293,10 +293,13 @@ applies it in the same change.
 - `make backend` pins `DATA_DIR` to `apps/server/data` (uploads, caches,
   benchmark datasets and reports), so the location never moves with the
   code; a hand-started backend defaults to the same place.
-- A served `llama-server` and a tune sweep outlive the backend on purpose,
-  so a `--reload` restart keeps the model up. A Tests job does not: it is a
-  task in the backend's process, so a restart ends it and its log, and the
-  Tests page opens empty until the next job (checked 2026-12-10). A
+- A served `llama-server` outlives the backend on purpose, so a `--reload`
+  restart keeps the model up, and the next backend takes it back from its
+  record in `DATA_DIR/serving/served.json` (since 2026-12-24;
+  `serving/detached.py`): Serve shows it running and can stop it. A Tests
+  job does not: it is a task in the backend's process, so a restart ends it
+  and its log, and the Tests page opens empty until the next job (checked
+  2026-12-10). A tune sweep is such a task too and can be resumed. A
   pre-screen does not either: its orchestrator runs in the backend, so every shutdown stops it
   (`stop_prescreen()`), once open responses close (the page's stream ends
   every 30 s). A sweep a dead backend left open is closed at the next
@@ -305,7 +308,9 @@ applies it in the same change.
   `LLLM_STOP_JOBS_ON_SHUTDOWN=true` makes the lifespan teardown stop all
   of them, the dashboard included (`routers/benchmarks/__init__.py`'s
   `shutdown()`), for a backend that should leave nothing behind; pair it with a graceful-shutdown timeout, or
-  an open stream can keep the teardown from ever running.
+  an open stream can keep the teardown from ever running. When the file
+  `LLLM_REFRESH_MARKER` names exists, that one teardown leaves the served
+  model up (`utils/refresh.py`), for a backend being replaced, not closed.
 - The database schema is append-only (see the maintenance policy).
 
 ## Frontend (`apps/web`)

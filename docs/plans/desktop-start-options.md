@@ -1,6 +1,6 @@
 # Desktop start options and in-place updates
 
-Status: phase 1 **built** (2026-12-24); phases 2 and 3 **planned, not
+Status: phases 1 and 2 **built** (2026-12-24); phase 3 **planned, not
 built**. Approved by the owner on 2026-12-24. Three phases, one PR each, after this plan's
 own docs PR.
 
@@ -169,8 +169,9 @@ leave the model running and replies unsaved.
   works, and closing the app stops it. The launch flags do not change, so
   neither does the `config_id` fingerprint.
 - **What is running:** one admin endpoint lists the chat replies, the
-  benchmark jobs, the uploads being processed, the sandboxes with a command
-  running and the served model, for the dialog.
+  benchmark jobs, the uploads being processed and the served model, for the
+  dialog (`GET /api/running`). Sandboxes are left out: a command in one
+  belongs to a reply that is counted already.
 
 ### The notification and the dialog
 

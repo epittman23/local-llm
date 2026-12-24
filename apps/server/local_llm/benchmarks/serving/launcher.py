@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from local_llm.benchmarks.serving.build_info import llama_server_build
+from local_llm.benchmarks.serving.detached import DetachedProcess, ServedRecord, start_ticks
 from local_llm.benchmarks.serving.fingerprint import FIT, config_id, config_lines
 from local_llm.benchmarks.serving.model_name import split_model
 from local_llm.benchmarks.serving.power_cap import HostCaps, host_caps
@@ -57,6 +58,10 @@ DEFAULT_LOG_VERBOSITY = 4
 #: the network. LLAMA_HOST=0.0.0.0 is the explicit opt-in.
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 8090
+
+#: How a detached server's log file is followed: how much is read at a time (and of an old log at first), and how often.
+FOLLOW_BYTES = 256 * 1024
+FOLLOW_SECONDS = 0.2
 
 
 class LauncherError(RuntimeError):
@@ -319,6 +324,12 @@ class ServeProcess:
     the recorder, so a caller that never drains it also means the recorder
     never sees any model-load detail, not just a caller that misses a log
     view.
+
+    **With `record_path` set (the Serve page), both children outlive this
+    backend** and the next one takes them back with `adopt()`. The server then
+    writes its log file itself, so no pipe breaks when the backend goes, and
+    `lines()` follows that file. A sweep's and a pre-screen's candidates leave
+    it unset: they are stopped with the job that started them.
     """
 
     config: ResolvedConfig
@@ -331,8 +342,11 @@ class ServeProcess:
     #: on the run (benchmark_run.profile_version_id). None for an ad-hoc config.
     profile_version_id: int | None = None
 
-    server_proc: asyncio.subprocess.Process | None = None
-    telemetry_proc: asyncio.subprocess.Process | None = None
+    #: Where to record the running server for a later backend (detached.py); None keeps it this backend's own.
+    record_path: Path | None = None
+
+    server_proc: asyncio.subprocess.Process | DetachedProcess | None = None
+    telemetry_proc: asyncio.subprocess.Process | DetachedProcess | None = None
     server_log_path: Path | None = None
     warning: str | None = None
     #: Set if telemetry was requested but could not be started (no
@@ -340,13 +354,73 @@ class ServeProcess:
     #: posture of warning and not recording, rather than refusing to serve.
     telemetry_warning: str | None = None
 
-    _log_file: object | None = None
+    _log_file: BinaryIO | None = None
     _telemetry_task: asyncio.Task | None = None
 
     def __post_init__(self) -> None:
         self.llama_bin = self.llama_bin or os.environ.get('LLAMA_BIN') or str(Path.home() / 'llama.cpp/build/bin')
         self.host = self.host or os.environ.get('LLAMA_HOST') or DEFAULT_HOST
         self.port = self.port or int_env('LLAMA_PORT', DEFAULT_PORT)
+
+    @classmethod
+    def adopt(cls, record_path: Path) -> ServeProcess | None:
+        """The server an earlier backend recorded at `record_path`, if that same process still runs."""
+        record = ServedRecord.read(record_path)
+        if record is None:
+            return None
+        telemetry = None
+        if record.telemetry_pid is not None and start_ticks(record.telemetry_pid) == record.telemetry_ticks:
+            telemetry = DetachedProcess(record.telemetry_pid, record.telemetry_ticks)
+        server = DetachedProcess(record.server_pid, record.server_ticks)
+        if server.returncode is not None:
+            record_path.unlink(missing_ok=True)
+            if telemetry is None:  # else it may still be reading the log, on its way out
+                Path(record.log_path).unlink(missing_ok=True)
+            return None
+        job = cls(
+            config=record.config,
+            host=record.host,
+            port=record.port,
+            llama_bin=record.llama_bin,
+            profile_version_id=record.profile_version_id,
+            record_path=record_path,
+        )
+        job.server_proc = server
+        job.telemetry_proc = telemetry
+        job.server_log_path = Path(record.log_path)
+        if telemetry is None:
+            job.telemetry_warning = 'the telemetry recorder of this server is not running'
+        return job
+
+    def _record(self) -> None:
+        """Writes down what runs, for the next backend. Never prevents serving."""
+        server, telemetry = self.server_proc, self.telemetry_proc
+        if self.record_path is None or not isinstance(server, DetachedProcess) or server.ticks is None:
+            return
+        recorder = telemetry if isinstance(telemetry, DetachedProcess) else None
+        try:
+            ServedRecord(
+                server_pid=server.pid,
+                server_ticks=server.ticks,
+                config=self.config,
+                host=self.host or DEFAULT_HOST,
+                port=self.port or DEFAULT_PORT,
+                llama_bin=self.llama_bin,
+                log_path=str(self.server_log_path),
+                profile_version_id=self.profile_version_id,
+                telemetry_pid=recorder.pid if recorder else None,
+                telemetry_ticks=recorder.ticks if recorder else None,
+            ).write(self.record_path)
+        except OSError:
+            log.exception('the served model could not be recorded; a restarted backend will not take it back')
+
+    def _forget(self) -> None:
+        """Removes this server's record, and never one a newer server has written since."""
+        if self.record_path is None or self.server_proc is None:
+            return
+        record = ServedRecord.read(self.record_path)
+        if record is not None and record.server_pid == self.server_proc.pid:
+            self.record_path.unlink(missing_ok=True)
 
     async def start(self) -> None:
         binary = Path(self.llama_bin) / 'llama-server'
@@ -361,17 +435,22 @@ class ServeProcess:
 
         argv = build_argv(self.config, host=self.host, port=self.port, log_verbosity=self.log_verbosity)
 
-        if self.record_telemetry:
+        if self.record_telemetry or self.record_path is not None:
             self.server_log_path, self._log_file = await asyncio.to_thread(_open_server_log)
 
         try:
-            self.server_proc = await asyncio.create_subprocess_exec(
-                str(binary),
-                *argv,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-                start_new_session=True,
-            )
+            if self.record_path is not None:
+                self.server_proc = DetachedProcess.spawn([str(binary), *argv], stdout=self._log_file)
+                self._close_log(unlink=False)  # the server holds its own copy
+                self._record()
+            else:
+                self.server_proc = await asyncio.create_subprocess_exec(
+                    str(binary),
+                    *argv,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                    start_new_session=True,
+                )
         except OSError as e:
             self._close_log(unlink=True)
             raise LauncherError(f'could not start llama-server: {e}') from e
@@ -407,6 +486,10 @@ class ServeProcess:
             profile_version_id=self.profile_version_id,
             server_pid=self.server_proc.pid if self.server_proc is not None else None,
         )
+        if self.record_path is not None:
+            self.telemetry_proc = DetachedProcess.spawn([sys.executable, *tel_argv], cwd=IMPORT_ROOT)
+            self._record()
+            return
         self.telemetry_proc = await asyncio.create_subprocess_exec(
             sys.executable,
             *tel_argv,
@@ -419,6 +502,10 @@ class ServeProcess:
 
         One pass, safe to iterate once -- same contract as `proc.Command`.
         """
+        if isinstance(self.server_proc, DetachedProcess):
+            async for line in self._follow_log():
+                yield line
+            return
         if self.server_proc is None or self.server_proc.stdout is None:
             return
         async for raw in self.server_proc.stdout:
@@ -427,7 +514,41 @@ class ServeProcess:
                     self._log_file.write(raw)
             yield raw.decode(errors='replace').rstrip('\n')
 
-    def _signal(self, proc: asyncio.subprocess.Process | None, sig: int) -> bool:
+    async def _follow_log(self):
+        """The server's own log file as it grows, until the server has exited and all of it is read.
+
+        A long log is joined near its end: the Serve page keeps only the last lines anyway.
+        """
+        if self.server_proc is None or self.server_log_path is None:
+            return
+        try:
+            log_file = await asyncio.to_thread(open, self.server_log_path, 'rb')
+        except OSError as e:
+            log.warning("the served model's log cannot be read: %s", e)
+            await self.server_proc.wait()  # its end is still what the caller waits for
+            return
+        with log_file:
+            size = log_file.seek(0, os.SEEK_END)
+            log_file.seek(max(0, size - FOLLOW_BYTES))
+            if size > FOLLOW_BYTES:
+                log_file.readline()  # the rest of a line cut in two
+            partial = b''
+            while True:
+                # Asked before reading, so what it wrote just before exiting is still read.
+                exited = self.server_proc.returncode is not None
+                chunk = log_file.read(FOLLOW_BYTES)
+                *complete, partial = (partial + chunk).split(b'\n')
+                for raw in complete:
+                    yield raw.decode(errors='replace')
+                if chunk:
+                    continue
+                if exited:
+                    if partial:
+                        yield partial.decode(errors='replace')
+                    return
+                await asyncio.sleep(FOLLOW_SECONDS)
+
+    def _signal(self, proc: asyncio.subprocess.Process | DetachedProcess | None, sig: int) -> bool:
         if proc is None or proc.returncode is not None:
             return False
         try:
@@ -485,6 +606,7 @@ class ServeProcess:
         # After the recorder has read it, not before -- it is the recorder's
         # input (main.sh:411-412).
         self._close_log(unlink=True)
+        self._forget()
         return rc
 
     def _close_log(self, *, unlink: bool) -> None:

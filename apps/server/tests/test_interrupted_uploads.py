@@ -64,6 +64,13 @@ def test_files_left_pending_or_processing_are_failed_with_a_reason():
     assert 'status' not in _data(unset)
 
 
+def test_only_uploads_still_in_progress_are_counted():
+    asyncio.run(Files.fail_interrupted_processing())
+    for status in ('pending', 'processing', 'completed', 'failed', None):
+        _file(status)
+    assert asyncio.run(Files.count_processing()) == 2
+
+
 def test_the_knowledge_base_page_no_longer_lists_them_as_uploading():
     file_id = _file('processing')
     assert file_id in [f.id for f in asyncio.run(Files.get_pending_files_for_knowledge('kb-interrupted'))]

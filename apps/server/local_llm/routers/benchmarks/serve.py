@@ -41,6 +41,7 @@ from local_llm.benchmarks.serving.profiles import (
     resolve,
 )
 from local_llm.constants import ERROR_MESSAGES
+from local_llm.env import DATA_DIR
 from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.profiles import BenchmarkProfileEntry, BenchmarkProfiles
 from local_llm.utils.auth import get_admin_user
@@ -50,6 +51,9 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 _job: ServeProcess | None = None
+
+#: The served model's record, which a restarted backend takes it back from (startup()).
+SERVED_RECORD = DATA_DIR / 'serving' / 'served.json'
 
 # Log draining is a background task independent of any HTTP connection, not
 # something `/stream` does itself -- a `Command.lines()` iterator only ever
@@ -63,6 +67,9 @@ _LOG_BUFFER_LINES = 2000
 _log_buffer: collections.deque[str] = collections.deque(maxlen=_LOG_BUFFER_LINES)
 _subscribers: set[asyncio.Queue] = set()
 _drain_task: asyncio.Task | None = None
+
+#: How long a new server waits for the old one's log to be read to its end.
+_DRAIN_SECONDS = 5.0
 
 _DONE = object()  # sentinel pushed to subscriber queues when the job ends
 
@@ -87,6 +94,21 @@ async def _drain_log(job: ServeProcess) -> None:
     # `finally`, so a cancelled drain (backend shutdown) doesn't stop a server.
     # ServeProcess.stop() is idempotent, so a concurrent /stop is fine.
     await job.stop()
+
+
+async def _finish_draining() -> None:
+    """Wait for the previous server's log reader, which notices its end a moment late.
+
+    Still reading while the next server starts, it would add the old
+    server's last lines to the new log and end the stream of everyone
+    already following the new one.
+    """
+    if _drain_task is None or _drain_task.done():
+        return
+    await asyncio.wait({_drain_task}, timeout=_DRAIN_SECONDS)
+    if not _drain_task.done():
+        _drain_task.cancel()
+        await asyncio.wait({_drain_task})
 
 
 _OVERRIDE_ENV = {
@@ -218,7 +240,7 @@ async def _start_serve_locked(form_data: ServeStartForm):
 
     entry, resolved = await _resolve_form(form_data)
 
-    job = ServeProcess(config=resolved, profile_version_id=entry.version.version_id)
+    job = ServeProcess(config=resolved, profile_version_id=entry.version.version_id, record_path=SERVED_RECORD)
     # Something already answering on the port is not ours: a hand-started
     # server, or an orphan left by an earlier backend whose recorder is gone
     # (while that recorder still runs, the active-run check above refuses
@@ -232,6 +254,7 @@ async def _start_serve_locked(form_data: ServeStartForm):
                 'stop it (it may be a llama-server left running by an earlier backend), then start again'
             ),
         )
+    await _finish_draining()
     _job = job
     try:
         await _job.start()
@@ -264,6 +287,25 @@ async def stop_serve(user=Depends(get_admin_user)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     await _job.stop()
     return {'stopped': True}
+
+
+async def startup() -> None:
+    """Take back the server an earlier backend left running, so it can be seen and stopped here."""
+    global _job, _drain_task
+    job = ServeProcess.adopt(SERVED_RECORD)
+    if job is None:
+        return
+    _job = job
+    _log_buffer.clear()
+    _drain_task = asyncio.create_task(_drain_log(job))
+    log.info('Took back the served model %s, started by an earlier backend', job.config.name)
+    if job.telemetry_warning:
+        log.warning('%s, so its run is no longer recorded', job.telemetry_warning)
+
+
+def served() -> str | None:
+    """The profile being served, or None."""
+    return _job.config.name if _job is not None and _job.running else None
 
 
 async def shutdown() -> None:

@@ -147,7 +147,7 @@ Start here for "how do I run/use this."
   and PDF pages, and display widgets, in 10 phases; planned),
   `desktop-start-options.md` (the desktop app's Start Options window,
   verbose boot, and updates applied in place from a notification, in three
-  phases; approved 2026-12-24; phase 1 built),
+  phases; approved 2026-12-24; phases 1 and 2 built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
   and 2 built; superseded by `benchmarks.md` 2026-12-18),
@@ -363,7 +363,9 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   migration (2026-09-14 to 2026-09-17): `profiles.py` (`ServingProfile`,
   `Overrides`, `resolve()`), `fingerprint.py` (the `config_id` sha1, ported
   bit-for-bit from `_vramlog_config`), `launcher.py` (`ServeProcess`: argv
-  assembly, spawns `llama-server` and the telemetry recorder), `weights.py`
+  assembly, spawns `llama-server` and the telemetry recorder), `detached.py`
+  (children that outlive the backend, and the record the next one takes them
+  back from), `weights.py`
   (`FetchProcess`, the `lllm-fetch` port), `build_info.py`/`model_name.py`
   (small `vram-log.sh` parsers). Also `env_profile.py` (resolves a serving
   profile and what's actually being served, in-process) and

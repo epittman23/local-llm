@@ -45,15 +45,26 @@ async def _stop_job(stop: Callable[[], Awaitable[None]]) -> None:
             await stop()
 
 
-async def shutdown() -> None:
+def running_jobs() -> list[str]:
+    """The benchmark jobs running now: 'tests', 'tune' and 'prescreen'."""
+    return serve._running_jobs()
+
+
+def served() -> str | None:
+    """The profile being served, or None."""
+    return serve.served()
+
+
+async def shutdown(*, keep_served: bool = False) -> None:
     """Stop every benchmark job, then the served model, for a backend exiting for good.
 
     main.py's lifespan calls this only when LLLM_STOP_JOBS_ON_SHUTDOWN is set
-    (the desktop app's backend); otherwise all of them but a pre-screen
-    deliberately outlive the backend (stop_prescreen() below). Jobs first: a sweep stops its own candidate server, and a
+    (the desktop app's backend); otherwise the served model deliberately
+    outlives the backend. Jobs first: a sweep stops its own candidate server, and a
     Tests run would only fail against a model already stopped. A pre-screen
     and its dashboard count as jobs. The `==>` lines are the markers the
-    desktop app's progress dialog follows.
+    desktop app's progress dialog follows. `keep_served` is for a refresh
+    (utils/refresh.py): the next backend takes the served model back.
     """
     sweeping = tune is not None and tune.running()
     if sweeping or tests.active() or prescreen.running() or prescreen.dashboard_running():
@@ -63,11 +74,16 @@ async def shutdown() -> None:
             await _stop_job(tune.shutdown)
         await _stop_job(prescreen.shutdown)
         log.info('==> Stopped benchmark jobs')
-    await serve.shutdown()
+    if not keep_served:
+        await serve.shutdown()
 
 
 async def startup() -> None:
-    """At backend startup: close a pre-screen a dead backend left open, and stop its orphan."""
+    """At backend startup: take back the served model, close a pre-screen a dead backend left open, stop its orphan."""
+    try:
+        await serve.startup()
+    except Exception:  # startup must go on; the model is then left as it runs
+        log.exception('the served model could not be taken back')
     try:
         await prescreen.startup()
     except Exception:  # startup must go on; the next pre-screen start retries it
