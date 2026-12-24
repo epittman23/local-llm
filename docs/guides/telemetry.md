@@ -356,8 +356,9 @@ measurement.
 There is no marker file. A run whose `ended_at IS NULL` **is** the active run,
 which is how the Benchmarks section's Tests page knows which run its timings
 belong to, and a run whose
-recorded `pid` is no longer alive is detectably stale and is closed by a sweep on
-the next connect. This is strictly more robust than the `logs/.active-run.json`
+recorded `pid` is no longer a live recorder is detectably stale and is closed (as
+`stale`) at backend startup, by the Live page, and by whatever checks for an active
+run before starting: Serve, a model switch, a pre-screen, a tune sweep. This is strictly more robust than the `logs/.active-run.json`
 it replaces: that file was removed by an EXIT trap, which a `kill -9` skips,
 leaving a stale marker that later results were filed under. Samples are written as
 they are taken, so a killed recorder loses nothing but the sample it was in the

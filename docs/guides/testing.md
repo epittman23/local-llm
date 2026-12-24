@@ -360,8 +360,16 @@ On 2026-12-24 steps 7 and 8 were run the same way against a scratch clone with
 a stand-in GitHub, the throwaway stack's database and Redis, the real backend,
 and a stand-in for `llama-server`: an update from GitHub that kept the model, a
 change to `benchmarks/serving/` that asked first, a quit in the middle of an
-update, and a broken import followed by a close. No real model was served, and
-the owner's own stack was not used.
+update, and a broken import followed by a close.
+
+Later that day the first two were repeated with the real `llama-server` (build
+13085, `aa16847d7`) serving `ling3` (`Ling-3.0-tiny-Q4_K_M.gguf`, `-ngl 99`,
+131072 context) on the RTX 3060 Laptop. The model kept its process and went on
+writing through a backend update, with no gap between tokens over 48 ms, and
+gave the same answer to the same prompt afterwards. A change to
+`benchmarks/serving/` named it first and then stopped it. A broken update,
+followed by a close that stopped the model after the database, left its run
+open, and Serve refused to start; the backend now closes such a run.
 
 ## Backend (`apps/server`)
 

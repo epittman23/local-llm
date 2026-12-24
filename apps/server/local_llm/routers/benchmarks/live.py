@@ -7,6 +7,7 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from local_llm.benchmarks.analysis import stats
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.benchmarks.tuning.tune_probe import kill_pgid
 from local_llm.constants import ERROR_MESSAGES
 from local_llm.models.benchmarks.configs import BenchmarkRuns
@@ -19,7 +20,7 @@ router = APIRouter()
 
 @router.get('/')
 async def get_live(user=Depends(get_admin_user)):
-    run = await BenchmarkRuns.get_any_active_run()
+    run = await recorded_run.active_run()
     if run is None:
         return {'run': None}
 
@@ -47,7 +48,7 @@ async def get_live_status(user=Depends(get_admin_user)):
     `GET /` reads every GPU sample of the run to summarise it; the chip polls
     on every Benchmarks page and needs none of that, so it reads this instead.
     """
-    run = await BenchmarkRuns.get_any_active_run()
+    run = await recorded_run.active_run()
     if run is None:
         return {'run': None}
     return {'run': {'run_id': run.run_id, 'model': run.model, 'config_id': run.config_id}}
@@ -67,7 +68,7 @@ async def kill_active_run(user=Depends(get_admin_user)):
     SIGKILL, the same sequence Server.stop() uses, so the recorder still
     gets a chance to close its own run cleanly before this does it anyway.
     """
-    run = await BenchmarkRuns.get_any_active_run()
+    run = await recorded_run.active_run()
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     try:

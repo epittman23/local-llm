@@ -251,20 +251,6 @@ class BenchmarkRunTable:
             row = result.scalars().first()
             return BenchmarkRunModel.model_validate(row) if row else None
 
-    async def get_any_active_run(self, db: AsyncSession | None = None) -> BenchmarkRunModel | None:
-        """Whether ANY server is currently being recorded, regardless of port.
-
-        Used by the Serve router's single-flight guard (409 on a second
-        `/serve/start`) -- a DB-backed check, unlike the CLI dashboard's
-        in-memory job registry, so it stays correct across a backend restart.
-        """
-        async with get_async_db_context(db) as db:
-            result = await db.execute(
-                select(BenchmarkRun).filter_by(ended_at=None).order_by(BenchmarkRun.started_at.desc())
-            )
-            row = result.scalars().first()
-            return BenchmarkRunModel.model_validate(row) if row else None
-
     async def get_by_id(self, run_id: int, db: AsyncSession | None = None) -> BenchmarkRunModel | None:
         async with get_async_db_context(db) as db:
             result = await db.execute(select(BenchmarkRun).filter_by(run_id=run_id))
