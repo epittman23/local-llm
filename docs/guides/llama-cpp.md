@@ -427,7 +427,7 @@ In tokens/s; two numbers are two measurements of the same point:
   used). Each number is the median of 4 requests to one server start, in the
   order 256, 512, 512, 256. The profile is unchanged until the owner decides.
 - **`qwen4`:** all three leaders kept 36 layers' experts in system RAM, and
-  all three ran out of memory at the 175000 context. 37 to 39 generated 26.7
+  all three ran out of memory at the 175000 context. 37 to 39 generated 25.8
   to 28.9 against 26.8 for the profile's own settings, all of them measured
   once and none load-checked. The same `--n-cpu-moe 39` gave 28.7 with
   `-b 512` and 27.0 with `-b 1024`, so the gain is no larger than the noise.
