@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from local_llm.models.benchmarks.configs import BenchmarkRuns
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.models.benchmarks.telemetry import BenchmarkGpuSamples
 from local_llm.routers.benchmarks import live as live_router
 from local_llm.routers.benchmarks import tune as tune_router
@@ -40,7 +40,7 @@ def test_live_status_names_the_run_and_reads_no_samples(monkeypatch):
     async def no_samples(*args, **kwargs):
         raise AssertionError('the status read must not load samples')
 
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', active)
+    monkeypatch.setattr(recorded_run, 'active_run', active)
     monkeypatch.setattr(BenchmarkGpuSamples, 'list_samples', no_samples)
 
     body = _client(live_router.router).get('/status').json()
@@ -52,7 +52,7 @@ def test_live_status_is_empty_when_nothing_is_recorded(monkeypatch):
     async def none(db=None):
         return None
 
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', none)
+    monkeypatch.setattr(recorded_run, 'active_run', none)
     assert _client(live_router.router).get('/status').json() == {'run': None}
 
 

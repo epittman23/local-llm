@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter
 
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.routers.benchmarks import answers, compare, live, prescreen, profiles, report, serve, tests
 
 log = logging.getLogger(__name__)
@@ -79,11 +80,15 @@ async def shutdown(*, keep_served: bool = False) -> None:
 
 
 async def startup() -> None:
-    """At backend startup: take back the served model, close a pre-screen a dead backend left open, stop its orphan."""
+    """At backend startup: take back the served model, close a run or pre-screen left open, stop its orphan."""
     try:
         await serve.startup()
     except Exception:  # startup must go on; the model is then left as it runs
         log.exception('the served model could not be taken back')
+    try:
+        await recorded_run.active_run()
+    except Exception:  # startup must go on; the next Serve closes it
+        log.exception('a run left open could not be closed')
     try:
         await prescreen.startup()
     except Exception:  # startup must go on; the next pre-screen start retries it

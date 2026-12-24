@@ -31,7 +31,7 @@ from prescreen_stubs import Points, Sweeps
 
 from local_llm.benchmarks.prescreen import PrescreenRefused
 from local_llm.benchmarks.prescreen import dashboard as prescreen_dashboard
-from local_llm.models.benchmarks.configs import BenchmarkRuns
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.routers import benchmarks
 from local_llm.routers.benchmarks import prescreen as prescreen_router
 from local_llm.routers.benchmarks import serve as serve_router
@@ -58,7 +58,7 @@ def _idle(monkeypatch, tmp_path):
     async def no_active_run(db=None):
         return None
 
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', no_active_run)
+    monkeypatch.setattr(recorded_run, 'active_run', no_active_run)
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ def test_start_refuses_while_another_process_records_a_run(client, monkeypatch):
     async def active(db=None):
         return SimpleNamespace(run_id=1)
 
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', active)
+    monkeypatch.setattr(recorded_run, 'active_run', active)
     assert _start(client).status_code == 409
 
 

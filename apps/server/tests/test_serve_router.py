@@ -24,8 +24,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.benchmarks.serving.launcher import LauncherError
-from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.profiles import (
     BenchmarkProfileEntry,
     BenchmarkProfileModel,
@@ -107,10 +107,10 @@ def _reset_job_state(monkeypatch):
     _StubServeProcess.instances = []
     _StubServeProcess.fail_with = None
 
-    async def fake_get_any_active_run(db=None):
+    async def fake_active_run(db=None):
         return None
 
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', fake_get_any_active_run)
+    monkeypatch.setattr(recorded_run, 'active_run', fake_active_run)
 
 
 @pytest.fixture
@@ -197,11 +197,11 @@ def test_start_409_when_a_run_is_already_active(client, monkeypatch):
     async def fake_get_by_name(name, db=None):
         return _entry(name=name)
 
-    async def fake_get_any_active_run(db=None):
+    async def fake_active_run(db=None):
         return object()
 
     monkeypatch.setattr(BenchmarkProfiles, 'get_by_name', fake_get_by_name)
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', fake_get_any_active_run)
+    monkeypatch.setattr(recorded_run, 'active_run', fake_active_run)
     resp = client.post('/start', json={'profile': 'qwen25c'})
     assert resp.status_code == 409
 

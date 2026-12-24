@@ -34,10 +34,10 @@ from local_llm.benchmarks.prescreen import PrescreenRefused
 from local_llm.benchmarks.prescreen.dashboard import DashboardProcess
 from local_llm.benchmarks.prescreen.grid import grid_names, load_grid
 from local_llm.benchmarks.prescreen.sweep import Prescreen, PrescreenOptions, rank, reclaim_stale
+from local_llm.benchmarks.serving import recorded_run
 from local_llm.benchmarks.serving.launcher import IMPORT_ROOT
 from local_llm.constants import ERROR_MESSAGES
 from local_llm.env import DATA_DIR, DATABASE_SCHEMA, DATABASE_URL, LLLM_OPTUNA_DASHBOARD_PORT
-from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.prescreen import BenchmarkPrescreenPoints, BenchmarkPrescreenSweeps
 from local_llm.utils.auth import get_admin_user
 
@@ -89,7 +89,7 @@ async def _gpu_busy() -> str | None:
         return 'a tune sweep is running'
     if tests.active():
         return 'a test job is running'
-    if await BenchmarkRuns.get_any_active_run() is not None:
+    if await recorded_run.active_run() is not None:
         return 'a recorded run is active on another process'
     return None
 
