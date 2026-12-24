@@ -52,7 +52,7 @@ retired: archived in the app, with their recorded runs kept
 | Profile | File | Shape | Size | Notes |
 |---|---|---|---|---|
 | `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | the default profile; `-ngl 99 --n-cpu-moe 40` at a 175000 context; thinking model; on disk since 2026-12-08; pre-screened at about 27 tokens/s generation and 302 prompt, with no proven better setting |
-| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval, so its Workspace entry attaches whole files by default, with a 131072 context window (since 2026-12-24) ([experiments/ling3-files-and-tools/report.md](experiments/ling3-files-and-tools/report.md)); pre-screened at about 191 tokens/s generation and 3,900 prompt |
+| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval, so its Workspace entry attaches whole files by default, with a 131072 context window (since 2026-12-24) ([experiments/ling3-files-and-tools/report.md](experiments/ling3-files-and-tools/report.md)); pre-screened at about 191 tokens/s generation and 4,800 prompt (`-b 512 -ub 512 -t 6`, its settings since 2026-12-24) |
 
 ## Local inference
 
