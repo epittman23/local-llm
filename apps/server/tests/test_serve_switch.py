@@ -22,8 +22,7 @@ from aiohttp import web
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from local_llm.benchmarks.serving import env_profile
-from local_llm.models.benchmarks.configs import BenchmarkRuns
+from local_llm.benchmarks.serving import env_profile, recorded_run
 from local_llm.models.benchmarks.profiles import BenchmarkProfiles
 from local_llm.routers.benchmarks import prescreen, tests, tune
 from local_llm.routers.benchmarks import serve as serve_router
@@ -58,7 +57,7 @@ def world(monkeypatch):
         return prof['alias']
 
     monkeypatch.setattr(BenchmarkProfiles, 'get_by_name', get_by_name)
-    monkeypatch.setattr(BenchmarkRuns, 'get_any_active_run', get_any_active_run)
+    monkeypatch.setattr(recorded_run, 'active_run', get_any_active_run)
     monkeypatch.setattr(serve_router, '_port_answers', port_answers)
     monkeypatch.setattr(env_profile, 'profile', profile)
     monkeypatch.setattr(env_profile, 'served_model', served_model)

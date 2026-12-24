@@ -372,6 +372,8 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   `gpu.py` (one `nvidia-smi` reading, shared by the recorder and the
   pre-screen), `power_cap.py` (the host's GPU clock cap and CPU turbo state,
   which the fingerprint covers; since 2026-12-09) and
+  `recorded_run.py` (which run is being recorded, closing one whose recorder is
+  gone),
   `telemetry_recorder.py` (the GPU telemetry recorder: a detached subprocess
   for crash-independence, spawned by `ServeProcess.start()` as
   `python -m local_llm.benchmarks.serving.telemetry_recorder`, inheriting the

@@ -159,8 +159,8 @@ backend that started it leaves a record, `DATA_DIR/serving/served.json`, with
 the pid and start time of the server and of its telemetry recorder, so a pid
 since reused is never taken for either. The server writes its log to a file
 itself rather than through a pipe to the backend. (Checked on
-2026-12-24 with a stand-in for `llama-server`, through a real backend whose
-process uvicorn's reloader replaced; a real model is still to be checked.)
+2026-12-24 with a real `ling3`, which went on writing its answer while
+uvicorn's reloader replaced the backend's process.)
 
 A server that no record names (one started by hand, or by a backend before
 2026-12-24) is not taken back; stop it with `pkill -f llama-server`. Until it
@@ -169,7 +169,8 @@ start another server on the same port, since the new one could not bind
 and its telemetry would describe the old one. The message names whichever
 check refused first: "a recorded run is already active on another
 process" while the orphan's own recorder still runs (it outlives the
-backend too), or "something is already serving on port ..." when nothing
+backend too; a run whose recorder is gone is closed as `stale` instead, at
+startup and by this check), or "something is already serving on port ..." when nothing
 is recording it. A backend started with
 `LLLM_STOP_JOBS_ON_SHUTDOWN=true` (and a graceful-shutdown timeout, through
 `LLLM_UVICORN_FLAGS`) instead stops it on exit, after stopping any tune sweep

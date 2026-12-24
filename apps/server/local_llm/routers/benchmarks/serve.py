@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from local_llm.benchmarks.serving import env_profile, launcher
+from local_llm.benchmarks.serving import env_profile, launcher, recorded_run
 from local_llm.benchmarks.serving.fingerprint import config_id, config_lines
 from local_llm.benchmarks.serving.launcher import LauncherError, ServeProcess
 from local_llm.benchmarks.serving.power_cap import host_caps
@@ -42,7 +42,6 @@ from local_llm.benchmarks.serving.profiles import (
 )
 from local_llm.constants import ERROR_MESSAGES
 from local_llm.env import DATA_DIR
-from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.profiles import BenchmarkProfileEntry, BenchmarkProfiles
 from local_llm.utils.auth import get_admin_user
 
@@ -226,7 +225,7 @@ async def _start_serve_locked(form_data: ServeStartForm):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a server is already running')
         )
-    if await BenchmarkRuns.get_any_active_run() is not None:
+    if await recorded_run.active_run() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=ERROR_MESSAGES.DEFAULT('a recorded run is already active on another process'),
@@ -404,7 +403,7 @@ async def _switch_blocked(port: int) -> str | None:
             f'something this backend did not start is serving on port {port}; '
             'stop it (it may be a llama-server left running by an earlier backend)'
         )
-    if await BenchmarkRuns.get_any_active_run() is not None:
+    if await recorded_run.active_run() is not None:
         return 'a server is being recorded by another process'
     return None
 
