@@ -20,7 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.config import BYPASS_ADMIN_ACCESS_CONTROL
 from local_llm.constants import ERROR_MESSAGES
-from local_llm.env import ENABLE_PROFILE_IMAGE_URL_FORWARDING, PROFILE_IMAGE_ALLOWED_MIME_TYPES
+from local_llm.env import (
+    BYPASS_MODEL_ACCESS_CONTROL,
+    ENABLE_PROFILE_IMAGE_URL_FORWARDING,
+    PROFILE_IMAGE_ALLOWED_MIME_TYPES,
+)
 from local_llm.events import EVENTS, publish_event
 from local_llm.internal.db import get_async_session
 from local_llm.models.access_grants import AccessGrants
@@ -40,7 +44,9 @@ from local_llm.utils.access_control import filter_allowed_access_grants, has_per
 from local_llm.utils.access_control.files import has_access_to_file
 from local_llm.utils.auth import get_admin_user, get_verified_user
 from local_llm.utils.chat_variables import get_chat_variables_schema
-from local_llm.utils.models import get_all_models
+from local_llm.utils.context_compaction import served_reasoning
+from local_llm.utils.misc import merge_model_params
+from local_llm.utils.models import check_model_access, get_all_models
 from local_llm.utils.validate import is_default_profile_image
 
 log = logging.getLogger(__name__)
@@ -691,6 +697,45 @@ async def get_model_by_id(id: str, user=Depends(get_verified_user), db: AsyncSes
 ###########################
 # GetModelById
 ###########################
+
+
+class ModelReasoningResponse(BaseModel):
+    #: False when the model's connection does not report its controls, as no cloud connection does.
+    known: bool
+    #: The `reasoning_effort` levels its chat template honours.
+    levels: list[str]
+    #: Whether a `reasoning_effort` of `none` turns its thinking off.
+    off: bool
+    #: The effort a chat that sets none gets from the model's entry, or else from the default model parameters.
+    default: str | None = None
+
+
+@router.get('/model/reasoning', response_model=ModelReasoningResponse)
+async def get_model_reasoning(request: Request, id: str, user=Depends(get_verified_user)):
+    """What the model does with `reasoning_effort`, as its llama-server reports; checked like a chat to it."""
+    if not request.app.state.MODELS:
+        await get_all_models(request, user=user)
+    model = request.app.state.MODELS.get(id)
+    try:
+        if model is None:
+            raise ValueError('Model not found')
+        if not BYPASS_MODEL_ACCESS_CONTROL and (user.role != 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL):
+            await check_model_access(user, model)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND) from None
+
+    # The listed model has no params (they may hold a private prompt), so the entry's own is read here.
+    entry = await Models.get_model_by_id(id)
+    effort = merge_model_params(
+        await Config.get('models.default_params', {}) or {},
+        entry.params.model_dump() if entry and entry.params else {},
+    ).get('reasoning_effort')
+    default = effort if isinstance(effort, str) and effort else None
+
+    controls = await served_reasoning(request, model)
+    if controls is None:
+        return ModelReasoningResponse(known=False, levels=[], off=False, default=default)
+    return ModelReasoningResponse(known=True, levels=list(controls.levels), off=controls.off, default=default)
 
 
 @router.get('/model/profile/image')

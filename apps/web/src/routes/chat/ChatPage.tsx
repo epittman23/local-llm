@@ -60,6 +60,7 @@ import { useCanvas } from './canvas/useCanvas';
 import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
 import { savedSwitches, switchesRecord } from './chatSwitches';
 import { DropOverlay, useFileDrag } from './DropOverlay';
+import { EffortMenu } from './EffortMenu';
 import { FolderHome } from './FolderHome';
 import { AttachMenu, IntegrationsMenu, type Toggles } from './InputMenus';
 import { JumpToLatest } from './JumpToLatest';
@@ -562,6 +563,15 @@ export function ChatPage() {
 
 	// Controls edits the chat's own params; a saved chat keeps them (debounced).
 	const saveParams = useParamsAutosave(id, token);
+	const changeParams = (p: typeof session.params) => {
+		session.setParams(p);
+		saveParams(p);
+	};
+	// The models the next message goes to, for the composer's effort menu.
+	const targetModels = useMemo(
+		() => (atModel ? [atModel] : models.filter((m) => selectedModels.includes(m.id))),
+		[atModel, models, selectedModels]
+	);
 	// The canvas (CNV-1) and the chat sidebar share the one side panel (CNV-2): opening either closes the other.
 	const branch = useMemo(() => messagesList(session.history, session.history.currentId), [session.history]);
 	const isLg = useLgUp();
@@ -962,6 +972,12 @@ export function ChatPage() {
 									toggles={toggles}
 									onToggles={changeToggles}
 								/>
+								<EffortMenu
+									models={targetModels}
+									value={session.params.reasoning_effort}
+									personalDefault={(settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort}
+									onChange={(effort) => changeParams({ ...session.params, reasoning_effort: effort })}
+								/>
 							</>
 						}
 						beforeSend={<ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} />}
@@ -1043,10 +1059,7 @@ export function ChatPage() {
 					controls={
 						<ChatControls
 							params={session.params}
-							onParams={(p) => {
-								session.setParams(p);
-								saveParams(p);
-							}}
+							onParams={changeParams}
 							files={session.chatFiles}
 							admin={admin}
 							defaults={(settings as { params?: Record<string, unknown> } | null)?.params}

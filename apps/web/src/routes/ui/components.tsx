@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { EffortMenuView } from '@/routes/chat/EffortMenu';
 import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
@@ -131,6 +132,11 @@ const STATUS_BADGE: Record<
 	danger: { icon: CircleAlertIcon, variant: 'danger' },
 	neutral: { icon: null, variant: 'secondary' }
 };
+
+function EffortDemo({ choices, start }: { choices: string[]; start?: string }) {
+	const [value, setValue] = useState(start);
+	return <EffortMenuView choices={choices} value={value} onChange={setValue} />;
+}
 
 /** COL-3, DAT-3: a status is the shared Badge's status variant, a word with an icon. Never the colour alone. */
 export function StatusBadge({ status, children }: { status: Status; children: string }) {
@@ -1470,6 +1476,16 @@ export function ContentSection() {
 			>
 				<div className="max-w-3xl">
 					<PlanList chatId={null} plan={SAMPLE_PLAN} generating phone={false} />
+				</div>
+			</Example>
+			<Example
+				title="How much the model thinks, in the message box"
+				note="An icon alone while the model's default applies, named in its tooltip (ACT-4); a chosen level is written beside it. The menu lists only what the served model supports. A level the model does not offer, kept from another model, turns the warning colour with an alert icon, and its name, tooltip and menu say so in words (COL-3)."
+			>
+				<div className="flex flex-wrap items-center gap-4">
+					<EffortDemo choices={['none', 'low', 'medium', 'high']} />
+					<EffortDemo choices={['none', 'low', 'medium', 'high']} start="high" />
+					<EffortDemo choices={['none']} start="medium" />
 				</div>
 			</Example>
 			<Example

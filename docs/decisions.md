@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (effort): **The chat has a reasoning-effort menu in the
+  message box, offering what the served model supports (#1264).** It edits the
+  chat's existing `reasoning_effort`, which llama-server honours per request,
+  so changing it needs no reload and changes no `config_id`. The levels come
+  from llama-server's `GET /props`, asked afresh each time because another
+  profile may have been served; a cloud model is offered every level, by the
+  owner's decision, since its provider does not say. Two things were found on
+  build 13085: `ling3` has no levels but can turn its thinking off, so its
+  menu is Default and Off; and a template that only writes the level into its
+  prompt, as gpt-oss's does, makes llama-server report all seven levels it
+  probes, `none` included, although the model still thinks at `none`. Such a
+  template is offered Low, Medium and High, without Off. The benchmark part
+  of the issue (every run records its effort) stays with phase 3 of
+  [benchmarks.md](plans/benchmarks.md).
 - **2026-12-24** (updates): **The desktop app offers updates and applies them in
   place (phase 3, the last, of
   [desktop-start-options.md](plans/desktop-start-options.md)).** With
