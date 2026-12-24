@@ -21,7 +21,7 @@
    - [10. A router prototype](#10-a-router-prototype)
    - [11. Jev and dedicated decision models (desk research)](#11-jev-and-dedicated-decision-models-desk-research)
 4. [Conclusions](#conclusions)
-5. [Possible next steps (not built)](#possible-next-steps-not-built)
+5. [Possible next steps (not built when written)](#possible-next-steps-not-built-when-written)
 6. [Where the raw material is](#where-the-raw-material-is)
 
 ## Setup
@@ -252,7 +252,7 @@ The sentence did not get ling3 to call tools in the app.
 - **The retrieval-prompt sentence is not worth adopting** on this evidence (one paper, 1–3 runs per setting). Placement mattered more than wording, and full context made it unnecessary for this paper.
 - **ling3 as its own router is fast** (0.1 s with a grammar) **but nearly always says "read the file".**
 
-## Possible next steps (not built)
+## Possible next steps (not built when written)
 
 - **A default upload mode per Workspace model entry.** ling3 would get the whole file while slower models, whose prompt processing is about 12× slower, keep retrieval. Today the setting is per account. *Built since: each entry has an upload mode, and ling3's has been set to the whole file since 2026-12-24 ([plan](../../docs/plans/per-model-file-context.md)).*
 - **Check `RAG_SYSTEM_CONTEXT=true` on the other models** before considering it as a default. It fixed ling3's first turn in the replay.
