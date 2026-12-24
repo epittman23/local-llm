@@ -975,6 +975,7 @@ export function ChatPage() {
 								<EffortMenu
 									models={targetModels}
 									value={session.params.reasoning_effort}
+									personalDefault={(settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort}
 									onChange={(effort) => changeParams({ ...session.params, reasoning_effort: effort })}
 								/>
 							</>

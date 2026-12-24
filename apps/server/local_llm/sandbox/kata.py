@@ -1083,7 +1083,7 @@ class KataDockerBackend:
         except (OSError, ValueError):
             return 'The sandbox scope id file is unreadable or not one this backend made'
         if any(shutil.which(tool, path=HOST_TOOL_PATH) is None for tool in ('udisksctl', 'mkfs.ext4', 'debugfs')):
-            return 'The host lacks udisksctl, mkfs.ext4 or debugfs, which the workspace volumes need'
+            return 'The host lacks udisksctl, mkfs.ext4 or debugfs, which the sandbox volumes need'
         if mirror:
             found = self._container_named(MIRROR_CONTAINER)
             if found is None or found.status != 'running':

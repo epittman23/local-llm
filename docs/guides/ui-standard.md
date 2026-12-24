@@ -1018,6 +1018,15 @@ with the numbers, the request's parts as a stacked bar in the series
 colours in order (COL-8) with a list naming each, where compaction starts,
 and whether the size was measured or estimated (the parts are always estimates).
 
+**CNT-8. How much the model thinks is an icon in the composer's toolbar.** A
+ghost button after the integrations: the `Brain` icon alone while the default
+applies, with the chosen level written beside it otherwise. Its menu lists
+Default, naming the level it stands for when something sets one, then only
+what the model offers; with nothing to offer there is no button. A level the
+model does not offer is kept and shown, never changed silently: in
+`--warning` with a `CircleAlert`, and in words in the button's name, its
+tooltip and the menu (COL-3).
+
 ## Canvas
 
 The panel beside a chat that shows a document: a file the model produced, a

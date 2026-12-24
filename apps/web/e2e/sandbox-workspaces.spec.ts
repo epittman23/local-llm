@@ -147,7 +147,7 @@ test('a Run that hit the workspace limit opens the dialog too', async ({ page })
 	await page.route('**/api/v1/utils/code/execute', (route) => {
 		state.ids = [W1];
 		state.pending = [cap];
-		return json(route, { stdout: '', stderr: 'the user already has 20 saved workspaces', result: '' });
+		return json(route, { stdout: '', stderr: 'the user already has 20 saved sandboxes', result: '' });
 	});
 	await page.goto('/c/c1');
 	await expect(page.getByTestId('code-block')).toBeVisible();

@@ -133,12 +133,12 @@ const STATUS_BADGE: Record<
 	neutral: { icon: null, variant: 'secondary' }
 };
 
-/** COL-3, DAT-3: a status is the shared Badge's status variant, a word with an icon. Never the colour alone. */
 function EffortDemo({ choices, start }: { choices: string[]; start?: string }) {
 	const [value, setValue] = useState(start);
 	return <EffortMenuView choices={choices} value={value} onChange={setValue} />;
 }
 
+/** COL-3, DAT-3: a status is the shared Badge's status variant, a word with an icon. Never the colour alone. */
 export function StatusBadge({ status, children }: { status: Status; children: string }) {
 	const { icon: Icon, variant } = STATUS_BADGE[status];
 	return (
@@ -1480,7 +1480,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="How much the model thinks, in the message box"
-				note="An icon alone while the model's default applies, named in its tooltip (ACT-4); a chosen level is written beside it. The menu lists only what the served model supports. A level kept from another model turns the warning colour, and its name and tooltip say so in words (COL-3)."
+				note="An icon alone while the model's default applies, named in its tooltip (ACT-4); a chosen level is written beside it. The menu lists only what the served model supports. A level the model does not offer, kept from another model, turns the warning colour with an alert icon, and its name, tooltip and menu say so in words (COL-3)."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					<EffortDemo choices={['none', 'low', 'medium', 'high']} />

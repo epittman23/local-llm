@@ -1549,7 +1549,7 @@ so it takes the chat's lock and, for a stopped sandbox, a slot and a start,
 the way a tool call does. The usual idle stop applies afterwards. The
 session waits at most 10 s for the lock (`BROWSE_LOCK_WAIT_S`, the
 session's `lock_wait_s`), which a reply's tool call holds. After that it
-answers 409 `The agent is using the workspace. Try again in a moment.`
+answers 409 `The agent is using the sandbox. Try again in a moment.`
 Only the lock is timed, not the start or the wait for a slot after it. A
 chat whose sandbox never ran (no workspace record,
 `SandboxManager.has_workspace`) lists an empty `/workspace`, and is 404 for

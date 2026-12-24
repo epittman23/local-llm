@@ -614,7 +614,7 @@ def test_a_busy_sandbox_answers_409_after_the_lock_wait(monkeypatch):
 
     busy, after = asyncio.run(go())
 
-    assert busy == (409, 'The agent is using the workspace. Try again in a moment.')
+    assert busy == (409, 'The agent is using the sandbox. Try again in a moment.')
     assert _names(after) == [('a.txt', 'file')]
 
 

@@ -400,11 +400,15 @@ async def served_reasoning(request, model: dict | None) -> ReasoningControls | N
     target = await _props_target(request, model)
     if not target:
         return None
-    cached = _served_windows.get(target[0])
+    url = target[0]
+    cached, vision = _served_windows.get(url), _served_vision.get(url)
     if cached and cached[1]:
-        _served_windows.pop(target[0], None)
-    await _read_props(*target)
-    return _served_reasoning.get(target[0])
+        _served_windows.pop(url, None)
+    window = await _read_props(*target)
+    if cached and cached[1] and window is None:
+        # Too busy to answer, say: a chat's compaction still needs the window known until now.
+        _served_windows[url], _served_vision[url] = cached, vision
+    return _served_reasoning.get(url)
 
 
 #: Every level llama-server tries on a template (common/jinja/caps.cpp, build 13085).
