@@ -594,6 +594,16 @@ else `prompt_n` plus `cache_n`. Whether llama-server's `prompt_tokens`
 counts cached tokens is unchecked (docs/guides/features.md, "The context
 meter"; since 2026-12-12).
 
+The same `/props` answer holds the reasoning-effort levels of the served
+model (`chat_template_caps.reasoning_effort_levels`), which the chat's
+effort menu offers (docs/guides/features.md, "Reasoning effort"; since
+2026-12-24). A request's `reasoning_effort` overrides the default a profile
+launches with, without a reload and without a new `config_id`. `none` turns
+thinking off only where the template reads `enable_thinking`: seen on build
+13085, `ling3` (`-ngl 99 -c 16384`) then answers with no reasoning, while
+gpt-oss-20b, whose template only writes the level into its prompt, still
+reasons, so the menu offers it no Off.
+
 The same `/props` answer says whether the server takes images
 (`modalities.vision`). The launcher passes no `--mmproj`, so a served
 model reports `vision: false` unless a profile's extra arguments add a

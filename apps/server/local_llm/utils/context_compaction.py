@@ -4,6 +4,7 @@ import asyncio
 import logging
 import re
 import time
+from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
@@ -295,7 +296,19 @@ _PROPS_TIMEOUT = aiohttp.ClientTimeout(total=2)
 _served_windows: dict[str, tuple[float, int | None]] = {}
 #: Each `/props` URL's image-input answer, read with its window: True, False or None (not reported).
 _served_vision: dict[str, bool | None] = {}
+#: Each `/props` URL's reasoning controls, read with its window; None when it reports none.
+_served_reasoning: dict[str, ReasoningControls | None] = {}
 _props_locks: dict[str, asyncio.Lock] = {}
+
+
+@dataclass(frozen=True)
+class ReasoningControls:
+    """What a served model's chat template does with a request's `reasoning_effort`."""
+
+    #: The levels that change its prompt, in llama-server's order; empty when it has none.
+    levels: tuple[str, ...]
+    #: Whether `none` turns its thinking off.
+    off: bool
 
 
 def _connection_index(model: dict | None, lookup) -> int | None:
@@ -377,8 +390,53 @@ def _vision_from_props(props: Any) -> bool | None:
     return vision if isinstance(vision, bool) else None
 
 
+async def served_reasoning(request, model: dict | None) -> ReasoningControls | None:
+    """The reasoning controls of the model its connection serves; None when it reports none (a cloud connection).
+
+    A llama-server is asked each time, not answered from the cache: another
+    profile may have been served since, with other levels. A connection that
+    reported no window is still left alone until its entry expires.
+    """
+    target = await _props_target(request, model)
+    if not target:
+        return None
+    cached = _served_windows.get(target[0])
+    if cached and cached[1]:
+        _served_windows.pop(target[0], None)
+    await _read_props(*target)
+    return _served_reasoning.get(target[0])
+
+
+#: Every level llama-server tries on a template (common/jinja/caps.cpp, build 13085).
+_PROBED_LEVELS = frozenset({'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'})
+
+
+def _reasoning_from_props(props: Any) -> ReasoningControls | None:
+    """The controls in `/props`: the levels llama-server found by rendering the template, and whether it can go without.
+
+    A template that only writes the level into its prompt (gpt-oss) renders
+    every probed level differently, so all of them are reported, though the
+    model knows low, medium and high: those three are kept, and `none` is not
+    taken as Off, because the model still thinks under it (measured
+    2026-12-24). Otherwise thinking can be turned off when the template reads
+    `enable_thinking`, which llama-server sets for `none`, or lists `none`.
+    """
+    caps = props.get('chat_template_caps') if isinstance(props, dict) else None
+    if not isinstance(caps, dict):
+        return None
+    reported = caps.get('reasoning_effort_levels')
+    levels = [level for level in reported if isinstance(level, str)] if isinstance(reported, list) else []
+    template = props.get('chat_template')
+    switchable = isinstance(template, str) and 'enable_thinking' in template
+    if _PROBED_LEVELS.issubset(levels):
+        return ReasoningControls(levels=('low', 'medium', 'high'), off=switchable)
+    return ReasoningControls(
+        levels=tuple(level for level in levels if level != 'none'), off=switchable or 'none' in levels
+    )
+
+
 async def _read_props(props_url: str, key: str) -> int | None:
-    """The window at `props_url`, from the cache or asked once per expiry; records the vision answer beside it."""
+    """The window at `props_url`, from the cache or asked once per expiry; records its other answers beside it."""
     cached = _served_windows.get(props_url)
     if cached and cached[0] > time.monotonic():
         return cached[1]
@@ -387,7 +445,7 @@ async def _read_props(props_url: str, key: str) -> int | None:
         cached = _served_windows.get(props_url)
         if cached and cached[0] > time.monotonic():
             return cached[1]
-        window, vision, ttl = None, None, UNREACHABLE_WINDOW_TTL
+        window, vision, reasoning, ttl = None, None, None, UNREACHABLE_WINDOW_TTL
         try:
             async with aiohttp.ClientSession(timeout=_PROPS_TIMEOUT, trust_env=True) as session:
                 async with session.get(
@@ -399,12 +457,14 @@ async def _read_props(props_url: str, key: str) -> int | None:
                     if response.status == 200:
                         props = await response.json(content_type=None, loads=JSONCodec.loads)
                         window, vision = _window_from_props(props), _vision_from_props(props)
+                        reasoning = _reasoning_from_props(props)
                     if response.status < 500:
                         ttl = SERVED_WINDOW_TTL if window else NO_SERVED_WINDOW_TTL
         except Exception as e:
             log.debug('No served context window at %s: %s', props_url, e)
         _served_windows[props_url] = (time.monotonic() + ttl, window)
         _served_vision[props_url] = vision
+        _served_reasoning[props_url] = reasoning
         return window
 
 

@@ -216,6 +216,18 @@ export const createNewModel = async (token: string, model: object) => {
 	return res;
 };
 
+/** What a model does with `reasoning_effort`: `known` is false when its connection does not say (a cloud model). */
+export type ModelReasoning = { known: boolean; levels: string[]; off: boolean };
+
+/** The effort levels the served model supports, as its llama-server reports them. */
+export const getModelReasoning = async (token: string, id: string): Promise<ModelReasoning> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/models/model/reasoning?id=${encodeURIComponent(id)}`, {
+		headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+	});
+	if (!res.ok) throw requestError(await errorBody(res));
+	return res.json();
+};
+
 export const getModelById = async (token: string, id: string) => {
 	let error = null;
 
