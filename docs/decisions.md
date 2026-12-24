@@ -7,6 +7,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (local models): **Local evaluation is down to `qwen4` and
+  `ling3`; `qwen38`, `qwen36`, `qwen25c` and `qwen3c` are retired** (owner
+  decision). They are archived in the app, not deleted, so their runs stay
+  and any can be restored. The weights of `qwen36` and `qwen3c` were already
+  gone from the laptop; those of `qwen38` and `qwen25c` are still on disk. The same day's
+  pre-screens found no better setting for `qwen25c`
+  or, beyond noise, for `qwen4`. `ling3` reads prompts 11 to 18% faster as
+  served with a micro-batch of 512 instead of 256; its profile is unchanged
+  until the owner decides. The planned pre-screen of `qwen38` was cancelled.
 - **2026-12-24** (interface checks): **The Playwright suite scans pages for
   accessibility and compares pictures of `/ui`,** the two checks the
   interface standard listed as planned. The scan is axe's WCAG 2.2 A and AA

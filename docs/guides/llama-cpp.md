@@ -185,84 +185,40 @@ vars, stored in Postgres (`benchmark_profile`/`benchmark_profile_version`,
 versioned and append-only — editing a profile inserts a new version rather
 than overwriting one) and resolved by
 `apps/server/local_llm/benchmarks/serving/profiles.py`. The
-Serve page's profile list shows all six and whether their weights are on
-disk; the table below is the same information for reference:
+Serve page's profile list shows them and whether their weights are on
+disk; the table below is the same information, as of 2026-12-24:
 
 | profile | arch  | model                                    | size on disk | ctx   | threads | ngl | slots | n-cpu-moe | override-tensors                         |
 | ------- | ----- | ---------------------------------------- | -----------: | ----- | ------: | --: | ----: | --------: | ---------------------------------------- |
-| qwen36  | MoE   | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf`        |    20.81 GiB | 65536 |       6 |  99 |     1 |        34 | n/a                                      |
-| qwen38  | dense | `Qwen3.8-27B-UD-Q3_K_XL.gguf`            |    12.24 GiB | 16384 |      12 |  20 |     1 |       n/a | `output\.weight`, `blk\.64\..*` -> CUDA0 |
-| qwen25c | dense | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf`  |     4.36 GiB | 16384 |       6 |  99 |     1 |       n/a | n/a                                      |
-| qwen3c  | MoE   | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` |    17.87 GiB | 65536 |       6 |  99 |     1 |        34 | n/a                                      |
-| qwen4   | MoE   | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (+ `00002`) | 33.75 GiB | 65536 | 6 | 99 | 1 | 40 | n/a |
+| qwen4   | MoE   | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (+ `00002`) | 33.75 GiB | 175000 | 6 | 99 | 1 | 40 | n/a |
 | ling3   | MoE   | `Ling-3.0-tiny-Q4_K_M.gguf`              |     4.49 GiB | 131072 |      6 |  99 |     1 |       n/a | n/a                                      |
 
-As of 2026-12-08, the weights of `qwen38`
-(`~/models/qwen38-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf`, 13,146,393,504 bytes,
-the same size Hugging Face lists for it), `qwen25c`, `qwen4` and `ling3` are
-on disk. `qwen36` and `qwen3c` have to be downloaded first
-([model-downloads.md](model-downloads.md)); the Serve page's profile list
-shows the same thing.
-
-`qwen25c` is the only profile here whose weights fit in 6 GB outright, so
-`-ngl 99` puts all 28 blocks and the output head on the GPU and nothing is read
-from system RAM. That is the whole reason it exists: `qwen36` and `qwen38` are
-3-5x this card and are bound by how fast their CPU-resident weights can be read,
-which is what holds them to single-digit tokens/s. Nothing about its throughput
-is measured yet, so no figure for it is quoted here; running the `smoke` tier
-against a served instance from the Benchmarks section's Tests page is what
-would produce one. It needs no `-ot` (nothing
-is left on the CPU to pin), sets no speculative flags (Qwen2.5 predates the
-`nextn` tensors `qwen38` drafts from), and sets no reasoning effort: it is not a
-thinking model, so responses carry no `reasoning_content` and the token budget
-is all answer. Its samplers are Qwen2.5-Coder's own
-(`--temp 0.7 --top-p 0.8 --top-k 20 --repeat-penalty 1.1`), which govern Open
-WebUI traffic; the Benchmarks section's Tests page pins temperature to 0 in
-its request body either way.
-Its context is 16384 rather than the model's full 32768 because the KV cache
-here costs ~29.7 KiB/token at `q8_0` (28 layers, 4 KV heads of 128): ~476 MiB at
-16K against ~952 MiB at 32K, on top of 4.36 GiB of weights and the compute
-buffer. The full window fits inside 6 GiB only with tighter margin than is
-comfortable, so raising it is opt-in — the Serve page's `ctx` override field —
-and worth confirming against the Live page's free-VRAM figure rather than
-assuming it fits.
-
-`qwen3c` (`unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF`, `Q4_1`, 17.87 GiB,
-alias `qwen3-coder-30b-a3b`) is a fourth profile. Its weights are not on
-disk on the current machine (as of 2026-10-09), and
-**nothing about it is measured yet**: no throughput figure and no run from
-the Benchmarks section's Tests page. It follows the same `qwen36` shape — sparse MoE, `-ngl 99`
-with `--n-cpu-moe 34` since the model is ~4.1x this card's 6 GB VRAM, `q8_0`
-KV cache, 65536 context, 6 threads — copied as a starting point rather than
-independently tuned; the Pre-screen page's `qwen3c` grid (see "Preflight
-sweeps" below), then a Tests run of what it finds, is how that would
-actually get confirmed. It sets no `-ot` and no speculative flags:
-unlike `qwen38`, nothing here has checked this GGUF for an MTP head.
+Both models' weights are on disk (since 2026-12-08).
 
 `qwen4` (`unsloth/Qwen4-35B-A3B-GGUF`, `UD-Q4_K_XL`, 33.75 GiB in two split
 files, alias `qwen4-35b-a3b`) and `ling3` (`inclusionAI/Ling-3.0-tiny-GGUF`,
 `Q4_K_M`, 4.49 GiB, alias `ling-3.0-tiny`) were added on 2026-12-08 by
-migration `7a9807e21ba6`, both thinking models and both unmeasured: the
-load checks under "Building llama.cpp" are all there is.
+migration `7a9807e21ba6`, both thinking models. What has been measured is
+under "Preflight sweeps". `qwen4` is the default profile.
 
-- `qwen4` is the `qwen36` shape with a larger model: 256 experts, 8 per
+- `qwen4` is a sparse MoE far larger than the card: 256 experts, 8 per
   token, over 40 layers plus an MTP block (`blk.40.nextn.*`). It starts at
   `--n-cpu-moe 40`, every main layer's experts in system RAM, which left
-  about 2.2 GiB of VRAM free at 65536 context, so a lower value probably
-  fits; its Pre-screen grid walks 40 down to 36. Attention is hybrid like
-  `qwen38`'s (full attention on every fourth layer, 2 KV heads of 256), so
+  about 2.2 GiB of VRAM free at the first version's 65536 context. The
+  owner has since raised the context to 175000 (version 5), where 36 does not
+  fit; its Pre-screen grid walks 40 down to 36. Attention is hybrid (full attention on every fourth layer, 2 KV heads of 256), so
   the `q8_0` KV cache is about 12 KiB/token, ~0.75 GiB at 65536 of the
   model's 1,048,576. llama-server ignores the MTP block unless asked to
   draft from it, and nothing here has tried `--spec-type draft-mtp` on it
   yet; its Tune grid (since 2026-12-09) offers draft depths 2 and 3 beside
   off, with the same `--n-cpu-moe` walk, cache types and 32768 or 65536
   context.
-- `ling3` is the second profile after `qwen25c` whose weights fit in VRAM
-  outright, experts included: `-ngl 99` with no `--n-cpu-moe`. Only 6 of its
+- `ling3`'s weights fit in VRAM outright, experts included: `-ngl 99` with no `--n-cpu-moe`. Only 6 of its
   24 layers have attention with a KV cache, and that cache is compressed
   (multi-head latent attention, `kv_lora_rank` 512), so the model's full
   131072 context loaded with 677 MiB of VRAM still free. Its Pre-screen grid
-  sweeps batch sizes and threads, like `qwen25c`'s.
+  sweeps batch sizes and threads. The profile (version 4) serves with
+  `-b 512 -ub 256 -t 6` and `--spec-type ngram-mod`.
   The file has no MTP block (no `nextn` tensors or `nextn_predict_layers`
   key), so `draft-mtp` cannot run on it, and there is no draft model for it.
   N-gram speculation needs neither: by hand on 2026-12-09 (build 13085, the
@@ -284,7 +240,9 @@ load checks under "Building llama.cpp" are all there is.
 Neither sets samplers or a reasoning effort, so each GGUF's own chat
 template and llama-server's defaults apply.
 
-`qwen38`'s `-ngl 20` is a placeholder pending a GPU-layer sweep;
+The next two paragraphs use the retired `qwen38` as their example.
+
+`qwen38`'s `-ngl 20` was never tuned past its pre-screen;
 `--n-cpu-moe` is MoE-only and the resolver refuses to pass it to a dense
 model. `qwen38` also pins two tensor groups to the GPU with `-ot` regardless
 of `-ngl` — the output projection and the final block (the model has 65
@@ -323,8 +281,24 @@ every interface. `--spec-draft-hf` is left out because it downloads a model.
 An override that breaks the rule is a 422 from Serve's preview and Start, naming
 the flag; a version that breaks it is refused on save, so versions stored
 before the rule are unaffected and still serve as they did. Other flags belong
-in a version's extra arguments. `qwen36` sets none of
-this: its weights are not on disk here, so its MTP support is unverified.
+in a version's extra arguments.
+
+#### Retired profiles
+
+The owner retired four profiles on 2026-12-24, leaving `qwen4` and `ling3`.
+They are archived, not deleted: the pickers no longer offer them, their
+recorded runs stay, and **Manage profiles** on the Serve page can restore one.
+Their grids stay in `data/prescreen/` and `data/tuning/` for that.
+
+| profile | arch | model | size | ctx | flags | weights here on 2026-12-24 |
+|---|---|---|---:|---|---|---|
+| `qwen38` | dense | `Qwen3.8-27B-UD-Q3_K_XL.gguf` | 12.24 GiB | 16384 | `-ngl 20 -t 12`, the `-ot` pins and MTP drafting described above | on disk |
+| `qwen25c` | dense | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | 4.36 GiB | 16384 | `-ngl 99 -t 6` | on disk |
+| `qwen36` | MoE | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` | 20.81 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6` | gone |
+| `qwen3c` | MoE | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | 17.87 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6`, copied from `qwen36`, never measured | gone |
+
+A new database still starts with all six, because the migrations that added
+them are append-only; archive the four there too.
 
 Every profile serves with `--parallel 1` (one server slot), overridable with
 the Serve page's `parallel` field. This is passed unconditionally and independently of the
@@ -412,9 +386,50 @@ It took about 3 h 10 min, and all 43 llama-bench points finished (40 searched,
   context with 559 MiB free. Both `-ngl 24` leaders (2.90/2.82 and 2.82; 5,845
   MiB peak) failed to create the context (`oom_at_ctx`).
 
-So nothing the grid offers beats the profile, and `qwen38` is unchanged. These
+So nothing the grid offers beat the profile, which was left unchanged (and
+retired on 2026-12-24). These
 are raw llama-bench numbers at a test-sized context, not comparable with served
 runs.
+
+**Pre-screens on Ubuntu, December 2026.** The same machine under Ubuntu 26.04,
+at the settings it is used with:
+- Machine: NVIDIA GeForce RTX 3060 Laptop (6,144 MiB, driver 620.73.04,
+  held to a 1575 MHz SM clock), i9-12900H with turbo off, 64 GB RAM, kernel
+  7.0.0-48, llama.cpp build 13085 (`aa16847d7`).
+- Configuration: each profile's file in `data/prescreen/`, objective `tg`,
+  `-p 512 -n 128 -r 5`, 3 load checks at the profile's own context.
+  Everything the grid does not vary is the profile's. Contexts: `qwen25c`
+  16384, `ling3` 131072, `qwen4` 175000.
+
+In tokens/s; two numbers are two measurements of the same point:
+
+| Profile | Sweep | Settings | Prompt | Generation | At the profile's context |
+|---|---|---|---|---|---|
+| `qwen25c` (`Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf`) | `1798142005-15a58e`, 2026-12-24, 29 points, 6.5 min | its own, `-b 512 -ub 512 -t 6` | 2,154 / 2,150 | 63.1 / 61.9 | loads, 1,163 MiB free |
+| `ling3` (`Ling-3.0-tiny-Q4_K_M.gguf`) | `1796926106-913f73`, 2026-12-10, 29 points, 3 min | its own then, `-b 1024 -ub 256 -t 4` | 3,916 | 186.9 | not checked in the sweep |
+| | | `-b 512 -ub 256 -t 6`, its own since that day | 3,926 / 3,908 | 190.8 / 190.8 | loads, 775 MiB free |
+| | | `-b 512 -ub 512 -t 6` | 4,843 | 190.7 | loads, 677 MiB free |
+| | | `-b 1024 -ub 1024 -t 4` | 4,845 | 190.7 | loads, 481 MiB free |
+| `qwen4` (`Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf`) | `1798142413-92fecc`, 2026-12-24, 43 points, 27.5 min | its own, `--n-cpu-moe 40 -b 512 -ub 512 -t 6` | 302 | 26.8 | not checked in the sweep |
+| | | `--n-cpu-moe 39`, the rest its own | 313 | 28.7 | not checked |
+| | | `--n-cpu-moe 36 -b 1024`, the rest its own | 333 / 331 | 29.5 / 29.0 | out of memory |
+
+- **`qwen25c`:** nothing beats its own settings. Generation is 61.8 to 63.1
+  across the whole grid, within the spread of one setting measured twice.
+  The profile was retired the same day. Tests and builds ran on the laptop during this sweep.
+- **`ling3`:** generation hardly moves (186.9 to 190.8), but a micro-batch of
+  512 or more reads a prompt about 24% faster than the profile's 256. Served
+  by hand on 2026-12-24 with the profile's flags, `-ub 512` against `-ub 256`
+  read a 2,341-token prompt at 4,214 and 4,226 against 3,567 and 3,559
+  tokens/s (18% faster), and a 14,862-token one at 3,310 and 3,309 against
+  2,984 and 2,983 (11%), for about 100 MiB more VRAM (5,489 against 5,387 MiB
+  used). Each number is the median of 4 requests to one server start, in the
+  order 256, 512, 512, 256. The profile is unchanged until the owner decides.
+- **`qwen4`:** all three leaders kept 36 layers' experts in system RAM, and
+  all three ran out of memory at the 175000 context. 38 and 39 generated 26.7
+  to 28.9 against 26.8 for the profile's own settings, all of them measured
+  once and none load-checked. The same `--n-cpu-moe 39` gave 28.7 with
+  `-b 512` and 27.0 with `-b 1024`, so the gain is no larger than the noise.
 
 The pre-screen is a feasibility and throughput filter, not a source of
 comparable measurements: it measures the model at a test-sized context,
@@ -432,7 +447,7 @@ Thread sweep, any profile:
   [--n-cpu-moe <moe>] -o md
 ```
 
-GPU-layer sweep, dense profiles (`qwen38`, `qwen25c`):
+GPU-layer sweep, dense profiles (none in use since 2026-12-24):
 
 - **One process per value, on purpose.** llama-bench gives up on every
   remaining value after a failed load. It also retained GPU allocations
@@ -453,11 +468,11 @@ for v in 12 16 20 24; do
 done
 ```
 
-MoE profiles (`qwen36`, `qwen3c`) sweep `--n-cpu-moe` instead, at `-ngl 99`:
+MoE profiles larger than the card (`qwen4`) sweep `--n-cpu-moe` instead, at `-ngl 99`:
 
 ```bash
 ~/llama.cpp/build/bin/llama-bench -m <model path> -ngl 99 \
-  --n-cpu-moe 30,32,34,36 -o md
+  --n-cpu-moe 37,38,39,40 -o md
 ```
 
 ## Power caps
@@ -547,13 +562,15 @@ the firmware rewrote the long-term limit by itself (103.5 W, later 115 W).
   capped at a 1575 MHz SM clock (~100 W) with CPU turbo off since
   2026-12-09 ("Power caps" above).
 - Host: 20 threads and 62 GiB RAM, on Ubuntu 26.04 since 2026-12-07 (native
-  Fedora 44 from 2026-10-09, WSL2 before that). **Every measurement in these
-  guides but "Power caps" (2026-12-09) predates Ubuntu**: the serving numbers
-  were taken under WSL2, the first pre-screen (2026-11-20) under Fedora. Same hardware, but a different
+  Fedora 44 from 2026-10-09, WSL2 before that). **Only "Power caps"
+  (2026-12-09) and the pre-screens of December 2026 were measured on Ubuntu**:
+  the older serving numbers were taken under WSL2, the first pre-screen
+  (2026-11-20) under Fedora. Same hardware, but a different
   kernel, driver stack and memory path (which matters most for the
   CPU-resident MoE experts). Treat the numbers as historical until they are
   re-measured.
-- Model: `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` : 34.66 B total parameters, ~3 B
+- Model of the older serving numbers (`qwen36`, since retired):
+  `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` : 34.66 B total parameters, ~3 B
   active per token (MoE), 20.81 GiB on disk.
 
 The weights are far larger than 6 GB of VRAM, so all layers are offloaded

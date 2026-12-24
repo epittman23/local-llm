@@ -44,25 +44,24 @@ entries and their system prompt are in
   that evaluation would mean adding a third model entry with a distinct
   candidate model.
 
-Local models, all evaluation only, one serving profile each:
+Local models, all evaluation only, one serving profile each. Since
+2026-12-24 there are two; `qwen38`, `qwen36`, `qwen25c` and `qwen3c` are
+retired: archived in the app, with their recorded runs kept
+([llama-cpp.md, "Retired profiles"](docs/guides/llama-cpp.md#retired-profiles)).
 
 | Profile | File | Shape | Size | Notes |
 |---|---|---|---|---|
-| `qwen38` | `Qwen3.8-27B-UD-Q3_K_XL.gguf` | dense | 12.24 GiB | partially offloaded (`-ngl 20`), MTP speculative decoding; on disk since 2026-10-09 |
-| `qwen36` | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` | MoE, ~3 B active | 20.81 GiB | `-ngl 99 --n-cpu-moe 34`; sparse MoE keeps per-token compute small with most weights in system RAM |
-| `qwen25c` | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` | dense, 7.6 B | 4.36 GiB | the only model fully GPU-resident on the 6 GB card; coding only, not a thinking model; on disk since 2026-10-24; writes tool calls as fenced JSON text instead of structured calls, so the code interpreter never runs on it (seen with the since-removed Jupyter engine's `execute_code`; not re-checked against the sandbox's tools); unmeasured |
-| `qwen3c` | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | MoE | 17.87 GiB | copies `qwen36`'s shape as an unverified starting point; coding only; unmeasured |
-| `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | `-ngl 99 --n-cpu-moe 40`, a safe start with ~2.2 GiB of VRAM spare at 65536 context, not tuned; thinking model; on disk since 2026-12-08; unmeasured |
-| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval, so its Workspace entry attaches whole files by default, with a 131072 context window (since 2026-12-24) ([experiments/ling3-files-and-tools/report.md](experiments/ling3-files-and-tools/report.md)); unmeasured |
+| `qwen4` | `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (two split files) | MoE, ~3 B active | 33.75 GiB | the default profile; `-ngl 99 --n-cpu-moe 40` at a 175000 context; thinking model; on disk since 2026-12-08; pre-screened at about 27 tokens/s generation and 302 prompt, with no proven better setting |
+| `ling3` | `Ling-3.0-tiny-Q4_K_M.gguf` | MoE | 4.49 GiB | fully GPU-resident with its experts (`-ngl 99`) at its full 131072 context; thinking model; on disk since 2026-12-08; its tool calls parse, but it seldom makes them in the app, and attached files answer far better in full-context mode than through retrieval, so its Workspace entry attaches whole files by default, with a 131072 context window (since 2026-12-24) ([experiments/ling3-files-and-tools/report.md](experiments/ling3-files-and-tools/report.md)); pre-screened at about 191 tokens/s generation and 3,900 prompt |
 
 ## Local inference
 
 Hardware: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM, compute capability 8.6,
 on Ubuntu 26.04 LTS since 2026-12-07 (native Fedora 44 from 2026-10-09,
-WSL2 before that). Every recorded measurement but the power-cap
-calibration of 2026-12-09 predates Ubuntu (the serving numbers under WSL2,
-the first pre-screen under Fedora), so those are historical until
-re-measured. Since 2026-12-08 the machine has Ubuntu's
+WSL2 before that). Measured on Ubuntu: the power-cap
+calibration of 2026-12-09, and the pre-screens of `ling3`, `qwen4` and the
+retired `qwen25c`. Everything older (the serving numbers under WSL2, the
+first pre-screen under Fedora) is historical. Since 2026-12-08 the machine has Ubuntu's
 NVIDIA driver 620.73.04, the CUDA 13.5 toolkit from NVIDIA's repository
 (its driver packages pinned out), and llama.cpp build 13085 (`aa16847d7`,
 commit dated 2026-12-07). The Fedora builds, 11875 (`f0fb5984b`) and 10597
@@ -86,10 +85,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   context. Its numbers are raw llama-bench throughput, kept in
   `benchmark_prescreen_*` and never compared with served runs. Optuna's
   studies live in the `optuna` Postgres schema, and optuna-dashboard is a
-  loopback process on `127.0.0.1:8091`. The first pre-screen ran on
-  2026-11-20 (`qwen38`, build 11875): no candidate beat the profile's own
-  settings, the only leader that loads at its full context, so the profile
-  stays as it is (details in llama-cpp.md).
+  loopback process on `127.0.0.1:8091`. Results are in
+  llama-cpp.md, "Preflight sweeps".
 - **Serving** starts from Benchmarks > Serve (`/benchmarks/serve`).
   `serving/launcher.py`'s `ServeProcess` spawns `llama-server` and the GPU
   telemetry recorder, which writes every sample, `/metrics` scrape and
@@ -131,7 +128,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   pass rate and passes per minute; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis and math are covered;
   statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
-- **Last measured** (historical, WSL2, llama.cpp build 10472): `qwen36` at
+- **Last measured as served** (historical, WSL2, llama.cpp build 10472; a
+  profile since retired): `qwen36` at
   about 7-8 tokens/s generation and 72-78 tokens/s prompt processing, bound
   by system-RAM bandwidth for the CPU-resident experts. That is roughly an
   order of magnitude slower than OpenRouter, which is why local is not the
