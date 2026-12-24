@@ -7,6 +7,21 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24**: **Start options and in-place updates planned for the
+  desktop app ([docs/plans/desktop-start-options.md](plans/desktop-start-options.md));
+  planned, nothing built.** The owner asked for a Start Options window that
+  opens first, with "Automatically Fetch Updates", "Enable verbose boot" and
+  "Don't ask again", all kept in File > Settings. The owner decided that an
+  update covers the backend and the interface, comes from GitHub's `main`
+  (fast-forward only) or from changes in the checkout, and never applies
+  itself: an "Update available" notification waits for a click, and warns
+  first when something is running. A served model keeps running unless the
+  update changes how models are served or needs a full restart; chat
+  replies, Tests, Tune sweeps and pre-screens stop, since they live in the
+  backend process. That needs the backend to take back a `llama-server` an
+  earlier process started, which it cannot do today. The page-to-app bridge
+  gets its first native capability, limited to showing and applying an
+  update.
 - **2026-12-19** (latest): **The chat's model picker serves a local
   model (#1272, phase 2 of
   [local-models-in-picker.md](plans/local-models-in-picker.md)).** The

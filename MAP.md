@@ -145,6 +145,9 @@ Start here for "how do I run/use this."
   `chat-tools.md` (new chat tools, 2026-12-19: tool search, background
   sandbox jobs, `fetch_url` paging, a `preview_data` tool, `replace_all`
   and PDF pages, and display widgets, in 10 phases; planned),
+  `desktop-start-options.md` (the desktop app's Start Options window,
+  verbose boot, and updates applied in place from a notification, in three
+  phases; approved 2026-12-24; planned),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
   and 2 built; superseded by `benchmarks.md` 2026-12-18),
