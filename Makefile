@@ -105,12 +105,11 @@ help:
 	@echo "make check     lint, secrets, then test (predicts CI's 'CI passed')"
 
 # --reload caveat: a code change under local_llm/ (the only directory the
-# default watches) restarts the uvicorn worker, and with it the
-# in-memory handle Benchmarks > Serve keeps on a running llama-server. The
-# server itself runs in its own session and survives, so after a reload the
-# Serve page reads "Stopped" while the model still holds VRAM; stop it with
-# `pkill -f llama-server` before starting another. Avoid editing backend code
-# while a benchmark server is up.
+# default watches) restarts the uvicorn worker. A model served from
+# Benchmarks > Serve runs in its own session and survives, and the new worker
+# takes it back, so the Serve page still shows and stops it. A Tests job, a
+# tune sweep and a pre-screen run in the worker and end with it, so avoid
+# editing backend code while one is running.
 #
 # One shell invocation for the whole recipe (line continuations, not separate
 # make lines) so the EXIT trap covers the real work below it, Ctrl-C
