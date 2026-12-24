@@ -169,11 +169,11 @@ describe('PendingWorkspacesDialog', () => {
 	});
 
 	it('says why an answer failed and keeps the item', async () => {
-		answer = () => Response.json({ detail: "The workspace's chat is running code" }, { status: 409 });
+		answer = () => Response.json({ detail: "The sandbox's chat is running code" }, { status: 409 });
 		renderDialog();
 		const old = await screen.findByRole('region', { name: 'Sandbox of Old analysis' });
 		fireEvent.click(within(old).getByRole('button', { name: 'Remove sandbox of Old analysis' }));
-		await waitFor(() => expect(toastError).toHaveBeenCalledWith("The workspace's chat is running code"));
+		await waitFor(() => expect(toastError).toHaveBeenCalledWith("The sandbox's chat is running code"));
 		expect(item('Old analysis')).toBeTruthy();
 	});
 

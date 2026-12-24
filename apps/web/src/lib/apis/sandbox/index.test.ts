@@ -201,12 +201,12 @@ describe('the workspace browsing routes', () => {
 
 	it("throws a refusal with its status and the server's words, and an unreachable server", async () => {
 		stubFetch(() =>
-			Response.json({ detail: 'The agent is using the workspace. Try again in a moment.' }, { status: 409 })
+			Response.json({ detail: 'The agent is using the sandbox. Try again in a moment.' }, { status: 409 })
 		);
 		const busy = await getWorkspaceTree('t', 'c1', '').catch((e: unknown) => e);
 		expect(busy).toBeInstanceOf(WorkspaceRequestError);
 		expect(WorkspaceRequestError.statusOf(busy)).toBe(409);
-		expect(String(busy)).toBe('The agent is using the workspace. Try again in a moment.');
+		expect(String(busy)).toBe('The agent is using the sandbox. Try again in a moment.');
 		stubFetch(() => new Response('<h1>bad gateway</h1>', { status: 502, statusText: 'Bad Gateway' }));
 		const proxy = await getWorkspaceTree('t', 'c1', '').catch((e: unknown) => e);
 		expect(WorkspaceRequestError.statusOf(proxy)).toBe(502);

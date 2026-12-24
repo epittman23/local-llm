@@ -197,7 +197,7 @@ async def write_back_sandbox_output(
     if path is None or type(chat_id) is not str or not is_saved_chat_id(chat_id):
         raise not_found
     not_text = HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST, detail='Only a text file can be saved to the workspace'
+        status_code=status.HTTP_400_BAD_REQUEST, detail='Only a text file can be saved to the sandbox'
     )
     if str(meta.get('content_type') or '').startswith(_NOT_TEXT_TYPES):
         raise not_text
@@ -208,7 +208,7 @@ async def write_back_sandbox_output(
     if len(data) > WRITE_BACK_MAX_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f'A file can be saved to the workspace up to {WRITE_BACK_MAX_BYTES // 1024} KiB',
+            detail=f'A file can be saved to the sandbox up to {WRITE_BACK_MAX_BYTES // 1024} KiB',
         )
     try:
         data.decode('utf-8')
@@ -227,7 +227,7 @@ async def write_back_sandbox_output(
                     status_code=status.HTTP_409_CONFLICT,
                     content={
                         'code': 'busy',
-                        'detail': 'The workspace is busy. Try again when the reply has finished.',
+                        'detail': 'The sandbox is busy. Try again when the reply has finished.',
                     },
                 )
             await write_back(session, root, path, data, file.id, force=form_data.force)
@@ -238,7 +238,7 @@ async def write_back_sandbox_output(
             content={
                 'code': 'changed',
                 'missing': exc.missing,
-                'detail': 'The file in the workspace changed after this version. Replace it anyway?',
+                'detail': 'The file in the sandbox changed after this version. Replace it anyway?',
             },
         )
     except SandboxRefused:
@@ -248,7 +248,7 @@ async def write_back_sandbox_output(
         public = exc.public if isinstance(exc, SandboxError) else None
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=public or 'The file could not be written to the workspace',
+            detail=public or 'The file could not be written to the sandbox',
         ) from None
     log.info('wrote file %s back into the workspace for user %s', file.id, user.id)
     return {'path': path.removeprefix('/workspace/'), 'bytes': len(data)}
@@ -273,7 +273,7 @@ async def _mark_written_back(file_id: str, path: str, db: AsyncSession) -> None:
 # workspaces: the records are read by the caller's id, so another user's workspace is the same 404 as a missing one.
 
 
-_UNREADABLE = 'The workspaces could not be read'
+_UNREADABLE = 'The sandboxes could not be read'
 
 
 def _manager(request: Request) -> SandboxManager | None:
@@ -300,7 +300,7 @@ async def _listed(manager: SandboxManager, record: WorkspaceRecord) -> tuple[dic
         log.warning('could not list workspace %s for its deletion dialog', key, exc_info=True)
         return None, 'The contents could not be listed.'
     if listing is None:
-        return None, 'The workspace has no files left on disk.'
+        return None, 'The sandbox has no files left on disk.'
     return _contents(listing), None
 
 
@@ -340,7 +340,7 @@ async def get_pending_workspaces(request: Request, user=Depends(get_verified_use
             return await _pending(manager, user.id)
     except ListingBusy:
         raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail='The workspaces are being listed already'
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail='The sandboxes are being listed already'
         ) from None
 
 
@@ -417,7 +417,7 @@ async def answer_pending_workspace(
     except WorkspaceBusy:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="The workspace's chat is running code; try again once its reply has finished",
+            detail="The sandbox's chat is running code; try again once its reply has finished",
         ) from None
     except WorkspaceChanged:
         raise HTTPException(
@@ -429,7 +429,7 @@ async def answer_pending_workspace(
     except SandboxError:
         log.exception('could not remove a workspace for user %s', user.id)
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY, detail='The workspace could not be removed; try again'
+            status_code=status.HTTP_502_BAD_GATEWAY, detail='The sandbox could not be removed; try again'
         ) from None
     except Exception:
         log.exception('could not read or change the workspace records of user %s', user.id)
@@ -443,7 +443,7 @@ async def answer_pending_workspace(
 
 #: Seconds a Files tab call waits for the chat's sandbox lock, which a reply's tool call holds, before it answers 409.
 BROWSE_LOCK_WAIT_S = 10.0
-_BUSY = 'The agent is using the workspace. Try again in a moment.'
+_BUSY = 'The agent is using the sandbox. Try again in a moment.'
 # Media types never served as such from a workspace: anything a browser could run as a document or a script.
 _UNSERVED_TYPES = ('html', 'xml', 'svg', 'javascript', 'ecmascript')
 
@@ -526,7 +526,7 @@ async def _in_workspace[T](
     except SandboxError as exc:
         log.warning('could not browse the workspace of chat %s for user %s: %s', target, user.id, exc)
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.public or 'The workspace could not be read'
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.public or 'The sandbox could not be read'
         ) from None
 
 
