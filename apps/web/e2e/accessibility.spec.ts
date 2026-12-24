@@ -1,4 +1,4 @@
-import { expectAccessible } from './accessibility';
+import { expectAccessible, uiReady } from './accessibility';
 import { mockChat, savedChat } from './chat-helpers';
 import { test } from './test';
 
@@ -7,7 +7,7 @@ import { test } from './test';
 test("the interface standard's page, every shared component on it, has no accessibility findings", async ({ page }) => {
 	test.slow();
 	await page.goto('/ui');
-	await expectAccessible(page, page.getByText(/^All \d+ colour promises hold in this theme\.$/));
+	await expectAccessible(page, ...uiReady(page));
 });
 
 test('a chat has no accessibility findings', async ({ page }) => {

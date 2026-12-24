@@ -1,3 +1,4 @@
+import { uiReady } from './accessibility';
 import { expect, test } from './test';
 
 // Every shared component is on /ui, so a change to one shows here as a
@@ -14,6 +15,9 @@ const SIZES = [
 // The pictures hold dates and numbers: the same on every machine.
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 
+// A section added to /ui goes here with its pictures; one that vanished fails.
+const SECTIONS = 'actions canvas colour content data feedback forms navigation space states type'.split(' ');
+
 for (const viewport of SIZES) {
 	test(`/ui looks as recorded at ${viewport.width} px`, async ({ page }) => {
 		test.slow();
@@ -23,13 +27,16 @@ for (const viewport of SIZES) {
 		await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
 		await page.setViewportSize(viewport);
 		await page.goto('/ui');
-		await expect(page.getByText(/^All \d+ colour promises hold in this theme\.$/)).toBeVisible();
+		for (const sign of uiReady(page)) await expect(sign).toBeVisible();
 		await page.evaluate(() => document.fonts.ready);
 		const ids = await page.locator('section[id][aria-labelledby]').evaluateAll((all) => all.map((s) => s.id));
-		expect(ids.length).toBeGreaterThan(8);
+		expect(ids.toSorted()).toEqual(SECTIONS);
 		for (const id of ids) {
 			// Soft, so one run reports every section that changed.
-			await expect.soft(page.locator(`section[id="${id}"]`)).toHaveScreenshot(`${id}-${viewport.width}.png`);
+			await expect.soft(page.locator(`section[id="${id}"]`)).toHaveScreenshot(`${id}-${viewport.width}.png`, {
+				// The canvas demo's sandboxed page paints when it likes, and is not a component.
+				mask: [page.locator('iframe')]
+			});
 		}
 	});
 }

@@ -124,5 +124,9 @@ test('home works from the keyboard and fits a phone', async ({ page }) => {
 test('/home has no accessibility findings', async ({ page }) => {
 	await mockHome(page);
 	await page.goto('/home');
-	await expectAccessible(page, page.getByRole('list', { name: 'Quick actions' }));
+	await expectAccessible(
+		page,
+		page.getByText('Statistics seminar').first(),
+		page.getByRole('main').getByText('Recent chat 0')
+	);
 });

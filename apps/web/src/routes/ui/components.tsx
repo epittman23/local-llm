@@ -1243,7 +1243,7 @@ const FENCE = '```';
 /** An invented answer with everything that used to overflow (#946, #1082, #1086, #940). */
 const ANSWER_SAMPLE = String.raw`Ridge regression shrinks the coefficients towards zero, which trades a little bias for a lot less variance. Ten-fold cross-validation on the invented data set:
 
-| Model | λ | Train RMSE | Test RMSE | R² | Coefficients | Non-zero | Fit time, ms | Notes |
+| Model | $\lambda$ | Train RMSE | Test RMSE | R² | Coefficients | Non-zero | Fit time, ms | Notes |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | Least squares | 0 | 1.92 | 2.41 | 0.71 | 12 | 12 | 3 | Follows the noise |
 | Ridge | 0.1 | 1.95 | 2.30 | 0.74 | 12 | 12 | 4 | |
@@ -1254,7 +1254,7 @@ const ANSWER_SAMPLE = String.raw`Ridge regression shrinks the coefficients towar
 $$\hat{\beta}_{\text{ridge}} = \operatorname*{arg\,min}_{\beta} \left\{ \sum_{i=1}^{n} \left( y_i - \beta_0 - \sum_{j=1}^{p} x_{ij} \beta_j \right)^2 + \lambda \sum_{j=1}^{p} \beta_j^2 \right\} = \left( X^\top X + \lambda I_p \right)^{-1} X^\top y$$
 
 - [x] Standardise the features first
-- [x] Choose λ by cross-validation
+- [x] Choose $\lambda$ by cross-validation
 - [ ] Plot the residuals against the fitted values
 
 ${FENCE}python

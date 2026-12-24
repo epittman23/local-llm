@@ -1231,5 +1231,5 @@ test('the Benchmarks tabs follow the workflow, and the chip names what is served
 
 test('/benchmarks/serve has no accessibility findings', async ({ page }) => {
 	await page.goto('/benchmarks/serve');
-	await expectAccessible(page, page.getByRole('heading', { name: 'Serve' }));
+	await expectAccessible(page, page.getByText('Stopped', { exact: false }), page.getByRole('combobox').first());
 });
