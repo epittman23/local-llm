@@ -27,7 +27,8 @@ docstring for why a second encoding site was rejected) and it writes with
 separate process from `llama-server`, for the same reason as always: a
 recording has to survive a crash of whatever started it, which folding it
 into the backend's own event loop would give up. `ServeProcess.stop()` stops
-the server first, then the recorder, then removes the server-log tempfile
+the server first, then the recorder (either may be one an earlier backend
+started, taken back from its record), then removes the server-log tempfile
 that bridges them — in that order, so the recorder always gets to finish
 reading it.
 

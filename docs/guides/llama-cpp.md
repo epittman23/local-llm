@@ -153,8 +153,18 @@ every interface.)
 
 A served `llama-server` runs in its own session, so it **outlives the
 backend**: a `--reload` restart, or Ctrl-C on `make backend`, leaves it
-holding VRAM, and the Serve page reads "Stopped" afterwards. Stop it with
-`pkill -f llama-server`. Until it is stopped, Serve refuses (409) to
+holding VRAM. Since 2026-12-24 the next backend takes it back: the Serve
+page shows it running, with the end of its log, and Stop stops it. The
+backend that started it leaves a record, `DATA_DIR/serving/served.json`, with
+the pid and start time of the server and of its telemetry recorder, so a pid
+since reused is never taken for either. The server writes its log to a file
+itself rather than through a pipe to the backend. (Checked on
+2026-12-24 with a stand-in for `llama-server`, through a real backend whose
+process uvicorn's reloader replaced; a real model is still to be checked.)
+
+A server that no record names (one started by hand, or by a backend before
+2026-12-24) is not taken back; stop it with `pkill -f llama-server`. Until it
+is stopped, Serve refuses (409) to
 start another server on the same port, since the new one could not bind
 and its telemetry would describe the old one. The message names whichever
 check refused first: "a recorded run is already active on another
@@ -163,7 +173,10 @@ backend too), or "something is already serving on port ..." when nothing
 is recording it. A backend started with
 `LLLM_STOP_JOBS_ON_SHUTDOWN=true` (and a graceful-shutdown timeout, through
 `LLLM_UVICORN_FLAGS`) instead stops it on exit, after stopping any tune sweep
-or Tests job.
+or Tests job. The exception is a refresh: when the file named by
+`LLLM_REFRESH_MARKER` exists at that moment, everything but the served model
+stops, and the marker is used up. It is removed at startup too, so an old one
+never counts.
 GPU telemetry while a server runs is the **Live** page, `/benchmarks/live`.
 
 Serving settings are grouped into profiles rather than scattered across env

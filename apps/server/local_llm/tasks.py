@@ -183,6 +183,11 @@ async def stop_all_tasks(wait_seconds: float = 10) -> int:
     return len(cancelled)
 
 
+def running_task_count() -> int:
+    """How many tasks (chat replies, sub-agents) run in this process, which a restart would end."""
+    return sum(not task.done() for task in tasks.values())
+
+
 async def list_tasks(redis):
     """
     List all currently active task IDs.

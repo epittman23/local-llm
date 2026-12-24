@@ -205,11 +205,12 @@ from local_llm.tasks import (
     list_task_ids_by_item_id,
     list_tasks,
     redis_task_command_listener,
+    running_task_count,
     stop_all_tasks,
     stop_item_tasks,
     stop_task,
 )  # Import from tasks.py
-from local_llm.utils import logger
+from local_llm.utils import logger, refresh
 from local_llm.utils.access_control import has_permission
 from local_llm.utils.access_control.folders import has_folder_write_access
 from local_llm.utils.actions import chat_action as chat_action_handler
@@ -453,6 +454,7 @@ async def lifespan(app: FastAPI):
     log.info('Installing external dependencies of functions and tools...')
     await install_tool_and_function_dependencies()
 
+    refresh.clear_marker()
     app.state.redis = await require_redis(get_redis_client(async_mode=True))
 
     if app.state.redis is not None:
@@ -542,16 +544,19 @@ async def _shutdown(app) -> None:
     """The lifespan's teardown, in order."""
     await publish_event(app, EVENTS.SYSTEM_SHUTDOWN_STARTED, source='system')
 
+    # A refresh replaces this process: all of it stops but the served model.
+    refreshing = refresh.take_marker()
+
     # Running chat replies first, while the HTTP pool, the database and a
     # served model they may be streaming from are still up: cancelled, each
     # saves what arrived as stopped. Closing the pool under them broke their
-    # streams instead (#362). Sub-agent runs are in the same registry; served
-    # models, tune sweeps and Tests jobs are not, and outlive this unless
-    # LLLM_STOP_JOBS_ON_SHUTDOWN stops them next.
+    # streams instead (#362). Sub-agent runs are in the same registry; Tests
+    # jobs and tune sweeps are tasks of their own, and a served model is a
+    # process that outlives this unless LLLM_STOP_JOBS_ON_SHUTDOWN stops it next.
     await stop_all_tasks(wait_seconds=10)
 
     if LLLM_STOP_JOBS_ON_SHUTDOWN:
-        await benchmarks.shutdown()
+        await benchmarks.shutdown(keep_served=refreshing)
     else:
         await benchmarks.stop_prescreen()
 
@@ -2785,6 +2790,18 @@ async def get_app_version():
     return {
         'version': VERSION,
         'deployment_id': DEPLOYMENT_ID,
+        'boot_id': refresh.BOOT_ID,
+    }
+
+
+@app.get('/api/running')
+async def get_running_work(user=Depends(get_admin_user)):
+    """What a restart of the backend would end, and the served model, which it need not."""
+    return {
+        'replies': running_task_count(),
+        'jobs': benchmarks.running_jobs(),
+        'uploads': await Files.count_processing(),
+        'served': benchmarks.served(),
     }
 
 

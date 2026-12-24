@@ -425,6 +425,11 @@ class FilesTable:
             except Exception:
                 return None
 
+    async def count_processing(self, db: AsyncSession | None = None) -> int:
+        """How many files are still pending or being processed, which a restart would fail."""
+        async with get_async_db_context(db) as db:
+            return len((await db.execute(select(File.id).filter(_STILL_PROCESSING))).all())
+
     async def fail_interrupted_processing(self, db: AsyncSession | None = None) -> int:
         """Mark every file still pending or processing as failed, for startup (#309).
 
