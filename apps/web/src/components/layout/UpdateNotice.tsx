@@ -133,7 +133,9 @@ export function UpdateNotice() {
 				title={reloading ? 'Reload this window?' : 'Update local-llm now?'}
 				confirmLabel={reloading ? 'Reload Anyway' : 'Update Anyway'}
 				destructive
-				onConfirm={() => asking && apply(asking)}
+				onConfirm={() => {
+					if (asking) apply(asking);
+				}}
 			>
 				<p>{reloading ? 'Reloading loses:' : 'Updating now stops or loses:'}</p>
 				<ul className="my-2 list-disc pl-5 text-left">
