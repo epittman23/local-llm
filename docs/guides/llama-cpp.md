@@ -297,8 +297,9 @@ Their grids stay in `data/prescreen/` and `data/tuning/` for that.
 | `qwen36` | MoE | `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` | 20.81 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6` | gone |
 | `qwen3c` | MoE | `Qwen3-Coder-30B-A3B-Instruct-Q4_1.gguf` | 17.87 GiB | 65536 | `-ngl 99 --n-cpu-moe 34 -t 6`, copied from `qwen36`, never measured | gone |
 
-A new database still starts with all six, because the migrations that added
-them are append-only; archive the four there too.
+A new database still starts with all six and `qwen38` as the default, because
+the migrations that added them are append-only. There, make `qwen4` the
+default first (the default cannot be archived), then archive the four.
 
 Every profile serves with `--parallel 1` (one server slot), overridable with
 the Serve page's `parallel` field. This is passed unconditionally and independently of the
@@ -426,7 +427,7 @@ In tokens/s; two numbers are two measurements of the same point:
   used). Each number is the median of 4 requests to one server start, in the
   order 256, 512, 512, 256. The profile is unchanged until the owner decides.
 - **`qwen4`:** all three leaders kept 36 layers' experts in system RAM, and
-  all three ran out of memory at the 175000 context. 38 and 39 generated 26.7
+  all three ran out of memory at the 175000 context. 37 to 39 generated 26.7
   to 28.9 against 26.8 for the profile's own settings, all of them measured
   once and none load-checked. The same `--n-cpu-moe 39` gave 28.7 with
   `-b 512` and 27.0 with `-b 1024`, so the gain is no larger than the noise.
@@ -563,7 +564,8 @@ the firmware rewrote the long-term limit by itself (103.5 W, later 115 W).
   2026-12-09 ("Power caps" above).
 - Host: 20 threads and 62 GiB RAM, on Ubuntu 26.04 since 2026-12-07 (native
   Fedora 44 from 2026-10-09, WSL2 before that). **Only "Power caps"
-  (2026-12-09) and the pre-screens of December 2026 were measured on Ubuntu**:
+  (2026-12-09), the pre-screens of December 2026 and the micro-batch comparison
+  beside them were measured on Ubuntu**:
   the older serving numbers were taken under WSL2, the first pre-screen
   (2026-11-20) under Fedora. Same hardware, but a different
   kernel, driver stack and memory path (which matters most for the
@@ -571,25 +573,24 @@ the firmware rewrote the long-term limit by itself (103.5 W, later 115 W).
   re-measured.
 - Model of the older serving numbers (`qwen36`, since retired):
   `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` : 34.66 B total parameters, ~3 B
-  active per token (MoE), 20.81 GiB on disk.
-
-The weights are far larger than 6 GB of VRAM, so all layers are offloaded
-(`-ngl 99`) but the MoE expert tensors of 34 layers are kept in system RAM
-(`--n-cpu-moe 34`). The KV cache is quantized to `q8_0` with flash attention
-enabled to fit a 64K context.
+  active per token (MoE), 20.81 GiB on disk. Its weights were far larger than
+  6 GB of VRAM, so all layers were offloaded (`-ngl 99`) but the MoE expert
+  tensors of 34 layers were kept in system RAM (`--n-cpu-moe 34`). The KV
+  cache was quantized to `q8_0` with flash attention enabled to fit a 64K
+  context.
 
 ## Verifying the server
 
 ```bash
 curl -s -X POST http://localhost:8090/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen3.6-35b-a3b","messages":[{"role":"user","content":"Count from 1 to 30, one number per line."}],"max_tokens":600}'
+  -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Count from 1 to 30, one number per line."}],"max_tokens":600}'
 ```
 
-This returns a normal `chat.completion` object; note that the model is a
-thinking model, so its chain of thought arrives in a separate
+(`ling-3.0-tiny` when `ling3` is served.) This returns a normal
+`chat.completion` object; note that both are thinking models, so the chain of thought arrives in a separate
 `reasoning_content` field alongside `content`. On the run used for these
-notes, 480 completion tokens (most of them reasoning) took ~92 s, i.e. ~5.2
+notes (the retired `qwen36`, historical), 480 completion tokens (most of them reasoning) took ~92 s, i.e. ~5.2
 tokens/s end to end, with a 24-token prompt taking ~1.3 s to prefill.
 
 The Playground's Completions tab calls the backend's `POST /openai/completions`,

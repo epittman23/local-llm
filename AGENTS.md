@@ -59,8 +59,8 @@ retired: archived in the app, with their recorded runs kept
 Hardware: NVIDIA GeForce RTX 3060 Laptop, 6 GB VRAM, compute capability 8.6,
 on Ubuntu 26.04 LTS since 2026-12-07 (native Fedora 44 from 2026-10-09,
 WSL2 before that). Measured on Ubuntu: the power-cap
-calibration of 2026-12-09, and the pre-screens of `ling3`, `qwen4` and the
-retired `qwen25c`. Everything older (the serving numbers under WSL2, the
+calibration of 2026-12-09, the pre-screens of `ling3`, `qwen4` and the
+retired `qwen25c`, and `ling3`'s served prompt speed. Everything older (the serving numbers under WSL2, the
 first pre-screen under Fedora) is historical. Since 2026-12-08 the machine has Ubuntu's
 NVIDIA driver 620.73.04, the CUDA 13.5 toolkit from NVIDIA's repository
 (its driver packages pinned out), and llama.cpp build 13085 (`aa16847d7`,
@@ -128,7 +128,7 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   pass rate and passes per minute; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis and math are covered;
   statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
-- **Last measured as served** (historical, WSL2, llama.cpp build 10472; a
+- **Older served throughput** (historical, WSL2, llama.cpp build 10472; a
   profile since retired): `qwen36` at
   about 7-8 tokens/s generation and 72-78 tokens/s prompt processing, bound
   by system-RAM bandwidth for the CPU-resident experts. That is roughly an

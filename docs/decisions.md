@@ -15,7 +15,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   pre-screens found no better setting for `qwen25c`
   or, beyond noise, for `qwen4`. `ling3` reads prompts 11 to 18% faster as
   served with a micro-batch of 512 instead of 256; its profile is unchanged
-  until the owner decides. The planned pre-screen of `qwen38` was cancelled.
+  until the owner decides. A pre-screen of `qwen38` that was running was cancelled.
 - **2026-12-24** (interface checks): **The Playwright suite scans pages for
   accessibility and compares pictures of `/ui`,** the two checks the
   interface standard listed as planned. The scan is axe's WCAG 2.2 A and AA
