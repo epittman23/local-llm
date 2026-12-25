@@ -62,6 +62,12 @@ describe('connectionPayload', () => {
 		expect(connectionPayload({ ...ready, provider: 'pgvector' }, null).config).toEqual({ timeout: 30 });
 		expect(connectionPayload({ ...ready, name: ' ' }, null).name).toBe('docs');
 	});
+	it('sends the timeout typed, or 30 seconds when it is blank or not a number', () => {
+		const timeout = (value: number) => connectionPayload({ ...ready, timeout: value }, null).config.timeout;
+		expect(timeout(7)).toBe(7);
+		expect(timeout(0)).toBe(30);
+		expect(timeout(Number.NaN)).toBe(30);
+	});
 	it('keeps a disabled connection disabled', () => {
 		expect(connectionPayload(ready, { ...conn, enabled: false }).enabled).toBe(false);
 	});
