@@ -34,6 +34,11 @@ What the default install includes, and what it leaves out:
   RAG uploads of `.rst`/`.xml` files report `unstructured` missing (Excel and
   PowerPoint fall back to pandas / python-pptx). Install them with
   `uv sync --extra all` from `apps/server/`.
+- **`orjson`**, an optional faster JSON library behind the `ENABLE_ORJSON`
+  setting, was removed with that setting on 2026-12-24: every release from 3.10.6
+  to the latest, 3.13.0, has a critical advisory with no fix. The backend uses Python's own `json`. The
+  `all` extra still installs orjson, because `pymilvus` needs it, so
+  `uv.lock` still lists it.
 - **`nltk` and `RestrictedPython`** (unused, with unpatched advisories of
   their own) were removed on 2026-10-09.
 

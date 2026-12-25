@@ -250,7 +250,6 @@ from local_llm.utils.chat_variables import (
 from local_llm.utils.client_disconnect import client_waits
 from local_llm.utils.embeddings import generate_embeddings
 from local_llm.utils.json_codec import JSONCodec
-from local_llm.utils.json_response import apply_orjson_http_json
 from local_llm.utils.local_models import hidden_from, mark_local, profile_aliases
 from local_llm.utils.logger import start_logger
 from local_llm.utils.middleware import (
@@ -580,10 +579,6 @@ async def _shutdown(app) -> None:
 
     await publish_event(app, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
 
-
-# Opt-in (ENABLE_ORJSON): orjson for request-body parsing and JSONResponse bodies;
-# response_model routes keep FastAPI's Pydantic fast path either way.
-apply_orjson_http_json()
 
 app = FastAPI(
     title='local-llm',

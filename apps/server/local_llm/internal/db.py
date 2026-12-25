@@ -248,8 +248,8 @@ def _make_async_url(url: str) -> str:
 def _json_codec_kwargs(kwargs: dict) -> dict:
     """Default an engine to JSONCodec for native ``JSON`` columns.
 
-    Unlike ``JSONField``, those serialize through the engine, which otherwise uses
-    stdlib ``json``. With ``ENABLE_ORJSON`` off JSONCodec is stdlib ``json`` anyway.
+    Unlike ``JSONField``, those serialize through the engine, so it is set
+    here to keep both on the same codec if JSONCodec ever changes.
     """
     kwargs.setdefault('json_serializer', JSONCodec.dumps)
     kwargs.setdefault('json_deserializer', JSONCodec.loads)

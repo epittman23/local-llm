@@ -7,6 +7,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (orjson): **`orjson` and its `ENABLE_ORJSON` setting are
+  removed** (owner decision). Every release from 3.10.6 to the latest,
+  3.13.0, has a critical advisory with no fix, and the setting was off by default, so the
+  backend already used Python's own `json`. A set `ENABLE_ORJSON` is now
+  ignored. `pymilvus`, in the `all` extra that the default install leaves
+  out, still depends on orjson, so it stays in `uv.lock`.
 - **2026-12-24** (`ling3` micro-batch): **`ling3` serves with a micro-batch
   of 512 instead of 256** (profile version 5, owner decision). As served it
   reads prompts 11 to 18% faster, for about 100 MiB more VRAM; it loaded at
