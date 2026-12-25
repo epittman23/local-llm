@@ -26,8 +26,8 @@ What the default install includes, and what it leaves out:
   Qdrant, Pinecone, Weaviate, Elasticsearch, OpenSearch, Oracle 23ai,
   MariaDB, openGauss, S3 Vectors, Valkey) were removed on 2026-10-17, along
   with their dependencies. Any other `VECTOR_DB` value stops startup.
-- **Loaders and integrations this install doesn't use** (the Qdrant and
-  Milvus clients for external knowledge connections, MongoDB, ColBERT, Azure
+- **Loaders and integrations this install doesn't use** (the Qdrant
+  client for external knowledge connections, MongoDB, ColBERT, Azure
   Search, Playwright, unstructured) are in the `all` extra, not the default
   install.
   Each is imported only when configured, so nothing breaks without them;
@@ -35,10 +35,11 @@ What the default install includes, and what it leaves out:
   PowerPoint fall back to pandas / python-pptx). Install them with
   `uv sync --extra all` from `apps/server/`.
 - **`orjson`**, an optional faster JSON library behind the `ENABLE_ORJSON`
-  setting, was removed with that setting on 2026-12-24: every release from 3.10.6
-  to the latest, 3.13.0, has a critical advisory with no fix. The backend uses Python's own `json`. The
-  `all` extra still installs orjson, because `pymilvus` needs it, so
-  `uv.lock` still lists it.
+  setting, was removed with that setting on 2026-12-24: every release from
+  3.10.6 to the latest, 3.13.0, has a critical advisory with no fix. The
+  backend uses Python's own `json`. `pymilvus`, the last package that needed
+  orjson, went the same day, with the option to connect an external Milvus
+  knowledge base.
 - **`nltk` and `RestrictedPython`** (unused, with unpatched advisories of
   their own) were removed on 2026-10-09.
 

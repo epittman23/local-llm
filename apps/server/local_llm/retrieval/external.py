@@ -75,12 +75,6 @@ def _source_config(knowledge: KnowledgeModel) -> dict:
     return source.get('config') or {}
 
 
-def _root_field(path: str | None) -> str | None:
-    if not path:
-        return None
-    return path.split('.')[0]
-
-
 def _safe_identifier(value: str, label: str) -> str:
     if not value or not IDENTIFIER_RE.match(value):
         raise RuntimeError(f'Invalid {label}')
@@ -88,15 +82,15 @@ def _safe_identifier(value: str, label: str) -> str:
 
 
 # Metrics whose score is a distance, lower is better; every other reports a similarity.
-_DISTANCE_METRICS = {'euclid', 'manhattan', 'l2', 'hamming', 'jaccard'}
+_DISTANCE_METRICS = {'euclid', 'manhattan'}
 
 
 def _as_similarity(score, metric: str | None):
     """A provider's score as a similarity, higher is better, as every other source reports one (#503).
 
-    Cosine and inner product already are one; a distance d (Euclid, Manhattan,
-    L2, ...) becomes 1 / (1 + d), which keeps the order, the closest hit
-    scoring 1. An unknown metric leaves the score as it is.
+    Cosine and inner product already are one; a distance d (Euclid or Manhattan)
+    becomes 1 / (1 + d), which keeps the order, the closest hit scoring 1. An
+    unknown metric leaves the score as it is.
     """
     if not isinstance(score, int | float) or (metric or '').lower() not in _DISTANCE_METRICS:
         return score
@@ -113,18 +107,6 @@ def _qdrant_metric(client, collection_name: str, vector_field: str | None) -> st
     except Exception as e:
         log.warning('Could not read the metric of Qdrant collection %s: %s', collection_name, e)
         return None
-
-
-def _milvus_metric(client, collection_name: str, vector_field: str, timeout: float) -> str | None:
-    """The metric of the index on the vector field, or None if it cannot be read."""
-    try:
-        for index_name in client.list_indexes(collection_name, field_name=vector_field, timeout=timeout) or []:
-            metric = (client.describe_index(collection_name, index_name, timeout=timeout) or {}).get('metric_type')
-            if metric:
-                return str(metric)
-    except Exception as e:
-        log.warning('Could not read the metric of Milvus collection %s: %s', collection_name, e)
-    return None
 
 
 async def _retrieve_qdrant(connection, auth_config, knowledge, query, count, embedding_function) -> list[dict]:
@@ -174,80 +156,6 @@ async def _retrieve_qdrant(connection, auth_config, knowledge, query, count, emb
         result = point.model_dump()
         result['score'] = _as_similarity(result.get('score'), metric)
         normalized.append(_normalize_result(result, mapping, knowledge, distance=result['score']))
-    return normalized
-
-
-async def _retrieve_milvus(connection, auth_config, knowledge, query, count, embedding_function) -> list[dict]:
-    try:
-        from pymilvus import MilvusClient
-    except ImportError as exc:
-        raise RuntimeError('pymilvus is not installed') from exc
-
-    if not embedding_function:
-        raise RuntimeError('Embedding function is not configured')
-
-    config = connection.get('config') or {}
-    external = (knowledge.meta or {}).get('external', {})
-    source = external.get('source') or {}
-    collection_name = source.get('name')
-    if not collection_name:
-        raise RuntimeError('Milvus collection is not configured')
-    source_config = _source_config(knowledge)
-    vector_field = source_config.get('vector_field') or 'vector'
-    content_field = source_config.get('content_field') or 'data.text'
-    metadata_field = source_config.get('metadata_field') or 'metadata'
-
-    vector = await embedding_function(query, prefix=RAG_EMBEDDING_QUERY_PREFIX)
-
-    def _search():
-        client_kwargs = {
-            'uri': connection.get('endpoint'),
-        }
-        token = (auth_config or {}).get('api_key') or (auth_config or {}).get('token')
-        if token:
-            client_kwargs['token'] = token
-        if config.get('db_name'):
-            client_kwargs['db_name'] = config.get('db_name')
-
-        client = MilvusClient(**client_kwargs)
-        output_fields = {
-            field
-            for field in (
-                _root_field(content_field),
-                _root_field(metadata_field),
-                _root_field(source_config.get('document_id_field')),
-            )
-            if field and field != vector_field
-        }
-        kwargs = {
-            'collection_name': collection_name,
-            'data': [vector],
-            'anns_field': vector_field,
-            'limit': count,
-            'output_fields': list(output_fields),
-        }
-        # Each call bounded, as the connection is: none of them is otherwise (#503).
-        timeout = config.get('timeout') or 30
-        return client.search(**kwargs, timeout=timeout), _milvus_metric(client, collection_name, vector_field, timeout)
-
-    response, metric = await asyncio.to_thread(_search)
-    mapping = {
-        'content_field': content_field,
-        'metadata_field': metadata_field,
-        'document_id_field': source_config.get('document_id_field') or 'id',
-        'score_field': 'distance',
-    }
-
-    normalized = []
-    for hit in response[0] if response else []:
-        item = dict(hit)
-        entity = item.get('entity') or {}
-        result = {
-            **entity,
-            'id': item.get('id') or entity.get('id'),
-            'distance': _as_similarity(item.get('distance'), metric),
-        }
-        normalized.append(_normalize_result(result, mapping, knowledge, distance=result['distance']))
     return normalized
 
 
@@ -420,17 +328,6 @@ async def retrieve_external_knowledge_for_connection(
         if provider == 'qdrant':
             hits_by_query.append(
                 await _retrieve_qdrant(
-                    connection,
-                    auth_config,
-                    knowledge,
-                    query,
-                    count,
-                    getattr(request.app.state, 'EMBEDDING_FUNCTION', None),
-                )
-            )
-        elif provider == 'milvus':
-            hits_by_query.append(
-                await _retrieve_milvus(
                     connection,
                     auth_config,
                     knowledge,

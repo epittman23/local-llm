@@ -2,12 +2,12 @@ import type { AccessGrant } from '@/lib/access/accessGrants';
 
 // The rules behind admin/Settings/ExternalKnowledge.svelte. An external
 // knowledge source is a knowledge base whose chunks live in someone else's
-// vector store (Qdrant, Milvus or pgvector): a *connection* (endpoint, auth,
+// vector store (Qdrant or pgvector): a *connection* (endpoint, auth,
 // timeout) plus a *source* (the collection, and which fields hold the text,
 // vector, metadata and document id). The backend refuses to create one that has
 // not answered a test query, and so does the form.
 
-export type Provider = 'qdrant' | 'milvus' | 'pgvector';
+export type Provider = 'qdrant' | 'pgvector';
 
 export type ExternalConnection = {
 	id: string;
@@ -46,7 +46,6 @@ export type SourceForm = SchemaFields & {
 	endpoint: string;
 	apiKey: string;
 	timeout: number;
-	dbName: string;
 	sourceName: string;
 	testQuery: string;
 };
@@ -54,8 +53,6 @@ export type SourceForm = SchemaFields & {
 /** Where each provider keeps the text, vector and metadata by default. */
 export function schemaDefaults(provider: string): SchemaFields {
 	const shared = { documentIdField: 'id', tableName: 'document_chunk', collectionField: 'collection_name' };
-	if (provider === 'milvus')
-		return { ...shared, contentField: 'data.text', vectorField: 'vector', metadataField: 'metadata' };
 	if (provider === 'pgvector')
 		return { ...shared, contentField: 'text', vectorField: 'vector', metadataField: 'vmetadata' };
 	return { ...shared, contentField: 'payload.text', vectorField: '', metadataField: 'payload.metadata' };
@@ -68,20 +65,15 @@ export const blankSourceForm = (): SourceForm => ({
 	endpoint: '',
 	apiKey: '',
 	timeout: 30,
-	dbName: '',
 	sourceName: '',
 	testQuery: '',
 	...schemaDefaults('qdrant')
 });
 
 export const endpointPlaceholder = (provider: string) =>
-	provider === 'pgvector'
-		? 'postgresql://user:password@host:5432/db'
-		: provider === 'milvus'
-			? 'http://milvus.example.com:19530'
-			: 'https://qdrant.example.com';
+	provider === 'pgvector' ? 'postgresql://user:password@host:5432/db' : 'https://qdrant.example.com';
 
-const asProvider = (p: string | undefined): Provider => (p === 'milvus' || p === 'pgvector' ? p : 'qdrant');
+const asProvider = (p: string | undefined): Provider => (p === 'pgvector' ? p : 'qdrant');
 
 export const connectionForItem = (connections: ExternalConnection[], item: ExternalKnowledgeItem) =>
 	connections.find((c) => c.id === item.meta?.external?.connection_id);
@@ -101,7 +93,6 @@ export function formFromItem(item: ExternalKnowledgeItem, connection: ExternalCo
 		endpoint: connection.endpoint ?? '',
 		apiKey: '',
 		timeout: connection.config?.timeout ?? 30,
-		dbName: connection.config?.db_name ?? '',
 		sourceName: source?.name ?? '',
 		testQuery: '',
 		contentField: sc.content_field ?? d.contentField,
@@ -125,7 +116,7 @@ export function connectionPayload(f: SourceForm, editing: ExternalConnection | n
 		endpoint: f.endpoint,
 		auth_config:
 			f.provider === 'pgvector' ? {} : f.apiKey ? { type: 'bearer', api_key: f.apiKey } : editing ? null : {},
-		config: { timeout: Number(f.timeout) || 30, ...(f.provider === 'milvus' && f.dbName ? { db_name: f.dbName } : {}) },
+		config: { timeout: Number(f.timeout) || 30 },
 		capabilities: { retrieve: true },
 		enabled: editing?.enabled !== false
 	};

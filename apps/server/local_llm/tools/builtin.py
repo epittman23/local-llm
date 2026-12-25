@@ -4035,8 +4035,8 @@ def _take_turns(sources: list[list[dict]]) -> list[dict]:
 
     Merged by each source's own rank, not by score: an internal hit's
     `distance` is a similarity (higher is better), as is an external
-    pgvector base's (#350), but Qdrant and Milvus bases report whatever
-    their collection's metric gives (#179).
+    pgvector base's (#350), but a Qdrant base reports whatever its
+    collection's metric gives when that metric cannot be read (#179, #503).
     """
     merged = []
     for rank in range(max((len(hits) for hits in sources), default=0)):

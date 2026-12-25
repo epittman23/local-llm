@@ -22,11 +22,6 @@ describe('schemaDefaults', () => {
 			vectorField: '',
 			metadataField: 'payload.metadata'
 		});
-		expect(schemaDefaults('milvus')).toMatchObject({
-			contentField: 'data.text',
-			vectorField: 'vector',
-			metadataField: 'metadata'
-		});
 		expect(schemaDefaults('pgvector')).toMatchObject({
 			contentField: 'text',
 			vectorField: 'vector',
@@ -44,15 +39,14 @@ describe('formFromItem', () => {
 			meta: { external: { connection_id: 'c1', source: { name: 'docs', config: { vector_field: 'v' } } } }
 		};
 		expect(connectionForItem([conn], item)).toBe(conn);
-		expect(formFromItem(item, { ...conn, provider: 'milvus', config: { timeout: 10, db_name: 'db' } })).toMatchObject({
+		expect(formFromItem(item, { ...conn, provider: 'pgvector' })).toMatchObject({
 			name: 'KB',
-			provider: 'milvus',
+			provider: 'pgvector',
 			apiKey: '',
 			timeout: 10,
-			dbName: 'db',
 			sourceName: 'docs',
 			vectorField: 'v',
-			contentField: 'data.text'
+			contentField: 'text'
 		});
 	});
 });
@@ -63,13 +57,16 @@ describe('connectionPayload', () => {
 		expect(connectionPayload(ready, null).auth_config).toEqual({});
 		expect(connectionPayload(ready, conn).auth_config).toBeNull();
 	});
-	it('pgvector never sends auth; Milvus sends its database; the name falls back to the collection', () => {
+	it('pgvector never sends auth; the config holds only the timeout; the name falls back to the collection', () => {
 		expect(connectionPayload({ ...ready, provider: 'pgvector', apiKey: 'k' }, conn).auth_config).toEqual({});
-		expect(connectionPayload({ ...ready, provider: 'milvus', dbName: 'db' }, null).config).toEqual({
-			timeout: 30,
-			db_name: 'db'
-		});
+		expect(connectionPayload({ ...ready, provider: 'pgvector' }, null).config).toEqual({ timeout: 30 });
 		expect(connectionPayload({ ...ready, name: ' ' }, null).name).toBe('docs');
+	});
+	it('sends the timeout typed, or 30 seconds when it is blank or not a number', () => {
+		const timeout = (value: number) => connectionPayload({ ...ready, timeout: value }, null).config.timeout;
+		expect(timeout(7)).toBe(7);
+		expect(timeout(0)).toBe(30);
+		expect(timeout(Number.NaN)).toBe(30);
 	});
 	it('keeps a disabled connection disabled', () => {
 		expect(connectionPayload(ready, { ...conn, enabled: false }).enabled).toBe(false);
@@ -92,9 +89,9 @@ describe('sourcePayload', () => {
 });
 
 describe('canTest / canSave', () => {
-	it('Qdrant can test without a vector field; the others cannot', () => {
+	it('Qdrant can test without a vector field; pgvector cannot', () => {
 		expect(canTest(ready)).toBe(true);
-		expect(canTest({ ...ready, provider: 'milvus', vectorField: '' })).toBe(false);
+		expect(canTest({ ...ready, provider: 'pgvector', vectorField: '' })).toBe(false);
 	});
 	it('needs the query, and pgvector its table fields; saving also needs a name', () => {
 		expect(canTest({ ...ready, testQuery: ' ' })).toBe(false);

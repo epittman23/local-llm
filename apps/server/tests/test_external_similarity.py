@@ -1,10 +1,10 @@
 """External knowledge hits are reported as a similarity, higher is better, whatever the collection's metric (#503).
 
-Qdrant and Milvus report what their collection's metric gives: a similarity
-for cosine and inner product, but a distance (lower is better) for Euclid,
-Manhattan or L2. That number went to the model and the chat as `distance`,
-the field every other source fills with a similarity, so the closest hit of
-such a collection looked the least relevant. A distance is now turned into
+Qdrant reports what its collection's metric gives: a similarity for cosine
+and inner product, but a distance (lower is better) for Euclid or Manhattan.
+That number went to the model and the chat as `distance`, the field every
+other source fills with a similarity, so the closest hit of such a collection
+looked the least relevant. A distance is now turned into
 1 / (1 + distance), as pgvector's is into one already (#350).
 
 Run from apps/server:
@@ -19,8 +19,13 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from local_llm.retrieval import external
+from local_llm.routers.knowledge import (
+    ExternalKnowledgeConnectionForm,
+    _get_external_connection_provider_and_config,
+)
 
 KNOWLEDGE = SimpleNamespace(id='kb', name='KB', meta={'external': {'source': {'name': 'docs'}}})
 
@@ -63,41 +68,6 @@ def _qdrant(monkeypatch, distance, scores, named=False, broken=False):
     return [hit['distance'] for hit in hits]
 
 
-def _milvus(monkeypatch, metric, distances, broken=False):
-    timeouts = []
-
-    class MilvusClient:
-        def __init__(self, **_kwargs):
-            pass
-
-        def list_indexes(self, collection_name, field_name='', timeout=None):
-            timeouts.append(timeout)
-            return ['vector_index'] if (collection_name, field_name) == ('docs', 'vector') else []
-
-        def describe_index(self, collection_name, index_name, timeout=None):
-            timeouts.append(timeout)
-            if broken:
-                raise RuntimeError('no index')
-            return {'field_name': 'vector', **({'metric_type': metric} if metric else {})}
-
-        def search(self, timeout=None, **_kwargs):
-            timeouts.append(timeout)
-            return [
-                [{'id': i, 'distance': d, 'entity': {'data': {'text': f'hit {i}'}}} for i, d in enumerate(distances)]
-            ]
-
-    module = ModuleType('pymilvus')
-    module.MilvusClient = MilvusClient
-    monkeypatch.setitem(sys.modules, 'pymilvus', module)
-    hits = asyncio.run(
-        external._retrieve_milvus(
-            {'endpoint': 'http://m.invalid', 'config': {'timeout': 7}}, {}, KNOWLEDGE, 'q', 3, _embed
-        )
-    )
-    assert timeouts and set(timeouts) == {7}  # every call is bounded
-    return [hit['distance'] for hit in hits]
-
-
 @pytest.mark.parametrize('metric', ['Euclid', 'Manhattan'])
 def test_a_qdrant_distance_metric_is_reported_as_a_similarity(monkeypatch, metric):
     assert _qdrant(monkeypatch, metric, [0.0, 1.0, 3.0]) == pytest.approx([1.0, 0.5, 0.25])
@@ -116,18 +86,16 @@ def test_a_qdrant_collection_whose_metric_cannot_be_read_reports_scores_as_they_
     assert _qdrant(monkeypatch, 'Euclid', [1.0], broken=True) == pytest.approx([1.0])
 
 
-def test_a_milvus_l2_distance_is_reported_as_a_similarity(monkeypatch):
-    assert _milvus(monkeypatch, 'L2', [0.0, 1.0, 3.0]) == pytest.approx([1.0, 0.5, 0.25])
+def test_a_saved_connection_to_a_removed_provider_says_so():
+    """Milvus was removed on 2026-12-24; a connection saved before then is refused by name."""
+    connection = {'id': 'c1', 'provider': 'milvus', 'endpoint': 'http://m.invalid', 'enabled': True}
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    with pytest.raises(RuntimeError, match='Unsupported external knowledge provider: milvus'):
+        asyncio.run(external.retrieve_external_knowledge_for_connection(request, KNOWLEDGE, connection, ['q'], 3))
 
 
-@pytest.mark.parametrize('metric', ['COSINE', 'IP'])
-def test_a_milvus_similarity_is_reported_as_it_is(monkeypatch, metric):
-    assert _milvus(monkeypatch, metric, [0.9, 0.5]) == pytest.approx([0.9, 0.5])
-
-
-def test_a_milvus_index_that_cannot_be_read_reports_distances_as_they_are(monkeypatch):
-    assert _milvus(monkeypatch, 'L2', [2.0], broken=True) == pytest.approx([2.0])
-
-
-def test_a_milvus_index_without_a_metric_reports_distances_as_they_are(monkeypatch):
-    assert _milvus(monkeypatch, None, [2.0]) == pytest.approx([2.0])
+def test_a_connection_to_a_removed_provider_cannot_be_saved():
+    form = ExternalKnowledgeConnectionForm(name='M', provider='milvus', endpoint='http://m.invalid')
+    with pytest.raises(HTTPException) as refused:
+        _get_external_connection_provider_and_config(form)
+    assert refused.value.status_code == 400
