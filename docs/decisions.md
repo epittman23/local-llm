@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-24** (Milvus): **An external knowledge source can no longer be a
+  Milvus collection, and `pymilvus` is removed** (owner decision). It was the
+  last package that needed orjson, so orjson leaves `uv.lock` too. Qdrant and
+  pgvector stay. The default install has not had `pymilvus` since
+  2026-10-09, so since then Milvus only worked after `uv sync --extra all`.
+  A Milvus source saved earlier stays listed, but a search through it fails
+  with "Unsupported external knowledge provider: milvus", and it can no
+  longer be switched on or off, only deleted (Workspace > Knowledge).
 - **2026-12-24** (orjson): **`orjson` and its `ENABLE_ORJSON` setting are
   removed** (owner decision). Every release from 3.10.6 to the latest,
   3.13.0, has a critical advisory with no fix, and the setting was off by default, so the

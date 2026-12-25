@@ -613,7 +613,7 @@ class ExternalKnowledgeConnectionListResponse(BaseModel):
 
 
 EXTERNAL_KNOWLEDGE_CONNECTIONS_CONFIG_KEY = 'external_knowledge.connections'
-EXTERNAL_KNOWLEDGE_PROVIDERS = {'qdrant', 'milvus', 'pgvector'}
+EXTERNAL_KNOWLEDGE_PROVIDERS = {'qdrant', 'pgvector'}
 
 
 def _get_external_connection_provider_and_config(form_data: ExternalKnowledgeConnectionForm) -> tuple[str, dict]:
@@ -631,11 +631,7 @@ def _get_external_connection_provider_and_config(form_data: ExternalKnowledgeCon
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Knowledge source endpoint is required.')
 
     config = form_data.config or {}
-    allowed_config_keys = {'timeout'}
-    if provider == 'milvus':
-        allowed_config_keys.add('db_name')
-
-    return provider, {key: value for key, value in config.items() if key in allowed_config_keys}
+    return provider, {key: value for key, value in config.items() if key == 'timeout'}
 
 
 def _get_external_auth_config(provider: str, incoming: dict | None, existing: dict | None = None) -> dict:
@@ -655,7 +651,7 @@ def _get_normalized_external_source(source: ExternalKnowledgeSourceForm, provide
 
     config = source.config or {}
     allowed_keys = {'content_field', 'metadata_field', 'document_id_field'}
-    if provider in {'qdrant', 'milvus'}:
+    if provider == 'qdrant':
         allowed_keys.add('vector_field')
     if provider == 'pgvector':
         allowed_keys.update({'table_name', 'collection_field', 'vector_field'})
@@ -668,7 +664,7 @@ def _get_normalized_external_source(source: ExternalKnowledgeSourceForm, provide
 
     if not normalized_config.get('content_field'):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Content field is required.')
-    if provider in {'milvus', 'pgvector'} and not normalized_config.get('vector_field'):
+    if provider == 'pgvector' and not normalized_config.get('vector_field'):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Vector field is required.')
 
     source.config = normalized_config

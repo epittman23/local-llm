@@ -54,7 +54,6 @@ import {
 const QUERY_KEY = ['admin-settings', 'external-knowledge'];
 const PROVIDERS: readonly (readonly [Provider, string])[] = [
 	['qdrant', 'Qdrant'],
-	['milvus', 'Milvus'],
 	['pgvector', 'pgvector']
 ];
 
@@ -442,8 +441,6 @@ function SourceDialog({
 								</FormField>
 							)}
 						</div>
-
-						{f.provider === 'milvus' && text('dbName', 'Database', { optional: true, placeholder: 'default' })}
 
 						<div className="flex flex-col gap-4 border-t pt-4">
 							{text('sourceName', 'Collection', { placeholder: 'research-docs', mono: true })}

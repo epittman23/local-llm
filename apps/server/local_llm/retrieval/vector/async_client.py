@@ -1,10 +1,9 @@
 """
 Async facade over the synchronous VECTOR_DB_CLIENT.
 
-The vector DB backends bundled with Local LLM (Chroma, pgvector, Qdrant,
-Milvus, OpenSearch, Pinecone, Weaviate, …) all expose a uniformly
-synchronous API. Each method performs blocking network or disk I/O — and
-some, like `insert`/`upsert`, can run for several seconds.
+The vector store, pgvector, exposes a synchronous API. Each method performs
+blocking network or disk I/O — and some, like `insert`/`upsert`, can run for
+several seconds.
 
 When such a sync method is awaited from an async route handler, it blocks
 the event loop for its entire duration, freezing every other in-flight

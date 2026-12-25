@@ -269,7 +269,7 @@
 		},
 		"apps/server/local_llm/retrieval/external.py": {
 			"reportArgumentType": 1,
-			"reportMissingImports": 2
+			"reportMissingImports": 1
 		},
 		"apps/server/local_llm/retrieval/loaders/datalab_marker.py": {
 			"reportArgumentType": 1,
