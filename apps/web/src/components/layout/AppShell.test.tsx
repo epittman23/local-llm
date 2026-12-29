@@ -149,7 +149,7 @@ describe('AppShell', () => {
 		expect(slot.nextElementSibling).toBe(bar.getByRole('link', { name: 'New chat' }));
 		// On a short screen they float at the top right, as the menu button floats at the left (A11Y-5).
 		expect(slot.className).toContain('max-md:[@media(max-height:520px)]:fixed');
-		expect(slot.className).toContain('max-md:[@media(max-height:520px)]:right-2');
+		expect(slot.className).toContain('max-md:[@media(max-height:520px)]:right-[calc(var(--safe-right)+0.5rem)]');
 	});
 
 	it('keeps the slot in place, and empty, on a page that puts nothing there', () => {
@@ -223,7 +223,10 @@ describe('AppShell', () => {
 	it('keeps the shell exactly viewport-tall, so only the sidebar list scrolls (#903, LAY-7)', () => {
 		renderAt('/notes');
 		const aside = screen.getByRole('complementary', { name: 'Sidebar' });
-		expect(aside.className).toContain('h-svh');
+		// The shell is the viewport's height, and the sidebar all of the shell's, less a phone's own parts (LAY-8).
+		expect(aside.className).toContain('h-full');
+		expect(aside.parentElement?.className).toContain('h-svh');
+		expect(aside.parentElement?.className).toContain('safe-screen');
 		expect(aside.parentElement?.className).toContain('overflow-hidden');
 	});
 

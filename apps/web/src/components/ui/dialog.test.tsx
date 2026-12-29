@@ -182,7 +182,7 @@ describe('a tall dialog', () => {
 			</Dialog>
 		);
 		const content = screen.getByRole('dialog');
-		expect(content.className).toContain('max-h-[calc(100dvh-2rem)]');
+		expect(content.className).toContain('max-h-[calc(var(--visible-height)-2rem)]');
 		expect(content.className).toContain('overflow-y-auto');
 	});
 
@@ -221,7 +221,7 @@ describe('a tall dialog', () => {
 		);
 		const content = screen.getByRole('dialog');
 		expect(content.className).toContain('max-h-[90vh]');
-		expect(content.className).not.toContain('max-h-[calc(100dvh-2rem)]');
+		expect(content.className).not.toContain('max-h-[calc(var(--visible-height)-2rem)]');
 		expect(content.className).not.toMatch(/(^| )overflow-y-auto/);
 	});
 });

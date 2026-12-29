@@ -60,6 +60,17 @@ def test_the_manifest_shows_the_mark_on_the_page_colour(monkeypatch):
         assert (WEB_PUBLIC / icon['src'].lstrip('/')).is_file(), icon['src']
 
 
+def test_the_manifest_makes_an_app_that_opens_without_the_browser(monkeypatch):
+    # iOS gives notifications only to a web app installed with `display: standalone`, and
+    # tells installed apps apart by `id`, so neither may change (docs/plans/mobile-app.md).
+    monkeypatch.setattr(main.app.state, 'LLLM_NAME', 'local-llm', raising=False)
+    monkeypatch.setattr(main.app.state, 'EXTERNAL_PWA_MANIFEST_URL', None, raising=False)
+    manifest = asyncio.run(main.get_manifest_json())
+    assert manifest['display'] == 'standalone'
+    assert manifest['id'] == manifest['start_url'] == manifest['scope'] == '/'
+    assert manifest['theme_color'] == '#121916'
+
+
 def test_opensearch_names_the_mark(monkeypatch):
     async def webui_url(_key, default=None):
         return 'http://localhost:4000'

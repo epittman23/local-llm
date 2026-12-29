@@ -23,6 +23,7 @@ import { PendingWorkspacesDialog } from '@/routes/chat/PendingWorkspacesDialog';
 import { SearchChatsDialog } from '@/routes/chat/sidebar/ChatDialogs';
 import { routePaths } from '@/routes/routePaths';
 import { BootSplash } from './BootSplash';
+import { useKeyboardInset } from './keyboardInset';
 import { ShellBarSlotContext } from './ShellBarSlot';
 import { SidebarContent, SidebarRail } from './Sidebar';
 import { useTopBand } from './topBand';
@@ -39,12 +40,12 @@ const SHORT_PHONE_INSET = 'max-md:[@media(max-height:520px)]:[--shell-menu-inset
 /** The phone bar folding away on a short screen, leaving its menu button floating at the top left. */
 const SHORT_PHONE_BAR = 'max-md:[@media(max-height:520px)]:contents';
 const SHORT_PHONE_MENU =
-	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-2 max-md:[@media(max-height:520px)]:left-2 max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:border';
+	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:left-[calc(var(--safe-left)+0.5rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:border';
 /** What else the bar holds (the mark, the page's name, New chat) leaves with it. */
 const SHORT_PHONE_HIDDEN = '[@media(max-height:520px)]:hidden';
 /** A page's own bar buttons (the slot) float at the top right instead, like the menu button at the left. */
 const SHORT_PHONE_SLOT =
-	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-2 max-md:[@media(max-height:520px)]:right-2 max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border';
+	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:right-[calc(var(--safe-right)+0.5rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border';
 
 /**
  * The persistent shell every React route renders inside (see AppRouter.tsx):
@@ -60,6 +61,7 @@ const SHORT_PHONE_SLOT =
 export function AppShell() {
 	const authStatus = useAuthGate();
 	useSettingsUrl();
+	useKeyboardInset();
 	useChannelUnreadEvents();
 	useCalendarAlerts();
 	// The socket connects once the shell and its route have attached their
@@ -110,7 +112,7 @@ export function AppShell() {
 	if (authStatus !== 'authenticated') return <BootSplash />;
 
 	return (
-		<div className="flex h-svh w-full overflow-hidden">
+		<div className="safe-screen flex h-svh w-full overflow-hidden">
 			{/* A11Y-3: the first stop for Tab, so the keyboard can pass the navigation. */}
 			<a
 				href={`#${CONTENT_ID}`}
@@ -124,7 +126,7 @@ export function AppShell() {
 			</a>
 			<aside
 				aria-label="Sidebar"
-				className={cn('hidden h-svh shrink-0 border-r md:block', sidebarOpen ? 'w-64' : 'w-12')}
+				className={cn('hidden h-full shrink-0 border-r md:block', sidebarOpen ? 'w-64' : 'w-12')}
 			>
 				{/* Closed, the sidebar is a 48 px rail (#930), and its content is
 				    unmounted, not just clipped: a flex child's default min-width

@@ -333,6 +333,18 @@ focus to each other. Phones have the drawer instead, wide enough (20 rem, or
 85% of a narrower screen) that each destination's name fits beside its icon,
 since touch has no tooltips (OVL-4).
 
+**LAY-8. Content keeps clear of what a phone draws over the page:** the
+notch or status bar, the home indicator, and the on-screen keyboard. A
+surface may reach the screen's edge; words and controls may not. The tokens
+are `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left`,
+`--keyboard-inset` (kept by `components/layout/keyboardInset.ts`),
+`--bottom-clear` (the larger of the last two at the bottom) and
+`--visible-height` and `--visible-width`, what is left to see. All the insets are 0 on a computer.
+A page as tall as the screen has the class `safe-screen`; dialogs and sheets
+do it themselves. A dialog's height limit is written with
+`--visible-height`, never `100dvh`, and anything `fixed` to an edge adds
+that edge's token to its offset.
+
 **SHP-1. A corner says what kind of thing something is.** 4 px (`rounded`):
 checkboxes, inline code. 8 px (`rounded-lg`): buttons, fields, menu items.
 12 px (`rounded-panel`): panels, dialogs, menus. Full: badges, avatars (`ProfileAvatar`),

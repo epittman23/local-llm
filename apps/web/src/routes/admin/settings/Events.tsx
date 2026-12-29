@@ -228,7 +228,7 @@ function WebhookDialog({
 	return (
 		<>
 			<Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+				<DialogContent className="max-h-[calc(var(--visible-height)-2rem)] overflow-y-auto sm:max-w-md">
 					<DialogHeader>
 						<DialogTitle className="text-sm font-medium">{editing ? 'Edit webhook' : 'Add webhook'}</DialogTitle>
 						<DialogDescription className="sr-only">

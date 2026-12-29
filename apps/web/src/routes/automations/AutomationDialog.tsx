@@ -483,7 +483,7 @@ export function AutomationDialog({
 			<DialogContent
 				showCloseButton={false}
 				// OVL-1: a short form is 32 rem.
-				className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-lg"
+				className="flex max-h-[calc(var(--visible-height)-2rem)] flex-col gap-0 p-0 sm:max-w-lg"
 				onOpenAutoFocus={(e) => {
 					e.preventDefault();
 					(e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-initial-focus]')?.focus();

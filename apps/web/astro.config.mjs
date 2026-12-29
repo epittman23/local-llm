@@ -56,6 +56,7 @@ export default defineConfig({
 				// dist/static, or public/static when there is no build yet, so
 				// public/static is the source of those files either way.
 				'/static': { target: backendTarget, changeOrigin: true },
+				'/manifest.json': { target: backendTarget, changeOrigin: true },
 				'/ws': { target: backendTarget, changeOrigin: true, ws: true }
 			}
 		}

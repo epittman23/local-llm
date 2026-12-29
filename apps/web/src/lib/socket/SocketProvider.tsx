@@ -21,6 +21,8 @@ import { useAuthStore } from '@/lib/stores/authStore';
 const HEARTBEAT_INTERVAL_MS = 30000;
 /** A drop shorter than this (a quick reconnect) is not worth the banner. */
 const DISCONNECT_BANNER_DELAY_MS = 2000;
+/** How long the server has to answer when a page that was in the background asks if the connection still works. */
+const RESUME_PROBE_MS = 3000;
 
 type SocketContextValue = {
 	socket: Socket | null;
@@ -98,6 +100,18 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 			disconnectTimer = null;
 		};
 
+		/** When the page last came back on screen and asked whether its connection works. */
+		let resumedAt = 0;
+		/** Shows the banner if the connection is still down shortly from now. */
+		const warnSoon = () => {
+			disconnectTimer = setTimeout(() => {
+				disconnectTimer = null;
+				if (socket.connected || document.visibilityState !== 'visible') return;
+				warned = true;
+				setLost(true);
+			}, DISCONNECT_BANNER_DELAY_MS);
+		};
+
 		socket.on('connect_error', (err) => {
 			console.log('connect_error', err);
 		});
@@ -151,18 +165,51 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 			}
 			// A connection that dropped, not one this client closed (sign-out, a new token).
 			// Once per outage: a failed reconnect attempt can report another disconnect.
-			if (reason === 'io client disconnect' || disconnectTimer || warned) return;
-			disconnectTimer = setTimeout(() => {
-				disconnectTimer = null;
-				if (socket.connected || document.visibilityState !== 'visible') return;
-				warned = true;
-				setLost(true);
-			}, DISCONNECT_BANNER_DELAY_MS);
+			if (reason === 'io client disconnect') return;
+			// The page just came back and its connection had timed out meanwhile.
+			// After this event the manager plans a retry, which reconnectNow() replaces.
+			if (reason === 'ping timeout' && Date.now() - resumedAt < RESUME_PROBE_MS) {
+				setTimeout(() => {
+					if (!socket.connected && !closed.current.has(socket)) reconnectNow();
+				});
+			}
+			if (!disconnectTimer && !warned) warnSoon();
 		});
+
+		// Back on screen, or back online: a phone freezes a page in the
+		// background, and its connection can be gone without either end having
+		// said so. Ask the server, and connect again at once when it does not
+		// answer, rather than wait for the ping timeout and the retry delay. The
+		// open chat catches up on `connect` (useChatSession).
+		const reconnectNow = () => {
+			// A timer from before the freeze is overdue and would show the banner at once.
+			clearDisconnectTimer();
+			if (!warned) warnSoon();
+			// disconnect() drops the retry that is waiting, so connect() starts now.
+			socket.disconnect();
+			socket.connect();
+		};
+		const onResume = () => {
+			if (document.visibilityState !== 'visible' || !started.current.has(socket) || closed.current.has(socket)) return;
+			if (!socket.connected) {
+				reconnectNow();
+				return;
+			}
+			resumedAt = Date.now();
+			const asked = socket.id;
+			socket.timeout(RESUME_PROBE_MS).emit('heartbeat', {}, (err: Error | null) => {
+				// Only if it is still the connection that was asked.
+				if (err && socket.id === asked && !closed.current.has(socket)) reconnectNow();
+			});
+		};
+		document.addEventListener('visibilitychange', onResume);
+		window.addEventListener('online', onResume);
 
 		return () => {
 			socket.io.off('reconnect_attempt', onReconnectAttempt);
 			socket.io.off('reconnect_failed', onReconnectFailed);
+			document.removeEventListener('visibilitychange', onResume);
+			window.removeEventListener('online', onResume);
 			if (heartbeatInterval) clearInterval(heartbeatInterval);
 			clearDisconnectTimer();
 			setLost(false);

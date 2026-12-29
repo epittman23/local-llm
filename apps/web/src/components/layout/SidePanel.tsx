@@ -293,7 +293,7 @@ export function SidePanel({
 						side="right"
 						showCloseButton={false}
 						aria-describedby={undefined}
-						className="@container gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+						className="@container gap-0 p-0 data-[side=right]:w-full data-[side=right]:border-l-(length:--safe-left) data-[side=right]:border-l-transparent data-[side=right]:sm:max-w-none"
 						onOpenAutoFocus={(e) => {
 							e.preventDefault();
 							if (focusOnOpen) heading.current?.focus();
