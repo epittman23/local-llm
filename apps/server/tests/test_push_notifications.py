@@ -10,10 +10,13 @@ Run from apps/server:
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 from types import SimpleNamespace
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
@@ -26,9 +29,13 @@ from local_llm.utils import auth, middleware, push_notifications, web_push
 from local_llm.utils.auth import get_verified_user
 
 NOW = 1_000_000.0
+_point = ec.generate_private_key(ec.SECP256R1()).public_key()
+# A device's keys as a browser gives them, new for each run.
 KEYS = {
-    'p256dh': 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
-    'auth': 'BTBZMqHH6r4Tts7J_aSIgg',
+    'p256dh': web_push.b64url_encode(
+        _point.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    ),
+    'auth': web_push.b64url_encode(os.urandom(16)),
 }
 
 
