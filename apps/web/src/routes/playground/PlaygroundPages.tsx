@@ -231,7 +231,7 @@ function ControlsDialog({
 	const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+			<DialogContent className="max-h-[min(80vh,calc(var(--visible-height)-2rem))] overflow-y-auto sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle className="text-sm font-medium">Controls</DialogTitle>
 					<DialogDescription className="sr-only">Request parameters.</DialogDescription>

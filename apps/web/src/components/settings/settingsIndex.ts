@@ -32,6 +32,11 @@ const interfaceSettings: IndexedSetting[] = Object.values(ROWS)
  */
 const handListed: IndexedSetting[] = [
 	{ tab: 'general', label: 'Theme', description: 'System, dark, black or light mode; colour theme; OLED' },
+	{
+		tab: 'general',
+		label: 'Add to your home screen',
+		description: 'Install the app on a phone or tablet, iPhone, Android'
+	},
 	{ tab: 'general', label: 'System prompt', description: 'Default instructions for new chats' },
 	{ tab: 'general', label: 'Model parameters', description: 'Temperature, top p, max tokens, advanced parameters' },
 	{ tab: 'notifications', label: 'Browser Notifications', description: 'Notify when a response completes' },

@@ -202,7 +202,7 @@ export function EditGroupModal({
 			</ConfirmDialog>
 
 			<Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-				<DialogContent className="flex h-[min(44rem,calc(100dvh-2rem))] flex-col overflow-hidden sm:max-w-3xl">
+				<DialogContent className="flex h-[min(44rem,calc(var(--visible-height)-2rem))] flex-col overflow-hidden sm:max-w-3xl">
 					{guard.dialog}
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>

@@ -106,7 +106,7 @@ export function ManageModelsModal({ open, onOpenChange }: { open: boolean; onOpe
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+			<DialogContent className="max-h-[min(85vh,calc(var(--visible-height)-2rem))] overflow-y-auto sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle>Manage Models</DialogTitle>
 					<DialogDescription className="sr-only">

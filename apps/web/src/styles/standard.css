@@ -84,6 +84,19 @@
 /* ---- 1. The standard's tokens ------------------------------------------- */
 
 :root {
+	/* LAY-8: what a phone draws over the page (the notch, the home indicator), 0 elsewhere. */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-right: env(safe-area-inset-right, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-left: env(safe-area-inset-left, 0px);
+	/* The on-screen keyboard's height; components/layout/keyboardInset.ts keeps it. */
+	--keyboard-inset: 0px;
+	/* The keyboard covers the home indicator, so the larger of the two, not both. */
+	--bottom-clear: max(var(--safe-bottom), var(--keyboard-inset));
+	/* The height left to see: a dialog's limit. */
+	--visible-height: calc(100dvh - var(--safe-top) - var(--bottom-clear));
+	/* The width left between a landscape phone's notch and its far side. */
+	--visible-width: calc(100vw - var(--safe-left) - var(--safe-right));
 	/* "Whiteboard": warm paper, marker ink. */
 	--page: oklch(0.975 0.006 100);
 	--surface-1: oklch(0.995 0.003 100);
@@ -676,4 +689,32 @@
 	:root .code-surface {
 		font-size: var(--text-reading); /* TYP-4 */
 	}
+}
+
+/* LAY-8: a screen-high page keeps its content clear of the notch, the home indicator and the keyboard. */
+.safe-screen {
+	padding: var(--safe-top) var(--safe-right) var(--bottom-clear) var(--safe-left);
+}
+
+/* LAY-8: a dialog is centred in what is left to see, not in the whole screen. */
+:root :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+	top: calc(50% + (var(--safe-top) - var(--bottom-clear)) / 2);
+	left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
+}
+
+/*
+ * LAY-8: a sheet reaches the screen's edges, and its content does not. Borders
+ * rather than padding, which each sheet sets for itself; they also move the
+ * close button, which is placed from the inside of the border.
+ */
+:root [data-slot="sheet-content"] {
+	border-top: var(--safe-top) solid transparent;
+	border-bottom: var(--bottom-clear) solid transparent;
+	background-clip: border-box;
+}
+:root [data-slot="sheet-content"][data-side="left"] {
+	border-left: var(--safe-left) solid transparent;
+}
+:root [data-slot="sheet-content"][data-side="right"] {
+	border-right: var(--safe-right) solid transparent;
 }

@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-29** (installable): **The web app can be added to a phone's home
+  screen and opens there without the browser around it** (phase 2 of
+  [the plan](plans/mobile-app.md)). Pages link the manifest. Content keeps
+  clear of the notch, the home indicator and the keyboard, a new rule of the
+  interface standard (LAY-8). A page that comes back from the background
+  asks the server whether its connection still works and reconnects at
+  once if not. Settings > General has the steps on a phone. The plan meant to
+  drop the manifest's `share_target` as unused; it stays, because the server
+  turns what an Android phone shares into a chat (`utils/asgi_middleware.py`).
+  Checked in a simulated iPhone screen, not on an iPhone: that needs phase 1.
 - **2026-12-29**: **A phone app is planned: the web app made installable, not
   a native client** (owner request; planned, not built). For the owner and
   their household, free of charge, reached over Tailscale. A React Native

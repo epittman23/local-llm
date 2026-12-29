@@ -22,7 +22,7 @@ import { extname, join, normalize } from 'node:path';
 const [root, port] = [process.argv[2], Number(process.argv[3])];
 if (!root || !port) throw new Error('usage: bun e2e/static-server.ts <dir> <port>');
 
-const backendPrefixes = ['/api', '/ollama', '/openai', '/oauth', '/static', '/ws'];
+const backendPrefixes = ['/api', '/ollama', '/openai', '/oauth', '/static', '/ws', '/manifest.json'];
 
 const types: Record<string, string> = {
 	'.html': 'text/html; charset=utf-8',

@@ -126,7 +126,7 @@ export function ValvesModal({
 	const failedToLoad = problem !== null && spec === null;
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col gap-0 p-0 sm:max-w-lg">
+			<DialogContent className="flex max-h-[min(40rem,calc(var(--visible-height)-2rem))] flex-col gap-0 p-0 sm:max-w-lg">
 				{/* The title wraps short of the close button, which sits over the top-right corner. */}
 				<DialogHeader className="shrink-0 border-b ps-5 pe-11 pt-5 pb-3">
 					<DialogTitle className="leading-snug break-words">{name ? `Settings for ${name}` : 'Settings'}</DialogTitle>

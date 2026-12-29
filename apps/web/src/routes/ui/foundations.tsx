@@ -354,7 +354,7 @@ export function SpaceSection() {
 			id="space"
 			title="Space, shape and size"
 			lead="Seven distances, four corner sizes and three control heights. A corner says what kind of thing something is; it is not a style applied to everything."
-			rules={['LAY-1', 'LAY-2', 'LAY-3', 'SHP-1', 'SHP-2']}
+			rules={['LAY-1', 'LAY-2', 'LAY-3', 'LAY-8', 'SHP-1', 'SHP-2']}
 		>
 			<Example title="Distances">
 				<ul className="flex flex-col gap-2">
@@ -406,6 +406,23 @@ export function SpaceSection() {
 						</div>
 					))}
 				</div>
+			</Example>
+			<Example
+				title="Clear of the phone's own parts"
+				note="A phone draws its notch and home indicator over the page, and its keyboard over the bottom. A surface reaches the screen's edge; words and controls stay inside these distances, which are 0 on a computer."
+			>
+				<ul className="text-dense flex flex-col gap-1">
+					{[
+						{ token: '--safe-top', use: 'Under the notch or status bar' },
+						{ token: '--bottom-clear', use: 'Above the home indicator, or the keyboard while it is open' },
+						{ token: '--visible-height', use: 'The height left, which limits a dialog' }
+					].map((item) => (
+						<li key={item.token} className="flex flex-wrap gap-x-3">
+							<code>{item.token}</code>
+							<span className="text-foreground-muted">{item.use}</span>
+						</li>
+					))}
+				</ul>
 			</Example>
 		</Section>
 	);

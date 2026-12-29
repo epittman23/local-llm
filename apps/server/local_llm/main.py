@@ -3070,11 +3070,15 @@ async def get_manifest_json():
             'name': app.state.LLLM_NAME,
             'short_name': app.state.LLLM_NAME,
             'description': f'{app.state.LLLM_NAME}: a private assistant for mathematics, statistics, data and code.',
+            # `id` names the installed app: changing it makes every phone's copy a different app.
+            'id': '/',
             'start_url': '/',
+            'scope': '/',
             'display': 'standalone',
             # The dark theme's page colour (--page), and the mark (decision D1, 2026-11-14),
             # which apps/web/public holds and the frontend build serves at the root.
             'background_color': '#121916',
+            'theme_color': '#121916',
             'icons': [
                 {
                     'src': '/icon-512.png',
@@ -3089,6 +3093,7 @@ async def get_manifest_json():
                     'purpose': 'any',
                 },
             ],
+            # Android only. AppHTTPMiddleware (utils/asgi_middleware.py) turns `shared` into a chat.
             'share_target': {
                 'action': '/',
                 'method': 'GET',

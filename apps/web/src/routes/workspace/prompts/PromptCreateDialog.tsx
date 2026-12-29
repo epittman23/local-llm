@@ -48,7 +48,7 @@ export function PromptCreateDialog({
 			<DialogContent
 				showCloseButton={false}
 				// OVL-1: a large form is 48 rem; it opens on its first field, Name.
-				className="flex h-[min(54rem,calc(100dvh-4rem))] max-h-[calc(100dvh-4rem)] flex-col gap-0 p-0 sm:max-w-3xl"
+				className="flex h-[min(54rem,calc(var(--visible-height)-4rem))] max-h-[calc(var(--visible-height)-4rem)] flex-col gap-0 p-0 sm:max-w-3xl"
 				onOpenAutoFocus={(e) => {
 					e.preventDefault();
 					(e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-initial-focus]')?.focus();

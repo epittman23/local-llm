@@ -1,6 +1,7 @@
 # Plan: a phone app
 
-> **Status: planned, not built.** Written 2026-12-29 from the owner's answers
+> **Status: phase 2 built 2026-12-29, not yet checked on an iPhone; the
+> rest planned.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -54,7 +55,7 @@ Sources, read 2026-12-29:
 | Area | Today | Where |
 |---|---|---|
 | Phone layout | A phone bar with a drawer, 44 px touch targets, and Playwright specs at phone width. No use of the iPhone's safe areas or the visual viewport | `components/layout/AppShell.tsx`, `apps/web/e2e/` |
-| Manifest | The backend serves `/manifest.json`, but no page links to it. The dev server does not proxy it. Its `share_target` sends a `shared` parameter that nothing in `apps/web` reads | `main.py`, `layouts/Base.astro`, `astro.config.mjs` |
+| Manifest | The backend serves `/manifest.json`, but no page links to it. The dev server does not proxy it. Its `share_target` (Android only) sends a `shared` parameter, which `utils/asgi_middleware.py` turns into a chat | `main.py`, `layouts/Base.astro`, `astro.config.mjs` |
 | Service worker | None | |
 | Browser notifications | An open page shows them for channel messages and calendar alerts only. Settings offers them "for completed responses", but nothing sends one for a reply | `routes/channels/useChannels.ts`, `routes/calendar/useCalendarAlerts.ts`, `settings/personal/Notifications.tsx` |
 | Notification targets | Webhooks only, and only while `ENABLE_USER_WEBHOOKS` is on (off by default) | `utils/notifications.py` |
@@ -92,17 +93,19 @@ the router, and `LLLM_BACKEND_HOST` is not changed.
 
 ### Installable
 
-- `Base.astro` links the manifest and sets the iOS title and status bar.
-  `manifest.json` gains `id`, `scope` and `theme_color`; its unused
-  `share_target` is removed. The dev server proxies `/manifest.json`.
+- `Base.astro` links the manifest, whose name and colours an iPhone is
+  expected to use for the icon's title and the status bar (to confirm on
+  one). `manifest.json` gains `id`, `scope` and `theme_color`. The dev
+  server proxies `/manifest.json`.
 - The viewport uses `viewport-fit=cover`, and the shell, drawer, dialogs,
   toasts and message box keep clear of the notch and the home indicator
   through safe-area tokens in `standard.css`. This is a new rule in the
   interface standard, shown on `/ui`.
 - The message box stays above the on-screen keyboard.
-- Coming back to the app reconnects the socket at once and refetches the
-  open chat. iOS freezes a page in the background, so a reply may have
-  finished meanwhile.
+- Coming back to the app reconnects the socket at once, and an open chat
+  whose reply finished meanwhile is loaded again. iOS freezes a page in the
+  background, so that is common. Text missed from a reply that is still being
+  written may stay missing until the chat is reloaded: to check on a phone.
 - Settings explains how to add the app to the home screen, since iOS offers
   no install prompt. It is hidden once installed.
 - **No offline mode.** The service worker (phase 3) handles notifications

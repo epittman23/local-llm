@@ -4,6 +4,7 @@ import { AdvancedParams } from '@/components/common/AdvancedParams';
 import type { Params } from '@/components/common/advancedParamDefs';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { homeScreenSteps } from '@/lib/homeScreen';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useThemeChoice } from '@/lib/settings/useThemeChoice';
 import { isThemeId, THEMES } from '@/lib/theme';
@@ -24,6 +25,7 @@ export default function General() {
 	const [params, setParams] = useState<Params>({});
 	const [showAdvanced, setShowAdvanced] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [installSteps] = useState(homeScreenSteps);
 
 	// Keyed on the saved values, not the settings object: saving the theme
 	// replaces that object, and must not throw away unsaved edits below.
@@ -74,6 +76,13 @@ export default function General() {
 					)}
 				</SettingRow>
 			</SettingsSection>
+			{installSteps && (
+				<SettingsSection title="Add to your home screen">
+					<p className="text-foreground-muted text-dense">
+						Opens the app from its own icon, without the browser around it. {installSteps} You sign in once more there.
+					</p>
+				</SettingsSection>
+			)}
 			<SettingsSection title="System prompt">
 				<SettingField description="The instructions every new chat starts with.">
 					<SettingTextarea
