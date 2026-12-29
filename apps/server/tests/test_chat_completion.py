@@ -606,6 +606,9 @@ def _install_pipeline(m, w):
             ['event', str(event.name if hasattr(event, 'name') else event), actor.id, subject_id, _plain(kwargs)]
         )
 
+    async def publish_chat_failed(request, user, metadata, message):
+        log.append(['publish_chat_failed', user.id, metadata.get('chat_id'), metadata.get('message_id'), message])
+
     async def background_tasks_handler(ctx):
         log.append(['background_tasks_handler', ctx['metadata'].get('message_id'), _plain(ctx['tasks'])])
         if world.get('title_raise'):
@@ -619,6 +622,7 @@ def _install_pipeline(m, w):
     m.setattr(main, 'get_event_emitter', get_event_emitter)
     m.setattr(main, 'emit_chat_list_event', emit_chat_list_event)
     m.setattr(main, 'publish_event', publish_event)
+    m.setattr(main, 'publish_chat_failed', publish_chat_failed)
     m.setattr(main, 'background_tasks_handler', background_tasks_handler)
 
 

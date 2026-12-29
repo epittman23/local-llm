@@ -1,30 +1,46 @@
-import { errorBody, errorDetail } from '@/lib/apis/errors';
 import { WEBUI_API_BASE_URL } from '@/lib/constants';
+import { errorBody, errorDetail } from '@/lib/apis/errors';
 
 /** A device its owner turned notifications on for. The server never returns its address or keys. */
 export type PushDevice = { id: string; label: string; created_at: number; last_sent_at: number | null };
 
-const request = async <T>(token: string, path: string, method = 'GET', body?: object): Promise<T> => {
-	const res = await fetch(`${WEBUI_API_BASE_URL}/push${path}`, {
-		method,
-		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-		...(body ? { body: JSON.stringify(body) } : {})
-	});
+const headers = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
+
+const answer = async <T>(res: Response): Promise<T> => {
 	if (!res.ok) throw new Error(String(errorDetail(await errorBody(res))));
 	return res.json();
 };
 
-export const getPushKey = (token: string) => request<{ public_key: string }>(token, '/key');
+export const getPushKey = async (token: string) =>
+	answer<{ public_key: string }>(await fetch(`${WEBUI_API_BASE_URL}/push/key`, { headers: headers(token) }));
 
-export const getPushDevices = (token: string) => request<PushDevice[]>(token, '/devices');
+export const getPushDevices = async (token: string) =>
+	answer<PushDevice[]>(await fetch(`${WEBUI_API_BASE_URL}/push/devices`, { headers: headers(token) }));
 
-export const addPushDevice = (
+export const addPushDevice = async (
 	token: string,
 	device: { endpoint: string; p256dh: string; auth: string; label: string }
-) => request<PushDevice>(token, '/devices', 'POST', device);
+) =>
+	answer<PushDevice>(
+		await fetch(`${WEBUI_API_BASE_URL}/push/devices`, {
+			method: 'POST',
+			headers: headers(token),
+			body: JSON.stringify(device)
+		})
+	);
 
-export const removePushDevice = (token: string, id: string) =>
-	request<{ ok: boolean }>(token, `/devices/${encodeURIComponent(id)}`, 'DELETE');
+export const removePushDevice = async (token: string, id: string) =>
+	answer<{ ok: boolean }>(
+		await fetch(`${WEBUI_API_BASE_URL}/push/devices/${encodeURIComponent(id)}`, {
+			method: 'DELETE',
+			headers: headers(token)
+		})
+	);
 
-export const testPushDevice = (token: string, id: string) =>
-	request<{ ok: boolean }>(token, `/devices/${encodeURIComponent(id)}/test`, 'POST');
+export const testPushDevice = async (token: string, id: string) =>
+	answer<{ ok: boolean }>(
+		await fetch(`${WEBUI_API_BASE_URL}/push/devices/${encodeURIComponent(id)}/test`, {
+			method: 'POST',
+			headers: headers(token)
+		})
+	);
