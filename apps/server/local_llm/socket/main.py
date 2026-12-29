@@ -5,6 +5,7 @@ import logging
 import random
 import sys
 import time
+from typing import Any
 from urllib.parse import urlsplit
 
 import socketio
@@ -605,8 +606,42 @@ async def heartbeat(sid, data):
         return
     user = await get_socket_session_user(sid)
     if user:
-        SESSION_POOL[sid] = {**user, 'last_seen_at': int(time.time())}
+        # `page` (page-state below) is the pool's own; the session's copy of the user does not have it.
+        page = (SESSION_POOL.get(sid) or {}).get('page')
+        SESSION_POOL[sid] = {**user, 'last_seen_at': int(time.time()), **({'page': page} if page else {})}
         await Users.update_last_active_by_id(user['id'])
+
+
+def _page_state(data: Any, now: float) -> dict:
+    """What a page says about itself, timed by this server's clock."""
+    data = data if isinstance(data, dict) else {}
+    idle = data.get('idle')
+    idle = max(0.0, float(idle)) if isinstance(idle, int | float) and not isinstance(idle, bool) else float('inf')
+    device = data.get('device')
+    return {
+        'visible': data.get('visible') is True,
+        'at': now,
+        'used_at': now - idle if idle < now else 0,
+        'device': device if isinstance(device, str) and len(device) <= 64 else None,
+    }
+
+
+@sio.on('page-state')
+async def page_state(sid, data):
+    """Whether this page is on screen and when it was last used, so its user's phone is not told what they see."""
+    session = SESSION_POOL.get(sid)
+    if session:
+        SESSION_POOL[sid] = {**session, 'page': _page_state(data, time.time())}
+
+
+def get_user_pages(user_id: str) -> dict[str, dict]:
+    """The user's connected pages that reported their state, by socket session."""
+    pages = {}
+    for sid in get_session_ids_by_user_id(user_id):
+        entry = SESSION_POOL.get(sid) or {}
+        if entry.get('id') == user_id and entry.get('page'):
+            pages[sid] = entry['page']
+    return pages
 
 
 @sio.on('join-channels')

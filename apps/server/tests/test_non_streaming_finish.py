@@ -48,7 +48,7 @@ def _run(monkeypatch, message: dict, *, finish_reason='stop', usage=None):
     monkeypatch.setattr(middleware, 'publish_chat_finished_event', nothing)
     monkeypatch.setattr(middleware, 'outlet_filter_handler', nothing)
     monkeypatch.setattr(middleware, 'background_tasks_handler', nothing)
-    monkeypatch.setattr(middleware, '_publish_chat_failed', chat_failed)
+    monkeypatch.setattr(middleware, 'publish_chat_failed', chat_failed)
 
     ctx = {
         'request': SimpleNamespace(state=SimpleNamespace()),

@@ -128,6 +128,7 @@ from local_llm.utils.misc import (
     with_output_text,
 )
 from local_llm.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body, resolve_system_prompt
+from local_llm.utils.push_notifications import tell_devices
 from local_llm.utils.response import merge_usage, normalize_usage
 from local_llm.utils.sanitize import sanitize_code
 from local_llm.utils.subagent_inbox import close_inbox, drain_messages, notify_parent, shut_inbox, store_context
@@ -223,6 +224,13 @@ async def publish_chat_finished_event(
         },
         message=title or 'Chat finished',
     )
+    tell_devices(request, EVENTS.CHAT_FINISHED.name, user.id, metadata)
+    await _emit_chat_list(metadata)
+
+
+async def _emit_chat_list(metadata: dict) -> None:
+    """Tell the user's pages that a chat moved in the list."""
+    chat_id = metadata.get('chat_id')
     event_emitter = await get_event_emitter(metadata, update_db=False)
     if event_emitter:
         folder_id = metadata.get('folder_id') or await Chats.get_chat_folder_id(chat_id, metadata.get('user_id'))
@@ -3895,6 +3903,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
         ):
             event_emitter, _ = await get_event_emitter_and_caller(metadata)
             await pause_for_tool_approval(chat_id, message_id, output, form_data, metadata)
+            await publish_chat_needs_answer(request, user, metadata)
             if event_emitter:
                 await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
             return True
@@ -3969,6 +3978,7 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             for item in output
         ):
             await pause_for_tool_approval(chat_id, message_id, output, form_data, metadata)
+            await publish_chat_needs_answer(request, user, metadata)
             result_call_ids = {
                 item.get('call_id')
                 for item in output
@@ -4726,15 +4736,15 @@ def _reasoning_output(choice_message: dict) -> list[dict]:
     return [reasoning_item]
 
 
-async def _publish_chat_failed(request, user, metadata: dict, message: str) -> None:
-    """Tell chat-event subscribers (webhooks) that a saved chat's reply failed."""
+async def _publish_chat_ended(request, user, metadata: dict, event, message: str) -> None:
+    """Tell chat-event subscribers (webhooks, the user's devices) how a saved chat's reply ended, when not finished."""
     chat_id = metadata.get('chat_id')
     if getattr(request.state, 'internal', False) is True or not chat_id or not is_saved_chat_id(chat_id):
         return
     webui_url = await Config.get('webui.url')
     await publish_event(
         request,
-        EVENTS.CHAT_FAILED,
+        event,
         actor=user,
         subject_id=chat_id,
         subject_type='chat',
@@ -4746,8 +4756,19 @@ async def _publish_chat_failed(request, user, metadata: dict, message: str) -> N
             'url': f'{webui_url}/c/{chat_id}' if webui_url else f'/c/{chat_id}',
             'message': message,
         },
-        message='Chat failed',
+        message=event.message,
     )
+    tell_devices(request, event.name, user.id, metadata)
+
+
+async def publish_chat_failed(request, user, metadata: dict, message: str) -> None:
+    """A saved chat's reply failed."""
+    await _publish_chat_ended(request, user, metadata, EVENTS.CHAT_FAILED, message)
+
+
+async def publish_chat_needs_answer(request, user, metadata: dict) -> None:
+    """A saved chat's reply stopped to ask its user a question, or for approval to run a tool."""
+    await _publish_chat_ended(request, user, metadata, EVENTS.CHAT_NEEDS_ANSWER, EVENTS.CHAT_NEEDS_ANSWER.message)
 
 
 async def _finish_reply_without_text(
@@ -4782,7 +4803,7 @@ async def _finish_reply_without_text(
         )
     await event_emitter({'type': 'chat:completion', 'data': {'done': True, 'output': output, **extra}})
     await event_emitter({'type': 'chat:message:error', 'data': {'error': {'content': error}}})
-    await _publish_chat_failed(ctx['request'], ctx['user'], metadata, error)
+    await publish_chat_failed(ctx['request'], ctx['user'], metadata, error)
 
 
 async def non_streaming_chat_response_handler(response, ctx):
@@ -4829,6 +4850,7 @@ async def non_streaming_chat_response_handler(response, ctx):
                             'data': {'error': {'content': error}},
                         }
                     )
+                await publish_chat_failed(request, user, metadata, str(error))
 
             if 'selected_model_id' in response_data and save_to_chat:
                 await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -4927,7 +4949,7 @@ async def non_streaming_chat_response_handler(response, ctx):
             response = build_response_object(response, merge_events_into_response(response_data, events))
         except Exception as e:
             log.debug('Error occurred while processing request: %s', e)
-            await _publish_chat_failed(request, user, metadata, str(e))
+            await publish_chat_failed(request, user, metadata, str(e))
 
         return response
 
@@ -5540,6 +5562,8 @@ class _StreamingReply:
         self.clear_marks = False
         # Set once _finish() has saved the finished reply; a cancel after that must not mark it stopped.
         self.finished = False
+        # The error a later round ended with: the reply is then announced as failed, not finished.
+        self.error: str | None = None
         self.last_response_id = None
 
         # Joined content_parts, cached until content_parts grows
@@ -5550,6 +5574,7 @@ class _StreamingReply:
         return self.prior_output + self.output if self.prior_output else self.output
 
     async def emit_message_error(self, error_content) -> None:
+        self.error = str(error_content)
         if self.save_to_chat:
             await Chats.upsert_message_to_chat_by_id_and_message_id(
                 self.metadata['chat_id'],
@@ -6506,9 +6531,14 @@ class _StreamingReply:
         self.finished = True
 
         await clear_response_stream(self.request.app.state.redis, self.response_stream_task_id)
-        await publish_chat_finished_event(
-            self.request, self.user, self.metadata, title, ''.join(self.content_parts), current_output
-        )
+        if self.error is None:
+            await publish_chat_finished_event(
+                self.request, self.user, self.metadata, title, ''.join(self.content_parts), current_output
+            )
+        else:
+            await publish_chat_failed(self.request, self.user, self.metadata, self.error)
+            if self.save_to_chat and getattr(self.request.state, 'internal', False) is not True:
+                await _emit_chat_list(self.metadata)
 
         await self.event_emitter(
             {
@@ -7140,6 +7170,7 @@ class _ToolCallRounds:
                 reply.metadata,
             )
         await reply.event_emitter({'type': 'chat:completion', 'data': {'output': reply.full_output()}})
+        await publish_chat_needs_answer(reply.request, reply.user, reply.metadata)
 
     async def stage(self, response_tool_calls: list) -> tuple[list, bool]:
         """Add the round's function_call items; pause for ask_user or tool approval. Returns the calls to run

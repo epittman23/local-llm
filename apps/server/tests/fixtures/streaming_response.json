@@ -16487,6 +16487,37 @@
       ]
      }
     }
+   ],
+   [
+    "publish_chat_needs_answer",
+    [
+     "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
+     "<user u1>",
+     {
+      "message_id": "a1",
+      "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+      "params": {
+       "tool_approval_mode": "ask"
+      },
+      "tools": {
+       "lookup": {
+        "tool_id": "tool-lookup",
+        "spec": {
+         "name": "lookup",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "q": {}
+          }
+         }
+        },
+        "callable": "<callable tool_function>",
+        "type": "local"
+       }
+      }
+     }
+    ],
+    {}
    ]
   ]
  },
@@ -17365,6 +17396,34 @@
       ]
      }
     }
+   ],
+   [
+    "publish_chat_needs_answer",
+    [
+     "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
+     "<user u1>",
+     {
+      "message_id": "a1",
+      "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+      "tools": {
+       "ask_user": {
+        "tool_id": "tool-ask_user",
+        "spec": {
+         "name": "ask_user",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "questions": {}
+          }
+         }
+        },
+        "callable": "<callable tool_function>",
+        "type": "local"
+       }
+      }
+     }
+    ],
+    {}
    ]
   ]
  },
@@ -17503,6 +17562,34 @@
       ]
      }
     }
+   ],
+   [
+    "publish_chat_needs_answer",
+    [
+     "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
+     "<user u1>",
+     {
+      "message_id": "a1",
+      "chat_id": "",
+      "tools": {
+       "ask_user": {
+        "tool_id": "tool-ask_user",
+        "spec": {
+         "name": "ask_user",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "questions": {}
+          }
+         }
+        },
+        "callable": "<callable tool_function>",
+        "type": "local"
+       }
+      }
+     }
+    ],
+    {}
    ]
   ]
  },
@@ -23956,7 +24043,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -23980,30 +24067,7 @@
        }
       }
      },
-     "Chat title",
-     "",
-     [
-      {
-       "type": "function_call",
-       "id": "call_1",
-       "call_id": "call_1",
-       "name": "lookup",
-       "arguments": "{\"q\": 1}",
-       "status": "completed"
-      },
-      {
-       "type": "function_call_output",
-       "id": "fco_000000000000000000000001",
-       "call_id": "call_1",
-       "output": [
-        {
-         "type": "input_text",
-         "text": "r"
-        }
-       ],
-       "status": "completed"
-      }
-     ]
+     "too many requests"
     ],
     {}
    ],
@@ -24493,7 +24557,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -24517,30 +24581,7 @@
        }
       }
      },
-     "",
-     "",
-     [
-      {
-       "type": "function_call",
-       "id": "call_1",
-       "call_id": "call_1",
-       "name": "lookup",
-       "arguments": "{\"q\": 1}",
-       "status": "completed"
-      },
-      {
-       "type": "function_call_output",
-       "id": "fco_000000000000000000000001",
-       "call_id": "call_1",
-       "output": [
-        {
-         "type": "input_text",
-         "text": "r"
-        }
-       ],
-       "status": "completed"
-      }
-     ]
+     "provider unreachable"
     ],
     {}
    ],
@@ -25636,7 +25677,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace(max_tool_call_iterations=1))",
      "<user u1>",
@@ -25660,38 +25701,7 @@
        }
       }
      },
-     "",
-     "",
-     [
-      {
-       "type": "function_call",
-       "id": "c1",
-       "call_id": "c1",
-       "name": "lookup",
-       "arguments": "{\"q\": 1}",
-       "status": "completed"
-      },
-      {
-       "type": "function_call_output",
-       "id": "fco_000000000000000000000001",
-       "call_id": "c1",
-       "output": [
-        {
-         "type": "input_text",
-         "text": "r"
-        }
-       ],
-       "status": "completed"
-      },
-      {
-       "type": "function_call",
-       "id": "c2",
-       "call_id": "c2",
-       "name": "lookup",
-       "arguments": "{\"q\": 2}",
-       "status": "completed"
-      }
-     ]
+     "Tool-call limit reached (1 iterations)."
     ],
     {}
    ],
@@ -35294,7 +35304,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -35309,43 +35319,7 @@
       },
       "tools": {}
      },
-     "",
-     "<code_interpreter type=\"code\" lang=\"python\">print(1)</code_interpreter>",
-     [
-      {
-       "type": "open_webui:code_interpreter",
-       "id": "ci_000000000000000000000002",
-       "status": "completed",
-       "start_tag": "<code_interpreter>",
-       "end_tag": "</code_interpreter>",
-       "attributes": {
-        "type": "code",
-        "lang": "python"
-       },
-       "lang": "python",
-       "code": "print(1)",
-       "output": {
-        "stdout": "The sandbox is not available on this server",
-        "stderr": "",
-        "result": ""
-       },
-       "started_at": 1000.0,
-       "ended_at": 1003.0,
-       "duration": 3
-      },
-      {
-       "type": "message",
-       "id": "msg_000000000000000000000004",
-       "status": "completed",
-       "role": "assistant",
-       "content": [
-        {
-         "type": "output_text",
-         "text": ""
-        }
-       ]
-      }
-     ]
+     "too many requests"
     ],
     {}
    ],
@@ -36363,7 +36337,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -36378,43 +36352,7 @@
       },
       "tools": {}
      },
-     "",
-     "<code_interpreter type=\"code\" lang=\"python\">print(1)</code_interpreter>",
-     [
-      {
-       "type": "open_webui:code_interpreter",
-       "id": "ci_000000000000000000000002",
-       "status": "completed",
-       "start_tag": "<code_interpreter>",
-       "end_tag": "</code_interpreter>",
-       "attributes": {
-        "type": "code",
-        "lang": "python"
-       },
-       "lang": "python",
-       "code": "print(1)",
-       "output": {
-        "stdout": "\n[stderr]\nTraceback: session disconnected\n[The code was stopped at its time limit.]",
-        "stderr": "",
-        "result": ""
-       },
-       "started_at": 1000.0,
-       "ended_at": 1003.0,
-       "duration": 3
-      },
-      {
-       "type": "message",
-       "id": "msg_000000000000000000000004",
-       "status": "completed",
-       "role": "assistant",
-       "content": [
-        {
-         "type": "output_text",
-         "text": ""
-        }
-       ]
-      }
-     ]
+     "provider unreachable"
     ],
     {}
    ],
@@ -47140,7 +47078,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -47164,30 +47102,7 @@
        }
       }
      },
-     "",
-     "",
-     [
-      {
-       "type": "function_call",
-       "id": "call_1",
-       "call_id": "call_1",
-       "name": "lookup",
-       "arguments": "{\"q\": 1}",
-       "status": "completed"
-      },
-      {
-       "type": "function_call_output",
-       "id": "fco_000000000000000000000001",
-       "call_id": "call_1",
-       "output": [
-        {
-         "type": "input_text",
-         "text": "r"
-        }
-       ],
-       "status": "completed"
-      }
-     ]
+     "bad gateway"
     ],
     {}
    ],
@@ -47677,7 +47592,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -47701,30 +47616,7 @@
        }
       }
      },
-     "",
-     "",
-     [
-      {
-       "type": "function_call",
-       "id": "call_1",
-       "call_id": "call_1",
-       "name": "lookup",
-       "arguments": "{\"q\": 1}",
-       "status": "completed"
-      },
-      {
-       "type": "function_call_output",
-       "id": "fco_000000000000000000000001",
-       "call_id": "call_1",
-       "output": [
-        {
-         "type": "input_text",
-         "text": "r"
-        }
-       ],
-       "status": "completed"
-      }
-     ]
+     "broke"
     ],
     {}
    ],
