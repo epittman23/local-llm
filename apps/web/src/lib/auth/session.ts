@@ -12,6 +12,7 @@ import { getSessionUser, updateUserTimezone, userSignOut } from '@/lib/apis/auth
 import { isServerUnreachable } from '@/lib/apis/errors';
 import { forgetOtherUsersDrafts } from '@/lib/chat/drafts';
 import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '@/lib/constants';
+import { forgetThisDevice } from '@/lib/push/device';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { getUserTimezone } from '@/lib/utils/auth-helpers';
@@ -127,6 +128,8 @@ export const endSessionIfRefused = async () => {
 export const signOut = async () => {
 	stopTokenTimer();
 	endReason = null;
+	// While the token still works: a device someone signed out on is not told about their replies.
+	await forgetThisDevice(useAuthStore.getState().token);
 	useAuthStore.getState().clearSession();
 	localStorage.removeItem('token');
 	resetPlaygroundStore();

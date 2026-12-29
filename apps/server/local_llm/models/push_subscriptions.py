@@ -88,12 +88,13 @@ class PushSubscriptionTable:
     async def delete_for_user(self, user_id: str, subscription_id: str) -> bool:
         async with get_async_db_context() as db:
             result = await db.execute(
-                delete(PushSubscription).where(
-                    PushSubscription.id == subscription_id, PushSubscription.user_id == user_id
-                )
+                delete(PushSubscription)
+                .where(PushSubscription.id == subscription_id, PushSubscription.user_id == user_id)
+                .returning(PushSubscription.id)
             )
+            removed = result.scalar_one_or_none() is not None
             await db.commit()
-            return bool(result.rowcount)
+            return removed
 
     async def delete_all_for_user(self, user_id: str) -> None:
         async with get_async_db_context() as db:

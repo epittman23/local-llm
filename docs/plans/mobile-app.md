@@ -1,7 +1,7 @@
 # Plan: a phone app
 
-> **Status: phase 2 built 2026-12-29, not yet checked on an iPhone; the
-> rest planned.** Written 2026-12-29 from the owner's answers
+> **Status: phases 2 and 3 built 2026-12-29, not yet checked on an iPhone;
+> the rest planned.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -246,6 +246,13 @@ that stays open until phase 1 is done.
   payload; one user cannot see or remove another's devices.
 - On the iPhone: a reply that finishes with the phone locked.
 - Reviewed as a security change (`reviewer` on Opus).
+
+As built: a page reports itself every 5 s while on screen, and a report
+counts for 12 s. The new event is `chat.needs_answer`. The old switch was
+reworded, not rewired: it is for channel messages and calendar events. A
+person keeps up to 20 devices. An address of an open push service is refused
+unless it is one of the four named above, so a browser with another service
+cannot be told. The desktop app's window has no push service and says so.
 
 ### Phase 4: photos and files
 

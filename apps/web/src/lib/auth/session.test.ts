@@ -111,6 +111,22 @@ describe('a session that runs out (#1061)', () => {
 		expect(sessionStorage.getItem('chat-draft:u:c1')).toBeNull();
 	});
 
+	it('stops notifying this device on a chosen sign-out, while the token still works', async () => {
+		const calls: string[] = [];
+		fetch.mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+			const { Authorization } = (init?.headers ?? {}) as Record<string, string>;
+			calls.push(`${init?.method} ${new URL(String(url), 'http://x').pathname} ${Authorization ?? ''}`.trim());
+			return json({ ok: true });
+		});
+		useAuthStore.getState().setSession('jwt', { id: 'u', role: 'user' } as never);
+		localStorage.setItem('pushDevice', 'dev-1');
+
+		await signOut();
+
+		expect(calls).toEqual(['DELETE /api/v1/push/devices/dev-1 Bearer jwt', 'POST /api/v1/auths/signout']);
+		expect(localStorage.getItem('pushDevice')).toBeNull();
+	});
+
 	it('records nothing for a sign-out the person chose', async () => {
 		route(async () => json({ id: 'u', token: 'saved-token', role: 'user' }));
 		await initAuth();

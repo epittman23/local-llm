@@ -4768,7 +4768,7 @@ async def publish_chat_failed(request, user, metadata: dict, message: str) -> No
 
 async def publish_chat_needs_answer(request, user, metadata: dict) -> None:
     """A saved chat's reply stopped to ask its user a question, or for approval to run a tool."""
-    await _publish_chat_ended(request, user, metadata, EVENTS.CHAT_NEEDS_ANSWER, EVENTS.CHAT_NEEDS_ANSWER.message)
+    await _publish_chat_ended(request, user, metadata, EVENTS.CHAT_NEEDS_ANSWER, 'Chat needs an answer')
 
 
 async def _finish_reply_without_text(

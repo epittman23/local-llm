@@ -77,6 +77,15 @@ def test_everyone_is_told_when_the_page_that_asked_is_gone():
     assert _told({}, asked_from=None) == ['phone', 'tablet']
 
 
+def test_joining_after_the_first_report_keeps_it(monkeypatch):
+    # The page reports as soon as it connects, and the join it sent just before finishes later.
+    monkeypatch.setattr(socket_main, 'SESSION_POOL', {'s1': {'id': 'u1'}})
+    asyncio.run(socket_main.page_state('s1', {'visible': True, 'idle': 0}))
+    socket_main._renew_session('s1', {'id': 'u1', 'name': 'Ann'})
+    assert socket_main.SESSION_POOL['s1']['name'] == 'Ann'
+    assert socket_main.SESSION_POOL['s1']['page']['visible']
+
+
 @pytest.mark.parametrize('data', [None, 'x', {}, {'visible': 'yes'}, {'idle': 'soon'}, {'device': 5}])
 def test_a_malformed_page_report_never_counts_as_on_screen_and_in_use(data):
     page = socket_main._page_state(data, NOW)

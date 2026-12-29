@@ -547,6 +547,12 @@ async def connect(sid, environ, auth):
             await sio.enter_room(sid, f'user:{user.id}')
 
 
+def _renew_session(sid: str, user: dict) -> None:
+    """Write the session's user again, keeping what its page reported (page_state), which only the pool holds."""
+    page = (SESSION_POOL.get(sid) or {}).get('page')
+    SESSION_POOL[sid] = {**user, 'page': page} if page else user
+
+
 @sio.on('user-join')
 async def user_join(sid, data):
     auth = data.get('auth')
@@ -574,7 +580,7 @@ async def user_join(sid, data):
         'last_seen_at': int(time.time()),
     }
 
-    SESSION_POOL[sid] = socket_user
+    _renew_session(sid, socket_user)
     await sio.save_session(sid, {'user': socket_user, 'token': _token_claims(auth['token'])})
     await sio.enter_room(sid, f'user:{user.id}')
 
@@ -606,9 +612,7 @@ async def heartbeat(sid, data):
         return
     user = await get_socket_session_user(sid)
     if user:
-        # `page` (page-state below) is the pool's own; the session's copy of the user does not have it.
-        page = (SESSION_POOL.get(sid) or {}).get('page')
-        SESSION_POOL[sid] = {**user, 'last_seen_at': int(time.time()), **({'page': page} if page else {})}
+        _renew_session(sid, {**user, 'last_seen_at': int(time.time())})
         await Users.update_last_active_by_id(user['id'])
 
 
@@ -626,7 +630,7 @@ def _page_state(data: Any, now: float) -> dict:
     }
 
 
-@sio.on('page-state')
+@sio.event
 async def page_state(sid, data):
     """Whether this page is on screen and when it was last used, so its user's phone is not told what they see."""
     session = SESSION_POOL.get(sid)

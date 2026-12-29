@@ -15,6 +15,7 @@ import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { endSessionIfRefused } from '@/lib/auth/session';
 import { WEBUI_BASE_URL } from '@/lib/constants';
+import { reportPresence } from '@/lib/push/presence';
 import { useConnectionStore } from '@/lib/socket/connectionStore';
 import { useAuthStore } from '@/lib/stores/authStore';
 
@@ -204,12 +205,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 		};
 		document.addEventListener('visibilitychange', onResume);
 		window.addEventListener('online', onResume);
+		const stopPresence = reportPresence(socket);
 
 		return () => {
 			socket.io.off('reconnect_attempt', onReconnectAttempt);
 			socket.io.off('reconnect_failed', onReconnectFailed);
 			document.removeEventListener('visibilitychange', onResume);
 			window.removeEventListener('online', onResume);
+			stopPresence();
 			if (heartbeatInterval) clearInterval(heartbeatInterval);
 			clearDisconnectTimer();
 			setLost(false);
