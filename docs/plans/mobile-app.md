@@ -52,6 +52,8 @@ Sources, read 2026-12-29:
 
 ## What exists today
 
+As it was before phase 2, on 2026-12-29:
+
 | Area | Today | Where |
 |---|---|---|
 | Phone layout | A phone bar with a drawer, 44 px touch targets, and Playwright specs at phone width. No use of the iPhone's safe areas or the visual viewport | `components/layout/AppShell.tsx`, `apps/web/e2e/` |
@@ -253,6 +255,9 @@ reworded, not rewired: it is for channel messages and calendar events. A
 person keeps up to 20 devices. An address of an open push service is refused
 unless it is one of the four named above, so a browser with another service
 cannot be told. The desktop app's window has no push service and says so.
+If the laptop's connection drops and returns during a reply, the page that
+asked is no longer recognised, so the phone may be told although the laptop
+is in use.
 
 ### Phase 4: photos and files
 

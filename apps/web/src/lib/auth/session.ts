@@ -124,12 +124,16 @@ export const endSessionIfRefused = async () => {
 	return true;
 };
 
-/** A voluntary sign-out, as opposed to clearExpiredSession's involuntary one. */
-export const signOut = async () => {
+/**
+ * A voluntary sign-out, as opposed to clearExpiredSession's involuntary one.
+ * `revoked` when the server has already ended the session and forgotten its
+ * devices (a changed password): asking it again would read as an expired one.
+ */
+export const signOut = async ({ revoked = false } = {}) => {
 	stopTokenTimer();
 	endReason = null;
 	// While the token still works: a device someone signed out on is not told about their replies.
-	await forgetThisDevice(useAuthStore.getState().token);
+	await forgetThisDevice(revoked ? null : useAuthStore.getState().token);
 	useAuthStore.getState().clearSession();
 	localStorage.removeItem('token');
 	resetPlaygroundStore();

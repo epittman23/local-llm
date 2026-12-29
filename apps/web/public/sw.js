@@ -28,6 +28,8 @@ self.addEventListener('push', (event) => {
 			body: String(message.body || 'Something finished'),
 			// A later one about the same chat takes this one's place.
 			tag: message.tag ? String(message.tag) : undefined,
+			// And alerts again, which a replaced one otherwise does not. Without a tag it is an error.
+			renotify: Boolean(message.tag),
 			icon: '/icon-512.png',
 			data: { url: ownUrl(message.url || '/') }
 		})

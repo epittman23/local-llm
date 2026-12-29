@@ -42,7 +42,13 @@ test('the service worker shows each push and keeps links inside the app', async 
 	expect(await push(sw, JSON.stringify(message))).toEqual([
 		{
 			title: 'local-llm',
-			options: { body: 'Your reply is ready', tag: 'chat:abc', icon: '/icon-512.png', data: { url: `${origin}/c/abc` } }
+			options: {
+				body: 'Your reply is ready',
+				tag: 'chat:abc',
+				renotify: true,
+				icon: '/icon-512.png',
+				data: { url: `${origin}/c/abc` }
+			}
 		}
 	]);
 	// iOS withdraws permission from an app that receives a push and shows nothing.

@@ -904,7 +904,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -913,22 +913,7 @@
       "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
       "tools": {}
      },
-     "Chat title",
-     "fine",
-     [
-      {
-       "type": "message",
-       "id": "msg_000000000000000000000001",
-       "status": "completed",
-       "role": "assistant",
-       "content": [
-        {
-         "type": "output_text",
-         "text": "fine"
-        }
-       ]
-      }
-     ]
+     "upstream exploded"
     ],
     {}
    ],
@@ -1253,7 +1238,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -1262,22 +1247,7 @@
       "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
       "tools": {}
      },
-     "Chat title",
-     "x",
-     [
-      {
-       "type": "message",
-       "id": "msg_000000000000000000000001",
-       "status": "completed",
-       "role": "assistant",
-       "content": [
-        {
-         "type": "output_text",
-         "text": "x"
-        }
-       ]
-      }
-     ]
+     "boom"
     ],
     {}
    ],
@@ -1542,7 +1512,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -1551,9 +1521,7 @@
       "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
       "tools": {}
      },
-     "Chat title",
-     "",
-     []
+     "rate limited"
     ],
     {}
    ],
@@ -1779,7 +1747,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -1788,9 +1756,7 @@
       "chat_id": "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
       "tools": {}
      },
-     "Chat title",
-     "",
-     []
+     "x"
     ],
     {}
    ],
@@ -30720,7 +30686,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -30729,9 +30695,7 @@
       "chat_id": "",
       "tools": {}
      },
-     "",
-     "",
-     []
+     "{'code': 'server_error'}"
     ],
     {}
    ],
@@ -41434,7 +41398,7 @@
     {}
    ],
    [
-    "publish_chat_finished_event",
+    "publish_chat_failed",
     [
      "namespace(app=namespace(state=namespace(redis='<redis>', MODELS={'m1': {'id': 'm1'}})), state=namespace())",
      "<user u1>",
@@ -41443,22 +41407,7 @@
       "chat_id": "",
       "tools": {}
      },
-     "",
-     "x",
-     [
-      {
-       "type": "message",
-       "id": "msg_000000000000000000000001",
-       "status": "completed",
-       "role": "assistant",
-       "content": [
-        {
-         "type": "output_text",
-         "text": "x"
-        }
-       ]
-      }
-     ]
+     "{'m': 1}"
     ],
     {}
    ],

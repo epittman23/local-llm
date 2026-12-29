@@ -2,7 +2,7 @@
 
 Written on `cryptography` and `PyJWT`, which the backend already has. The
 push service (Apple's, Google's, Mozilla's or Microsoft's) sees which device,
-when and how large, not what the message says.
+when, how large and this app's address, not what the message says.
 """
 
 from __future__ import annotations

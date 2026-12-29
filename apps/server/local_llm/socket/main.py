@@ -620,12 +620,12 @@ def _page_state(data: Any, now: float) -> dict:
     """What a page says about itself, timed by this server's clock."""
     data = data if isinstance(data, dict) else {}
     idle = data.get('idle')
-    idle = max(0.0, float(idle)) if isinstance(idle, int | float) and not isinstance(idle, bool) else float('inf')
+    known = isinstance(idle, int | float) and not isinstance(idle, bool) and 0 <= idle <= now
     device = data.get('device')
     return {
         'visible': data.get('visible') is True,
         'at': now,
-        'used_at': now - idle if idle < now else 0,
+        'used_at': now - idle if known else 0,
         'device': device if isinstance(device, str) and len(device) <= 64 else None,
     }
 

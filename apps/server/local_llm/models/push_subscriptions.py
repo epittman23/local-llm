@@ -5,6 +5,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import BigInteger, Column, Text, delete, select, update
+from sqlalchemy.exc import IntegrityError
 
 from local_llm.internal.db import Base, get_async_db_context
 
@@ -48,17 +49,21 @@ class PushSubscriptionTable:
         self, user_id: str, *, endpoint: str, p256dh: str, auth: str, label: str, origin: str
     ) -> PushSubscriptionModel:
         """Record a device. The same endpoint again replaces its row, whoever had it: one browser, one user."""
+        values = {'endpoint': endpoint, 'p256dh': p256dh, 'auth': auth, 'label': label, 'origin': origin}
+        try:
+            return await self._replace(user_id, values)
+        except IntegrityError:
+            # The same browser asked twice at once, and the other request's row is in: replace that one.
+            return await self._replace(user_id, values)
+
+    async def _replace(self, user_id: str, values: dict[str, str]) -> PushSubscriptionModel:
         async with get_async_db_context() as db:
-            await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
+            await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == values['endpoint']))
             row = PushSubscription(
                 id=str(uuid.uuid4()),
                 user_id=user_id,
-                endpoint=endpoint,
-                p256dh=p256dh,
-                auth=auth,
-                label=label,
-                origin=origin,
                 created_at=int(time.time()),
+                **values,
             )
             db.add(row)
             await db.flush()

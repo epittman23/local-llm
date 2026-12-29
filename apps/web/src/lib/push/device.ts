@@ -90,22 +90,22 @@ export async function turnOnPush(token: string): Promise<PushDevice> {
 	}
 }
 
-/** Stops telling this device: the browser drops its address, and the server its row. */
-export async function turnOffPush(token: string): Promise<void> {
+/** Stops telling this device: the browser drops its address, and the server its row (not without a token). */
+export async function turnOffPush(token: string | null): Promise<void> {
 	const id = thisDeviceId();
 	localStorage.removeItem(DEVICE_KEY);
 	localStorage.removeItem(OWNER_KEY);
 	// Each whether or not the other works: either alone ends the notifications.
 	const [browser, server] = await Promise.allSettled([
 		currentSubscription().then((subscription) => subscription?.unsubscribe()),
-		id ? removePushDevice(token, id) : Promise.resolve()
+		id && token ? removePushDevice(token, id) : Promise.resolve()
 	]);
 	if (browser.status === 'rejected' && server.status === 'rejected') throw server.reason;
 }
 
 /** turnOffPush() for signing out, which it must not hold up or fail. */
 export async function forgetThisDevice(token: string | null): Promise<void> {
-	if (!token || !thisDeviceId()) return;
+	if (!thisDeviceId()) return;
 	await Promise.race([
 		turnOffPush(token).catch(() => undefined),
 		new Promise((resolve) => setTimeout(resolve, FORGET_MS))
@@ -118,6 +118,12 @@ export async function forgetThisDevice(token: string | null): Promise<void> {
  * in this browser ends, or it would tell this person about their replies.
  */
 export async function checkPush(token: string, userId: string): Promise<void> {
+	// One tab at a time, or two would each subscribe and only one row would be known here.
+	if (navigator.locks) await navigator.locks.request('push-check', () => check(token, userId));
+	else await check(token, userId);
+}
+
+async function check(token: string, userId: string): Promise<void> {
 	const id = thisDeviceId();
 	if (!id || pushSupport() !== 'ready') return;
 	const subscription = await currentSubscription();

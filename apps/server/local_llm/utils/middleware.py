@@ -198,11 +198,28 @@ def normalize_messages_for_model(form_data: dict) -> dict:
     return form_data
 
 
+def _first_announcement(request: Request, metadata: dict) -> bool:
+    """Whether nothing was announced for this reply yet; from now on, something was.
+
+    The first word stands: a title or follow-ups that fail after a good reply do not make it a failed one.
+    """
+    announced = getattr(request.state, 'announced_replies', None)
+    if announced is None:
+        announced = request.state.announced_replies = set()
+    reply = (metadata.get('chat_id'), metadata.get('message_id'))
+    if reply in announced:
+        return False
+    announced.add(reply)
+    return True
+
+
 async def publish_chat_finished_event(
     request: Request, user: UserModel, metadata: dict, title: str, content: str, output: list | None = None
 ):
     chat_id = metadata.get('chat_id')
     if getattr(request.state, 'internal', False) is True or not is_saved_chat_id(chat_id):
+        return
+    if not _first_announcement(request, metadata):
         return
 
     content = content or get_output_text(output)
@@ -3978,7 +3995,6 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             for item in output
         ):
             await pause_for_tool_approval(chat_id, message_id, output, form_data, metadata)
-            await publish_chat_needs_answer(request, user, metadata)
             result_call_ids = {
                 item.get('call_id')
                 for item in output
@@ -3991,7 +4007,9 @@ async def drain_approved_tool_calls(request, form_data, user, model, metadata) -
             and item.get('call_id') not in result_call_ids
             for item in output
         )
-        if not paused:
+        if paused:
+            await publish_chat_needs_answer(request, user, metadata)
+        else:
             output.append(
                 {
                     'type': 'message',
@@ -4736,10 +4754,18 @@ def _reasoning_output(choice_message: dict) -> list[dict]:
     return [reasoning_item]
 
 
+def _error_text(error) -> str:
+    """The words of an error a provider reported as text or as an object."""
+    message = error.get('message') if isinstance(error, dict) else None
+    return str(message or error)
+
+
 async def _publish_chat_ended(request, user, metadata: dict, event, message: str) -> None:
     """Tell chat-event subscribers (webhooks, the user's devices) how a saved chat's reply ended, when not finished."""
     chat_id = metadata.get('chat_id')
     if getattr(request.state, 'internal', False) is True or not chat_id or not is_saved_chat_id(chat_id):
+        return
+    if not _first_announcement(request, metadata):
         return
     webui_url = await Config.get('webui.url')
     await publish_event(
@@ -4824,10 +4850,10 @@ async def non_streaming_chat_response_handler(response, ctx):
 
     if event_emitter:
         try:
-            provider_error = 'error' in response_data
+            # Some providers send `"error": null` with a good reply.
+            error = response_data.get('error')
+            provider_error = bool(error)
             if provider_error:
-                error = response_data.get('error')
-
                 if isinstance(error, dict):
                     error = error.get('detail', error)
                 else:
@@ -4850,7 +4876,7 @@ async def non_streaming_chat_response_handler(response, ctx):
                             'data': {'error': {'content': error}},
                         }
                     )
-                await publish_chat_failed(request, user, metadata, str(error))
+                await publish_chat_failed(request, user, metadata, _error_text(error))
 
             if 'selected_model_id' in response_data and save_to_chat:
                 await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -5562,7 +5588,7 @@ class _StreamingReply:
         self.clear_marks = False
         # Set once _finish() has saved the finished reply; a cancel after that must not mark it stopped.
         self.finished = False
-        # The error a later round ended with: the reply is then announced as failed, not finished.
+        # The last error shown on the reply, which is then announced as failed, not finished.
         self.error: str | None = None
         self.last_response_id = None
 
@@ -5574,7 +5600,7 @@ class _StreamingReply:
         return self.prior_output + self.output if self.prior_output else self.output
 
     async def emit_message_error(self, error_content) -> None:
-        self.error = str(error_content)
+        self.error = _error_text(error_content)
         if self.save_to_chat:
             await Chats.upsert_message_to_chat_by_id_and_message_id(
                 self.metadata['chat_id'],
@@ -5764,6 +5790,7 @@ class _StreamingReply:
             pass
 
     async def _save_error(self, error) -> None:
+        self.error = _error_text(error)
         if self.save_to_chat:
             try:
                 await Chats.upsert_message_to_chat_by_id_and_message_id(

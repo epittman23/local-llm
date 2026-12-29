@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 
 from local_llm import main
 from local_llm.models.push_subscriptions import MAX_DEVICES_PER_USER, PushSubscriptionModel, PushSubscriptions
@@ -86,7 +87,9 @@ def test_joining_after_the_first_report_keeps_it(monkeypatch):
     assert socket_main.SESSION_POOL['s1']['page']['visible']
 
 
-@pytest.mark.parametrize('data', [None, 'x', {}, {'visible': 'yes'}, {'idle': 'soon'}, {'device': 5}])
+@pytest.mark.parametrize(
+    'data', [None, 'x', {}, {'visible': 'yes'}, {'idle': 'soon'}, {'idle': 10**400}, {'device': 5}]
+)
 def test_a_malformed_page_report_never_counts_as_on_screen_and_in_use(data):
     page = socket_main._page_state(data, NOW)
     assert not page['visible']
@@ -340,3 +343,36 @@ def test_a_reply_that_fails_while_streaming_is_announced_even_if_it_cannot_be_sa
     monkeypatch.setattr(main, 'publish_chat_failed', record)
     asyncio.run(main._report_chat_error(None, None, {'chat_id': 'c1', 'message_id': 'm1'}, 'upstream closed'))
     assert failed == ['upstream closed']
+
+
+def test_a_reply_is_announced_once_whatever_fails_after_it(monkeypatch):
+    async def finish_then_fail(request, user, metadata):
+        await middleware.publish_chat_finished_event(request, user, metadata, 'T', 'text')
+        # The follow-up questions failed.
+        await middleware.publish_chat_failed(request, user, metadata, 'boom')
+        # Another model's reply to the same question is its own.
+        await middleware.publish_chat_failed(request, user, {**metadata, 'message_id': 'm2'}, 'boom')
+
+    assert _announcements(monkeypatch, finish_then_fail)[1] == ['chat.finished', 'chat.failed']
+
+
+def test_two_requests_for_one_browser_at_once_leave_one_device():
+    user_id = _user_id()
+
+    async def go():
+        real, calls = PushSubscriptions._replace, []
+
+        async def lose_the_race(*args):
+            calls.append(args)
+            if len(calls) == 1:
+                raise IntegrityError('insert', {}, Exception('unique'))
+            return await real(*args)
+
+        PushSubscriptions._replace = lose_the_race
+        try:
+            await _add(user_id)
+        finally:
+            del PushSubscriptions._replace
+        return await PushSubscriptions.list_for_user(user_id)
+
+    assert len(asyncio.run(go())) == 1

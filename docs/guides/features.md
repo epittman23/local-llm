@@ -346,7 +346,8 @@ iPhone.
 - **What it says:** "Your reply is ready", "Your reply failed" or "Your
   reply needs an answer from you", never anything from the chat. It is
   encrypted to the device; the push service that carries it sees which
-  device, when and how large.
+  device, when, how large, and this app's address (Web Push asks for a
+  contact).
 - **Who is told:** each device that is not showing the app. None are while
   the page that asked is on screen and was used in the last 3 minutes. Pages
   report this over the socket (`lib/push/presence.ts`,
@@ -354,7 +355,10 @@ iPhone.
 - **It ends** when the switch is turned off, the device is removed from
   another one, the person signs out there, their password changes or is
   reset (on every device, the one in hand included: turn it on again), or
-  the push service no longer knows the device.
+  the push service no longer knows the device. A session that simply runs
+  out does not end it.
+- Temporary chats and sub-agents' own replies are never announced. With
+  several models on one question, each reply is announced by itself.
 - The server's signing key is `DATA_DIR/push/vapid.pem`, made on first use.
   Without it every device has to be turned on again.
 

@@ -13,12 +13,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   Settings > Notifications. It is standard Web Push, encrypted and signed
   with libraries the backend already had. The message never holds a title, a
   prompt or a reply; Apple's, Google's, Mozilla's or Microsoft's service
-  sees which device, when and how large. The server decides whom to tell from
+  sees which device, when, how large and the app's address. The server decides whom to tell from
   what open pages report about being on screen, because iOS expects every
-  push to be shown. Two things changed for webhooks and event functions too:
-  a streamed reply that fails now publishes `chat.failed`, where it published
-  nothing or `chat.finished`, and a reply that stops to ask its user
-  something publishes a new event, `chat.needs_answer`. The old switches in
+  push to be shown. Two things changed for webhooks, notification targets
+  and event functions too: a streamed reply that fails now publishes
+  `chat.failed`, where it published nothing or `chat.finished`, and a reply
+  that stops to ask its user something publishes a new event,
+  `chat.needs_answer`. Each reply is announced once. The old switches in
   that tab said they were for completed responses; they never were, and now
   say what they do. Checked against the real backend with a stand-in push
   service, not on an iPhone: that needs phase 1.
