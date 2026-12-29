@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-29**: **A phone app is planned: the web app made installable, not
+  a native client** (owner request; planned, not built). For the owner and
+  their household, free of charge, reached over Tailscale. A React Native
+  app cannot be both free and used daily on an iPhone: free signing expires
+  after 7 days and has no remote notifications, and Expo Go only runs
+  projects in development.
+  It is still tried, as an experiment in the last phase. Reply notifications
+  will carry no chat content. Six phases in
+  [the plan](plans/mobile-app.md); the laptop is the server until the
+  dedicated one exists.
 - **2026-12-24** (Milvus): **An external knowledge source can no longer be a
   Milvus collection, and `pymilvus` is removed** (owner decision). It was the
   last package that needed orjson, so orjson leaves `uv.lock` too. Qdrant and
