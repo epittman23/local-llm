@@ -12,7 +12,7 @@ import { Gone, isNotFound } from '@/components/common/Gone';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { SafeMarkdown } from '@/components/common/SafeMarkdown';
 import { Spinner } from '@/components/common/Spinner';
-import { ShellBarPortal } from '@/components/layout/ShellBarSlot';
+import { ShellBarHeading, ShellBarPortal } from '@/components/layout/ShellBarSlot';
 import { useLgUp, useMdUp } from '@/components/layout/SidePanel';
 import { Button } from '@/components/ui/button';
 import { canUseFeature } from '@/lib/access/features';
@@ -47,8 +47,8 @@ import { type ChatPanelTab, useUIStore } from '@/lib/stores/uiStore';
 import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
 import { ChatControls } from './ChatControls';
-import { ChatInput, type ChatInputHandle } from './ChatInput';
-import { ChatMenu } from './ChatMenu';
+import { ChatInput, type ChatInputHandle, type Prompt } from './ChatInput';
+import { ChatMenu, UnsavedChatMenu } from './ChatMenu';
 import { ChatMessages, type MessageHandlers } from './ChatMessages';
 import { ChatPlaceholder } from './ChatPlaceholder';
 import { ChatSidebar, ChatSidebarButton } from './ChatSidebar';
@@ -60,9 +60,10 @@ import { useCanvas } from './canvas/useCanvas';
 import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
 import { savedSwitches, switchesRecord } from './chatSwitches';
 import { DropOverlay, useFileDrag } from './DropOverlay';
+import { ComposerSheet } from './ComposerSheet';
 import { EffortMenu } from './EffortMenu';
 import { FolderHome } from './FolderHome';
-import { AttachMenu, IntegrationsMenu, type Toggles } from './InputMenus';
+import { AttachMenuView, IntegrationsMenu, type Toggles, useAttach } from './InputMenus';
 import { JumpToLatest } from './JumpToLatest';
 import { useMessageActions } from './MessageActions';
 import { ModelSelector } from './ModelSelector';
@@ -752,6 +753,32 @@ export function ChatPage() {
 		<ModelSelector models={models} selected={selectedModels} onChange={changeModels} disabled={session.generating} />
 	);
 	const changedParams = overriddenCount(session.params);
+	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab));
+	const contextMeter = <ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} phone={!isMd} />;
+	const attachAllowed = { canUpload: canUploadFiles(user), canWeb: canUploadWeb(user), notesEnabled };
+	// Here, not in either toolbar: turning a phone on its side swaps those, and
+	// an open dialog, or the camera, must come back to the same place.
+	const attachMenu = useAttach({
+		...attachAllowed,
+		onFiles: attachments.addFiles,
+		onWeb: (urls: string[]) => void attachments.addWeb(urls),
+		onItem: attachments.addItem,
+		onPrompt: (prompt: Prompt) => input.current?.insertPrompt(prompt)
+	});
+	const toolProps = {
+		tools: tools.data ?? [],
+		toolIds,
+		onToolIds: changeToolIds,
+		buttons,
+		toggles,
+		onToggles: changeToggles
+	};
+	const effortProps = {
+		models: targetModels,
+		value: session.params.reasoning_effort,
+		personalDefault: (settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort,
+		onChange: (effort: string | undefined) => changeParams({ ...session.params, reasoning_effort: effort })
+	};
 	const headerActions = (
 		<>
 			{temporaryLive
@@ -765,14 +792,27 @@ export function ChatPage() {
 							size={iconSize}
 						/>
 					)}
-			<ChatSidebarButton
-				running={agents.running}
-				changed={changedParams}
-				open={sidebarOpen}
-				phone={!isMd}
-				onClick={() => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab))}
-			/>
-			{id && <ChatMenu chatId={id} title={title} size={iconSize} onRename={() => setRenaming(true)} />}
+			{/* A phone has it in the menu, except while sub-agents run and it counts them. */}
+			{(isMd || agents.running > 0) && (
+				<ChatSidebarButton
+					running={agents.running}
+					changed={changedParams}
+					open={sidebarOpen}
+					phone={!isMd}
+					onClick={toggleSidebar}
+				/>
+			)}
+			{!isMd && contextMeter}
+			{!isMd && !id && <UnsavedChatMenu phone={{ changed: changedParams, onActivity: toggleSidebar }} />}
+			{id && (
+				<ChatMenu
+					chatId={id}
+					title={title}
+					size={iconSize}
+					onRename={() => setRenaming(true)}
+					phone={isMd ? undefined : { changed: changedParams, onActivity: toggleSidebar }}
+				/>
+			)}
 		</>
 	);
 	if (gone) return <div className="flex h-full min-h-0 w-full flex-col justify-center overflow-y-auto">{gone}</div>;
@@ -827,9 +867,21 @@ export function ChatPage() {
 							</div>
 						</header>
 					) : (
-						// A phone has one header row, the app bar (#1091): these go in its slot,
-						// and the model picker goes in the composer's toolbar.
-						<ShellBarPortal>{headerActions}</ShellBarPortal>
+						// A phone has one header row, the app bar (#1091): the chat's name over its
+						// model, which opens the picker, then these.
+						<>
+							<ShellBarHeading>
+								<ModelSelector
+									compact
+									heading={id ? title || 'Chat' : 'New chat'}
+									models={models}
+									selected={selectedModels}
+									onChange={changeModels}
+									disabled={session.generating}
+								/>
+							</ShellBarHeading>
+							<ShellBarPortal>{headerActions}</ShellBarPortal>
+						</>
 					)}
 					{id && !isMd && (
 						<RenameChatDialog
@@ -909,6 +961,7 @@ export function ChatPage() {
 							<TemporaryNotice />
 						</div>
 					)}
+					{attachMenu.elements}
 					<ChatInput
 						ref={input}
 						draftKey={user ? draftKeyFor(user.id, id, folderId) : undefined}
@@ -943,44 +996,18 @@ export function ChatPage() {
 							</>
 						}
 						toolbar={
-							<>
-								{!isMd && (
-									<div className="flex min-w-0">
-										<ModelSelector
-											compact
-											models={models}
-											selected={selectedModels}
-											onChange={changeModels}
-											disabled={session.generating}
-										/>
-									</div>
-								)}
-								<AttachMenu
-									onFiles={attachments.addFiles}
-									onWeb={(urls) => void attachments.addWeb(urls)}
-									onItem={attachments.addItem}
-									canUpload={canUploadFiles(user)}
-									canWeb={canUploadWeb(user)}
-									notesEnabled={notesEnabled}
-									onPrompt={(prompt) => input.current?.insertPrompt(prompt)}
-								/>
-								<IntegrationsMenu
-									tools={tools.data ?? []}
-									toolIds={toolIds}
-									onToolIds={changeToolIds}
-									buttons={buttons}
-									toggles={toggles}
-									onToggles={changeToggles}
-								/>
-								<EffortMenu
-									models={targetModels}
-									value={session.params.reasoning_effort}
-									personalDefault={(settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort}
-									onChange={(effort) => changeParams({ ...session.params, reasoning_effort: effort })}
-								/>
-							</>
+							isMd ? (
+								<>
+									<AttachMenuView attach={attachMenu} {...attachAllowed} />
+									<IntegrationsMenu {...toolProps} />
+									<EffortMenu {...effortProps} />
+								</>
+							) : (
+								<ComposerSheet attach={attachMenu} allowed={attachAllowed} tools={toolProps} effort={effortProps} />
+							)
 						}
-						beforeSend={<ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} />}
+						pill={!isMd}
+						beforeSend={contextMeter}
 						onSubmit={submitMessage}
 						waiting={heldSend.waiting}
 						onCancelWaiting={heldSend.cancel}

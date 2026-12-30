@@ -5,7 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { useUIStore } from '@/lib/stores/uiStore';
 import { usePageTitleStore } from '@/lib/ui/pageTitle';
 import { AppShell } from './AppShell';
-import { ShellBarPortal } from './ShellBarSlot';
+import { ShellBarHeading, ShellBarPortal } from './ShellBarSlot';
 
 const auth = vi.hoisted(() => ({ status: 'authenticated' as 'authenticated' | 'pending' | 'anonymous' }));
 vi.mock('@/lib/auth/useAuthGate', () => ({ useAuthGate: () => auth.status }));
@@ -47,6 +47,15 @@ function renderAt(path: string) {
 									<button type="button">Controls</button>
 								</ShellBarPortal>
 							</>
+						),
+						handle: { title: 'Chat', heading: 'sr', foldsBar: true }
+					},
+					{
+						path: '/named',
+						element: (
+							<ShellBarHeading>
+								<button type="button">My chat</button>
+							</ShellBarHeading>
 						),
 						handle: { title: 'Chat', heading: 'sr', foldsBar: true }
 					},
@@ -150,6 +159,17 @@ describe('AppShell', () => {
 		// On a short screen they float at the top right, as the menu button floats at the left (A11Y-5).
 		expect(slot.className).toContain('max-md:[@media(max-height:520px)]:fixed');
 		expect(slot.className).toContain('max-md:[@media(max-height:520px)]:right-[calc(var(--safe-right)+0.5rem)]');
+	});
+
+	it("shows a page's own heading instead of the mark, the page's name and New chat", () => {
+		renderAt('/named');
+		const bar = within(screen.getByRole('banner'));
+		const heading = bar.getByRole('button', { name: 'My chat' });
+		expect(heading.parentElement?.className).toContain('max-md:[@media(max-height:520px)]:fixed');
+		expect(bar.queryByRole('img', { name: 'local-llm' })).toBeNull();
+		expect(bar.queryByText('Chat')).toBeNull();
+		expect(bar.queryByRole('link', { name: 'New chat' })).toBeNull();
+		expect(bar.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument();
 	});
 
 	it('keeps the slot in place, and empty, on a page that puts nothing there', () => {

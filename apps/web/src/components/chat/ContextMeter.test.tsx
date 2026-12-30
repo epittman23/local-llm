@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseContextReading } from '@/lib/chat/contextMeter';
+import { parseContextReading, shortCount } from '@/lib/chat/contextMeter';
 import { ContextBreakdown, ContextMeter } from './ContextMeter';
 
 afterEach(cleanup);
@@ -40,6 +40,33 @@ describe('ContextMeter', () => {
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		// The popover went: the breakdown is the chat sidebar's Context tab.
 		expect(screen.queryByTestId('context-breakdown')).toBeNull();
+	});
+	it('on a phone is a round button with the percentage inside the ring', () => {
+		const onOpen = vi.fn();
+		const { rerender } = render(<ContextMeter phone reading={read({ used: 29500, window: 65536 })} onOpen={onOpen} />);
+		const button = screen.getByRole('button', { name: 'Context: 45% of the window used' });
+		expect(button).toHaveTextContent(/^45$/);
+		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
+		fireEvent.click(button);
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		rerender(<ContextMeter phone reading={read({ used: 62000, window: 65536 })} onOpen={onOpen} />);
+		expect(button).toHaveAttribute('data-level', 'near');
+		expect(button).toHaveAccessibleName('Context: 94% of the window used. Nearly full');
+		// With no known window there is nothing to be a share of: the tokens, short, and no ring.
+		rerender(<ContextMeter phone reading={read({ used: 8910 })} onOpen={onOpen} />);
+		expect(button).toHaveTextContent(/^8\.9k$/);
+		expect(button).toHaveAccessibleName('Context: 8.9k tokens used');
+		expect(screen.queryByTestId('context-ring')).toBeNull();
+	});
+	it.each([
+		[950, '950'],
+		[9949, '9.9k'],
+		[9950, '10k'],
+		[128_000, '128k'],
+		[999_499, '999k'],
+		[999_500, '1.0M']
+	])('writes %i tokens as %s', (n, text) => {
+		expect(shortCount(n)).toBe(text);
 	});
 	it('is a named picture, not a control, where nothing opens from it (a sub-agent row)', () => {
 		render(<ContextMeter reading={read({ used: 20000, window: 65536, threshold: 52000 })} />);

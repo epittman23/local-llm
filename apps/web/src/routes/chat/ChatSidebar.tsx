@@ -1,4 +1,5 @@
 import { PanelRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { ContextBreakdown } from '@/components/chat/ContextMeter';
 import { PlanSteps } from '@/components/chat/PlanList';
@@ -57,9 +58,9 @@ export function ChatSidebarButton({
 				aria-description={changed ? `Controls: ${changed} changed` : undefined}
 				aria-pressed={open}
 				onClick={onClick}
-				variant={open ? 'secondary' : 'ghost'}
+				variant={open ? 'secondary' : phone ? 'outline' : 'ghost'}
 				size={running > 0 ? (phone ? 'default' : 'sm') : phone ? 'icon' : 'icon-sm'}
-				className="relative tabular-nums max-md:min-w-11"
+				className={cn('relative tabular-nums max-md:min-w-11', phone && 'rounded-full')}
 				data-testid="chat-sidebar-button"
 			>
 				<PanelRight aria-hidden className="size-4" />

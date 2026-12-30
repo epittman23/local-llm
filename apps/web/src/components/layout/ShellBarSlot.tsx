@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -13,4 +13,25 @@ export const ShellBarSlotContext = createContext<HTMLElement | null>(null);
 export function ShellBarPortal({ children }: { children: ReactNode }) {
 	const slot = useContext(ShellBarSlotContext);
 	return slot ? createPortal(children, slot) : null;
+}
+
+/**
+ * The phone bar's middle, for a page that names itself there (the chat: its
+ * title over its model). While one does, the bar leaves out the mark, the
+ * route's name and New chat. `claim` says whether a page is using it.
+ */
+export const ShellBarHeadingContext = createContext<{
+	element: HTMLElement | null;
+	claim: (used: boolean) => void;
+} | null>(null);
+
+/** Renders `children` as the phone bar's heading, or nothing where there is no bar. */
+export function ShellBarHeading({ children }: { children: ReactNode }) {
+	const heading = useContext(ShellBarHeadingContext);
+	const claim = heading?.claim;
+	useEffect(() => {
+		claim?.(true);
+		return () => claim?.(false);
+	}, [claim]);
+	return heading?.element ? createPortal(children, heading.element) : null;
 }

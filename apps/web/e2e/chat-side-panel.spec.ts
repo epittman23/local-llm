@@ -21,7 +21,7 @@ test('at 390 px the chat sidebar is a full-screen sheet over the chat, and close
 	await page.setViewportSize({ width: 390, height: 844 });
 	await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
-	await sidebar(page).click();
+	const menu = await openActivity(page);
 
 	const sheet = page.getByRole('dialog', { name: 'Activity' });
 	await expect(sheet.getByRole('heading', { name: 'Activity' })).toBeFocused();
@@ -38,14 +38,14 @@ test('at 390 px the chat sidebar is a full-screen sheet over the chat, and close
 
 	await sheet.getByRole('button', { name: 'Close activity' }).click();
 	await expect(sheet).toHaveCount(0);
-	await expect(sidebar(page)).toBeFocused();
+	await expect(menu).toBeFocused();
 
 	// Escape closes it too, back to the same place.
-	await sidebar(page).click();
+	await openActivity(page);
 	await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog', { name: 'Activity' })).toHaveCount(0);
-	await expect(sidebar(page)).toBeFocused();
+	await expect(menu).toBeFocused();
 });
 
 test('at 1440 px the chat sidebar is a column beside the chat; the arrows resize it and a reload keeps the width', async ({
@@ -121,27 +121,87 @@ test('at 1024 px with the sidebar open the chat sidebar is a column', async ({ p
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('at 390 px the chat has one header row, the app bar, holding its title, sidebar button and menu (#1091)', async ({
+/** On a phone a saved chat's Activity is in its menu. */
+async function openActivity(page: import('@playwright/test').Page) {
+	const menu = page.getByRole('button', { name: 'Chat menu', exact: true });
+	await menu.click();
+	await page.getByRole('menuitem', { name: 'Activity' }).click();
+	return menu;
+}
+
+test('at 390 px the chat has one header row, the app bar, holding its title over its model, and its menu (#1091)', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
 	const bar = page.getByRole('banner');
-	await expect(bar.getByText('Arithmetic')).toBeVisible();
-	await expect(bar.getByRole('button', { name: 'Activity', exact: true })).toBeVisible();
+	const heading = bar.getByRole('button', { name: /^Model:.*Arithmetic$/ });
+	await expect(heading.getByText('Arithmetic')).toBeVisible();
 	await expect(bar.getByRole('button', { name: 'Chat menu', exact: true })).toBeVisible();
 	await expect(page.locator('header[data-page-top]')).toHaveCount(0);
-	// The model picker moved to the composer.
-	const compact = page.getByRole('button', { name: /^Model:/ });
-	await expect(compact).toBeVisible();
-	const message = await page.getByRole('textbox', { name: 'Message' }).boundingBox();
-	const picker = await compact.boundingBox();
-	expect(picker && message && picker.y > message.y).toBe(true);
+	// Tapping the name opens the model list below it.
+	await heading.click();
+	await expect(page.getByRole('option').first()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(heading).toBeFocused();
+	// New chat is the menu's first item.
+	await bar.getByRole('button', { name: 'Chat menu', exact: true }).click();
+	await expect(page.getByRole('menuitem').first()).toHaveText('New chat');
+	await page.keyboard.press('Escape');
 	// Nothing in the bar is pushed off the screen.
 	const box = await bar.boundingBox();
 	expect(box?.width).toBe(390);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test.describe('the message box on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('is one row that grows with the text and shrinks after sending (LAY-9)', async ({ page }) => {
+		const chat = await mockChat(page, { chats: convo() });
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		const pill = page.locator('[data-composite-field]').first();
+		const height = async () => (await pill.boundingBox())?.height ?? 0;
+		expect(await height()).toBeLessThanOrEqual(56);
+		const box = page.getByRole('textbox', { name: 'Message' });
+		await box.fill('one\ntwo\nthree');
+		expect(await height()).toBeGreaterThan(80);
+		// The buttons stay at the bottom, 44 px each.
+		const send = await page.getByRole('button', { name: 'Send message' }).boundingBox();
+		const add = await page.getByRole('button', { name: /^Add to message/ }).boundingBox();
+		const field = await pill.boundingBox();
+		for (const b of [send, add]) {
+			expect(b?.width ?? 0).toBeGreaterThanOrEqual(44);
+			expect(field && b && field.y + field.height - (b.y + b.height)).toBeLessThanOrEqual(6);
+		}
+		await page.getByRole('button', { name: 'Send message' }).click();
+		await expect.poll(height).toBeLessThanOrEqual(56);
+		await page.getByRole('button', { name: 'Stop', exact: true }).tap();
+		await expect.poll(() => chat.seen.stops.length).toBe(1);
+	});
+
+	test('an open attach dialog and its text stay when the phone is turned on its side', async ({ page }) => {
+		const chat = await mockChat(page, { chats: convo() });
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		await page.getByRole('button', { name: /^Add to message/ }).tap();
+		await page.getByRole('button', { name: 'Web page' }).tap();
+		const field = page.getByRole('dialog').getByRole('textbox');
+		await field.fill('https://example.com/a');
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect(page.getByRole('button', { name: 'Attach', exact: true, includeHidden: true })).toBeAttached();
+		await expect(field).toHaveValue('https://example.com/a');
+	});
+
+	test('New chat is in the menu of a temporary chat, which has no saved chat behind it', async ({ page }) => {
+		const chat = await mockChat(page);
+		await page.goto('/');
+		await chat.socket.connected;
+		await page.getByRole('button', { name: 'Chat menu', exact: true }).tap();
+		await expect(page.getByRole('menuitem')).toHaveText(['New chat', 'Activity']);
+	});
 });
 
 test('on a short phone the bar folds and the chat’s buttons float at the top right, still reachable (A11Y-5)', async ({
@@ -150,17 +210,16 @@ test('on a short phone the bar folds and the chat’s buttons float at the top r
 	await page.setViewportSize({ width: 390, height: 500 });
 	await mockChat(page, { chats: convo() });
 	await page.goto('/c/c1');
-	const controls = sidebar(page);
-	await expect(controls).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Chat menu', exact: true })).toBeVisible();
 	const slot = page.getByTestId('shell-bar-slot');
 	expect(await slot.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
 	const box = await slot.boundingBox();
 	expect(box && box.x + box.width).toBeGreaterThan(370);
 	expect(box?.y).toBe(8);
-	await controls.click();
+	const menu = await openActivity(page);
 	await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(controls).toBeFocused();
+	await expect(menu).toBeFocused();
 });
 
 test('on a short phone a page without messages starts below the floating buttons (A11Y-5)', async ({ page }) => {

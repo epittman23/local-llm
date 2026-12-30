@@ -20,7 +20,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { ComposerSheet } from '@/routes/chat/ComposerSheet';
 import { EffortMenuView } from '@/routes/chat/EffortMenu';
+import { useAttach } from '@/routes/chat/InputMenus';
 import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
@@ -132,6 +134,33 @@ const STATUS_BADGE: Record<
 	danger: { icon: CircleAlertIcon, variant: 'danger' },
 	neutral: { icon: null, variant: 'secondary' }
 };
+
+const NOTHING = () => {};
+
+function ComposerSheetDemo() {
+	const allowed = { canUpload: true, canWeb: true, notesEnabled: true };
+	const attach = useAttach({ ...allowed, onFiles: NOTHING, onWeb: NOTHING, onItem: NOTHING });
+	const [toggles, setToggles] = useState({ webSearch: true, imageGeneration: false, codeInterpreter: false });
+	const [toolIds, setToolIds] = useState<string[]>([]);
+	return (
+		<>
+			{attach.elements}
+			<ComposerSheet
+				attach={attach}
+				allowed={allowed}
+				tools={{
+					tools: [{ id: 'calc', name: 'Calculator' }],
+					toolIds,
+					onToolIds: setToolIds,
+					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
+					toggles,
+					onToggles: setToggles
+				}}
+				effort={{ models: [], value: undefined, onChange: NOTHING }}
+			/>
+		</>
+	);
+}
 
 function EffortDemo({ choices, start }: { choices: string[]; start?: string }) {
 	const [value, setValue] = useState(start);
@@ -1419,6 +1448,7 @@ export function ContentSection() {
 				'CNT-3',
 				'CNT-5',
 				'CNT-6',
+				'LAY-9',
 				'CNT-7',
 				'CNT-9',
 				'TYP-5',
@@ -1501,12 +1531,28 @@ export function ContentSection() {
 				</div>
 			</Example>
 			<Example
+				title="Behind + on a phone"
+				note="The phone's message box is one pill: this button, the text and Send (LAY-9). The sheet holds what the wide toolbar does; the badge, and the button's name, count the tools that are on. A dialog opened from it gives the focus back to +."
+			>
+				<ComposerSheetDemo />
+			</Example>
+			<Example
 				title="How full the context window is, beside Send"
-				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name."
+				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (
 						<ContextMeter key={`${reading?.used}`} reading={reading} onOpen={said('Opened Activity on Context')} />
+					))}
+				</div>
+				<div className="mt-4 flex flex-wrap items-center gap-4">
+					{SAMPLE_CONTEXT.map((reading) => (
+						<ContextMeter
+							phone
+							key={`${reading?.used}`}
+							reading={reading}
+							onOpen={said('Opened Activity on Context')}
+						/>
 					))}
 				</div>
 			</Example>

@@ -28,7 +28,8 @@ export function TemporaryToggle({
 				aria-pressed={on}
 				disabled={disabled}
 				onClick={onToggle}
-				variant={on ? 'secondary' : 'ghost'}
+				variant={on ? 'secondary' : size === 'icon' ? 'outline' : 'ghost'}
+				className={size === 'icon' ? 'rounded-full' : undefined}
 				size={size}
 			>
 				{on ? <EyeOff data-testid="temporary-on" /> : <Eye data-testid="temporary-off" />}

@@ -10,7 +10,7 @@ type ModelPickerState = {
  * Asks the chat's model picker to open, from outside it: the Ctrl+Shift+M
  * shortcut, "Try another model" under a failed reply, or a send refused
  * because a model slot is empty (FRM-2). Only a picker that is on screen
- * answers (the desktop header and the phone composer may both be mounted).
+ * answers (the wide header's, or the one under the chat's title in the phone bar).
  */
 export const useModelPickerStore = create<ModelPickerState>((set) => ({
 	request: null,

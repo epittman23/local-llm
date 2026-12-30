@@ -712,6 +712,10 @@
 	border-bottom: var(--bottom-clear) solid transparent;
 	background-clip: border-box;
 }
+/* One that rises from the bottom stops short of the notch. */
+:root [data-slot="sheet-content"][data-side="bottom"] {
+	border-top-width: 0;
+}
 :root [data-slot="sheet-content"][data-side="left"] {
 	border-left: var(--safe-left) solid transparent;
 }

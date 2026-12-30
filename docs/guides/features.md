@@ -193,7 +193,13 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
-- **Reasoning effort.** The brain icon in the message box sets how much the
+- **The chat on a phone.** The message box is one pill: **+**, the text and
+  Send. **+** opens a sheet with Camera, Files, Web page and Library, the
+  switches for web search, images and the code interpreter, the tools and the
+  reasoning effort; its badge counts the tools that are on. The top bar
+  holds the chat's title over its model (tap to change the model), the
+  context circle and the chat's menu, where New chat and Activity are.
+- **Reasoning effort.** The brain icon in the message box (on a phone, a row behind **+**) sets how much the
   model thinks: Default, Off, or a level. It is the chat's own
   `reasoning_effort`, kept with the chat, and the same value as in
   Activity's Controls. Default leaves the chat without one, so your own
@@ -215,7 +221,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   size (llama-server's prompt plus cache, or a provider's `prompt_tokens`)
   that replaces it. The window is the served one (`GET /props`), else the
   model entry's Context window; with neither, the meter shows the tokens
-  alone and no ring. From the tick on it turns the warning colour and says
+  alone and no ring. On a phone it is a circle at the top right, with the
+  percentage inside, beside the chat's menu. From the tick on it turns the warning colour and says
   so; at the window, the danger colour. Clicking it opens the chat
   sidebar on its Context tab, which shows the numbers and the request's
   parts (system prompt, tool definitions, earlier messages, this reply's

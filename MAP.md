@@ -476,7 +476,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   right-hand panel beside a page: a resizable column, or a full-screen sheet
   when there is no room; it holds the chat's Controls and the canvas, CNV-2) and
   `ShellBarSlot` (`ShellBarPortal`: a page's own header buttons in the phone's
-  app bar).
+  app bar; `ShellBarHeading`: its own name there).
 - **`src/components/common/`** — app-level components shared across
   surfaces (not shadcn primitives): `SplitCreateButton`, `Spinner`, `Tip`
   (tooltip wrapper), `ConfirmDialog`, `LoadFailed` (a list that could not load,
@@ -598,7 +598,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   surface: one layout route for `/`, `/c/<id>` and `/folders/<id>`
   (`ChatPage`; a folder's page above the message box is `FolderHome`), `useChatSession` (load, send, stream over the socket, stop,
   regenerate, save), `ChatMessages`/`MessageActions`, `ChatInput` with
-  `InputMenus` and `useAttachments`, `ModelSelector` (with
+  `InputMenus`, `ComposerSheet` (the same choices in the phone's sheet) and `useAttachments`, `ModelSelector` (with
   `modelPickerStore.ts`, whose `openModelPicker()` opens the picker from
   code), `ChatControls`, `canvas/` (the canvas, CNV: `Canvas.tsx` and `CanvasPanel.tsx` the
   panel, `DocumentCard.tsx` the reply's cards, `useCanvas.ts` the `?canvas=`
