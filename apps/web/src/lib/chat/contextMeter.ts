@@ -67,8 +67,17 @@ export function latestContext(history: History): ContextReading | null {
 /** Used as a share of the window, 0 to 1 (more than 1 when a request ran past it); null without a window. */
 export const contextShare = (r: ContextReading) => (r.window ? r.used / r.window : null);
 
-/** "43%", rounded down so a full window is never shown before it is. */
-export const percentText = (share: number) => `${Math.min(999, Math.floor(share * 100))}%`;
+/**
+ * "43", or "4.3" under 10, where a whole number would sit still for a long
+ * time in a large window. Rounded down, so a full window is never shown before
+ * it is.
+ */
+export function percentNumber(share: number): string {
+	const tenths = Math.floor(share * 1000);
+	if (tenths >= 100) return `${Math.min(999, Math.floor(tenths / 10))}`;
+	return (tenths / 10).toFixed(1);
+}
+export const percentText = (share: number) => `${percentNumber(share)}%`;
 
 /** "12,345 tokens", "1.2k" is not used: the figures are read beside the window's. */
 export const tokensText = (n: number) => `${n.toLocaleString('en-US')} token${n === 1 ? '' : 's'}`;

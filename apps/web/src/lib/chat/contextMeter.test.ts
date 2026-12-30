@@ -51,6 +51,13 @@ describe('the numbers', () => {
 		const r = reading();
 		expect(contextShare(r)).toBe(0.5);
 		expect(percentText(0.999)).toBe('99%');
+		expect(percentText(12)).toBe('999%');
+		// One decimal under 10%, rounded down too.
+		expect(percentText(0.1)).toBe('10%');
+		expect(percentText(0.09999)).toBe('9.9%');
+		expect(percentText(0.029)).toBe('2.9%');
+		expect(percentText(0.00891)).toBe('0.8%');
+		expect(percentText(0.0004)).toBe('0.0%');
 		expect(contextShare({ ...r, window: null })).toBeNull();
 		expect(tokensText(1)).toBe('1 token');
 		expect(tokensText(65536)).toBe('65,536 tokens');

@@ -52,6 +52,10 @@ describe('ContextMeter', () => {
 		rerender(<ContextMeter phone reading={read({ used: 62000, window: 65536 })} onOpen={onOpen} />);
 		expect(button).toHaveAttribute('data-level', 'near');
 		expect(button).toHaveAccessibleName('Context: 94% of the window used. Nearly full');
+		// A large window: one decimal, the same in the name.
+		rerender(<ContextMeter phone reading={read({ used: 8910, window: 1_000_000 })} onOpen={onOpen} />);
+		expect(button).toHaveTextContent(/^0\.8$/);
+		expect(button).toHaveAccessibleName('Context: 0.8% of the window used');
 		// With no known window there is nothing to be a share of: the tokens, short, and no ring.
 		rerender(<ContextMeter phone reading={read({ used: 8910 })} onOpen={onOpen} />);
 		expect(button).toHaveTextContent(/^8\.9k$/);
