@@ -11,9 +11,10 @@ import {
 	Star,
 	Zap
 } from 'lucide-react';
-import { Fragment, type ReactNode, useContext, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useContext, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { OutsideMedia, useAllowed } from '@/components/common/OutsideMedia';
 import { Button } from '@/components/ui/button';
 import { CheckboxMark } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -37,6 +38,7 @@ import {
 	tableToTsv
 } from '@/lib/markdown/markdownModel';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { hostOf, outsideEmbed, outsideUrl } from '@/lib/ui/outsideMedia';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
 import { CanvasContext } from '@/routes/chat/canvas/CanvasContext';
@@ -70,33 +72,96 @@ const iframeHeight = (e: React.SyntheticEvent<HTMLIFrameElement>) => {
 	}
 };
 
+const only = (url: string | null) => (url ? [url] : []);
+
+/** Whether this is inside a link, where a Load button cannot go: `LinkToken` puts it after the link instead. */
+const InLink = createContext(false);
+
+/** An image; one on another site asks first (CNT-9). */
+function Picture({ token }: { token: MdToken }) {
+	const inLink = useContext(InLink);
+	const urls = only(outsideUrl(token.href));
+	const allowed = useAllowed(urls);
+	if (inLink && !allowed) return <>{token.text || hostOf(urls[0])}</>;
+	return (
+		<OutsideMedia kind="image" urls={urls} label={token.text}>
+			<img
+				src={token.href}
+				alt={token.text}
+				className="my-1 max-h-96 rounded-lg"
+				loading="lazy"
+				referrerPolicy="no-referrer"
+			/>
+		</OutsideMedia>
+	);
+}
+
+const imagesIn = (tokens: MdToken[]): MdToken[] =>
+	tokens.flatMap((t) => (t.type === 'image' ? [t] : imagesIn(t.tokens ?? [])));
+
+/** A link, with the box for each outside image it holds after it. */
+function LinkToken({ token }: { token: MdToken }) {
+	const link = useRef<HTMLSpanElement>(null);
+	const urls = imagesIn(token.tokens ?? []).flatMap((t) => only(outsideUrl(t.href)));
+	return (
+		<>
+			<span ref={link}>
+				<InLink.Provider value={true}>
+					<Link token={token}>{token.tokens ? <Inline tokens={token.tokens} /> : token.text}</Link>
+				</InLink.Provider>
+			</span>
+			{[...new Set(urls)].map((url) => (
+				<Fragment key={url}>
+					{' '}
+					<OutsideMedia kind="image" urls={[url]} onShown={() => link.current?.querySelector('a')?.focus()} />
+				</Fragment>
+			))}
+		</>
+	);
+}
+
 function HtmlToken({ text }: { text: string }) {
 	const k = htmlKind(text);
+	// A player, a frame or its Load button inside a link would follow the link when pressed.
+	if (useContext(InLink) && k.kind !== 'br' && k.kind !== 'status') return <>{text}</>;
 	switch (k.kind) {
 		case 'video':
-			return <video src={k.src} controls className="my-2 max-w-full rounded-lg" />;
+			return (
+				<OutsideMedia kind="video" urls={only(outsideEmbed(k.src))}>
+					<video src={k.src} controls className="my-2 max-w-full rounded-lg" />
+				</OutsideMedia>
+			);
 		case 'audio':
-			return <audio src={k.src} controls className="my-2" />;
+			return (
+				<OutsideMedia kind="audio" urls={only(outsideEmbed(k.src))}>
+					<audio src={k.src} controls className="my-2" />
+				</OutsideMedia>
+			);
 		case 'youtube':
 			return (
-				<iframe
-					src={`https://www.youtube.com/embed/${k.id}`}
-					title="YouTube video player"
-					className="my-2 aspect-video w-full rounded-lg"
-					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-					referrerPolicy="strict-origin-when-cross-origin"
-					allowFullScreen
-				/>
+				<OutsideMedia kind="video" urls={[`https://www.youtube.com/embed/${k.id}`]}>
+					<iframe
+						src={`https://www.youtube.com/embed/${k.id}`}
+						title="YouTube video player"
+						className="my-2 aspect-video w-full rounded-lg"
+						allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+						referrerPolicy="strict-origin-when-cross-origin"
+						allowFullScreen
+					/>
+				</OutsideMedia>
 			);
 		case 'iframe':
 			return (
-				<iframe
-					src={k.src}
-					title="Embedded content"
-					sandbox=""
-					className="my-2 w-full rounded-lg"
-					onLoad={iframeHeight}
-				/>
+				<OutsideMedia kind="page" urls={only(outsideEmbed(k.src))}>
+					<iframe
+						src={k.src}
+						title="Embedded content"
+						sandbox=""
+						referrerPolicy="no-referrer"
+						className="my-2 w-full rounded-lg"
+						onLoad={iframeHeight}
+					/>
+				</OutsideMedia>
 			);
 		case 'status':
 			return (
@@ -203,13 +268,9 @@ export function Inline({ tokens }: { tokens: MdToken[] }) {
 					case 'html':
 						return <HtmlToken key={i} text={t.text ?? t.raw} />;
 					case 'link':
-						return (
-							<Link key={i} token={t}>
-								{t.tokens ? <Inline tokens={t.tokens} /> : t.text}
-							</Link>
-						);
+						return <LinkToken key={i} token={t} />;
 					case 'image':
-						return <img key={i} src={t.href} alt={t.text} className="my-1 max-h-96 rounded-lg" loading="lazy" />;
+						return <Picture key={i} token={t} />;
 					case 'strong':
 						return (
 							<strong key={i}>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
@@ -36,4 +36,13 @@ it('says why a diagram could not be drawn', async () => {
 	mermaid.render.mockRejectedValue(new Error('bad arrow'));
 	await draw();
 	expect(await screen.findByText('Failed to render diagram: bad arrow')).toBeTruthy();
+});
+
+it('asks before it shows a diagram that would load an outside image', async () => {
+	mermaid.render.mockResolvedValue({ svg: '<svg data-testid="diagram"><image href="https://evil.example/a"/></svg>' });
+	const { container } = await draw();
+	const load = await screen.findByRole('button', { name: 'Load diagram from evil.example' });
+	expect(container.querySelector('image')).toBeNull();
+	fireEvent.click(load);
+	expect(container.querySelector('image')?.getAttribute('href')).toBe('https://evil.example/a');
 });

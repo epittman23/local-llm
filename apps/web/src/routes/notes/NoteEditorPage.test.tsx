@@ -11,7 +11,7 @@ import { usePageTitleStore } from '@/lib/ui/pageTitle';
 import { NoteEditorPage, SaveState, useNoteSaver } from './NoteEditorPage';
 
 // The selection's HTML: ProseMirror's own serializer is the editor's business.
-vi.mock('@tiptap/core', () => ({ getHTMLFromFragment: () => '<p>one</p><p>two **x**</p>' }));
+vi.mock('@/lib/editor/inertHtml', () => ({ inertHtml: () => '<p>one</p><p>two **x**</p>' }));
 const editor = vi.hoisted(() => ({ selected: false }));
 vi.mock('@/lib/apis/notes', () => ({
 	updateNoteById: vi.fn(async () => ({})),
