@@ -91,13 +91,13 @@ let mermaidLoader: Promise<typeof import('mermaid').default> | null = null;
 const loadMermaid = () => {
 	mermaidLoader ??= import('mermaid').then((m) => {
 		const dark = document.documentElement.classList.contains('dark');
-		// look: 'classic' keeps diagrams as they rendered before mermaid 12,
-		// which made its new 'neo' look the default for ten diagram types.
+		// The classic themes keep diagrams close to how they looked before
+		// mermaid 12. Mermaid 13 made them themes: its 'dark' and 'default' draw
+		// the new look, whatever `look` says.
 		m.default.initialize({
 			startOnLoad: false,
 			securityLevel: 'strict',
-			theme: dark ? 'dark' : 'default',
-			look: 'classic'
+			theme: dark ? 'classic-dark' : 'classic'
 		});
 		return m.default;
 	});
