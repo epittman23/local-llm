@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Emoji, EmojiPicker } from '@/components/common/EmojiPicker';
+import { OutsideMedia } from '@/components/common/OutsideMedia';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getMessageData } from '@/lib/apis/channels';
 import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { outsideUrl } from '@/lib/ui/outsideMedia';
 import { cn } from '@/lib/utils';
 import { dayjs, formatSecondsTimestamp } from '@/lib/utils/dates';
 import { attachmentUrl, type ChannelMessage, mentionsToText, messageFiles, reactionTooltip } from './channelModel';
@@ -280,6 +282,7 @@ export function ChannelMessageView({
 						<div className="my-2 flex flex-wrap gap-2">
 							{files.map((file, i) => {
 								const url = attachmentUrl(file, WEBUI_API_BASE_URL);
+								const outside = [outsideUrl(url)].filter((u) => u !== null);
 								const kind =
 									file.type === 'image' || (file.content_type ?? '').startsWith('image/')
 										? 'image'
@@ -287,11 +290,20 @@ export function ChannelMessageView({
 											? 'video'
 											: 'file';
 								return kind === 'image' ? (
-									<a key={i} href={url} target="_blank" rel="noreferrer">
-										<img src={url} alt={file.name ?? ''} className="max-h-96 rounded-lg" />
-									</a>
+									<OutsideMedia key={i} kind="image" urls={outside} label={file.name}>
+										<a href={url} target="_blank" rel="noreferrer">
+											<img
+												src={url}
+												alt={file.name ?? ''}
+												className="max-h-96 rounded-lg"
+												referrerPolicy="no-referrer"
+											/>
+										</a>
+									</OutsideMedia>
 								) : kind === 'video' ? (
-									<video key={i} src={url} controls className="max-h-96 rounded-lg" />
+									<OutsideMedia key={i} kind="video" urls={outside} label={file.name}>
+										<video src={url} controls className="max-h-96 rounded-lg" />
+									</OutsideMedia>
 								) : (
 									<a
 										key={i}

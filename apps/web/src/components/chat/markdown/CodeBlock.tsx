@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { OutsideMedia } from '@/components/common/OutsideMedia';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { CodeRunResult } from '@/lib/apis/utils';
@@ -23,6 +24,7 @@ import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { hljs } from '@/lib/markdown/highlight';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
+import { outsideUrlsIn } from '@/lib/ui/outsideMedia';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
 import { useScrollEdges } from './useScrollEdges';
@@ -108,6 +110,8 @@ const loadMermaid = () => {
 function Mermaid({ code, id }: { code: string; id: string }) {
 	const [svg, setSvg] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	// Drawing fetches nothing; putting the drawing on the page would (an image node, a style's url()).
+	const outside = useMemo(() => (svg ? outsideUrlsIn(svg) : []), [svg]);
 	useEffect(() => {
 		let cancelled = false;
 		loadMermaid()
@@ -120,7 +124,11 @@ function Mermaid({ code, id }: { code: string; id: string }) {
 	}, [code, id]);
 	if (error) return <div className="text-destructive text-xs">{error}</div>;
 	if (!svg) return <div className="bg-muted h-24 animate-pulse rounded-xl" />;
-	return <div className="flex justify-center overflow-x-auto py-2" dangerouslySetInnerHTML={{ __html: svg }} />;
+	return (
+		<OutsideMedia kind="diagram" urls={outside}>
+			<div className="flex justify-center overflow-x-auto py-2" dangerouslySetInnerHTML={{ __html: svg }} />
+		</OutsideMedia>
+	);
 }
 
 type Run = { state: 'running' } | { state: 'done'; result: CodeRunResult } | { state: 'failed'; error: string };

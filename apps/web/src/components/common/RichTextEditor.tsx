@@ -1,5 +1,4 @@
 import Highlight from '@tiptap/extension-highlight';
-import Image from '@tiptap/extension-image';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import Typography from '@tiptap/extension-typography';
@@ -39,12 +38,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { inertHtml } from '@/lib/editor/inertHtml';
 import { htmlToMarkdown } from '@/lib/editor/markdown';
 import { MathPreview } from '@/lib/editor/mathPreview';
 import { formatChord } from '@/lib/shortcuts';
 import { useToolbarKeys } from '@/lib/ui/useToolbarKeys';
 import { cn } from '@/lib/utils';
 import { RichTextCodeBlock } from './RichTextCodeBlock';
+import { RichTextImage } from './RichTextImage';
 
 export type EditorContentValue = { html: string; json: unknown; md: string };
 
@@ -96,7 +97,7 @@ export function RichTextEditor({
 			TaskList,
 			NestedOnlyTaskItem.configure({ nested: true }),
 			TableKit.configure({ table: { resizable: true } }),
-			Image.configure({ allowBase64: true }),
+			RichTextImage.configure({ allowBase64: true }),
 			Highlight,
 			Typography,
 			Placeholder.configure({ placeholder, showOnlyWhenEditable: false }),
@@ -116,7 +117,7 @@ export function RichTextEditor({
 			// document (TrailingNode appends a paragraph to the selection's transaction), and that
 			// alone saved the note (#1132).
 			if (!transaction.docChanged) return;
-			const html = e.getHTML();
+			const html = inertHtml(e.state.doc.content, e.schema);
 			onChangeRef.current?.({ html, json: e.getJSON(), md: htmlToMarkdown(html) });
 		}
 	});

@@ -7,6 +7,20 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (outside media): **A reply can no longer make the browser
+  contact another site by itself** (owner decision). An image, video,
+  audio file, embedded page or diagram image from another site was fetched as
+  soon as it was shown, in chats, notes, shared chats and channels, so text
+  injected through a web page or a file could have a reply send the chat away
+  inside an image's address. Confirmed in a browser the same day; no such use
+  was seen. Each now shows a box naming the site and the address until the
+  person asks for it (CNT-9 of [the standard](guides/ui-standard.md)), chosen
+  over blocking them outright. The answer covers one exact address and is
+  forgotten on reload. In a note, typing fetched the picture as well, because
+  the editor builds the note's HTML in the page on each edit; it is built in
+  a document that loads nothing. Not covered: an HTML page stored on this
+  server and shown in a frame can still load what it likes, as sandbox
+  outputs may (accepted 2026-11-11), and profile pictures given as an address.
 - **2026-12-30** (native prototype): **A React Native prototype is written,
   and not yet judged** (phase 6 of [the plan](plans/mobile-app.md)). It signs
   in, lists chats and streams a reply, for Expo Go, on the unchanged backend:

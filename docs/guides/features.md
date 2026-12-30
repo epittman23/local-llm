@@ -122,6 +122,10 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   taken. When no chosen model can read images, the image is
   refused and the message names models that can: those whose Vision
   capability is not switched off. Not yet checked on an iPhone.
+- **Media from other sites.** An image, video, audio file, embedded page or
+  diagram image from another site is not fetched until you press Load, here
+  and in notes, shared chats and channels. The answer covers that exact
+  address until the page is reloaded.
 - **Tools.** Per-chat toggles for web search, image generation and the code
   interpreter, and the tools to offer. A saved chat keeps its own: a change
   is saved in the chat's record (`features`, `tool_ids`), so reopening the

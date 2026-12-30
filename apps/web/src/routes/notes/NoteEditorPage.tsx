@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getHTMLFromFragment } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import saveAs from 'file-saver';
 import {
@@ -28,7 +27,6 @@ import type { EditorContentValue } from '@/components/common/RichTextEditor';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -36,9 +34,11 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import type { AccessGrant } from '@/lib/access/accessGrants';
 import { deleteNoteById, getNoteById, toggleNotePinnedStatusById, updateNoteById } from '@/lib/apis/notes';
 import { generateOpenAIChatCompletion } from '@/lib/apis/openai';
+import { inertHtml } from '@/lib/editor/inertHtml';
 import { htmlToMarkdown } from '@/lib/editor/markdown';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -357,7 +357,7 @@ function NoteEditor() {
 	const explainSelection = () => {
 		const editor = editorRef.current;
 		if (!editor || editor.state.selection.empty) return;
-		const html = getHTMLFromFragment(editor.state.selection.content().content, editor.schema);
+		const html = inertHtml(editor.state.selection.content().content, editor.schema);
 		const selected = htmlToMarkdown(html).trim();
 		if (selected) askInNewChat(explainDraft(selected));
 	};

@@ -1240,6 +1240,9 @@ export function StatesSection() {
 
 const FENCE = '```';
 
+const OUTSIDE_SAMPLE =
+	'The residuals fan out:\n\n![residuals by fitted value](https://plots.example/residuals.png?run=12)';
+
 /** An invented answer with everything that used to overflow (#946, #1082, #1086, #940). */
 const ANSWER_SAMPLE = String.raw`Ridge regression shrinks the coefficients towards zero, which trades a little bias for a lot less variance. Ten-fold cross-validation on the invented data set:
 
@@ -1417,6 +1420,7 @@ export function ContentSection() {
 				'CNT-5',
 				'CNT-6',
 				'CNT-7',
+				'CNT-9',
 				'TYP-5',
 				'DAT-6',
 				'FBK-1',
@@ -1444,6 +1448,14 @@ export function ContentSection() {
 			>
 				<div className="max-w-[72ch]">
 					<Markdown id="ui-answer" content={ANSWER_SAMPLE} />
+				</div>
+			</Example>
+			<Example
+				title="A picture from another site"
+				note="Nothing is fetched from another site until the person asks: the box names the site and shows the address, since the address itself can carry what the chat said. Images, videos, audio, embedded pages and diagrams that hold a picture all use it, in chats, notes, shared chats and channels."
+			>
+				<div className="max-w-[72ch]">
+					<Markdown id="ui-outside" content={OUTSIDE_SAMPLE} />
 				</div>
 			</Example>
 			<Example
