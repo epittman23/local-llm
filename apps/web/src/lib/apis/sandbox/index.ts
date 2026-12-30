@@ -242,9 +242,7 @@ export const answerPendingWorkspace = async (
 
 /** What POST /sandbox/outputs/{id}/write-back answered: written, or one of its two 409s, which the person can act on. */
 export type WriteBackResult =
-	| { status: 'written'; path: string; bytes: number }
-	| { status: 'changed'; missing: boolean }
-	| { status: 'busy' };
+	{ status: 'written'; path: string; bytes: number } | { status: 'changed'; missing: boolean } | { status: 'busy' };
 
 /**
  * Writes a saved version of a sandbox output over its own file in the chat's
