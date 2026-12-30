@@ -11,7 +11,7 @@ import {
 	Star,
 	Zap
 } from 'lucide-react';
-import { createContext, Fragment, type ReactNode, useContext, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useContext, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { OutsideMedia, useAllowed } from '@/components/common/OutsideMedia';
@@ -38,7 +38,7 @@ import {
 	tableToTsv
 } from '@/lib/markdown/markdownModel';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { hostOf, outsidePage, outsideUrl } from '@/lib/ui/outsideMedia';
+import { hostOf, outsideEmbed, outsideUrl } from '@/lib/ui/outsideMedia';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
 import { CanvasContext } from '@/routes/chat/canvas/CanvasContext';
@@ -101,18 +101,19 @@ const imagesIn = (tokens: MdToken[]): MdToken[] =>
 
 /** A link, with the box for each outside image it holds after it. */
 function LinkToken({ token }: { token: MdToken }) {
+	const link = useRef<HTMLSpanElement>(null);
 	const urls = imagesIn(token.tokens ?? []).flatMap((t) => only(outsideUrl(t.href)));
 	return (
 		<>
-			<InLink.Provider value={true}>
-				<Link token={token}>{token.tokens ? <Inline tokens={token.tokens} /> : token.text}</Link>
-			</InLink.Provider>
+			<span ref={link}>
+				<InLink.Provider value={true}>
+					<Link token={token}>{token.tokens ? <Inline tokens={token.tokens} /> : token.text}</Link>
+				</InLink.Provider>
+			</span>
 			{[...new Set(urls)].map((url) => (
 				<Fragment key={url}>
 					{' '}
-					<OutsideMedia kind="image" urls={[url]}>
-						{null}
-					</OutsideMedia>
+					<OutsideMedia kind="image" urls={[url]} onShown={() => link.current?.querySelector('a')?.focus()} />
 				</Fragment>
 			))}
 		</>
@@ -121,16 +122,18 @@ function LinkToken({ token }: { token: MdToken }) {
 
 function HtmlToken({ text }: { text: string }) {
 	const k = htmlKind(text);
+	// A player, a frame or its Load button inside a link would follow the link when pressed.
+	if (useContext(InLink) && k.kind !== 'br' && k.kind !== 'status') return <>{text}</>;
 	switch (k.kind) {
 		case 'video':
 			return (
-				<OutsideMedia kind="video" urls={only(outsideUrl(k.src))}>
+				<OutsideMedia kind="video" urls={only(outsideEmbed(k.src))}>
 					<video src={k.src} controls className="my-2 max-w-full rounded-lg" />
 				</OutsideMedia>
 			);
 		case 'audio':
 			return (
-				<OutsideMedia kind="audio" urls={only(outsideUrl(k.src))}>
+				<OutsideMedia kind="audio" urls={only(outsideEmbed(k.src))}>
 					<audio src={k.src} controls className="my-2" />
 				</OutsideMedia>
 			);
@@ -149,7 +152,7 @@ function HtmlToken({ text }: { text: string }) {
 			);
 		case 'iframe':
 			return (
-				<OutsideMedia kind="page" urls={only(outsidePage(k.src))}>
+				<OutsideMedia kind="page" urls={only(outsideEmbed(k.src))}>
 					<iframe
 						src={k.src}
 						title="Embedded content"

@@ -57,6 +57,22 @@ describe('a model reply', () => {
 		expect(screen.queryByText('No response')).toBeNull();
 		expect(screen.getByText('answer.csv')).toBeTruthy();
 	});
+
+	it.each([
+		['image', 'img'],
+		['video', 'video']
+	])('asks before it loads an attached %s from another site (CNT-9)', (type, tag) => {
+		const url = `https://evil.example/${type}`;
+		const message = {
+			...reply('', { model_id: 'calc', model_name: 'Calc', done: true }),
+			data: { files: [{ type, url, name: 'x' }] }
+		} as ChannelMessage;
+		show(message);
+		const loaded = () => [...document.querySelectorAll(tag)].filter((el) => el.getAttribute('src') === url);
+		expect(loaded()).toHaveLength(0);
+		fireEvent.click(screen.getByRole('button', { name: `Load ${type} from evil.example` }));
+		expect(loaded()).toHaveLength(1);
+	});
 });
 
 const plain = (extra: Partial<ChannelMessage> = {}) =>

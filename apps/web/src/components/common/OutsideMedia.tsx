@@ -28,25 +28,31 @@ export function OutsideMedia({
 	kind,
 	urls,
 	label,
+	onShown,
 	children
 }: {
 	kind: OutsideKind;
 	urls: string[];
 	/** The picture's own description, when it has one. */
 	label?: string;
-	children: ReactNode;
+	/** Moves the focus once loaded, when what loads shows somewhere else than here (inside a link). */
+	onShown?: () => void;
+	children?: ReactNode;
 }) {
 	const allowed = useAllowed(urls);
 	const allow = useOutsideMediaStore((s) => s.allow);
 	const [pressed, setPressed] = useState(false);
 	const shown = useRef<HTMLSpanElement>(null);
+	const moveFocus = useRef(onShown);
 	// The button that had the focus is gone once the media shows, so the focus moves to what replaced it.
 	useEffect(() => {
-		if (pressed && allowed) shown.current?.focus();
+		if (!pressed || !allowed) return;
+		if (moveFocus.current) moveFocus.current();
+		else shown.current?.focus();
 	}, [pressed, allowed]);
 
 	if (allowed)
-		return pressed ? (
+		return pressed && children ? (
 			<span ref={shown} tabIndex={-1} className="block">
 				{children}
 			</span>

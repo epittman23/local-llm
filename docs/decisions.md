@@ -7,8 +7,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
-- **2026-12-30** (outside media): **A reply can no longer make the browser
-  contact another site by itself** (owner decision). An image, video,
+- **2026-12-30** (outside media): **Images, video, audio and embeds from
+  other sites wait for a press** (owner decision). An image, video,
   audio file, embedded page or diagram image from another site was fetched as
   soon as it was shown, in chats, notes, shared chats and channels, so text
   injected through a web page or a file could have a reply send the chat away
@@ -18,9 +18,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   over blocking them outright. The answer covers one exact address and is
   forgotten on reload. In a note, typing fetched the picture as well, because
   the editor builds the note's HTML in the page on each edit; it is built in
-  a document that loads nothing. Not covered: an HTML page stored on this
-  server and shown in a frame can still load what it likes, as sandbox
-  outputs may (accepted 2026-11-11), and profile pictures given as an address.
+  a document that loads nothing. Links are no longer looked up before they
+  are pressed. Not covered: a script in an HTML page a reply wrote, which the
+  canvas can open by itself when the reply ends, can still send data out by
+  WebRTC or by navigating its frame, as sandbox outputs may (accepted
+  2026-11-11); an HTML page stored on this server and shown in a frame; and
+  profile pictures given as an address.
 - **2026-12-30** (native prototype): **A React Native prototype is written,
   and not yet judged** (phase 6 of [the plan](plans/mobile-app.md)). It signs
   in, lists chats and streams a reply, for Expo Go, on the unchanged backend:

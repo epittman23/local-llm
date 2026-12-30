@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { hostOf, outsidePage, outsideUrl, outsideUrlsIn } from './outsideMedia';
+import { hostOf, outsideEmbed, outsideUrl, outsideUrlsIn } from './outsideMedia';
 
 const BASE = 'https://app.example/c/1';
 
@@ -29,9 +29,16 @@ describe('outsideUrl', () => {
 	it('ignores what is not an address', () => expect(outsideUrl('https://', BASE)).toBeNull());
 });
 
-it('counts an inline page as outside, since it can load anything itself', () => {
-	expect(outsidePage('data:text/html,<img src=//evil.example>')).toMatch(/^data:/);
-	expect(outsidePage('/api/v1/files/x')).toBeNull();
+describe('outsideEmbed', () => {
+	it.each(['data:text/html,x', 'da\tta:text/html,x', 'data\n:text/html,x', '\u0001data:text/html,x', 'bl\tob:x'])(
+		'counts the inline page %j as outside, since it can load anything itself',
+		(src) => expect(outsideEmbed(src, BASE)).toMatch(/^(data|blob):/)
+	);
+	it('treats other addresses as outsideUrl does', () => {
+		expect(outsideEmbed('/api/v1/files/x', BASE)).toBeNull();
+		expect(outsideEmbed('https://', BASE)).toBeNull();
+		expect(outsideEmbed('//evil.example/a', BASE)).toBe('https://evil.example/a');
+	});
 });
 
 it('names an address by its host, or its scheme', () => {
@@ -45,6 +52,9 @@ describe('outsideUrlsIn', () => {
 		['an svg image', '<svg><image href="https://evil.example/a"/></svg>'],
 		['an xlink image', '<svg><image xlink:href="https://evil.example/a"/></svg>'],
 		['an img in a label', '<svg><foreignObject><img src="https://evil.example/a"></foreignObject></svg>'],
+		['an animated address', '<svg><image><set attributeName="href" to="https://evil.example/a"/></image></svg>'],
+		['animation values', '<svg><animate attributeName="href" values="/x.png;https://evil.example/a"/></svg>'],
+		['an inline frame', '<iframe srcdoc="<img src=https://evil.example/a>"></iframe>'],
 		['a srcset', '<img srcset="/x.png 1x, https://evil.example/a 2x">'],
 		['an inline style', '<p style="background:url(https://evil.example/a)"></p>'],
 		['a paint attribute', '<svg><rect fill="url(\'https://evil.example/a\')"/></svg>'],

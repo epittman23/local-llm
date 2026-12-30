@@ -17,9 +17,20 @@ export function outsideUrl(src: string | null | undefined, base = window.locatio
 	}
 }
 
-/** The same for a frame's page, where a `data:` page counts too: it can load anything itself. */
-export const outsidePage = (src: string): string | null =>
-	/^\s*(data|blob):/i.test(src) ? src.trim() : outsideUrl(src);
+/**
+ * The same for a page, a video or an audio file, where an inline one counts
+ * too: a `data:` page can load anything itself, and so can a playlist. Read
+ * from the parsed address, since a browser drops a tab inside `da\tta:`.
+ */
+export function outsideEmbed(src: string, base = window.location.href): string | null {
+	try {
+		const url = new URL(src, base);
+		if (url.protocol === 'data:' || url.protocol === 'blob:') return url.href;
+	} catch {
+		return null;
+	}
+	return outsideUrl(src, base);
+}
 
 /** What an address is called on screen: its host, or its scheme when it has none. */
 export function hostOf(url: string): string {
@@ -31,7 +42,8 @@ export function hostOf(url: string): string {
 	}
 }
 
-const LOADING_ATTRIBUTES = ['href', 'xlink:href', 'src', 'srcset', 'poster', 'data', 'background'];
+// `to`, `from` and `values` are how an SVG animation sets an address.
+const LOADING_ATTRIBUTES = ['href', 'xlink:href', 'src', 'poster', 'data', 'background', 'to', 'from'];
 
 const cssUnescape = (css: string) =>
 	css
@@ -68,6 +80,8 @@ export function outsideUrlsIn(markup: string): string[] {
 		if (tag === 'style') cssUrls(el.textContent ?? '').forEach(add);
 		for (const { name, value } of el.attributes) {
 			if (name === 'srcset') for (const part of value.split(',')) add(part.trim().split(/\s+/)[0]);
+			else if (name === 'values') value.split(';').forEach(add);
+			else if (name === 'srcdoc') outsideUrlsIn(value).forEach(add);
 			else if (LOADING_ATTRIBUTES.includes(name)) {
 				if (tag !== 'a') add(value);
 			} else if (/url|image-set/i.test(cssUnescape(value))) cssUrls(value).forEach(add);

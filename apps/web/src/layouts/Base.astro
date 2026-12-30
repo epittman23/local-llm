@@ -13,6 +13,8 @@ const { title = 'local-llm' } = Astro.props;
 		<meta charset="utf-8" />
 		<!-- cover: the page reaches behind the phone's notch and home indicator, and keeps clear of them itself (LAY-8). -->
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<!-- A link nobody pressed must not have its host looked up: a reply could spell the chat out in one (CNT-9). -->
+		<meta http-equiv="x-dns-prefetch-control" content="off" />
 		<meta name="robots" content="noindex,nofollow" />
 		<!-- lib/theme.ts keeps this at the page colour of the current theme. -->
 		<meta name="theme-color" content="#121916" />

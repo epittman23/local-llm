@@ -75,6 +75,19 @@ describe('outside media in rendered Markdown', () => {
 		expect(button.closest('a')).toBeNull();
 		fireEvent.click(button);
 		expect(container.querySelector('a img')).toHaveAttribute('src', `${H}/a`);
+		expect(document.activeElement).toBe(container.querySelector('a'));
+	});
+
+	it('puts no player, frame or button inside a link', () => {
+		const { container } = show(`[<!-- <iframe src="${H}/a"></iframe> -->](/c/other)`);
+		expect(media(container)).toEqual([]);
+		expect(screen.queryByRole('button')).toBeNull();
+	});
+
+	it.each(['data:text/html,x', 'da\tta:text/html,x'])('asks before it shows the inline page %j', (src) => {
+		const { container } = show(`<iframe src="${src}"></iframe>`);
+		expect(media(container)).toEqual([]);
+		expect(screen.getByRole('button', { name: 'Load page from data:' })).toBeInTheDocument();
 	});
 });
 

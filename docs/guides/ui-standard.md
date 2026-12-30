@@ -1039,7 +1039,7 @@ model does not offer is kept and shown, never changed silently: in
 `--warning` with a `CircleAlert`, and in words in the button's name, its
 tooltip and the menu (COL-3).
 
-**CNT-9. Nothing is fetched from another site until the person asks.** A
+**CNT-9. Media from another site is not fetched until the person asks.** A
 picture, a video, an audio file, an embedded page or a diagram that holds a
 picture tells the other site the viewer's address, and its URL can carry what
 the chat said. In its place is a bordered `--surface-1` box
@@ -1051,7 +1051,9 @@ site, and lasts until the page is reloaded; in a note it changes nothing in
 the note. This server's own files and inline `data:` images show at once. An
 image inside a link keeps its description as the link and puts the box after
 it. `lib/ui/outsideMedia.ts` decides what counts as outside, and every new
-place that shows an address it did not make goes through it.
+place that shows an address it did not make goes through it. An HTML preview
+has its own policy (CNV-5), which does not stop its scripts sending data out
+([sandbox.md](sandbox.md), "What the frame can still send out").
 
 ## Canvas
 

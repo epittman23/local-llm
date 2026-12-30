@@ -578,7 +578,9 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `components/common/RichTextEditor`; pinned notes in the sidebar
   (`notes/SidebarPinnedNotes`); math is a decoration
   (`lib/editor/mathPreview`) and code blocks are
-  `components/common/RichTextCodeBlock` (lowlight)), `calendar/`
+  `components/common/RichTextCodeBlock` (lowlight), pictures
+  `RichTextImage`, and its HTML is written by `lib/editor/inertHtml`, which
+  loads nothing), `calendar/`
   (`calendarModel.ts`'s `layoutDay` places the time grid), `automations/`,
   `playground/` (`playgroundStore.ts`: each tab's work, Chat, Completions and
   the Images prompt, kept in sessionStorage) and `channels/`, the first
@@ -690,7 +692,9 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   is a page's 'Discard changes?' guard (FRM-3); `src/lib/ui/unsavedWork.ts` is
   whether a reload would lose something; `src/lib/ui/pageTitle.ts` is the route
   `handle` and title format (LAY-5), `focusSource.ts` marks keyboard focus
-  (A11Y-1) and `returnFocus.ts` returns focus to what opened a layer (NAV-4). **`src/routes/ui/`** is `/ui`, the
+  (A11Y-1), `returnFocus.ts` returns focus to what opened a layer (NAV-4) and
+  `outsideMedia.ts` decides which addresses are on another site, for
+  `components/common/OutsideMedia`, the box that asks before loading one (CNT-9). **`src/routes/ui/`** is `/ui`, the
   standard's demo page (public, static); its `canvas.tsx` is a mock of
   the canvas's editor and its Changes view (`docs/plans/canvas.md`, Phases 3 and 4; the real one is in
   `routes/chat/canvas/`), beside a demo of the real `SidePanel`; its

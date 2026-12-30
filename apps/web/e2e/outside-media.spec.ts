@@ -33,6 +33,7 @@ const CASES: [name: string, content: string, url: string][] = [
 	['a video', `<div><video>${H}/v.mp4</video></div>`, `${H}/v.mp4`],
 	['an audio file', `<div><audio>${H}/a.mp3</audio></div>`, `${H}/a.mp3`],
 	['a page', `<iframe src="${H}/frame"></iframe>`, `${H}/frame`],
+	['a page hidden in an inline one', `<iframe src="da\tta:text/html,<img src=${H}/inner>"></iframe>`, `${H}/inner`],
 	[
 		'a YouTube video',
 		'<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>',
@@ -57,23 +58,21 @@ for (const [name, content, url] of CASES)
 		await expect.poll(() => [...new Set(urls)]).toEqual([url]);
 	});
 
-for (const [name, code] of [
-	['a label', `A["<img src='${H}/label'>"] --> B`],
-	['a style', `A --> B\n  style A fill:url(${H}/fill)`],
-	['a class', `A --> B\n  classDef x background-image:url(${H}/class)\n  class A x`],
-	['its theme', `A --> B`]
+// These hold mermaid to dropping or refusing an address, not our check (the
+// `img:` case above does that): if a version starts drawing one, they fail.
+for (const [name, code, outcome] of [
+	['a label', `flowchart TD\n  A["<img src='${H}/label'>"] --> B`, 'drawn'],
+	['its theme', `%%{init: {"themeCSS": ".node{background:url(${H}/css)}"}}%%\nflowchart TD\n  A --> B`, 'drawn'],
+	['a style', `flowchart TD\n  A --> B\n  style A fill:url(${H}/fill)`, 'refused'],
+	['a class', `flowchart TD\n  A --> B\n  classDef x background-image:url(${H}/class)\n  class A x`, 'refused']
 ])
 	test(`a diagram fetches nothing through ${name}`, async ({ page }) => {
 		const urls = await outsideRequests(page);
-		const init = name === 'its theme' ? `%%{init: {"themeCSS": ".node{background:url(${H}/css)}"}}%%\n` : '';
-		await mockChat(page, { chats: chatWith(`${fence}mermaid\n${init}flowchart TD\n  ${code}\n${fence}`) });
+		await mockChat(page, { chats: chatWith(`${fence}mermaid\n${code}\n${fence}`) });
 		await page.goto('/c/c1');
 		const reply = page.getByTestId('response-message');
 		await expect(
-			reply
-				.locator('svg[id^="mermaid-"]')
-				.or(reply.getByRole('button', { name: /^Load diagram/ }))
-				.or(reply.getByText('Failed to render'))
+			outcome === 'drawn' ? reply.locator('svg[id^="mermaid-"]') : reply.getByText('Failed to render')
 		).toBeVisible();
 		await settle(page);
 		expect(urls).toEqual([]);
@@ -173,7 +172,10 @@ test('a shared chat fetches nothing outside until asked', async ({ page }) => {
 		})
 	);
 	await page.goto('/s/x');
-	await expect(page.getByRole('button', { name: 'Load image from evil.example' })).toBeVisible();
+	const load = page.getByRole('button', { name: 'Load image from evil.example' });
+	await expect(load).toBeVisible();
 	await settle(page);
 	expect(urls).toEqual([]);
+	await load.click();
+	await expect.poll(() => [...new Set(urls)]).toEqual([`${H}/shared`]);
 });
