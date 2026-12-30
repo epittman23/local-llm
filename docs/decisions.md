@@ -15,6 +15,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   the profile's details and the overrides fold away. Live needed no change.
   Built on today's page because the Server page (#1246) still waits for its
   mockup. Checked in a simulated phone screen, not on an iPhone.
+- **2026-12-30** (phone access): **The app is reached from a phone over
+  Tailscale Serve, and has been used that way on an iPhone** (phase 1 of
+  [the plan](plans/mobile-app.md); [the guide](guides/phone.md)). The backend
+  still listens on loopback only, and Funnel, which would publish to the open
+  internet, is not used. Serve keeps the `Host` header, the plan's open
+  question, so the chat socket's origin check needed no change. Installing the
+  app and reply notifications, built the day before, work on the iPhone,
+  including with the phone locked. An admin can still open other members'
+  chats (`ENABLE_ADMIN_CHAT_ACCESS` stays on, owner decision), and the guide
+  says to tell people before they join. Android is untested.
 - **2026-12-30**: **Photos can be taken into a chat from a phone** (phase 4
   of [the plan](plans/mobile-app.md)). **Take photo** is in the attach menu
   on touch devices, and the photo goes as a JPEG of at most 2048 pixels on
