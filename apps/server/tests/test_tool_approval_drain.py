@@ -20,6 +20,8 @@ import copy
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
 from local_llm.utils import middleware
 
 # A saved chat stores an uploaded image by its file id (useAttachments.ts).
@@ -416,7 +418,7 @@ def _summarizing(monkeypatch, threshold=1):
     return summaries
 
 
-REQUEST = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(MODELS={})))
+REQUEST = SimpleNamespace(state=SimpleNamespace(internal=True), app=SimpleNamespace(state=SimpleNamespace(MODELS={})))
 HISTORY = [{'id': 'q', 'role': 'user', 'content': 'keep looking things up'}]
 
 
@@ -490,6 +492,44 @@ def test_a_resume_that_pauses_again_summarizes_nothing(monkeypatch):
 
     assert paused is True
     assert not summaries
+
+
+@pytest.mark.parametrize(
+    ('calls', 'announced'),
+    [
+        # One of two approved: the other still waits.
+        ([{'status': 'queued', 'approved': True}, {'status': 'queued'}], 1),
+        # Nothing approved yet.
+        ([{'status': 'queued'}], 1),
+        # A question that waited for an earlier call is asked now.
+        ([{'name': 'ask_user', 'status': 'queued', 'approved': True}], 1),
+        # Everything ran, so the reply goes on.
+        ([{'status': 'queued', 'approved': True}], 0),
+    ],
+    ids=['one of two', 'none', 'a question', 'all'],
+)
+def test_a_resume_announces_once_when_it_waits_for_the_user(monkeypatch, calls, announced):
+    told = []
+
+    async def needs_answer(request, user, metadata):
+        told.append(metadata['message_id'])
+
+    monkeypatch.setattr(middleware, 'publish_chat_needs_answer', needs_answer)
+    output = [
+        {'type': 'function_call', 'id': f'fc{n}', 'call_id': f'c{n}', 'name': 'lookup', 'arguments': '{}', **call}
+        for n, call in enumerate(calls)
+    ]
+    metadata = {
+        'chat_id': 'c',
+        'message_id': 'r',
+        'assistant_message_id': 'r',
+        'user_message_id': 'q',
+        'params': {'tool_approval_mode': 'ask'},
+    }
+
+    _resume(monkeypatch, HISTORY, message={**_paused_message(), 'output': output}, metadata=metadata)
+
+    assert told == ['r'] * announced
 
 
 def test_a_failed_summary_on_resume_sends_the_steps_as_they_were(monkeypatch):

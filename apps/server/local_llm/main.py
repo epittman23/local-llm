@@ -168,6 +168,7 @@ from local_llm.routers import (
     openai,
     pipelines,
     prompts,
+    push,
     retrieval,
     sandbox,
     scim,
@@ -258,6 +259,7 @@ from local_llm.utils.middleware import (
     drain_approved_tool_calls,
     process_chat_payload,
     process_chat_response,
+    publish_chat_failed,
 )
 from local_llm.utils.misc import get_response_error_detail, merge_model_params
 from local_llm.utils.model_ids import strip_provider_model_prefix
@@ -963,6 +965,7 @@ app.include_router(notes.router, prefix='/api/v1/notes', tags=['notes'])
 
 app.include_router(models.router, prefix='/api/v1/models', tags=['models'])
 app.include_router(notifications.router, prefix='/api/v1/notifications', tags=['notifications'])
+app.include_router(push.router, prefix='/api/v1/push', tags=['push'])
 app.include_router(knowledge.router, prefix='/api/v1/knowledge', tags=['knowledge'])
 app.include_router(prompts.router, prefix='/api/v1/prompts', tags=['prompts'])
 app.include_router(tools.router, prefix='/api/v1/tools', tags=['tools'])
@@ -1691,7 +1694,7 @@ async def _prepare_chat_record(
             await _persist_follow_up(request, user, metadata, message_ids, chat_variables)
 
 
-async def _report_chat_error(metadata: dict, error_detail: str) -> None:
+async def _report_chat_error(request: Request, user, metadata: dict, error_detail: str) -> None:
     """Record a failed reply on its message and tell the open chat, so the frontend stops waiting."""
     try:
         if is_saved_chat_id(metadata.get('chat_id')):
@@ -1717,6 +1720,10 @@ async def _report_chat_error(metadata: dict, error_detail: str) -> None:
             )
     except Exception:
         pass
+    try:
+        await publish_chat_failed(request, user, metadata, str(error_detail))
+    except Exception:
+        log.exception('A failed reply could not be announced')
 
 
 async def _disconnect_mcp_clients(metadata: dict) -> None:
@@ -1856,7 +1863,7 @@ async def _process_chat(request: Request, form_data: dict, user, metadata: dict,
                 status_code=e.status_code if isinstance(e, HTTPException) else status.HTTP_400_BAD_REQUEST,
                 detail=error_detail,
             )
-        await _report_chat_error(metadata, error_detail)
+        await _report_chat_error(request, user, metadata, error_detail)
     finally:
         await _disconnect_mcp_clients(metadata)
         await _end_chat_task(request, user, metadata)

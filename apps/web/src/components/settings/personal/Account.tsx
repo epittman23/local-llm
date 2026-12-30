@@ -197,7 +197,7 @@ export default function Account() {
 			if (await updateUserPassword(token, passwords.current, passwords.next)) {
 				toast.success('Password updated. Please sign in again.');
 				// The session was issued under the old password; the original signs out here too.
-				await signOut();
+				await signOut({ revoked: true });
 				return;
 			}
 		} catch (e) {

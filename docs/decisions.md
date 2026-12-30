@@ -7,6 +7,22 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-29** (notifications): **A phone or browser can be told when a
+  reply is ready, failed, or needs an answer** (phase 3 of
+  [the plan](plans/mobile-app.md)), off until turned on for each device in
+  Settings > Notifications. It is standard Web Push, encrypted and signed
+  with libraries the backend already had. The message never holds a title, a
+  prompt or a reply; Apple's, Google's, Mozilla's or Microsoft's service
+  sees which device, when, how large and the app's address. The server decides whom to tell from
+  what open pages report about being on screen, because iOS expects every
+  push to be shown. Two things changed for webhooks, notification targets
+  and event functions too: a streamed reply that fails now publishes
+  `chat.failed`, where it published nothing or `chat.finished`, and a reply
+  that stops to ask its user something publishes a new event,
+  `chat.needs_answer`. Each reply is announced once. The old switches in
+  that tab said they were for completed responses; they never were, and now
+  say what they do. Checked against the real backend with a stand-in push
+  service, not on an iPhone: that needs phase 1.
 - **2026-12-29** (installable): **The web app can be added to a phone's home
   screen and opens there without the browser around it** (phase 2 of
   [the plan](plans/mobile-app.md)). Pages link the manifest. Content keeps

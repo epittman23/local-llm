@@ -133,7 +133,7 @@ Start here for "how do I run/use this."
 - **`plans/`** — implementation plans awaiting or under execution:
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
-  planned 2026-12-29, not built),
+  phases 2 and 3 of 6 built 2026-12-29),
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
   token service, and a separate Linux user later; phases 1 and 2 built
@@ -314,7 +314,7 @@ fork's pre-import history is kept read-only at
   keeps a text file's saved edits as versions, `/files/{id}/versions`), `models/` (DB
   models, including `models/benchmarks/`), `internal/` + `migrations/`
   (Alembic DB migrations), `retrieval/` (RAG), `socket/` (websocket/
-  real-time), `tools/`, `tasks.py`, `utils/` (`utils/skill_files.py` checks a skill's file paths and limits, parses `SKILL.md` frontmatter and reads an upload), `config.py`, `sandbox/`
+  real-time), `tools/`, `tasks.py`, `utils/` (`utils/skill_files.py` checks a skill's file paths and limits, parses `SKILL.md` frontmatter and reads an upload; `utils/web_push.py` encrypts, signs and sends a push, and `utils/push_notifications.py` decides which devices are told about a reply), `config.py`, `sandbox/`
   (the per-chat microVM sandbox, the code interpreter: its core types, the `SandboxBackend` protocol, the fixed limits,
   command wrapping and output capping, the in-memory `FakeBackend` for
   tests, the `SandboxManager` (per-chat lifecycle, slots, sweeps), and
@@ -660,6 +660,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   versions (`/files/{id}/versions`, the canvas editor's save).
 - **`src/lib/auth/`**, **`stores/`** (Zustand: auth, config, UI),
   **`socket/`**, **`i18n/`** (i18next setup and the one shipped locale, `en-US`),
+  **`push/`** (this device's notifications: `device.ts` subscribes it, `presence.ts` reports whether the page is on screen; the service worker is `public/sw.js`),
   **`query/`**, **`utils/`** (only the functions from the SvelteKit app's
   `utils/index.ts` that ported pages actually use, plus small React hooks: `useDebouncedValue`, `useDebouncedCallback`),
   **`access/`** (`accessGrants.ts`: the pure grant-rewriting rules behind

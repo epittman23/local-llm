@@ -1260,6 +1260,8 @@ def _install(m, world, log, continuations):
         ),
         'generate_chat_completion': generate_chat_completion,
         'publish_chat_finished_event': fake('publish_chat_finished_event'),
+        'publish_chat_failed': fake('publish_chat_failed'),
+        'publish_chat_needs_answer': fake('publish_chat_needs_answer'),
         'outlet_filter_handler': fake('outlet_filter_handler', lambda ctx: None),
         'background_tasks_handler': fake('background_tasks_handler', lambda ctx: None),
         'get_sorted_filters': get_sorted_filters,
