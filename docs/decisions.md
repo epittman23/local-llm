@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (phone access): **The app is reached from a phone over
+  Tailscale Serve, and has been used that way on an iPhone** (phase 1 of
+  [the plan](plans/mobile-app.md); [the guide](guides/phone.md)). The backend
+  still listens on loopback only, and Funnel, which would publish to the open
+  internet, is not used. Serve keeps the `Host` header, the plan's open
+  question, so the chat socket's origin check needed no change. Installing the
+  app and reply notifications, built the day before, work on the iPhone,
+  including with the phone locked. An admin can still open other members'
+  chats (`ENABLE_ADMIN_CHAT_ACCESS` stays on, owner decision), and the guide
+  says to tell people before they join. Android is untested.
 - **2026-12-29** (notifications): **A phone or browser can be told when a
   reply is ready, failed, or needs an answer** (phase 3 of
   [the plan](plans/mobile-app.md)), off until turned on for each device in

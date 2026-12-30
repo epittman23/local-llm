@@ -127,13 +127,15 @@ Start here for "how do I run/use this."
   GGUF weights), `agent-tooling.md` (the project skills, the reviewer
   agent and codebase-memory-mcp), `assistant-tools.md` (the code interpreter in brief,
   SearXNG web search, and the retrieval models), `oauth.md` (turning OAuth
-  sign-in on through environment variables), `sandbox.md` (the per-chat
+  sign-in on through environment variables), `phone.md` (the app on a phone:
+  Tailscale on the laptop, the home screen, household accounts, a lost phone),
+  `sandbox.md` (the per-chat
   microVM sandbox, the code interpreter: its Kata host setup, images,
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
-  phases 2 and 3 of 6 built 2026-12-29),
+  phase 1 of 6 done, phases 2 and 3 built and used on an iPhone, 2026-12-30),
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
   token service, and a separate Linux user later; phases 1 and 2 built
