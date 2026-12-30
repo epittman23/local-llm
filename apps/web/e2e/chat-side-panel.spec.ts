@@ -178,7 +178,29 @@ test.describe('the message box on a phone', () => {
 		}
 		await page.getByRole('button', { name: 'Send message' }).click();
 		await expect.poll(height).toBeLessThanOrEqual(56);
-		await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Stop', exact: true }).tap();
+		await expect.poll(() => chat.seen.stops.length).toBe(1);
+	});
+
+	test('an open attach dialog and its text stay when the phone is turned on its side', async ({ page }) => {
+		const chat = await mockChat(page, { chats: convo() });
+		await page.goto('/c/c1');
+		await chat.socket.connected;
+		await page.getByRole('button', { name: /^Add to message/ }).tap();
+		await page.getByRole('button', { name: 'Web page' }).tap();
+		const field = page.getByRole('dialog').getByRole('textbox');
+		await field.fill('https://example.com/a');
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect(page.getByRole('button', { name: 'Attach', exact: true, includeHidden: true })).toBeAttached();
+		await expect(field).toHaveValue('https://example.com/a');
+	});
+
+	test('New chat is in the menu of a temporary chat, which has no saved chat behind it', async ({ page }) => {
+		const chat = await mockChat(page);
+		await page.goto('/');
+		await chat.socket.connected;
+		await page.getByRole('button', { name: 'Chat menu', exact: true }).tap();
+		await expect(page.getByRole('menuitem')).toHaveText(['New chat', 'Activity']);
 	});
 });
 

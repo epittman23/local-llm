@@ -118,6 +118,9 @@ describe('ChatMenu', () => {
 	it('on a phone also holds New chat and Activity, which opens once the menu has closed', async () => {
 		const onActivity = vi.fn();
 		show({ changed: 2, onActivity });
+		// Said on the closed button too, by its dot and in words.
+		expect(screen.getByRole('button', { name: 'Chat menu' })).toHaveAccessibleDescription('Controls: 2 changed');
+		expect(screen.getByTestId('controls-changed')).toBeInTheDocument();
 		const menu = await openMenu();
 		expect(
 			within(menu)

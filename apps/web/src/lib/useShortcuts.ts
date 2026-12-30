@@ -146,7 +146,7 @@ export function useShortcuts() {
 					}
 					break;
 				case Shortcut.OPEN_MODEL_SELECTOR:
-					// The picker on screen opens (the header's, or the phone's in the message box).
+					// The picker on screen opens (the header's, or the phone's in the app bar).
 					event.preventDefault();
 					openModelPicker();
 					break;

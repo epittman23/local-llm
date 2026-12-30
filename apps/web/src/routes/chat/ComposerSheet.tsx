@@ -1,5 +1,5 @@
 import { BookOpen, Camera, ChevronRight, CircleAlert, Files, Link, type LucideIcon, Plus, Wrench } from 'lucide-react';
-import { type ComponentProps, useId, useState } from 'react';
+import { type ComponentProps, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,13 +8,13 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { Switch } from '@/components/ui/switch';
 import { EffortMenu, useForeignEffort } from './EffortMenu';
 import {
-	type AttachMenu,
+	type Attach,
+	type AttachAllowed,
 	type IntegrationsMenu,
 	LibraryItems,
 	offeredFeatures,
 	ToolSwitches,
-	toolsOn,
-	useAttach
+	toolsOn
 } from './InputMenus';
 
 const TILE = 'h-auto min-h-18 flex-col gap-1 rounded-2xl px-1 py-2';
@@ -34,32 +34,42 @@ function Tile({ Icon, label, ...props }: { Icon: LucideIcon; label: string } & C
  * are on, so what goes with a message still shows with the sheet closed.
  */
 export function ComposerSheet({
-	attach: attachProps,
+	attach,
+	allowed,
 	tools: toolsProps,
 	effort
 }: {
-	attach: ComponentProps<typeof AttachMenu>;
+	/** `useAttach`, with its elements rendered by the page: they outlive this sheet, and a turn of the phone. */
+	attach: Attach;
+	allowed: AttachAllowed;
 	tools: ComponentProps<typeof IntegrationsMenu>;
 	effort: ComponentProps<typeof EffortMenu>;
 }) {
 	const [open, setOpen] = useState(false);
 	const ids = useId();
-	const attach = useAttach(attachProps);
 	const { tools, toolIds, onToolIds, buttons, toggles, onToggles } = toolsProps;
 	const features = offeredFeatures(buttons);
 	const on = toolsOn(toolsProps);
 	const foreign = useForeignEffort(effort);
-	const then = (act: () => void) => () => {
+	const trigger = useRef<HTMLButtonElement>(null);
+	const afterClose = useRef<(() => void) | null>(null);
+	/** The camera and the file chooser open only within the tap itself. */
+	const now = (act: () => void) => () => {
 		setOpen(false);
 		act();
+	};
+	/** A dialog waits until + has the focus back, so it returns it there (NAV-4). */
+	const next = (act: () => void) => () => {
+		afterClose.current = act;
+		setOpen(false);
 	};
 	const name = ['Add to message', on > 0 && `${on} ${on === 1 ? 'tool' : 'tools'} on`, foreign].filter(Boolean);
 	return (
 		<>
-			{attach.elements}
 			<Sheet open={open} onOpenChange={setOpen}>
 				<SheetTrigger asChild>
 					<Button
+						ref={trigger}
 						type="button"
 						variant="secondary"
 						size="icon"
@@ -84,15 +94,23 @@ export function ComposerSheet({
 				<SheetContent
 					side="bottom"
 					aria-describedby={undefined}
-					className="max-h-[80dvh] gap-3 overflow-y-auto rounded-t-3xl px-4 pt-3 pb-3"
+					onCloseAutoFocus={(e) => {
+						const act = afterClose.current;
+						afterClose.current = null;
+						if (!act) return;
+						e.preventDefault();
+						trigger.current?.focus();
+						act();
+					}}
+					className="max-h-[calc(var(--visible-height)*0.85)] gap-3 overflow-y-auto rounded-t-3xl px-4 pt-3 pb-3"
 				>
 					<SheetTitle className="flex min-h-11 items-center">Add to message</SheetTitle>
 					<div className="grid auto-cols-fr grid-flow-col gap-2">
 						{attach.takePhoto && (
-							<Tile Icon={Camera} label="Camera" disabled={!attachProps.canUpload} onClick={then(attach.takePhoto)} />
+							<Tile Icon={Camera} label="Camera" disabled={!allowed.canUpload} onClick={now(attach.takePhoto)} />
 						)}
-						<Tile Icon={Files} label="Files" disabled={!attachProps.canUpload} onClick={then(attach.upload)} />
-						<Tile Icon={Link} label="Web page" disabled={!attachProps.canWeb} onClick={then(attach.webPage)} />
+						<Tile Icon={Files} label="Files" disabled={!allowed.canUpload} onClick={now(attach.upload)} />
+						<Tile Icon={Link} label="Web page" disabled={!allowed.canWeb} onClick={next(attach.webPage)} />
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
 								<Tile Icon={BookOpen} label="Library" />
@@ -101,10 +119,10 @@ export function ComposerSheet({
 								<LibraryItems
 									attach={{
 										...attach,
-										pick: (kind) => then(() => attach.pick(kind))(),
-										insertPrompt: attach.insertPrompt && then(attach.insertPrompt)
+										pick: (kind) => next(() => attach.pick(kind))(),
+										insertPrompt: attach.insertPrompt && next(attach.insertPrompt)
 									}}
-									notesEnabled={attachProps.notesEnabled}
+									notesEnabled={allowed.notesEnabled}
 								/>
 							</DropdownMenuContent>
 						</DropdownMenu>

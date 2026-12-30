@@ -48,7 +48,7 @@ import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
 import { ChatControls } from './ChatControls';
 import { ChatInput, type ChatInputHandle, type Prompt } from './ChatInput';
-import { ChatMenu } from './ChatMenu';
+import { ChatMenu, UnsavedChatMenu } from './ChatMenu';
 import { ChatMessages, type MessageHandlers } from './ChatMessages';
 import { ChatPlaceholder } from './ChatPlaceholder';
 import { ChatSidebar, ChatSidebarButton } from './ChatSidebar';
@@ -63,7 +63,7 @@ import { DropOverlay, useFileDrag } from './DropOverlay';
 import { ComposerSheet } from './ComposerSheet';
 import { EffortMenu } from './EffortMenu';
 import { FolderHome } from './FolderHome';
-import { AttachMenu, IntegrationsMenu, type Toggles } from './InputMenus';
+import { AttachMenuView, IntegrationsMenu, type Toggles, useAttach } from './InputMenus';
 import { JumpToLatest } from './JumpToLatest';
 import { useMessageActions } from './MessageActions';
 import { ModelSelector } from './ModelSelector';
@@ -755,15 +755,16 @@ export function ChatPage() {
 	const changedParams = overriddenCount(session.params);
 	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab));
 	const contextMeter = <ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} phone={!isMd} />;
-	const attachProps = {
+	const attachAllowed = { canUpload: canUploadFiles(user), canWeb: canUploadWeb(user), notesEnabled };
+	// Here, not in either toolbar: turning a phone on its side swaps those, and
+	// an open dialog, or the camera, must come back to the same place.
+	const attachMenu = useAttach({
+		...attachAllowed,
 		onFiles: attachments.addFiles,
 		onWeb: (urls: string[]) => void attachments.addWeb(urls),
 		onItem: attachments.addItem,
-		canUpload: canUploadFiles(user),
-		canWeb: canUploadWeb(user),
-		notesEnabled,
 		onPrompt: (prompt: Prompt) => input.current?.insertPrompt(prompt)
-	};
+	});
 	const toolProps = {
 		tools: tools.data ?? [],
 		toolIds,
@@ -791,8 +792,8 @@ export function ChatPage() {
 							size={iconSize}
 						/>
 					)}
-			{/* On a saved chat a phone has it in the menu, except while sub-agents run and it counts them. */}
-			{(isMd || !id || agents.running > 0) && (
+			{/* A phone has it in the menu, except while sub-agents run and it counts them. */}
+			{(isMd || agents.running > 0) && (
 				<ChatSidebarButton
 					running={agents.running}
 					changed={changedParams}
@@ -802,6 +803,7 @@ export function ChatPage() {
 				/>
 			)}
 			{!isMd && contextMeter}
+			{!isMd && !id && <UnsavedChatMenu phone={{ changed: changedParams, onActivity: toggleSidebar }} />}
 			{id && (
 				<ChatMenu
 					chatId={id}
@@ -959,6 +961,7 @@ export function ChatPage() {
 							<TemporaryNotice />
 						</div>
 					)}
+					{attachMenu.elements}
 					<ChatInput
 						ref={input}
 						draftKey={user ? draftKeyFor(user.id, id, folderId) : undefined}
@@ -995,12 +998,12 @@ export function ChatPage() {
 						toolbar={
 							isMd ? (
 								<>
-									<AttachMenu {...attachProps} />
+									<AttachMenuView attach={attachMenu} {...attachAllowed} />
 									<IntegrationsMenu {...toolProps} />
 									<EffortMenu {...effortProps} />
 								</>
 							) : (
-								<ComposerSheet attach={attachProps} tools={toolProps} effort={effortProps} />
+								<ComposerSheet attach={attachMenu} allowed={attachAllowed} tools={toolProps} effort={effortProps} />
 							)
 						}
 						pill={!isMd}

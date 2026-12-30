@@ -13,7 +13,7 @@ import {
 	Tag,
 	Trash2
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -39,6 +39,79 @@ import { useChatTags } from './ChatTitle';
 import { ShareChatDialog } from './sidebar/ChatDialogs';
 import { usePinChat } from './sidebar/usePinChat';
 
+type Phone = {
+	/** How many of the chat's parameters differ from the defaults. */ changed: number;
+	onActivity: () => void;
+};
+
+/** The ⋯ button; on a phone its dot says, as Activity's button does on a wide window, that parameters differ (#996). */
+function MenuTrigger({ size, phone }: { size?: 'icon' | 'icon-sm'; phone?: Phone }) {
+	return (
+		<Tip content="Chat menu">
+			<DropdownMenuTrigger asChild>
+				<Button
+					type="button"
+					aria-label="Chat menu"
+					aria-description={phone?.changed ? `Controls: ${phone.changed} changed` : undefined}
+					variant={phone ? 'outline' : 'ghost'}
+					size={size}
+					className={phone && 'relative rounded-full'}
+				>
+					<MoreHorizontal className="size-4" />
+					{phone && phone.changed > 0 && (
+						<span
+							aria-hidden
+							data-testid="controls-changed"
+							className="bg-brand absolute top-1 right-1 size-2 rounded-full"
+						/>
+					)}
+				</Button>
+			</DropdownMenuTrigger>
+		</Tip>
+	);
+}
+
+/** What the phone's bar has no room for. Activity opens once the menu has closed, so it returns the focus there. */
+function PhoneItems({ phone, afterClose }: { phone: Phone; afterClose: RefObject<(() => void) | null> }) {
+	const navigate = useNavigate();
+	return (
+		<>
+			<DropdownMenuItem onSelect={() => navigate(routePaths.home)}>
+				<SquarePen /> New chat
+			</DropdownMenuItem>
+			<DropdownMenuItem
+				onSelect={() => {
+					afterClose.current = phone.onActivity;
+				}}
+			>
+				<PanelRight /> Activity
+				{phone.changed > 0 && <span className="text-foreground-muted ml-auto text-dense">{phone.changed} changed</span>}
+			</DropdownMenuItem>
+		</>
+	);
+}
+
+/** The phone's menu for a chat that is not saved (new or temporary): there is nothing to rename or delete yet. */
+export function UnsavedChatMenu({ phone }: { phone: Phone }) {
+	const afterClose = useRef<(() => void) | null>(null);
+	return (
+		<DropdownMenu>
+			<MenuTrigger size="icon" phone={phone} />
+			<DropdownMenuContent
+				align="end"
+				className="w-48"
+				onCloseAutoFocus={() => {
+					const then = afterClose.current;
+					afterClose.current = null;
+					then?.();
+				}}
+			>
+				<PhoneItems phone={phone} afterClose={afterClose} />
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
 type Format = 'md' | 'txt' | 'json';
 
 /**
@@ -63,7 +136,7 @@ export function ChatMenu({
 	/** The trigger's size: the phone bar's buttons are `icon`. */
 	size?: 'icon' | 'icon-sm';
 	/** On a phone the menu also holds what the bar has no room for. */
-	phone?: { changed: number; onActivity: () => void };
+	phone?: Phone;
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const queryClient = useQueryClient();
@@ -102,19 +175,7 @@ export function ChatMenu({
 	return (
 		<>
 			<DropdownMenu>
-				<Tip content="Chat menu">
-					<DropdownMenuTrigger asChild>
-						<Button
-							type="button"
-							aria-label="Chat menu"
-							variant={phone ? 'outline' : 'ghost'}
-							size={size}
-							className={phone && 'rounded-full'}
-						>
-							<MoreHorizontal className="size-4" />
-						</Button>
-					</DropdownMenuTrigger>
-				</Tip>
+				<MenuTrigger size={size} phone={phone} />
 				<DropdownMenuContent
 					align="end"
 					className="w-48"
@@ -126,19 +187,7 @@ export function ChatMenu({
 				>
 					{phone && (
 						<>
-							<DropdownMenuItem onSelect={() => navigate(routePaths.home)}>
-								<SquarePen /> New chat
-							</DropdownMenuItem>
-							<DropdownMenuItem
-								onSelect={() => {
-									afterClose.current = phone.onActivity;
-								}}
-							>
-								<PanelRight /> Activity
-								{phone.changed > 0 && (
-									<span className="text-foreground-muted ml-auto text-dense">{phone.changed} changed</span>
-								)}
-							</DropdownMenuItem>
+							<PhoneItems phone={phone} afterClose={afterClose} />
 							<DropdownMenuSeparator />
 						</>
 					)}

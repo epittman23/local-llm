@@ -20,7 +20,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
+import { ComposerSheet } from '@/routes/chat/ComposerSheet';
 import { EffortMenuView } from '@/routes/chat/EffortMenu';
+import { useAttach } from '@/routes/chat/InputMenus';
 import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
@@ -132,6 +134,33 @@ const STATUS_BADGE: Record<
 	danger: { icon: CircleAlertIcon, variant: 'danger' },
 	neutral: { icon: null, variant: 'secondary' }
 };
+
+const NOTHING = () => {};
+
+function ComposerSheetDemo() {
+	const allowed = { canUpload: true, canWeb: true, notesEnabled: true };
+	const attach = useAttach({ ...allowed, onFiles: NOTHING, onWeb: NOTHING, onItem: NOTHING });
+	const [toggles, setToggles] = useState({ webSearch: true, imageGeneration: false, codeInterpreter: false });
+	const [toolIds, setToolIds] = useState<string[]>([]);
+	return (
+		<>
+			{attach.elements}
+			<ComposerSheet
+				attach={attach}
+				allowed={allowed}
+				tools={{
+					tools: [{ id: 'calc', name: 'Calculator' }],
+					toolIds,
+					onToolIds: setToolIds,
+					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
+					toggles,
+					onToggles: setToggles
+				}}
+				effort={{ models: [], value: undefined, onChange: NOTHING }}
+			/>
+		</>
+	);
+}
 
 function EffortDemo({ choices, start }: { choices: string[]; start?: string }) {
 	const [value, setValue] = useState(start);
@@ -1419,6 +1448,7 @@ export function ContentSection() {
 				'CNT-3',
 				'CNT-5',
 				'CNT-6',
+				'LAY-9',
 				'CNT-7',
 				'CNT-9',
 				'TYP-5',
@@ -1499,6 +1529,12 @@ export function ContentSection() {
 					<EffortDemo choices={['none', 'low', 'medium', 'high']} start="high" />
 					<EffortDemo choices={['none']} start="medium" />
 				</div>
+			</Example>
+			<Example
+				title="Behind + on a phone"
+				note="The phone's message box is one pill: this button, the text and Send (LAY-9). The sheet holds what the wide toolbar does; the badge, and the button's name, count the tools that are on. A dialog opened from it gives the focus back to +."
+			>
+				<ComposerSheetDemo />
 			</Example>
 			<Example
 				title="How full the context window is, beside Send"

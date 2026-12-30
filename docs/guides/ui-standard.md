@@ -351,12 +351,13 @@ Send. It grows with the text, the buttons staying at its foot, and shrinks
 after sending. Everything the wide toolbar holds is behind **+**, in a sheet
 from the bottom (`ComposerSheet`): tiles for what is attached, a switch per
 feature, and rows for Tools and Reasoning effort. Its badge, and its name,
-say how many tools are on, and a warning icon says that the chosen effort is
-not offered (CNT-8). The app bar names the chat over its model in one button
-that opens the model picker (`ShellBarHeading`), then holds the context
-circle (CNT-7) and the chat's menu, whose first items are New chat and
-Activity; Activity has its own button while sub-agents run, to count them,
-and on a chat with no menu yet. The bar's buttons are round and outlined.
+say how many tools are on; when the chosen effort is not offered (CNT-8) a
+warning icon takes the badge's place and the name says both. The app bar
+names the chat over its model in one button that opens the model picker
+(`ShellBarHeading`), then holds the context circle (CNT-7) and the chat's
+menu, whose first items are New chat and Activity; a dot on it, and its
+description, say that the chat's parameters differ from the defaults.
+Activity has its own button only while sub-agents run, to count them. The bar's buttons are round and outlined.
 
 **SHP-1. A corner says what kind of thing something is.** 4 px (`rounded`):
 checkboxes, inline code. 8 px (`rounded-lg`): buttons, fields, menu items.
@@ -1036,15 +1037,13 @@ track, with a `--foreground-strong` tick across it where compaction starts,
 then the percentage in tabular figures. On a phone it is in the app bar
 instead, left of the chat's menu: a round 44 px button (LAY-3) with the
 percentage, as a bare number in the caption size, inside a 32 px ring that
-has no tick. From the tick on, the arc is `--warning`
-and a `CircleAlert` in the same colour joins it; at the window, `--danger`
-(COL-3). The state is also words, in the button's name and in the popover
+has no tick. From where compaction starts, the arc is `--warning` and a `CircleAlert` in the same colour joins it; at the window, `--danger`
+(COL-3). The state is also words, in the button's name and in Activity
 ("Past where earlier steps are summarized", "The window is full"). With no
 known window there is no ring, only the tokens used (short on a phone:
-"8.9k"). It opens a popover
-with the numbers, the request's parts as a stacked bar in the series
-colours in order (COL-8) with a list naming each, where compaction starts,
-and whether the size was measured or estimated (the parts are always estimates).
+"8.9k"). It opens Activity on Context, with the numbers, the request's
+parts as a stacked bar in the series colours in order (COL-8) with a list
+naming each, where compaction starts, and whether the size was measured or estimated (the parts are always estimates).
 
 **CNT-8. How much the model thinks is an icon in the composer's toolbar**, and
 a row of the **+** sheet on a phone (LAY-9). A

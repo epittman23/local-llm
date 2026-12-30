@@ -503,7 +503,9 @@ describe('ChatPage on a phone (#1091)', () => {
 			</QueryClientProvider>
 		);
 		expect(document.querySelector('header[data-page-top]')).toBeNull();
-		expect(slot).toContainElement(screen.getByRole('button', { name: 'Activity' }));
+		// New chat and Activity are in the menu, on a chat not saved yet too.
+		expect(slot).toContainElement(screen.getByRole('button', { name: 'Chat menu' }));
+		expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
 		expect(slot).toContainElement(screen.getByRole('button', { name: 'Temporary chat' }));
 		const picker = screen.getByRole('button', { name: /^Model:.*New chat$/ });
 		expect(heading).toContainElement(picker);

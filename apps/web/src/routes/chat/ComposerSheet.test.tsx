@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getModelReasoning } from '@/lib/apis/models';
 import { ComposerSheet } from './ComposerSheet';
+import { useAttach } from './InputMenus';
 
 vi.mock('@/lib/apis/models', () => ({
 	getModelReasoning: vi.fn(async () => ({ known: true, levels: ['low', 'high'] }))
@@ -31,31 +32,29 @@ afterEach(cleanup);
 type Props = ComponentProps<typeof ComposerSheet>;
 const onItem = vi.fn();
 
-function Composer({ effort, attach }: { effort?: string; attach?: Partial<Props['attach']> }) {
+function Composer({ effort, allowed }: { effort?: string; allowed?: Partial<Props['allowed']> }) {
+	const may = { canUpload: true, canWeb: true, notesEnabled: false, ...allowed };
+	const attach = useAttach({ ...may, onFiles: vi.fn(), onWeb: vi.fn(), onItem });
 	const [toggles, onToggles] = useState({ webSearch: true, imageGeneration: false, codeInterpreter: false });
 	const [toolIds, onToolIds] = useState<string[]>([]);
 	const [value, onChange] = useState<string | undefined>(effort);
 	return (
-		<ComposerSheet
-			attach={{
-				onFiles: vi.fn(),
-				onWeb: vi.fn(),
-				onItem,
-				canUpload: true,
-				canWeb: true,
-				notesEnabled: false,
-				...attach
-			}}
-			tools={{
-				tools: [{ id: 'calc', name: 'Calculator' }],
-				toolIds,
-				onToolIds,
-				buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
-				toggles,
-				onToggles
-			}}
-			effort={{ models: [{ id: 'm', name: 'M' }], value, onChange }}
-		/>
+		<>
+			{attach.elements}
+			<ComposerSheet
+				attach={attach}
+				allowed={may}
+				tools={{
+					tools: [{ id: 'calc', name: 'Calculator' }],
+					toolIds,
+					onToolIds,
+					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
+					toggles,
+					onToggles
+				}}
+				effort={{ models: [{ id: 'm', name: 'M' }], value, onChange }}
+			/>
+		</>
 	);
 }
 const show = (props: ComponentProps<typeof Composer> = {}) =>
@@ -93,7 +92,7 @@ describe('ComposerSheet', () => {
 	});
 
 	it('closes itself for what opens elsewhere, and disables what is not allowed', async () => {
-		show({ attach: { canWeb: false } });
+		show({ allowed: { canWeb: false } });
 		const sheet = open();
 		expect(sheet.queryByRole('button', { name: 'Camera' })).toBeNull();
 		expect(sheet.getByRole('button', { name: 'Files' })).toBeEnabled();
@@ -103,6 +102,22 @@ describe('ComposerSheet', () => {
 		fireEvent.click(await screen.findByRole('option', { name: /Handbook/ }));
 		expect(onItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'kb1', type: 'collection' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add to message' })).toBeNull());
+	});
+
+	it('opens the Web page dialog once the sheet has closed, and gives + the focus back after it (NAV-4)', async () => {
+		show();
+		fireEvent.click(open().getByRole('button', { name: 'Web page' }));
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add to message' })).toBeNull());
+		fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => expect(plus()).toHaveFocus());
+	});
+
+	it('opens the file chooser within the tap', () => {
+		show();
+		const chosen = vi.spyOn(screen.getByLabelText<HTMLInputElement>('Upload files'), 'click');
+		fireEvent.click(open().getByRole('button', { name: 'Files' }));
+		expect(chosen).toHaveBeenCalledTimes(1);
 	});
 
 	it('writes out the reasoning effort, and says on the button when the model does not offer it', async () => {

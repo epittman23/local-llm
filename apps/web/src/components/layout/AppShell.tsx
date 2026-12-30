@@ -46,7 +46,7 @@ const SHORT_PHONE_MENU =
 const SHORT_PHONE_HIDDEN = '[@media(max-height:520px)]:hidden';
 /** A page's own heading (the chat's title and model) floats between the menu button and the slot. */
 const SHORT_PHONE_HEADING =
-	'max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:left-[calc(var(--safe-left)+3.75rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:max-w-[calc(100vw-13rem)] max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:bg-surface-2';
+	'max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:left-[calc(var(--safe-left)+3.75rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:max-w-[calc(100vw-14.5rem)] max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:bg-surface-2';
 /** A page's own bar buttons (the slot) float at the top right instead, like the menu button at the left. */
 const SHORT_PHONE_SLOT =
 	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:right-[calc(var(--safe-right)+0.5rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border';

@@ -321,7 +321,7 @@ export function useAttach({ onFiles, onWeb, onItem, onPrompt }: AttachProps) {
 		insertPrompt: onPrompt ? () => setPrompting(true) : null
 	};
 }
-type Attach = ReturnType<typeof useAttach>;
+export type Attach = ReturnType<typeof useAttach>;
 
 /** The menu items for what is already in the app: knowledge, notes, chats and saved prompts. */
 export function LibraryItems({ attach, notesEnabled }: { attach: Attach; notesEnabled: boolean }) {
@@ -352,36 +352,45 @@ export function LibraryItems({ attach, notesEnabled }: { attach: Attach; notesEn
 
 /** Ports MessageInput/InputMenu.svelte: take a photo (touch devices), upload files, attach a web page, knowledge, notes or chats. */
 export function AttachMenu(props: AttachProps) {
-	const { canUpload, canWeb, notesEnabled } = props;
 	const attach = useAttach(props);
 	return (
 		<>
 			{attach.elements}
-			<DropdownMenu>
-				<Tip content="Attach">
-					<DropdownMenuTrigger asChild>
-						<Button type="button" aria-label="Attach" variant="ghost" size="icon-sm">
-							<Plus aria-hidden className="size-4" />
-						</Button>
-					</DropdownMenuTrigger>
-				</Tip>
-				<DropdownMenuContent align="start" side="top" className="w-56">
-					{attach.takePhoto && (
-						<DropdownMenuItem disabled={!canUpload} onSelect={attach.takePhoto}>
-							<Camera /> Take photo
-						</DropdownMenuItem>
-					)}
-					<DropdownMenuItem disabled={!canUpload} onSelect={attach.upload}>
-						<Upload /> Upload files
-					</DropdownMenuItem>
-					<DropdownMenuItem disabled={!canWeb} onSelect={attach.webPage}>
-						<Link /> Attach a web page
-					</DropdownMenuItem>
-					<DropdownMenuSeparator />
-					<LibraryItems attach={attach} notesEnabled={notesEnabled} />
-				</DropdownMenuContent>
-			</DropdownMenu>
+			<AttachMenuView attach={attach} {...props} />
 		</>
+	);
+}
+
+/** What the server and the person's permissions allow to be attached. */
+export type AttachAllowed = Pick<AttachProps, 'canUpload' | 'canWeb' | 'notesEnabled'>;
+
+/** The menu alone, for a page that keeps `useAttach`'s elements itself. */
+export function AttachMenuView({ attach, canUpload, canWeb, notesEnabled }: { attach: Attach } & AttachAllowed) {
+	return (
+		<DropdownMenu>
+			<Tip content="Attach">
+				<DropdownMenuTrigger asChild>
+					<Button type="button" aria-label="Attach" variant="ghost" size="icon-sm">
+						<Plus aria-hidden className="size-4" />
+					</Button>
+				</DropdownMenuTrigger>
+			</Tip>
+			<DropdownMenuContent align="start" side="top" className="w-56">
+				{attach.takePhoto && (
+					<DropdownMenuItem disabled={!canUpload} onSelect={attach.takePhoto}>
+						<Camera /> Take photo
+					</DropdownMenuItem>
+				)}
+				<DropdownMenuItem disabled={!canUpload} onSelect={attach.upload}>
+					<Upload /> Upload files
+				</DropdownMenuItem>
+				<DropdownMenuItem disabled={!canWeb} onSelect={attach.webPage}>
+					<Link /> Attach a web page
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
+				<LibraryItems attach={attach} notesEnabled={notesEnabled} />
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 

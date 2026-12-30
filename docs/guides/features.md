@@ -195,7 +195,7 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   `/s/<share-id>`.
 - **The chat on a phone.** The message box is one pill: **+**, the text and
   Send. **+** opens a sheet with Camera, Files, Web page and Library, the
-  switches for web search and the code interpreter, the tools and the
+  switches for web search, images and the code interpreter, the tools and the
   reasoning effort; its badge counts the tools that are on. The top bar
   holds the chat's title over its model (tap to change the model), the
   context circle and the chat's menu, where New chat and Activity are.

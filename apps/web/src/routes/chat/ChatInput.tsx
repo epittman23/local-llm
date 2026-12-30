@@ -637,7 +637,9 @@ export const ChatInput = forwardRef<
 					className={cn('bg-surface-1 border-border-control rounded-3xl border', pill ? 'p-1' : 'px-3 py-2')}
 				>
 					{atModel && (
-						<div className="text-muted-foreground mb-1 flex items-center gap-2 px-1 text-xs">
+						<div
+							className={cn('text-muted-foreground mb-1 flex items-center gap-2 text-xs', pill ? 'px-3 pt-1' : 'px-1')}
+						>
 							<ProfileAvatar src={modelImage(atModel.id)} name={atModel.name} size="sm" className="size-4" />
 							<span>
 								Talking to <span className="text-foreground font-medium">{atModel.name}</span>
@@ -655,14 +657,14 @@ export const ChatInput = forwardRef<
 						</div>
 					)}
 					{picked.length > 0 && (
-						<ul className="mb-1 flex flex-wrap gap-1.5" aria-label="Skills for this message">
+						<ul className={cn('mb-1 flex flex-wrap gap-1.5', pill && 'px-2 pt-2')} aria-label="Skills for this message">
 							{picked.map((sk) => (
 								<SkillChip key={sk.id} skill={sk} onRemove={() => setPicked((p) => p.filter((x) => x.id !== sk.id))} />
 							))}
 						</ul>
 					)}
 					{files.length > 0 && (
-						<div className="mb-1 flex flex-wrap gap-1.5" aria-label="Attachments">
+						<div className={cn('mb-1 flex flex-wrap gap-1.5', pill && 'px-2 pt-2')} aria-label="Attachments">
 							{files.map((f) => (
 								<FileChip key={String(f.itemId ?? f.id)} file={f} onRemove={() => onRemoveFile?.(String(f.itemId))} />
 							))}
