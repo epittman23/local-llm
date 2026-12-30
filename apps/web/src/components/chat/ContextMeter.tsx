@@ -7,6 +7,7 @@ import {
 	contextLevel,
 	contextShare,
 	levelText,
+	percentNumber,
 	percentText,
 	shortCount,
 	tokensText
@@ -122,9 +123,7 @@ export function ContextMeter({
 			>
 				{share !== null && <PhoneRing share={share} level={level} />}
 				{/* On the number itself: a button on a touch screen sets its own, larger, text size. */}
-				<span className="text-caption">
-					{share === null ? shortCount(reading.used) : Math.min(999, Math.floor(share * 100))}
-				</span>
+				<span className="text-caption">{share === null ? shortCount(reading.used) : percentNumber(share)}</span>
 				{status && (
 					<CircleAlert
 						className={cn('bg-page absolute -top-1 -right-1 size-4 rounded-full', LEVEL_COLOUR[level])}
