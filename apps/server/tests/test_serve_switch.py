@@ -247,12 +247,12 @@ def test_a_tests_job_stopped_by_a_switch_says_so_in_its_log(monkeypatch):
         tests._start('item', job)
         log = tests._log
         await asyncio.sleep(0)
-        await tests.shutdown(reason='a model was served from the chat, which stopped this job')
+        await tests.shutdown(reason='another model was served, which stopped this job')
         return log
 
     log = asyncio.run(scenario())
     assert log.events[-1]['type'] == 'error'
-    assert log.events[-1]['message'] == 'a model was served from the chat, which stopped this job'
+    assert log.events[-1]['message'] == 'another model was served, which stopped this job'
 
 
 def test_switch_with_nothing_served_just_starts(client, world):
