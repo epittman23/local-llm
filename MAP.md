@@ -136,7 +136,7 @@ Start here for "how do I run/use this."
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
   phase 1 of 6 done, phases 2 and 3 built and used on an iPhone, phases 4
-  and 5 built, 2026-12-30),
+  and 5 built, phase 6 written and not yet run on a phone, 2026-12-30),
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
   token service, and a separate Linux user later; phases 1 and 2 built
@@ -237,6 +237,8 @@ chat or a third party's text goes in `output/raw/`, which is gitignored.
 `README.md` lists the experiments and the conventions; reports are not
 updated afterwards. Not linted or tested.
 
+- **`react-native-chat/`** — 2026-12-30: a native phone app (Expo) in
+  `app/`, to compare with the installed web app; not yet run on a phone.
 - **`ling3-files-and-tools/`** — 2026-12-10: `ling3` on an attached paper,
   retrieval against full context, why it seldom calls tools in the app,
   forced tool calls, and a router prototype.
