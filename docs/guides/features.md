@@ -113,6 +113,15 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Context.** Upload files, attach a knowledge base with `#`, pick a
   skill for one message with `/`, insert a saved prompt from the `+`
   menu's Insert prompt, or open a chat with `?load-url=` or `?youtube=`.
+- **Photos.** On a touch device the `+` menu has **Take photo**. The photo
+  is attached as a JPEG of at most 2048 pixels on its longer side, or the
+  size set under Image Compression. A HEIC image (an iPhone's own format)
+  becomes a JPEG where the browser can read it, and is refused elsewhere.
+  Other images go as they are unless Image Compression, or the server's
+  limit, sets a size. A photo the browser cannot convert goes as it was
+  taken. When no chosen model can read images, the image is
+  refused and the message names models that can: those whose Vision
+  capability is not switched off. Not yet checked on an iPhone.
 - **Tools.** Per-chat toggles for web search, image generation and the code
   interpreter, and the tools to offer. A saved chat keeps its own: a change
   is saved in the chat's record (`features`, `tool_ids`), so reopening the

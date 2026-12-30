@@ -40,7 +40,10 @@ vi.stubGlobal(
 	}
 );
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	Reflect.deleteProperty(globalThis, 'matchMedia');
+});
 
 describe('AttachMenu knowledge picker', () => {
 	it('lists the matching knowledge bases and attaches the one pressed', async () => {
@@ -60,6 +63,40 @@ describe('AttachMenu knowledge picker', () => {
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Reference chats/ }));
 		expect(await screen.findByText('No results found')).toBeTruthy();
 		expect(screen.queryByRole('option')).toBeNull();
+	});
+});
+
+describe('AttachMenu Take photo', () => {
+	const pointer = (coarse: boolean) =>
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query === '(pointer: coarse)' && coarse,
+			addEventListener() {},
+			removeEventListener() {}
+		}));
+	const show = (onFiles = vi.fn()) => {
+		wrap(<AttachMenu onFiles={onFiles} onWeb={vi.fn()} onItem={vi.fn()} canUpload canWeb notesEnabled={false} />);
+		openMenu('Attach');
+	};
+
+	it('on a touch device opens the camera and marks what it took as a photo', async () => {
+		pointer(true);
+		const onFiles = vi.fn();
+		show(onFiles);
+		const input = screen.getByLabelText('Take photo') as HTMLInputElement;
+		expect(input.getAttribute('capture')).toBe('environment');
+		const opened = vi.spyOn(input, 'click');
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'Take photo' }));
+		expect(opened).toHaveBeenCalled();
+		const photo = new File(['x'], 'image.jpg', { type: 'image/jpeg' });
+		fireEvent.change(input, { target: { files: [photo] } });
+		expect(onFiles).toHaveBeenCalledWith([photo], { photo: true });
+	});
+
+	it('is not offered with a mouse', async () => {
+		pointer(false);
+		show();
+		expect(await screen.findByRole('menuitem', { name: 'Upload files' })).toBeTruthy();
+		expect(screen.queryByRole('menuitem', { name: 'Take photo' })).toBeNull();
 	});
 });
 
