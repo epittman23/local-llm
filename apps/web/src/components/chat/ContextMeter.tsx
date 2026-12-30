@@ -113,7 +113,8 @@ export function ContextMeter({
 				variant="outline"
 				size="icon"
 				className="text-foreground-strong relative rounded-full tabular-nums"
-				aria-label={label}
+				// The name holds the text shown (WCAG 2.5.3): "8.9k", not the whole number, which Activity has.
+				aria-label={share === null ? `Context: ${shortCount(reading.used)} tokens used` : label}
 				aria-description="Opens the Context tab in Activity"
 				onClick={onOpen}
 				data-testid="context-meter"

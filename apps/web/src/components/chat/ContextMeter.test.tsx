@@ -55,7 +55,7 @@ describe('ContextMeter', () => {
 		// With no known window there is nothing to be a share of: the tokens, short, and no ring.
 		rerender(<ContextMeter phone reading={read({ used: 8910 })} onOpen={onOpen} />);
 		expect(button).toHaveTextContent(/^8\.9k$/);
-		expect(button).toHaveAccessibleName('Context: 8,910 tokens used');
+		expect(button).toHaveAccessibleName('Context: 8.9k tokens used');
 		expect(screen.queryByTestId('context-ring')).toBeNull();
 	});
 	it.each([
