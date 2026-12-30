@@ -177,7 +177,7 @@ export function SettingsModal() {
 		>
 			<DialogContent
 				ref={content}
-				className="flex h-[min(54rem,calc(100dvh-4rem))] w-[calc(100vw-2rem)] max-w-256 gap-0 overflow-hidden p-0 sm:max-w-256 max-md:h-[calc(100dvh-2rem)] max-md:flex-col"
+				className="flex h-[min(54rem,calc(var(--visible-height)-4rem))] w-[calc(var(--visible-width)-2rem)] max-w-256 gap-0 overflow-hidden p-0 sm:max-w-256 max-md:h-[calc(var(--visible-height)-2rem)] max-md:flex-col"
 				onEscapeKeyDown={() => {
 					// NAV-4, #950: an Escape pressed in a layer above Settings (a confirmation,
 					// a menu: portals outside this content) is that layer's. Radix can still

@@ -97,6 +97,19 @@ export function modelsWithoutVision(
 	});
 }
 
+/** Why an image was refused when no chosen model can read one, naming models from the picker that can. */
+export function noVisionMessage(
+	selected: string[],
+	models: (ModelLike & { name?: string; info?: { meta?: { hidden?: boolean } } })[]
+) {
+	const able = models.filter((m) => !m.info?.meta?.hidden && anyCapable([m.id], models, 'vision'));
+	if (!able.length) return 'None of your models can read images.';
+	const names = able.slice(0, 3).map((m) => m.name ?? m.id);
+	if (able.length > 3) names.push(`${able.length - 3} more`);
+	const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+	return `The chosen ${selected.length > 1 ? 'models' : 'model'} cannot read images. ${list} can.`;
+}
+
 /** Shows Chat.svelte's send-time error for each model `modelsWithoutVision` names, the conversation so far included. */
 export function warnModelsWithoutVision(
 	selected: string[],

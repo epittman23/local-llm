@@ -10,8 +10,9 @@ import {
 	isUrl,
 	modelDefaults,
 	modelsWithoutVision,
-	warnModelsWithoutVision,
-	replaceCommand
+	noVisionMessage,
+	replaceCommand,
+	warnModelsWithoutVision
 } from './attachments';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -99,6 +100,22 @@ describe('images', () => {
 		).toEqual({ width: 1024, height: null });
 		expect(imageTargetSize({}, {})).toBeNull();
 		expect(imageTargetSize({}, { file: { image_compression: { height: 800 } } })).toEqual({ width: null, height: 800 });
+	});
+});
+
+describe('noVisionMessage', () => {
+	const blind = { id: 'a', name: 'Alpha', info: { meta: { capabilities: { vision: false } } } };
+	const able = (id: string) => ({ id, name: id });
+	it('names the models that can read images, three at most, and no hidden or blind one', () => {
+		const hidden = { id: 'h', name: 'Hidden', info: { meta: { hidden: true } } };
+		expect(noVisionMessage(['a'], [blind, hidden])).toBe('None of your models can read images.');
+		expect(noVisionMessage(['a'], [blind, able('B')])).toBe('The chosen model cannot read images. B can.');
+		expect(noVisionMessage(['a'], [blind, able('B'), able('C')])).toBe(
+			'The chosen model cannot read images. B and C can.'
+		);
+		expect(noVisionMessage(['a', 'z'], ['B', 'C', 'D', 'E', 'F'].map(able))).toBe(
+			'The chosen models cannot read images. B, C, D and 2 more can.'
+		);
 	});
 });
 

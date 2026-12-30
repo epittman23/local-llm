@@ -7,6 +7,75 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (native prototype): **A React Native prototype is written,
+  and not yet judged** (phase 6 of [the plan](plans/mobile-app.md)). It signs
+  in, lists chats and streams a reply, for Expo Go, on the unchanged backend:
+  [the report](../experiments/react-native-chat/report.md). It has run in a
+  browser only, so its comparison with the installed web app is empty until
+  it runs on the iPhone. The web app stays the product meanwhile.
+- **2026-12-30** (server on a phone): **Serve can be used from a phone, and
+  switches profile while one is running** (phase 5 of
+  [the plan](plans/mobile-app.md)). Stop and a new **Switch profile** are at
+  the top of the page, on every screen size; switching is the chat model
+  picker's own switch (#1240) and names what it stops first. At phone width
+  the profile's details and the overrides fold away. Live needed no change.
+  Built on today's page because the Server page (#1246) still waits for its
+  mockup. Checked in a simulated phone screen, not on an iPhone.
+- **2026-12-30** (phone access): **The app is reached from a phone over
+  Tailscale Serve, and has been used that way on an iPhone** (phase 1 of
+  [the plan](plans/mobile-app.md); [the guide](guides/phone.md)). The backend
+  still listens on loopback only, and Funnel, which would publish to the open
+  internet, is not used. Serve keeps the `Host` header, the plan's open
+  question, so the chat socket's origin check needed no change. Installing the
+  app and reply notifications, built the day before, work on the iPhone,
+  including with the phone locked. An admin can still open other members'
+  chats (`ENABLE_ADMIN_CHAT_ACCESS` stays on, owner decision), and the guide
+  says to tell people before they join. Android is untested.
+- **2026-12-30**: **Photos can be taken into a chat from a phone** (phase 4
+  of [the plan](plans/mobile-app.md)). **Take photo** is in the attach menu
+  on touch devices, and the photo goes as a JPEG of at most 2048 pixels on
+  its longer side, even with Image Compression off. HEIC, refused since
+  #220, is converted to JPEG where the browser can read it, with no added
+  dependency. Image Compression keeps a JPEG a JPEG, where every
+  image it scaled became a PNG. An image no chosen model can read is still refused; the
+  message now names models that can. Checked in Chromium, which cannot read
+  HEIC, and not on an iPhone: that needs phase 1.
+- **2026-12-29** (notifications): **A phone or browser can be told when a
+  reply is ready, failed, or needs an answer** (phase 3 of
+  [the plan](plans/mobile-app.md)), off until turned on for each device in
+  Settings > Notifications. It is standard Web Push, encrypted and signed
+  with libraries the backend already had. The message never holds a title, a
+  prompt or a reply; Apple's, Google's, Mozilla's or Microsoft's service
+  sees which device, when, how large and the app's address. The server decides whom to tell from
+  what open pages report about being on screen, because iOS expects every
+  push to be shown. Two things changed for webhooks, notification targets
+  and event functions too: a streamed reply that fails now publishes
+  `chat.failed`, where it published nothing or `chat.finished`, and a reply
+  that stops to ask its user something publishes a new event,
+  `chat.needs_answer`. Each reply is announced once. The old switches in
+  that tab said they were for completed responses; they never were, and now
+  say what they do. Checked against the real backend with a stand-in push
+  service, not on an iPhone: that needs phase 1.
+- **2026-12-29** (installable): **The web app can be added to a phone's home
+  screen and opens there without the browser around it** (phase 2 of
+  [the plan](plans/mobile-app.md)). Pages link the manifest. Content keeps
+  clear of the notch, the home indicator and the keyboard, a new rule of the
+  interface standard (LAY-8). A page that comes back from the background
+  asks the server whether its connection still works and reconnects at
+  once if not. Settings > General has the steps on a phone. The plan meant to
+  drop the manifest's `share_target` as unused; it stays, because the server
+  turns what an Android phone shares into a chat (`utils/asgi_middleware.py`).
+  Checked in a simulated iPhone screen, not on an iPhone: that needs phase 1.
+- **2026-12-29**: **A phone app is planned: the web app made installable, not
+  a native client** (owner request; planned, not built). For the owner and
+  their household, free of charge, reached over Tailscale. A React Native
+  app cannot be both free and used daily on an iPhone: free signing expires
+  after 7 days and has no remote notifications, and Expo Go only runs
+  projects in development.
+  It is still tried, as an experiment in the last phase. Reply notifications
+  will carry no chat content. Six phases in
+  [the plan](plans/mobile-app.md); the laptop is the server until the
+  dedicated one exists.
 - **2026-12-24** (Milvus): **An external knowledge source can no longer be a
   Milvus collection, and `pymilvus` is removed** (owner decision). It was the
   last package that needed orjson, so orjson leaves `uv.lock` too. Qdrant and

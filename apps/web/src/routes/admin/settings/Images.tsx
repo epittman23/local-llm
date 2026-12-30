@@ -159,7 +159,7 @@ function ComfyWorkflow({
 			</SettingRow>
 
 			<Dialog open={editing} onOpenChange={setEditing}>
-				<DialogContent className="flex h-[70vh] flex-col sm:max-w-3xl">
+				<DialogContent className="flex h-[min(70vh,calc(var(--visible-height)-2rem))] flex-col sm:max-w-3xl">
 					<DialogHeader>
 						<DialogTitle>ComfyUI Workflow</DialogTitle>
 						<DialogDescription className="sr-only">Edit the workflow JSON.</DialogDescription>

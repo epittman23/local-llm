@@ -19,6 +19,9 @@ const source = (tab: string) =>
 	readFileSync(resolve(process.cwd(), 'src/components/settings', TAB_FILES[tab]), 'utf8') +
 	(tab === 'interface'
 		? readFileSync(resolve(process.cwd(), 'src/components/settings/interfaceSettingDefs.ts'), 'utf8')
+		: '') +
+	(tab === 'notifications'
+		? readFileSync(resolve(process.cwd(), 'src/components/settings/personal/ThisDevice.tsx'), 'utf8')
 		: '');
 
 describe('the settings index (#1001)', () => {

@@ -39,7 +39,7 @@ const KEEP_CLEAR_GAP = 8;
  * 600 to 767 px it reads `offset`, so both are set.
  */
 export const PHONE_TOP =
-	'calc(var(--top-band-bottom, 0px) + var(--connection-banner-space, 0px) + var(--update-notice-space, 0px) + 8px)';
+	'calc(max(var(--top-band-bottom, 0px), var(--safe-top, 0px)) + var(--connection-banner-space, 0px) + var(--update-notice-space, 0px) + 8px)';
 
 /**
  * What a toast keeps clear of (FBK-2): composite fields (the chat's message

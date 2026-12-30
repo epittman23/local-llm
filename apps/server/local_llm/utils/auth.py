@@ -28,6 +28,7 @@ from local_llm.env import (
 )
 from local_llm.models.auths import Auths
 from local_llm.models.config import Config
+from local_llm.models.push_subscriptions import PushSubscriptions
 from local_llm.models.users import Users
 from local_llm.utils.access_control import has_permission
 from local_llm.utils.agent_account import AGENT_TOKEN_MAX, is_agent, refuse_agent_request, token_allowed_for_user
@@ -202,7 +203,7 @@ async def invalidate_token(request, token):
 
 
 async def revoke_user_tokens(request, user_id: str):
-    """Reject every token already issued to a user. Requires Redis."""
+    """Reject every token already issued to a user, which requires Redis, and stop notifying their devices."""
     redis = request.app.state.redis
 
     if not redis:
@@ -210,6 +211,7 @@ async def revoke_user_tokens(request, user_id: str):
             'Cannot revoke tokens for user %s: Redis is not configured, existing sessions stay valid until expiry.',
             user_id,
         )
+        await PushSubscriptions.delete_all_for_user(user_id)
         return
 
     # The marker has to outlive every token it revokes, so it never expires when tokens do not
@@ -220,6 +222,8 @@ async def revoke_user_tokens(request, user_id: str):
         str(int(dt.datetime.now(UTC).timestamp())),
         ex=int(expires_delta.total_seconds()) if expires_delta else None,
     )
+    # After the tokens, so a lost phone cannot use one to subscribe again.
+    await PushSubscriptions.delete_all_for_user(user_id)
 
 
 def extract_token_from_auth_header(auth_header: str):
