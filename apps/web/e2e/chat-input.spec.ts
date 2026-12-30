@@ -240,6 +240,33 @@ test('a youtube link from /watch is attached to the new chat', async ({ page }) 
 test.describe('on a touch screen', () => {
 	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+	test('+ holds the tools; what is switched on there goes with the message and shows on its badge (LAY-9)', async ({
+		page
+	}) => {
+		const chat = await mockChat(page, { user: { role: 'admin', features: { enable_web_search: true } } });
+		await mockExtras(page);
+		await page.goto('/');
+		await chat.socket.connected;
+		const plus = page.getByRole('button', { name: /^Add to message/ });
+		await expect(plus).toHaveAccessibleName('Add to message');
+		await plus.tap();
+		const sheet = page.getByRole('dialog', { name: 'Add to message' });
+		await sheet.getByText('Web search').tap();
+		await sheet.getByRole('button', { name: 'Tools: none on' }).tap();
+		await page.getByRole('switch', { name: 'Calculator' }).tap();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		await expect(sheet.getByRole('button', { name: 'Tools: 1 on' })).toBeVisible();
+		await sheet.getByRole('button', { name: 'Close' }).tap();
+		await expect(sheet).toHaveCount(0);
+		await expect(plus).toHaveAccessibleName('Add to message, 2 tools on');
+		await expect(plus).toBeFocused();
+		await page.getByRole('textbox', { name: 'Message' }).fill('look it up');
+		await page.getByRole('button', { name: 'Send message' }).tap();
+		await expect.poll(() => chat.seen.completions.length).toBe(1);
+		expect(chat.seen.completions[0]).toMatchObject({ tool_ids: ['calc'], features: { web_search: true } });
+	});
+
 	test('Enter is a new line and the Send button sends (#947)', async ({ page }) => {
 		const chat = await mockChat(page);
 		await page.goto('/');

@@ -73,6 +73,16 @@ export const percentText = (share: number) => `${Math.min(999, Math.floor(share 
 /** "12,345 tokens", "1.2k" is not used: the figures are read beside the window's. */
 export const tokensText = (n: number) => `${n.toLocaleString('en-US')} token${n === 1 ? '' : 's'}`;
 
+/** "8.9k" or "128k": the tokens used, short enough for the phone's circle; the whole number is in its name. */
+export const shortCount = (n: number) =>
+	n < 1000
+		? `${n}`
+		: n < 9950
+			? `${(n / 1000).toFixed(1)}k`
+			: n < 999_500
+				? `${Math.round(n / 1000)}k`
+				: `${(n / 1e6).toFixed(1)}M`;
+
 export type ContextLevel = 'ok' | 'near' | 'full';
 
 /**

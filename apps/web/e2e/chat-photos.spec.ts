@@ -60,9 +60,9 @@ test('a photo taken in the app is attached as a smaller JPEG', async ({ page }) 
 	await chat.socket.connected;
 
 	const buffer = await picture(page, 4032, 3024, 'image/jpeg');
-	await page.getByRole('button', { name: 'Attach' }).tap();
+	await page.getByRole('button', { name: /^Add to message/ }).tap();
 	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('menuitem', { name: 'Take photo' }).tap();
+	await page.getByRole('button', { name: 'Camera' }).tap();
 	await (await chooser).setFiles({ name: 'image.jpeg', mimeType: 'image/jpeg', buffer });
 
 	await expect(page.getByTestId('input-file')).toHaveCount(1);

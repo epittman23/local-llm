@@ -7,6 +7,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (phone chat layout): **On a phone the message box is one pill,
+  and the rest of its toolbar is behind +** (owner decision). Empty, the box
+  was about 200 px tall at 390 px wide, because its toolbar wrapped to three
+  rows; it is now about 54 px (LAY-9 of [the
+  standard](guides/ui-standard.md)). Attachments, features, tools and
+  reasoning effort are in a sheet from the bottom; the model picker is under
+  the chat's title in the app bar; context use is a circle beside the chat's
+  menu (CNT-7), and New chat and Activity are in that menu. It is the same
+  app, chosen by width: a wide window is unchanged.
 - **2026-12-30** (outside media): **Images, video, audio and embeds from
   other sites wait for a press** (owner decision). An image, video,
   audio file, embedded page or diagram image from another site was fetched as

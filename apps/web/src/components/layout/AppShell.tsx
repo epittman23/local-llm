@@ -1,5 +1,5 @@
-import { PanelLeft, SquarePen } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Menu, SquarePen } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { AppMark } from '@/components/ui/app-mark';
@@ -25,7 +25,7 @@ import { SearchChatsDialog } from '@/routes/chat/sidebar/ChatDialogs';
 import { routePaths } from '@/routes/routePaths';
 import { BootSplash } from './BootSplash';
 import { useKeyboardInset } from './keyboardInset';
-import { ShellBarSlotContext } from './ShellBarSlot';
+import { ShellBarHeadingContext, ShellBarSlotContext } from './ShellBarSlot';
 import { SidebarContent, SidebarRail } from './Sidebar';
 import { useTopBand } from './topBand';
 
@@ -44,6 +44,9 @@ const SHORT_PHONE_MENU =
 	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:left-[calc(var(--safe-left)+0.5rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:border';
 /** What else the bar holds (the mark, the page's name, New chat) leaves with it. */
 const SHORT_PHONE_HIDDEN = '[@media(max-height:520px)]:hidden';
+/** A page's own heading (the chat's title and model) floats between the menu button and the slot. */
+const SHORT_PHONE_HEADING =
+	'max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:left-[calc(var(--safe-left)+3.75rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:max-w-[calc(100vw-13rem)] max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:bg-surface-2';
 /** A page's own bar buttons (the slot) float at the top right instead, like the menu button at the left. */
 const SHORT_PHONE_SLOT =
 	'max-md:[@media(max-height:520px)]:bg-surface-2 max-md:[@media(max-height:520px)]:border-border-divider max-md:[@media(max-height:520px)]:fixed max-md:[@media(max-height:520px)]:top-[calc(var(--safe-top)+0.5rem)] max-md:[@media(max-height:520px)]:right-[calc(var(--safe-right)+0.5rem)] max-md:[@media(max-height:520px)]:z-40 max-md:[@media(max-height:520px)]:rounded-lg max-md:[@media(max-height:520px)]:border';
@@ -81,6 +84,10 @@ export function AppShell() {
 	useTopBand(bar);
 	// Where a page puts its own buttons in the phone bar (ShellBarPortal).
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
+	// Where a page names itself in the bar instead of the route's name (ShellBarHeading).
+	const [headingElement, setHeadingElement] = useState<HTMLElement | null>(null);
+	const [ownHeading, setOwnHeading] = useState(false);
+	const barHeading = useMemo(() => ({ element: headingElement, claim: setOwnHeading }), [headingElement]);
 
 	// The user's keyboard shortcuts (Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, ...).
 	useShortcuts();
@@ -145,17 +152,21 @@ export function AppShell() {
 				    it (--shell-menu-inset). Other pages keep the bar. */}
 				<header
 					ref={setBar}
-					className={cn('flex items-center gap-2 border-b p-2 md:hidden', foldsBar && SHORT_PHONE_BAR)}
+					className={cn(
+						'flex items-center gap-2 p-2 md:hidden',
+						!ownHeading && 'border-b',
+						foldsBar && SHORT_PHONE_BAR
+					)}
 				>
 					<Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
 						<SheetTrigger asChild>
 							<Button
-								variant="ghost"
+								variant={ownHeading ? 'outline' : 'ghost'}
 								size="icon"
 								aria-label="Open navigation menu"
-								className={cn(foldsBar && SHORT_PHONE_MENU)}
+								className={cn('rounded-full', foldsBar && SHORT_PHONE_MENU)}
 							>
-								<PanelLeft className="h-5 w-5" />
+								<Menu aria-hidden className="h-5 w-5" />
 							</Button>
 						</SheetTrigger>
 						{/*
@@ -169,42 +180,58 @@ export function AppShell() {
 						</SheetContent>
 					</Sheet>
 					{/* The page's name, so the bar says where you are; the app's name is the mark's (WRD-3). */}
-					<AppMark size={24} label={appName} className={cn(foldsBar && SHORT_PHONE_HIDDEN)} />
-					<span
-						className={cn('text-body font-title min-w-0 flex-1 truncate', foldsBar && SHORT_PHONE_HIDDEN)}
-						title={page ?? appName}
-					>
-						{page ?? appName}
-					</span>
+					<div
+						ref={setHeadingElement}
+						className={cn('flex min-w-0 flex-1 items-center empty:hidden', foldsBar && SHORT_PHONE_HEADING)}
+					/>
+					{!ownHeading && (
+						<>
+							<AppMark size={24} label={appName} className={cn(foldsBar && SHORT_PHONE_HIDDEN)} />
+							<span
+								className={cn('text-body font-title min-w-0 flex-1 truncate', foldsBar && SHORT_PHONE_HIDDEN)}
+								title={page ?? appName}
+							>
+								{page ?? appName}
+							</span>
+						</>
+					)}
 					{/* The page's own buttons (the chat's sidebar button and menu, #1091). */}
 					<div
 						ref={setSlot}
 						data-testid="shell-bar-slot"
-						className={cn('flex shrink-0 items-center empty:hidden', foldsBar && SHORT_PHONE_SLOT)}
+						className={cn(
+							'flex shrink-0 items-center gap-2 empty:hidden',
+							foldsBar && SHORT_PHONE_SLOT,
+							foldsBar && ownHeading && 'max-md:[@media(max-height:520px)]:rounded-full'
+						)}
 					/>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								asChild
-								variant="ghost"
-								size="icon"
-								aria-label="New chat"
-								className={cn(foldsBar && SHORT_PHONE_HIDDEN)}
-							>
-								<Link to={routePaths.home}>
-									<SquarePen aria-hidden className="h-5 w-5" />
-								</Link>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent side="bottom">New chat</TooltipContent>
-					</Tooltip>
+					{!ownHeading && (
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<Button
+									asChild
+									variant="ghost"
+									size="icon"
+									aria-label="New chat"
+									className={cn(foldsBar && SHORT_PHONE_HIDDEN)}
+								>
+									<Link to={routePaths.home}>
+										<SquarePen aria-hidden className="h-5 w-5" />
+									</Link>
+								</Button>
+							</TooltipTrigger>
+							<TooltipContent side="bottom">New chat</TooltipContent>
+						</Tooltip>
+					)}
 				</header>
 
 				<main id={CONTENT_ID} tabIndex={-1} className="min-h-0 flex-1 overflow-auto">
 					{heading === 'sr' && <h1 className="sr-only">{page}</h1>}
-					<ShellBarSlotContext.Provider value={slot}>
-						<Outlet />
-					</ShellBarSlotContext.Provider>
+					<ShellBarHeadingContext.Provider value={barHeading}>
+						<ShellBarSlotContext.Provider value={slot}>
+							<Outlet />
+						</ShellBarSlotContext.Provider>
+					</ShellBarHeadingContext.Provider>
 				</main>
 				<SettingsModal />
 				<SearchChatsDialog open={searchOpen} onOpenChange={setSearchOpen} />

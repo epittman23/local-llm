@@ -185,8 +185,8 @@ export function ModelList({
  * saved. An empty id that arrives anyway (old saved data) is marked as an
  * error under its picker (FRM-2).
  *
- * `compact` is the phone's form, for the message box's toolbar: one chip
- * ("Coder", or "2 models") opening the same list above it.
+ * `compact` is the phone's form: one button ("Coder", or "2 models") opening
+ * the same list. With `heading` it is the bar's, under the chat's name.
  *
  * `openModelPicker()` (modelPickerStore) opens it from elsewhere; the Open
  * model selector shortcut (Ctrl+Shift+M) does that.
@@ -196,13 +196,16 @@ export function ModelSelector({
 	selected,
 	onChange,
 	disabled,
-	compact = false
+	compact = false,
+	heading
 }: {
 	models: ChatModel[];
 	selected: string[];
 	onChange: (ids: string[]) => void;
 	disabled?: boolean;
 	compact?: boolean;
+	/** Compact, in the phone's bar: the chat's name, shown over the model's in the one button. */
+	heading?: string;
 }) {
 	const user = useAuthStore((s) => s.user);
 	const { settings, update } = useUserSettings();
@@ -336,16 +339,37 @@ export function ModelSelector({
 								variant="ghost"
 								size="sm"
 								disabled={disabled}
-								className="max-w-40 min-w-0 shrink"
-								aria-label={`Model: ${label}`}
+								className={cn(
+									'min-w-0 shrink',
+									heading === undefined
+										? 'max-w-40'
+										: 'h-11 max-w-full flex-col items-start justify-center gap-0 px-2 disabled:opacity-100'
+								)}
+								aria-label={heading === undefined ? `Model: ${label}` : `Model: ${label}. ${heading}`}
 								aria-invalid={selected.includes('') || undefined}
 							>
-								<span className="truncate">{label}</span>
-								<ChevronDown aria-hidden className="size-4 shrink-0" />
+								{heading !== undefined && (
+									<span className="text-body text-foreground-strong font-title max-w-full truncate" title={heading}>
+										{heading}
+									</span>
+								)}
+								<span
+									className={cn(
+										'flex max-w-full min-w-0 items-center gap-1',
+										heading !== undefined && (disabled ? 'text-foreground-disabled' : 'text-foreground-muted')
+									)}
+								>
+									<span className="truncate">{label}</span>
+									<ChevronDown aria-hidden className="size-4 shrink-0" />
+								</span>
 							</Button>
 						</PopoverTrigger>
 					</Tip>
-					<PopoverContent side="top" align="start" className="w-80 max-w-[calc(100vw-2rem)] gap-1 p-1.5">
+					<PopoverContent
+						side={heading === undefined ? 'top' : 'bottom'}
+						align="start"
+						className="w-80 max-w-[calc(100vw-2rem)] gap-1 p-1.5"
+					>
 						{editing !== null ? (
 							<>
 								{slots.length > 1 && (

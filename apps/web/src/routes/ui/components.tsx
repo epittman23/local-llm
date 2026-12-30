@@ -1502,11 +1502,21 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="How full the context window is, beside Send"
-				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name."
+				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (
 						<ContextMeter key={`${reading?.used}`} reading={reading} onOpen={said('Opened Activity on Context')} />
+					))}
+				</div>
+				<div className="mt-4 flex flex-wrap items-center gap-4">
+					{SAMPLE_CONTEXT.map((reading) => (
+						<ContextMeter
+							phone
+							key={`${reading?.used}`}
+							reading={reading}
+							onOpen={said('Opened Activity on Context')}
+						/>
 					))}
 				</div>
 			</Example>

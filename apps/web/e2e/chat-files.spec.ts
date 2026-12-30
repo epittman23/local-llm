@@ -267,11 +267,13 @@ test.describe('the Files tab, phone', () => {
 		const chat = await setup(page);
 		await page.goto('/c/c1');
 		await chat.socket.connected;
-		const button = page.getByRole('button', { name: 'Activity', exact: true });
-		const box = await button.boundingBox();
+		// On a phone a saved chat's Activity is in its menu.
+		const menu = page.getByRole('button', { name: 'Chat menu', exact: true });
+		const box = await menu.boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-		await button.tap();
+		await menu.tap();
+		await page.getByRole('menuitem', { name: 'Activity' }).tap();
 		const sheet = page.getByRole('dialog', { name: 'Activity', exact: true });
 		const tab = sheet.getByRole('tab', { name: 'Files' });
 		await tab.tap();

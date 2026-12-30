@@ -8,6 +8,7 @@ import {
 	contextShare,
 	levelText,
 	percentText,
+	shortCount,
 	tokensText
 } from '@/lib/chat/contextMeter';
 import { cn } from '@/lib/utils';
@@ -56,14 +57,45 @@ function Ring({ share, threshold, level }: { share: number; threshold: number | 
 	);
 }
 
+/** The phone's ring: 32 px, with the percentage inside it. */
+function PhoneRing({ share, level }: { share: number; level: ContextLevel }) {
+	const r = 14;
+	const c = 2 * Math.PI * r;
+	return (
+		<svg viewBox="0 0 32 32" className="absolute size-8" aria-hidden data-testid="context-ring">
+			<circle cx="16" cy="16" r={r} fill="none" strokeWidth="3" className="stroke-current text-border-divider" />
+			<circle
+				cx="16"
+				cy="16"
+				r={r}
+				fill="none"
+				strokeWidth="3"
+				strokeLinecap="round"
+				strokeDasharray={`${Math.min(1, share) * c} ${c}`}
+				transform="rotate(-90 16 16)"
+				className={cn('stroke-current', level === 'ok' ? 'text-brand' : LEVEL_COLOUR[level])}
+			/>
+		</svg>
+	);
+}
+
 /**
  * How full the current agent's context window is, at a glance: a ring with
  * the share used and the compaction threshold as a tick, and the percentage.
  * Without a known window it shows the tokens used and no ring. With `onOpen`
  * (beside Send) it is a button that opens the breakdown, the chat sidebar's
  * Context tab; without it (a sub-agent's row) it is only a picture with a name.
+ * `phone` is the one in the phone's bar: a round button with the number inside the ring.
  */
-export function ContextMeter({ reading, onOpen }: { reading: ContextReading | null; onOpen?: () => void }) {
+export function ContextMeter({
+	reading,
+	onOpen,
+	phone = false
+}: {
+	reading: ContextReading | null;
+	onOpen?: () => void;
+	phone?: boolean;
+}) {
 	if (!reading) return null;
 	const share = contextShare(reading);
 	const level = contextLevel(reading);
@@ -74,6 +106,32 @@ export function ContextMeter({ reading, onOpen }: { reading: ContextReading | nu
 	]
 		.filter(Boolean)
 		.join('. ');
+	if (phone)
+		return (
+			<Button
+				type="button"
+				variant="outline"
+				size="icon"
+				className="text-foreground-strong relative rounded-full tabular-nums"
+				aria-label={label}
+				aria-description="Opens the Context tab in Activity"
+				onClick={onOpen}
+				data-testid="context-meter"
+				data-level={level}
+			>
+				{share !== null && <PhoneRing share={share} level={level} />}
+				{/* On the number itself: a button on a touch screen sets its own, larger, text size. */}
+				<span className="text-caption">
+					{share === null ? shortCount(reading.used) : Math.min(999, Math.floor(share * 100))}
+				</span>
+				{status && (
+					<CircleAlert
+						className={cn('bg-page absolute -top-1 -right-1 size-4 rounded-full', LEVEL_COLOUR[level])}
+						aria-hidden
+					/>
+				)}
+			</Button>
+		);
 	const glance = (
 		<>
 			{share !== null && (

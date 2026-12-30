@@ -1,6 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import saveAs from 'file-saver';
-import { Archive, Download, MoreHorizontal, Pencil, Pin, PinOff, Share2, Tag, Trash2 } from 'lucide-react';
+import {
+	Archive,
+	Download,
+	MoreHorizontal,
+	PanelRight,
+	Pencil,
+	Pin,
+	PinOff,
+	Share2,
+	SquarePen,
+	Tag,
+	Trash2
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -22,6 +34,7 @@ import {
 import { addTagById, archiveChatById, deleteChatById, deleteTagById, getAllTags, getChatById } from '@/lib/apis/chats';
 import { chatAsMarkdown, chatAsText, fileSafe } from '@/lib/chat/chatList';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { routePaths } from '@/routes/routePaths';
 import { useChatTags } from './ChatTitle';
 import { ShareChatDialog } from './sidebar/ChatDialogs';
 import { usePinChat } from './sidebar/usePinChat';
@@ -33,13 +46,15 @@ type Format = 'md' | 'txt' | 'json';
  * for a saved chat, offering what the sidebar row does (#928): Rename, Pin,
  * Tags, Share, Download (Markdown, plain text or JSON, #1085), then Archive
  * and Delete (OVL-3). The PDF download is not ported (as in the sidebar's
- * menu). Controls is not here: its button sits beside the menu.
+ * menu). Activity has its own button beside the menu, except on a phone, where
+ * the menu holds it and New chat (`phone`).
  */
 export function ChatMenu({
 	chatId,
 	title,
 	onRename,
-	size = 'icon-sm'
+	size = 'icon-sm',
+	phone
 }: {
 	chatId: string;
 	title: string;
@@ -47,6 +62,8 @@ export function ChatMenu({
 	onRename: () => void;
 	/** The trigger's size: the phone bar's buttons are `icon`. */
 	size?: 'icon' | 'icon-sm';
+	/** On a phone the menu also holds what the bar has no room for. */
+	phone?: { changed: number; onActivity: () => void };
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const queryClient = useQueryClient();
@@ -58,7 +75,8 @@ export function ChatMenu({
 	// Rename moves focus to the title's editor, so it waits until the menu has
 	// closed and handed focus back to its trigger; an editor shown while the
 	// menu is open would lose focus to it.
-	const renameOnClose = useRef(false);
+	// Activity waits the same way, so closing it returns the focus here.
+	const afterClose = useRef<(() => void) | null>(null);
 
 	const leave = async (fn: () => Promise<unknown>) => {
 		try {
@@ -86,7 +104,13 @@ export function ChatMenu({
 			<DropdownMenu>
 				<Tip content="Chat menu">
 					<DropdownMenuTrigger asChild>
-						<Button type="button" aria-label="Chat menu" variant="ghost" size={size}>
+						<Button
+							type="button"
+							aria-label="Chat menu"
+							variant={phone ? 'outline' : 'ghost'}
+							size={size}
+							className={phone && 'rounded-full'}
+						>
 							<MoreHorizontal className="size-4" />
 						</Button>
 					</DropdownMenuTrigger>
@@ -95,14 +119,32 @@ export function ChatMenu({
 					align="end"
 					className="w-48"
 					onCloseAutoFocus={() => {
-						if (!renameOnClose.current) return;
-						renameOnClose.current = false;
-						onRename();
+						const then = afterClose.current;
+						afterClose.current = null;
+						then?.();
 					}}
 				>
+					{phone && (
+						<>
+							<DropdownMenuItem onSelect={() => navigate(routePaths.home)}>
+								<SquarePen /> New chat
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								onSelect={() => {
+									afterClose.current = phone.onActivity;
+								}}
+							>
+								<PanelRight /> Activity
+								{phone.changed > 0 && (
+									<span className="text-foreground-muted ml-auto text-dense">{phone.changed} changed</span>
+								)}
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+						</>
+					)}
 					<DropdownMenuItem
 						onSelect={() => {
-							renameOnClose.current = true;
+							afterClose.current = onRename;
 						}}
 					>
 						<Pencil /> Rename

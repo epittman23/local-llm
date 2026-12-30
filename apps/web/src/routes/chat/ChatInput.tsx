@@ -173,6 +173,8 @@ export const ChatInput = forwardRef<
 		above?: ReactNode;
 		/** Shown at the end of the toolbar, beside Send (the context meter). */
 		beforeSend?: ReactNode;
+		/** The phone's form (LAY-9): one row, `toolbar` (one round button), the text and Send, in a pill; no `beforeSend`. */
+		pill?: boolean;
 		/** Set when "Paste Large Text as File" is on: long pasted text arrives here as a .txt file. */
 		onPasteText?: (file: File) => void;
 		/** Nothing can be typed or sent (the chat is still loading). */
@@ -208,6 +210,7 @@ export const ChatInput = forwardRef<
 		onAtModel,
 		above,
 		beforeSend,
+		pill = false,
 		wide = false,
 		onPasteText,
 		disabled = false,
@@ -510,8 +513,41 @@ export const ChatInput = forwardRef<
 			? { text: 'when the models load', cancel: () => onCancelWaiting?.() }
 			: null;
 
+	const sendSize = pill ? 'icon' : 'icon-sm';
+	const sendButtons = (
+		<>
+			{generating && (
+				<Tip content="Stop">
+					<Button
+						type="button"
+						aria-label="Stop"
+						onClick={onStop}
+						size={sendSize}
+						className={cn(pill && 'rounded-full')}
+					>
+						<Square className="size-4 fill-current" />
+					</Button>
+				</Tip>
+			)}
+			{(!generating || text.trim()) && (
+				<Tip content="Send message">
+					<Button
+						type="button"
+						aria-label="Send message"
+						disabled={disabled || uploading || (!text.trim() && !files.length && !picked.length)}
+						onClick={submit}
+						size={sendSize}
+						className={cn(pill && 'rounded-full')}
+					>
+						<ArrowUp className="size-4" />
+					</Button>
+				</Tip>
+			)}
+		</>
+	);
+
 	return (
-		<div className={cn('mx-auto w-full px-2.5 pb-3', wide ? 'max-w-none' : 'max-w-3xl')}>
+		<div className={cn('mx-auto w-full px-2.5', pill ? 'pb-2' : 'pb-3', wide ? 'max-w-none' : 'max-w-3xl')}>
 			{above}
 			{queued.length > 0 && (
 				<ul className="mb-1.5 flex flex-col gap-1" aria-label="Queued messages">
@@ -596,7 +632,10 @@ export const ChatInput = forwardRef<
 						{emptyRow}
 					</div>
 				)}
-				<div data-composite-field className="bg-surface-1 border-border-control rounded-3xl border px-3 py-2">
+				<div
+					data-composite-field
+					className={cn('bg-surface-1 border-border-control rounded-3xl border', pill ? 'p-1' : 'px-3 py-2')}
+				>
 					{atModel && (
 						<div className="text-muted-foreground mb-1 flex items-center gap-2 px-1 text-xs">
 							<ProfileAvatar src={modelImage(atModel.id)} name={atModel.name} size="sm" className="size-4" />
@@ -629,91 +668,82 @@ export const ChatInput = forwardRef<
 							))}
 						</div>
 					)}
-					<textarea
-						ref={area}
-						id="chat-input"
-						aria-label="Message"
-						rows={1}
-						autoFocus
-						disabled={disabled}
-						value={text}
-						placeholder={placeholder ?? (narrow ? PLACEHOLDER_SHORT : PLACEHOLDER)}
-						onChange={(e) => {
-							edit(e.target.value);
-							setCursor(e.target.selectionStart ?? e.target.value.length);
-						}}
-						onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
-						onPaste={(e) => {
-							const pasted = Array.from(e.clipboardData.files ?? []);
-							if (pasted.length && onPasteFiles) {
-								e.preventDefault();
-								onPasteFiles(pasted);
-								return;
-							}
-							const pastedText = e.clipboardData.getData('text/plain');
-							if (onPasteText && pastedText.length > PASTED_TEXT_LIMIT) {
-								e.preventDefault();
-								onPasteText(new File([pastedText], `Pasted_Text_${Date.now()}.txt`, { type: 'text/plain' }));
-							}
-						}}
-						onKeyDown={(e) => {
-							if (active && suggestions.length) {
-								if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					{/* One tree at both widths, so a phone turned on its side keeps the text and the focus. */}
+					<div className={cn(pill && 'flex items-end gap-1')}>
+						{pill && toolbar}
+						<textarea
+							ref={area}
+							id="chat-input"
+							aria-label="Message"
+							rows={1}
+							autoFocus
+							disabled={disabled}
+							value={text}
+							placeholder={placeholder ?? (pill ? 'Message' : narrow ? PLACEHOLDER_SHORT : PLACEHOLDER)}
+							onChange={(e) => {
+								edit(e.target.value);
+								setCursor(e.target.selectionStart ?? e.target.value.length);
+							}}
+							onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
+							onPaste={(e) => {
+								const pasted = Array.from(e.clipboardData.files ?? []);
+								if (pasted.length && onPasteFiles) {
 									e.preventDefault();
-									setSelected(
-										Math.max(0, Math.min(suggestions.length - 1, highlighted + (e.key === 'ArrowDown' ? 1 : -1)))
-									);
+									onPasteFiles(pasted);
 									return;
 								}
-								if (e.key === 'Enter' || e.key === 'Tab') {
+								const pastedText = e.clipboardData.getData('text/plain');
+								if (onPasteText && pastedText.length > PASTED_TEXT_LIMIT) {
 									e.preventDefault();
-									pick(suggestions[highlighted]);
-									return;
+									onPasteText(new File([pastedText], `Pasted_Text_${Date.now()}.txt`, { type: 'text/plain' }));
 								}
-								if (e.key === 'Escape') {
+							}}
+							onKeyDown={(e) => {
+								if (active && suggestions.length) {
+									if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+										e.preventDefault();
+										setSelected(
+											Math.max(0, Math.min(suggestions.length - 1, highlighted + (e.key === 'ArrowDown' ? 1 : -1)))
+										);
+										return;
+									}
+									if (e.key === 'Enter' || e.key === 'Tab') {
+										e.preventDefault();
+										pick(suggestions[highlighted]);
+										return;
+									}
+									if (e.key === 'Escape') {
+										e.preventDefault();
+										setDismissed(`${active.trigger}${active.start}`);
+										return;
+									}
+								}
+								if (active && emptyRow && e.key === 'Escape') {
 									e.preventDefault();
 									setDismissed(`${active.trigger}${active.start}`);
 									return;
 								}
-							}
-							if (active && emptyRow && e.key === 'Escape') {
-								e.preventDefault();
-								setDismissed(`${active.trigger}${active.start}`);
-								return;
-							}
-							if (e.key !== 'Enter' || e.nativeEvent.isComposing || isTouch()) return;
-							const send = ctrlEnter ? e.ctrlKey || e.metaKey : !e.shiftKey;
-							if (send) {
-								e.preventDefault();
-								submit();
-							}
-						}}
-						className="text-body max-h-72 min-h-10 w-full resize-none bg-transparent px-1 py-1.5 [field-sizing:content]"
-					/>
-					<div className="flex items-center gap-1">
-						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{toolbar}</div>
-						{beforeSend}
-						{generating && (
-							<Tip content="Stop">
-								<Button type="button" aria-label="Stop" onClick={onStop} size="icon-sm">
-									<Square className="size-4 fill-current" />
-								</Button>
-							</Tip>
-						)}
-						{(!generating || text.trim()) && (
-							<Tip content="Send message">
-								<Button
-									type="button"
-									aria-label="Send message"
-									disabled={disabled || uploading || (!text.trim() && !files.length && !picked.length)}
-									onClick={submit}
-									size="icon-sm"
-								>
-									<ArrowUp className="size-4" />
-								</Button>
-							</Tip>
-						)}
+								if (e.key !== 'Enter' || e.nativeEvent.isComposing || isTouch()) return;
+								const send = ctrlEnter ? e.ctrlKey || e.metaKey : !e.shiftKey;
+								if (send) {
+									e.preventDefault();
+									submit();
+								}
+							}}
+							className={cn(
+								'text-body max-h-72 w-full resize-none bg-transparent px-1 [field-sizing:content]',
+								pill ? 'min-h-11 min-w-0 flex-1 py-3' : 'min-h-10 py-1.5'
+							)}
+						/>
+						{pill && <div className="flex shrink-0 items-center gap-1">{sendButtons}</div>}
 					</div>
+					{pill ? null : (
+						<div className="flex items-center gap-1">
+							<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{toolbar}</div>
+							{beforeSend}
+							{sendButtons}
+						</div>
+					)}
 				</div>
 			</div>
 			<InputVariablesDialog

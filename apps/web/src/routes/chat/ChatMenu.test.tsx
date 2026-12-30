@@ -53,13 +53,16 @@ const SAVED = {
 	}
 };
 
-function show() {
+function show(phone?: { changed: number; onActivity: () => void }) {
 	render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<TooltipProvider>
 				<MemoryRouter initialEntries={['/c/c1']}>
 					<Routes>
-						<Route path="/c/:id" element={<ChatMenu chatId="c1" title="Sample / variance" onRename={onRename} />} />
+						<Route
+							path="/c/:id"
+							element={<ChatMenu chatId="c1" title="Sample / variance" onRename={onRename} phone={phone} />}
+						/>
 						<Route path="/" element={<p>Home</p>} />
 					</Routes>
 				</MemoryRouter>
@@ -110,6 +113,24 @@ describe('ChatMenu', () => {
 		fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 		expect(onRename).toHaveBeenCalledTimes(1);
+	});
+
+	it('on a phone also holds New chat and Activity, which opens once the menu has closed', async () => {
+		const onActivity = vi.fn();
+		show({ changed: 2, onActivity });
+		const menu = await openMenu();
+		expect(
+			within(menu)
+				.getAllByRole('menuitem')
+				.slice(0, 3)
+				.map((i) => i.textContent?.trim())
+		).toEqual(['New chat', 'Activity2 changed', 'Rename']);
+		fireEvent.click(within(menu).getByRole('menuitem', { name: /^Activity/ }));
+		await waitFor(() => expect(onActivity).toHaveBeenCalledTimes(1));
+		expect(screen.queryByRole('menu')).toBeNull();
+		fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'New chat' }));
+		expect(await screen.findByText('Home')).toBeInTheDocument();
+		expect(onRename).not.toHaveBeenCalled();
 	});
 
 	it('pins and unpins the chat, as the sidebar does', async () => {

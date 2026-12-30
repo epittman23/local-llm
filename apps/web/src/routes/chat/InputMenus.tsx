@@ -6,6 +6,7 @@ import {
 	Globe,
 	Image as ImageIcon,
 	Link,
+	type LucideIcon,
 	MessageSquare,
 	NotebookText,
 	Plus,
@@ -15,7 +16,7 @@ import {
 	Upload,
 	Wrench
 } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { AttachWebpageDialog } from '@/components/common/AttachWebpageDialog';
 import { Spinner } from '@/components/common/Spinner';
@@ -255,16 +256,7 @@ function PromptPicker({
 	);
 }
 
-/** Ports MessageInput/InputMenu.svelte: take a photo (touch devices), upload files, attach a web page, knowledge, notes or chats. */
-export function AttachMenu({
-	onFiles,
-	onWeb,
-	onItem,
-	canUpload,
-	canWeb,
-	notesEnabled,
-	onPrompt
-}: {
+type AttachProps = {
 	onFiles: (files: File[], opts?: AttachOptions) => void;
 	onWeb: (urls: string[]) => void;
 	onItem: (item: ChatFile) => void;
@@ -273,14 +265,21 @@ export function AttachMenu({
 	notesEnabled: boolean;
 	/** Insert prompt: a saved prompt picked here goes into the message. Left out, the item is not shown. */
 	onPrompt?: (prompt: Prompt) => void;
-}) {
+};
+
+/**
+ * What can be attached, with the file inputs and dialogs it needs: the
+ * composer's Attach menu and the phone's sheet offer the same things. The
+ * page renders `elements` outside the menu, which closes before they are used.
+ */
+export function useAttach({ onFiles, onWeb, onItem, onPrompt }: AttachProps) {
 	const input = useRef<HTMLInputElement>(null);
 	const camera = useRef<HTMLInputElement>(null);
 	const touch = useMediaQuery('(pointer: coarse)');
 	const [web, setWeb] = useState(false);
 	const [prompting, setPrompting] = useState(false);
 	const [picker, setPicker] = useState<PickKind | null>(null);
-	return (
+	const elements = (
 		<>
 			<input
 				ref={input}
@@ -307,6 +306,57 @@ export function AttachMenu({
 					}}
 				/>
 			)}
+			<AttachWebpageDialog open={web} onOpenChange={setWeb} onSubmit={onWeb} />
+			{onPrompt && <PromptPicker open={prompting} onClose={() => setPrompting(false)} onPick={onPrompt} />}
+			<AttachPicker kind={picker} onClose={() => setPicker(null)} onPick={onItem} />
+		</>
+	);
+	return {
+		elements,
+		/** Null without a touch screen, where there is no camera to open. */
+		takePhoto: touch ? () => camera.current?.click() : null,
+		upload: () => input.current?.click(),
+		webPage: () => setWeb(true),
+		pick: setPicker,
+		insertPrompt: onPrompt ? () => setPrompting(true) : null
+	};
+}
+type Attach = ReturnType<typeof useAttach>;
+
+/** The menu items for what is already in the app: knowledge, notes, chats and saved prompts. */
+export function LibraryItems({ attach, notesEnabled }: { attach: Attach; notesEnabled: boolean }) {
+	return (
+		<>
+			<DropdownMenuItem onSelect={() => attach.pick('knowledge')}>
+				<BookOpen /> Attach knowledge
+			</DropdownMenuItem>
+			{notesEnabled && (
+				<DropdownMenuItem onSelect={() => attach.pick('notes')}>
+					<NotebookText /> Attach notes
+				</DropdownMenuItem>
+			)}
+			<DropdownMenuItem onSelect={() => attach.pick('chats')}>
+				<MessageSquare /> Reference chats
+			</DropdownMenuItem>
+			{attach.insertPrompt && (
+				<>
+					<DropdownMenuSeparator />
+					<DropdownMenuItem onSelect={attach.insertPrompt}>
+						<SquareSlash /> Insert prompt
+					</DropdownMenuItem>
+				</>
+			)}
+		</>
+	);
+}
+
+/** Ports MessageInput/InputMenu.svelte: take a photo (touch devices), upload files, attach a web page, knowledge, notes or chats. */
+export function AttachMenu(props: AttachProps) {
+	const { canUpload, canWeb, notesEnabled } = props;
+	const attach = useAttach(props);
+	return (
+		<>
+			{attach.elements}
 			<DropdownMenu>
 				<Tip content="Attach">
 					<DropdownMenuTrigger asChild>
@@ -316,48 +366,87 @@ export function AttachMenu({
 					</DropdownMenuTrigger>
 				</Tip>
 				<DropdownMenuContent align="start" side="top" className="w-56">
-					{touch && (
-						<DropdownMenuItem disabled={!canUpload} onSelect={() => camera.current?.click()}>
+					{attach.takePhoto && (
+						<DropdownMenuItem disabled={!canUpload} onSelect={attach.takePhoto}>
 							<Camera /> Take photo
 						</DropdownMenuItem>
 					)}
-					<DropdownMenuItem disabled={!canUpload} onSelect={() => input.current?.click()}>
+					<DropdownMenuItem disabled={!canUpload} onSelect={attach.upload}>
 						<Upload /> Upload files
 					</DropdownMenuItem>
-					<DropdownMenuItem disabled={!canWeb} onSelect={() => setWeb(true)}>
+					<DropdownMenuItem disabled={!canWeb} onSelect={attach.webPage}>
 						<Link /> Attach a web page
 					</DropdownMenuItem>
 					<DropdownMenuSeparator />
-					<DropdownMenuItem onSelect={() => setPicker('knowledge')}>
-						<BookOpen /> Attach knowledge
-					</DropdownMenuItem>
-					{notesEnabled && (
-						<DropdownMenuItem onSelect={() => setPicker('notes')}>
-							<NotebookText /> Attach notes
-						</DropdownMenuItem>
-					)}
-					<DropdownMenuItem onSelect={() => setPicker('chats')}>
-						<MessageSquare /> Reference chats
-					</DropdownMenuItem>
-					{onPrompt && (
-						<>
-							<DropdownMenuSeparator />
-							<DropdownMenuItem onSelect={() => setPrompting(true)}>
-								<SquareSlash /> Insert prompt
-							</DropdownMenuItem>
-						</>
-					)}
+					<LibraryItems attach={attach} notesEnabled={notesEnabled} />
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<AttachWebpageDialog open={web} onOpenChange={setWeb} onSubmit={onWeb} />
-			{onPrompt && <PromptPicker open={prompting} onClose={() => setPrompting(false)} onPick={onPrompt} />}
-			<AttachPicker kind={picker} onClose={() => setPicker(null)} onPick={onItem} />
 		</>
 	);
 }
 
 export type Toggles = { webSearch: boolean; imageGeneration: boolean; codeInterpreter: boolean };
 type Tool = { id: string; name: string; meta?: { description?: string } };
+
+type ToolsProps = {
+	tools: Tool[];
+	toolIds: string[];
+	onToolIds: (ids: string[]) => void;
+	buttons: FeatureButtons;
+	toggles: Toggles;
+	onToggles: (t: Toggles) => void;
+};
+
+/** The switchable features the server, the person's permissions and every chosen model allow. */
+export function offeredFeatures(buttons: FeatureButtons) {
+	const all: { key: keyof Toggles; label: string; Icon: LucideIcon }[] = [
+		{ key: 'webSearch', label: 'Web search', Icon: Globe },
+		{ key: 'imageGeneration', label: 'Image', Icon: ImageIcon },
+		{ key: 'codeInterpreter', label: 'Code interpreter', Icon: Code2 }
+	];
+	return all.filter(({ key }) => buttons[key]);
+}
+
+/** How many tools and features go with the next message. */
+export const toolsOn = ({ toolIds, buttons, toggles }: Pick<ToolsProps, 'toolIds' | 'buttons' | 'toggles'>) =>
+	toolIds.length + offeredFeatures(buttons).filter(({ key }) => toggles[key]).length;
+
+/** A switch for each tool, with a search over a long list. */
+export function ToolSwitches({ tools, toolIds, onToolIds }: Pick<ToolsProps, 'tools' | 'toolIds' | 'onToolIds'>) {
+	const [toolQuery, setToolQuery] = useState('');
+	const shown = tools.filter((t) => t.name.toLowerCase().includes(toolQuery.toLowerCase()));
+	return (
+		<>
+			{tools.length > 6 && (
+				<Input
+					value={toolQuery}
+					onChange={(e) => setToolQuery(e.target.value)}
+					placeholder="Search tools"
+					aria-label="Search tools"
+					className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)]"
+				/>
+			)}
+			<div className="max-h-56 overflow-y-auto">
+				{shown.map((t) => (
+					<label
+						key={t.id}
+						className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
+					>
+						<span className="min-w-0 flex-1 truncate" title={t.meta?.description}>
+							{t.name}
+						</span>
+						<Switch
+							aria-label={t.name}
+							checked={toolIds.includes(t.id)}
+							onCheckedChange={(v) => onToolIds(v ? [...toolIds, t.id] : toolIds.filter((x) => x !== t.id))}
+						/>
+					</label>
+				))}
+				{!shown.length && <p className="text-muted-foreground px-2 py-2 text-xs">No tools found</p>}
+			</div>
+		</>
+	);
+}
 
 /**
  * Ports MessageInput/IntegrationsMenu.svelte as the Tools menu: the tools to
@@ -366,38 +455,10 @@ type Tool = { id: string; name: string; meta?: { description?: string } };
  * selected model allow it). Its button counts what is on (#1083), and
  * switched-on features also show as chips beside it, to switch off.
  */
-export function IntegrationsMenu({
-	tools,
-	toolIds,
-	onToolIds,
-	buttons,
-	toggles,
-	onToggles
-}: {
-	tools: Tool[];
-	toolIds: string[];
-	onToolIds: (ids: string[]) => void;
-	buttons: FeatureButtons;
-	toggles: Toggles;
-	onToggles: (t: Toggles) => void;
-}) {
-	const [toolQuery, setToolQuery] = useState('');
-	const anyFeature = buttons.webSearch || buttons.imageGeneration || buttons.codeInterpreter;
-	if (!tools.length && !anyFeature) return null;
-	const shown = tools.filter((t) => t.name.toLowerCase().includes(toolQuery.toLowerCase()));
-	const feature = (key: keyof Toggles, label: string, icon: ReactNode) => (
-		<label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm">
-			{icon}
-			<span className="flex-1">{label}</span>
-			<Switch aria-label={label} checked={toggles[key]} onCheckedChange={(v) => onToggles({ ...toggles, [key]: v })} />
-		</label>
-	);
-	const active: [keyof Toggles, string, ReactNode][] = [
-		['webSearch', 'Web search', <Globe key="w" className="size-3.5" />],
-		['imageGeneration', 'Image', <ImageIcon key="i" className="size-3.5" />],
-		['codeInterpreter', 'Code interpreter', <Code2 key="c" className="size-3.5" />]
-	];
-	const on = toolIds.length + active.filter(([k]) => toggles[k] && buttons[k]).length;
+export function IntegrationsMenu({ tools, toolIds, onToolIds, buttons, toggles, onToggles }: ToolsProps) {
+	const features = offeredFeatures(buttons);
+	if (!tools.length && !features.length) return null;
+	const on = toolsOn({ toolIds, buttons, toggles });
 	return (
 		<>
 			<DropdownMenu>
@@ -419,59 +480,44 @@ export function IntegrationsMenu({
 					</DropdownMenuTrigger>
 				</Tip>
 				<DropdownMenuContent align="start" side="top" className="w-64" onKeyDown={(e) => e.stopPropagation()}>
-					{buttons.webSearch && feature('webSearch', 'Web search', <Globe className="size-4" />)}
-					{buttons.imageGeneration && feature('imageGeneration', 'Image', <ImageIcon className="size-4" />)}
-					{buttons.codeInterpreter && feature('codeInterpreter', 'Code interpreter', <Code2 className="size-4" />)}
+					{features.map(({ key, label, Icon }) => (
+						<label
+							key={key}
+							className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
+						>
+							<Icon className="size-4" />
+							<span className="flex-1">{label}</span>
+							<Switch
+								aria-label={label}
+								checked={toggles[key]}
+								onCheckedChange={(v) => onToggles({ ...toggles, [key]: v })}
+							/>
+						</label>
+					))}
 					{tools.length > 0 && (
 						<>
-							{anyFeature && <DropdownMenuSeparator />}
+							{features.length > 0 && <DropdownMenuSeparator />}
 							<DropdownMenuLabel className="flex items-center gap-1">
 								<Wrench className="size-3.5" /> Tools
 							</DropdownMenuLabel>
-							{tools.length > 6 && (
-								<Input
-									value={toolQuery}
-									onChange={(e) => setToolQuery(e.target.value)}
-									placeholder="Search tools"
-									aria-label="Search tools"
-									className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)]"
-								/>
-							)}
-							<div className="max-h-56 overflow-y-auto">
-								{shown.map((t) => (
-									<label
-										key={t.id}
-										className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
-									>
-										<span className="min-w-0 flex-1 truncate" title={t.meta?.description}>
-											{t.name}
-										</span>
-										<Switch
-											aria-label={t.name}
-											checked={toolIds.includes(t.id)}
-											onCheckedChange={(v) => onToolIds(v ? [...toolIds, t.id] : toolIds.filter((x) => x !== t.id))}
-										/>
-									</label>
-								))}
-								{!shown.length && <p className="text-muted-foreground px-2 py-2 text-xs">No tools found</p>}
-							</div>
+							<ToolSwitches tools={tools} toolIds={toolIds} onToolIds={onToolIds} />
 						</>
 					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{active
-				.filter(([k]) => toggles[k] && buttons[k])
-				.map(([k, label, icon]) => (
+			{features
+				.filter(({ key }) => toggles[key])
+				.map(({ key, label, Icon }) => (
 					<Button
-						key={k}
+						key={key}
 						type="button"
 						aria-label={`${label} (on)`}
 						variant="ghost"
 						size="sm"
 						className="bg-brand/10 text-brand"
-						onClick={() => onToggles({ ...toggles, [k]: false })}
+						onClick={() => onToggles({ ...toggles, [key]: false })}
 					>
-						{icon}
+						<Icon className="size-3.5" />
 						{label}
 					</Button>
 				))}

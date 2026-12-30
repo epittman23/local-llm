@@ -3,7 +3,7 @@ import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within }
 import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ShellBarSlotContext } from '@/components/layout/ShellBarSlot';
+import { ShellBarHeadingContext, ShellBarSlotContext } from '@/components/layout/ShellBarSlot';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { stopTasksByChatId } from '@/lib/apis';
 import { getChatById, getChatSubagents, updateChatById } from '@/lib/apis/chats';
@@ -482,30 +482,42 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 describe('ChatPage on a phone (#1091)', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('has no header row of its own: the sidebar button goes in the app bar, the model picker in the composer', () => {
+	it('has no header row of its own: its buttons and its name over the model picker go in the app bar', () => {
 		vi.stubGlobal(
 			'matchMedia',
 			vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 		);
 		const slot = document.createElement('div');
-		document.body.append(slot);
+		const heading = document.createElement('div');
+		const claim = vi.fn();
+		document.body.append(slot, heading);
 		render(
 			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 				<TooltipProvider>
-					<ShellBarSlotContext.Provider value={slot}>
-						<RouterProvider router={createMemoryRouter([{ path: '*', element: <ChatPage /> }])} />
-					</ShellBarSlotContext.Provider>
+					<ShellBarHeadingContext.Provider value={{ element: heading, claim }}>
+						<ShellBarSlotContext.Provider value={slot}>
+							<RouterProvider router={createMemoryRouter([{ path: '*', element: <ChatPage /> }])} />
+						</ShellBarSlotContext.Provider>
+					</ShellBarHeadingContext.Provider>
 				</TooltipProvider>
 			</QueryClientProvider>
 		);
 		expect(document.querySelector('header[data-page-top]')).toBeNull();
 		expect(slot).toContainElement(screen.getByRole('button', { name: 'Activity' }));
 		expect(slot).toContainElement(screen.getByRole('button', { name: 'Temporary chat' }));
-		// The compact picker, in the composer's toolbar.
-		const picker = screen.getByRole('button', { name: /^Model:/ });
-		expect(slot.contains(picker)).toBe(false);
+		const picker = screen.getByRole('button', { name: /^Model:.*New chat$/ });
+		expect(heading).toContainElement(picker);
+		expect(picker).toHaveTextContent('New chat');
+		expect(claim).toHaveBeenLastCalledWith(true);
+		// The message box is one row: everything else it offers is behind one button.
+		expect(screen.getByRole('button', { name: /^Add to message/ })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Attach' })).toBeNull();
+		expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAttribute('placeholder', 'Message');
 		expect(document.getElementById('model-selector-model-button')).toBeNull();
+		cleanup();
+		expect(claim).toHaveBeenLastCalledWith(false);
 		slot.remove();
+		heading.remove();
 	});
 });
 

@@ -12,7 +12,7 @@ import { Gone, isNotFound } from '@/components/common/Gone';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { SafeMarkdown } from '@/components/common/SafeMarkdown';
 import { Spinner } from '@/components/common/Spinner';
-import { ShellBarPortal } from '@/components/layout/ShellBarSlot';
+import { ShellBarHeading, ShellBarPortal } from '@/components/layout/ShellBarSlot';
 import { useLgUp, useMdUp } from '@/components/layout/SidePanel';
 import { Button } from '@/components/ui/button';
 import { canUseFeature } from '@/lib/access/features';
@@ -47,7 +47,7 @@ import { type ChatPanelTab, useUIStore } from '@/lib/stores/uiStore';
 import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
 import { ChatControls } from './ChatControls';
-import { ChatInput, type ChatInputHandle } from './ChatInput';
+import { ChatInput, type ChatInputHandle, type Prompt } from './ChatInput';
 import { ChatMenu } from './ChatMenu';
 import { ChatMessages, type MessageHandlers } from './ChatMessages';
 import { ChatPlaceholder } from './ChatPlaceholder';
@@ -60,6 +60,7 @@ import { useCanvas } from './canvas/useCanvas';
 import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
 import { savedSwitches, switchesRecord } from './chatSwitches';
 import { DropOverlay, useFileDrag } from './DropOverlay';
+import { ComposerSheet } from './ComposerSheet';
 import { EffortMenu } from './EffortMenu';
 import { FolderHome } from './FolderHome';
 import { AttachMenu, IntegrationsMenu, type Toggles } from './InputMenus';
@@ -752,6 +753,31 @@ export function ChatPage() {
 		<ModelSelector models={models} selected={selectedModels} onChange={changeModels} disabled={session.generating} />
 	);
 	const changedParams = overriddenCount(session.params);
+	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab));
+	const contextMeter = <ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} phone={!isMd} />;
+	const attachProps = {
+		onFiles: attachments.addFiles,
+		onWeb: (urls: string[]) => void attachments.addWeb(urls),
+		onItem: attachments.addItem,
+		canUpload: canUploadFiles(user),
+		canWeb: canUploadWeb(user),
+		notesEnabled,
+		onPrompt: (prompt: Prompt) => input.current?.insertPrompt(prompt)
+	};
+	const toolProps = {
+		tools: tools.data ?? [],
+		toolIds,
+		onToolIds: changeToolIds,
+		buttons,
+		toggles,
+		onToggles: changeToggles
+	};
+	const effortProps = {
+		models: targetModels,
+		value: session.params.reasoning_effort,
+		personalDefault: (settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort,
+		onChange: (effort: string | undefined) => changeParams({ ...session.params, reasoning_effort: effort })
+	};
 	const headerActions = (
 		<>
 			{temporaryLive
@@ -765,14 +791,26 @@ export function ChatPage() {
 							size={iconSize}
 						/>
 					)}
-			<ChatSidebarButton
-				running={agents.running}
-				changed={changedParams}
-				open={sidebarOpen}
-				phone={!isMd}
-				onClick={() => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab))}
-			/>
-			{id && <ChatMenu chatId={id} title={title} size={iconSize} onRename={() => setRenaming(true)} />}
+			{/* On a saved chat a phone has it in the menu, except while sub-agents run and it counts them. */}
+			{(isMd || !id || agents.running > 0) && (
+				<ChatSidebarButton
+					running={agents.running}
+					changed={changedParams}
+					open={sidebarOpen}
+					phone={!isMd}
+					onClick={toggleSidebar}
+				/>
+			)}
+			{!isMd && contextMeter}
+			{id && (
+				<ChatMenu
+					chatId={id}
+					title={title}
+					size={iconSize}
+					onRename={() => setRenaming(true)}
+					phone={isMd ? undefined : { changed: changedParams, onActivity: toggleSidebar }}
+				/>
+			)}
 		</>
 	);
 	if (gone) return <div className="flex h-full min-h-0 w-full flex-col justify-center overflow-y-auto">{gone}</div>;
@@ -827,9 +865,21 @@ export function ChatPage() {
 							</div>
 						</header>
 					) : (
-						// A phone has one header row, the app bar (#1091): these go in its slot,
-						// and the model picker goes in the composer's toolbar.
-						<ShellBarPortal>{headerActions}</ShellBarPortal>
+						// A phone has one header row, the app bar (#1091): the chat's name over its
+						// model, which opens the picker, then these.
+						<>
+							<ShellBarHeading>
+								<ModelSelector
+									compact
+									heading={id ? title || 'Chat' : 'New chat'}
+									models={models}
+									selected={selectedModels}
+									onChange={changeModels}
+									disabled={session.generating}
+								/>
+							</ShellBarHeading>
+							<ShellBarPortal>{headerActions}</ShellBarPortal>
+						</>
 					)}
 					{id && !isMd && (
 						<RenameChatDialog
@@ -943,44 +993,18 @@ export function ChatPage() {
 							</>
 						}
 						toolbar={
-							<>
-								{!isMd && (
-									<div className="flex min-w-0">
-										<ModelSelector
-											compact
-											models={models}
-											selected={selectedModels}
-											onChange={changeModels}
-											disabled={session.generating}
-										/>
-									</div>
-								)}
-								<AttachMenu
-									onFiles={attachments.addFiles}
-									onWeb={(urls) => void attachments.addWeb(urls)}
-									onItem={attachments.addItem}
-									canUpload={canUploadFiles(user)}
-									canWeb={canUploadWeb(user)}
-									notesEnabled={notesEnabled}
-									onPrompt={(prompt) => input.current?.insertPrompt(prompt)}
-								/>
-								<IntegrationsMenu
-									tools={tools.data ?? []}
-									toolIds={toolIds}
-									onToolIds={changeToolIds}
-									buttons={buttons}
-									toggles={toggles}
-									onToggles={changeToggles}
-								/>
-								<EffortMenu
-									models={targetModels}
-									value={session.params.reasoning_effort}
-									personalDefault={(settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort}
-									onChange={(effort) => changeParams({ ...session.params, reasoning_effort: effort })}
-								/>
-							</>
+							isMd ? (
+								<>
+									<AttachMenu {...attachProps} />
+									<IntegrationsMenu {...toolProps} />
+									<EffortMenu {...effortProps} />
+								</>
+							) : (
+								<ComposerSheet attach={attachProps} tools={toolProps} effort={effortProps} />
+							)
 						}
-						beforeSend={<ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} />}
+						pill={!isMd}
+						beforeSend={contextMeter}
 						onSubmit={submitMessage}
 						waiting={heldSend.waiting}
 						onCancelWaiting={heldSend.cancel}

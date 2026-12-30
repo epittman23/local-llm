@@ -183,6 +183,7 @@ timeline
       2026-12-30 (server on a phone) : Serve usable at phone width : Stop and Switch profile at the top : the switch names what it stops
       2026-12-30 (native prototype) : React Native prototype written : not yet run on a phone
       2026-12-30 (outside media) : Images and embeds from other sites wait for a click : in chats and notes and shared chats
+      2026-12-30 (phone chat layout) : The message box on a phone is one pill : attachments and tools behind + : context use in a circle at the top right
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : a mockup of the whole section and a Server page, then the back ends (chat harness, cloud targets, retrieval scoring, statistics), then each page once, then retrieval end to end

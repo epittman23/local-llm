@@ -94,6 +94,10 @@ test.describe('the context meter, phone', () => {
 		const box = await meter.boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+		// In the bar, just left of the chat's menu.
+		await expect(meter).toHaveText('30');
+		const menu = await page.getByRole('button', { name: 'Chat menu', exact: true }).boundingBox();
+		expect(box && menu && menu.x - (box.x + box.width)).toBeLessThanOrEqual(8);
 		await meter.tap();
 		const sheet = page.getByRole('dialog', { name: 'Activity' });
 		await expect(sheet.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
@@ -113,7 +117,7 @@ test.describe('the context meter, phone', () => {
 		await chat.socket.connected;
 		const meter = page.getByTestId('context-meter');
 		await expect(meter).toBeVisible();
-		await expect(meter).toHaveText('12,345');
+		await expect(meter).toHaveText('12k');
 		expect((await meter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 	});
 });
