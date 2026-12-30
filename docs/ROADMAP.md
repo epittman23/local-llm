@@ -178,6 +178,7 @@ timeline
       2026-12-29 : A phone app planned : the web app made installable, over Tailscale, with reply notifications : React Native tried as an experiment
       2026-12-29 (installable) : The web app can be added to a phone's home screen : clear of the notch and keyboard : reconnects at once on return : not yet checked on an iPhone
       2026-12-29 (notifications) : A device can be told a reply is ready, failed or needs an answer : Web Push with no chat content : failed streamed replies publish chat.failed : not yet checked on an iPhone
+      2026-12-30 : Photos into a chat from a phone : Take photo, sent as a smaller JPEG : HEIC converted where the browser can read it : not yet checked on an iPhone
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : a mockup of the whole section and a Server page, then the back ends (chat harness, cloud targets, retrieval scoring, statistics), then each page once, then retrieval end to end

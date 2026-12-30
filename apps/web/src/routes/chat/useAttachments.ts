@@ -2,12 +2,20 @@ import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { uploadFile } from '@/lib/apis/files';
 import { processUrl } from '@/lib/apis/retrieval';
-import { allCapable, anyCapable, canUploadFiles, canUploadWeb, imageTargetSize } from '@/lib/chat/attachments';
+import {
+	allCapable,
+	anyCapable,
+	canUploadFiles,
+	canUploadWeb,
+	imageTargetSize,
+	noVisionMessage
+} from '@/lib/chat/attachments';
 import type { ChatFile } from '@/lib/chat/history';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { useUnsavedWork } from '@/lib/ui/unsavedWork';
+import { isHeic, PHOTO_SIDE, photoToJpeg, scaleImage } from '@/lib/utils/image';
 import { uuid } from '@/lib/utils/uuid';
 import type { ChatModel } from './useModels';
 
@@ -19,22 +27,9 @@ const readAsDataUrl = (file: Blob) =>
 		r.readAsDataURL(file);
 	});
 
-/** Scales an image (a data URL) to fit within width x height, keeping its shape. */
-async function scaleImage(dataUrl: string, width: number | null, height: number | null): Promise<string> {
-	const img = new Image();
-	await new Promise((resolve, reject) => {
-		img.onload = resolve;
-		img.onerror = reject;
-		img.src = dataUrl;
-	});
-	const ratio = Math.min(width ? width / img.width : 1, height ? height / img.height : 1, 1);
-	if (ratio >= 1) return dataUrl;
-	const canvas = document.createElement('canvas');
-	canvas.width = Math.round(img.width * ratio);
-	canvas.height = Math.round(img.height * ratio);
-	canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
-	return canvas.toDataURL('image/png');
-}
+const isImage = (file: File) => file.type.startsWith('image/') || isHeic(file);
+
+const HEIC_UNREADABLE = 'HEIC images are not supported. Convert the image to JPEG or PNG first.';
 
 const TEXT_TYPES = /^(text\/|application\/(json|xml|javascript|x-sh|x-yaml|yaml|csv))/;
 
@@ -48,9 +43,17 @@ export function uploadCountLimit(config: { file?: { max_count?: number | null } 
 }
 
 /**
+ * How files are attached: `context: 'full'` attaches the whole text rather
+ * than retrieved parts (a pasted long text), `photo` marks one just taken
+ * with the camera, always scaled down and saved as a JPEG.
+ */
+export type AttachOptions = { context?: 'full'; photo?: boolean };
+
+/**
  * The files attached to the next message (MessageInput.svelte's upload
  * handlers). Uploads go to the server (documents are processed for
- * retrieval, images kept as they are, after the optional scaling); a
+ * retrieval, images kept as they are, after the optional scaling, but a
+ * photo taken here or in HEIC becomes a JPEG); a
  * temporary chat keeps nothing on the server, so its images travel as data
  * URLs and text files as their text. Web pages are fetched and processed by
  * the server; knowledge, notes and chats are added by reference.
@@ -87,28 +90,24 @@ export function useAttachments({
 	const drop = (itemId: string) => setFiles((fs) => fs.filter((f) => f.itemId !== itemId));
 
 	const uploadOne = useCallback(
-		async (original: File, opts: { context?: 'full' } = {}) => {
+		async (original: File, opts: AttachOptions = {}) => {
 			let file = original;
+			const heic = isHeic(original);
 			const maxSize = config?.file?.max_size ?? null;
 			// 0 or unset is no limit, as on the server (#238).
-			if (maxSize && file.size > maxSize * 1024 * 1024) {
+			const tooLarge = (f: File) => {
+				if (!maxSize || f.size <= maxSize * 1024 * 1024) return false;
 				toast.error(`File size should not exceed ${maxSize} MB.`);
-				return;
-			}
+				return true;
+			};
+			// A photo made into a smaller JPEG below is measured after that.
+			if (!opts.photo && !heic && tooLarge(file)) return;
 			if (file.size === 0) {
 				toast.error('You cannot upload an empty file.');
 				return;
 			}
-			// HEIC/HEIF: most browsers cannot decode it, so it cannot be shown or
-			// scaled, and uploaded raw it fails at the provider. The Svelte app
-			// converted it to JPEG with a dependency this port does not carry, so it
-			// is refused (#220). The name counts only when the browser gave no type.
-			if (/^image\/hei[cf]$/i.test(file.type) || (!file.type && /\.hei[cf]$/i.test(file.name))) {
-				toast.error('HEIC images are not supported. Convert the image to JPEG or PNG first.');
-				return;
-			}
 			const itemId = uuid();
-			const image = file.type.startsWith('image/');
+			const image = isImage(file);
 			if (!image && temporary) {
 				if (!TEXT_TYPES.test(file.type) && !/\.(md|txt|csv|json|py|js|ts|html|css|ya?ml|xml|log)$/i.test(file.name)) {
 					toast.error('Failed to extract content from the file.');
@@ -160,22 +159,32 @@ export function useAttachments({
 			]);
 			if (image) {
 				try {
-					let url = await readAsDataUrl(file);
-					const size = imageTargetSize(settings as Record<string, any> | null, config);
-					if (size) url = await scaleImage(url, size.width, size.height).catch(() => url);
+					let size = imageTargetSize(settings as Record<string, any> | null, config);
+					if (opts.photo) size ??= { width: PHOTO_SIDE, height: PHOTO_SIDE };
+					if (heic || opts.photo) {
+						// Uploaded raw, HEIC cannot be shown and fails at the provider. Safari
+						// reads it, most other browsers do not (#220).
+						const jpeg = await photoToJpeg(file, size).catch(() => null);
+						if (!jpeg && heic) throw HEIC_UNREADABLE;
+						file = jpeg ?? file;
+						if (tooLarge(file)) {
+							drop(itemId);
+							return;
+						}
+						patch(itemId, { name: file.name, size: file.size });
+					} else if (size) file = await scaleImage(file, size).catch(() => file);
 					if (temporary) {
-						patch(itemId, { url, status: 'uploaded' });
+						patch(itemId, { url: await readAsDataUrl(file), status: 'uploaded' });
 						return;
 					}
-					// A scaled image is a PNG now, whatever it was before.
-					const blob = await (await fetch(url)).blob();
-					file = new File([blob], file.name, { type: blob.type || file.type });
 				} catch (e) {
 					toast.error(`${e}`);
 					drop(itemId);
 					return;
 				}
 			}
+			// Removed, or another chat opened, while it was converted.
+			if (!ref.current.some((f) => f.itemId === itemId)) return;
 			const language = (settings as { audio?: { stt?: { language?: string } } } | null)?.audio?.stt?.language;
 			const metadata =
 				(file.type.startsWith('audio/') || file.type.startsWith('video/')) && language
@@ -204,13 +213,12 @@ export function useAttachments({
 	);
 
 	const addFiles = useCallback(
-		/** `context: 'full'` attaches the whole text rather than retrieved parts (a pasted long text). */
-		(list: File[], opts: { context?: 'full' } = {}) => {
+		(list: File[], opts: AttachOptions = {}) => {
 			if (!canUploadFiles(user)) {
 				toast.error('You do not have permission to upload files.');
 				return;
 			}
-			const hasNonImage = list.some((f) => !f.type.startsWith('image/'));
+			const hasNonImage = list.some((f) => !isImage(f));
 			if (hasNonImage && !allCapable(selectedModels, models, 'file_upload')) {
 				toast.error('Model(s) do not support file upload');
 				return;
@@ -220,14 +228,14 @@ export function useAttachments({
 				toast.error(`You can only chat with a maximum of ${maxCount} file(s) at a time.`);
 				return;
 			}
-			const images = list.some((f) => f.type.startsWith('image/'));
+			const images = list.some(isImage);
 			let accepted = list;
 			// No selected model can read an image: refuse it, as the Svelte app did,
 			// rather than upload one the provider rejects at send (#219). Some can:
 			// keep it, with a warning.
 			if (images && !anyCapable(selectedModels, models, 'vision')) {
-				toast.error('Selected model(s) do not support image inputs');
-				accepted = list.filter((f) => !f.type.startsWith('image/'));
+				toast.error(noVisionMessage(selectedModels, models));
+				accepted = list.filter((f) => !isImage(f));
 			} else if (images && !allCapable(selectedModels, models, 'vision'))
 				toast.warning('Model(s) are not vision capable');
 			for (const f of accepted) void uploadOne(f, opts);
