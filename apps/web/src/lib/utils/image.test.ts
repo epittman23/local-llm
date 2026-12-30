@@ -5,7 +5,7 @@ import { fitWithin, isHeic, photoToJpeg, scaleImage } from './image';
 // jsdom decodes and draws nothing, so the picture's size and the canvas are
 // stood in for here; e2e/chat-photos.spec.ts has the browser's own.
 let picture: { width: number; height: number } | null;
-let drawn: { width: number; height: number; type: string; quality: number }[];
+let drawn: { width: number; height: number; type: string; quality?: number }[];
 let context: { drawImage: ReturnType<typeof vi.fn> } | null;
 let encoded: Blob | null | undefined;
 const revoke = vi.fn();
