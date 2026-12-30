@@ -7,6 +7,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (native prototype): **A React Native prototype is written,
+  and not yet judged** (phase 6 of [the plan](plans/mobile-app.md)). It signs
+  in, lists chats and streams a reply, for Expo Go, on the unchanged backend:
+  [the report](../experiments/react-native-chat/report.md). It has run in a
+  browser only, so its comparison with the installed web app is empty until
+  it runs on the iPhone. The web app stays the product meanwhile.
 - **2026-12-30** (server on a phone): **Serve can be used from a phone, and
   switches profile while one is running** (phase 5 of
   [the plan](plans/mobile-app.md)). Stop and a new **Switch profile** are at

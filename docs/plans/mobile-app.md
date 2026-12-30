@@ -2,7 +2,7 @@
 
 > **Status: phases 2 and 3 built 2026-12-29, phase 1 done and all three used
 > on an iPhone 2026-12-30; phases 4 and 5 built 2026-12-30, not yet checked on
-> an iPhone; the rest planned.** Written 2026-12-29 from the owner's answers
+> an iPhone; phase 6 written, its comparison to come.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -304,6 +304,10 @@ first screen.
 
 - The experiment and its report. The code can be written without the
   laptop; running it on the iPhone needs phase 1 and Expo Go.
+
+Written 2026-12-30: [the prototype and its report](../../experiments/react-native-chat/report.md).
+It has run in a browser only. The comparison on the iPhone, and with it the
+owner's decision, is still to come.
 
 ## Risks and how they are handled
 
