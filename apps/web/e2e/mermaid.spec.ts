@@ -15,22 +15,28 @@ const withDiagram = (code: string) => [
 	])
 ];
 
-test('a mermaid fence is drawn as a diagram', async ({ page }) => {
+test('a mermaid fence is drawn as a diagram, in the classic dark theme', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
 	await mockChat(page, { chats: withDiagram('flowchart TD\n  A[Start] --> B[Finish]') });
 	await page.goto('/c/c1');
 	const diagram = page.getByTestId('response-message').locator('svg[id^="mermaid-"]');
 	await expect(diagram).toBeVisible();
 	await expect(diagram).toContainText('Start');
 	await expect(diagram).toContainText('Finish');
+	// classic-dark's box colour; mermaid's plain `dark` is purple with a shadow.
+	await expect(diagram).toHaveAttribute('style', /#1f2020/);
+	await expect(diagram.locator('rect[filter]')).toHaveCount(0);
 });
 
-// The SVG goes into the page as it is, so mermaid's strict mode is what keeps a model's diagram from running anything.
+// The SVG goes into the page as mermaid wrote it, so mermaid alone keeps a model's diagram from running anything.
 test('a diagram brings no script, handler or script link into the page', async ({ page }) => {
 	const code = [
 		'flowchart TD',
 		'  A["<img src=x onerror=alert(1)><script>alert(1)</script>first"] --> B[second]',
 		'  click A call alert(1)',
-		'  click B "javascript:alert(1)"'
+		'  click B "javascript:alert(1)"',
+		'  B --> C[third]',
+		'  click C "https://example.com/"'
 	].join('\n');
 	let dialogs = 0;
 	page.on('dialog', (dialog) => {
@@ -46,6 +52,7 @@ test('a diagram brings no script, handler or script link into the page', async (
 	const links = await diagram
 		.locator('a')
 		.evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? a.getAttribute('xlink:href') ?? ''));
-	expect(links.filter((href) => /^\s*javascript:/i.test(href))).toEqual([]);
+	// The ordinary link is there, so links are drawn; the script one is not.
+	expect(links).toEqual(['https://example.com/']);
 	expect(dialogs).toBe(0);
 });
