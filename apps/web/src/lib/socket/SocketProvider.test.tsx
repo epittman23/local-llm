@@ -44,6 +44,12 @@ class FakeSocket {
 		return this;
 	}
 	emit = vi.fn();
+	/** Whether the server answers a question asked with timeout(). */
+	answers = true;
+	timeout = vi.fn(() => ({
+		emit: (_event: string, _data: unknown, done: (err: Error | null) => void) =>
+			done(this.answers ? null : new Error('operation has timed out'))
+	}));
 	fire(event: string, ...args: unknown[]) {
 		for (const h of this.handlers.get(event) ?? []) h(...args);
 	}
@@ -60,7 +66,9 @@ class FakeSocket {
 		this.fire('events', { data: { type: 'first' } });
 	}
 	disconnect = vi.fn(() => {
+		const was = this.connected;
 		this.connected = false;
+		if (was) this.fire('disconnect', 'io client disconnect');
 		return this;
 	});
 }
@@ -349,5 +357,100 @@ describe('SocketProvider', () => {
 		});
 		await waitFor(() => expect(made[0].connects).toBe(2));
 		expect(made[0].connected).toBe(true);
+	});
+
+	// A phone freezes the page in the background; on return the connection may be gone without a word.
+	describe('when the page comes back on screen', () => {
+		const comeBack = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
+		const connected = async () => {
+			render(
+				<SocketProvider>
+					<Shell />
+				</SocketProvider>
+			);
+			await waitFor(() => expect(made[0]?.connected).toBe(true));
+		};
+
+		it('keeps a connection the server still answers on', async () => {
+			await connected();
+			comeBack();
+			expect(made[0].timeout).toHaveBeenCalledTimes(1);
+			expect(made[0].connects).toBe(1);
+		});
+
+		it('connects again when the server does not answer, and catches up', async () => {
+			const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+			await connected();
+			made[0].answers = false;
+			comeBack();
+			expect(made[0].disconnect).toHaveBeenCalledTimes(1);
+			expect(made[0].connects).toBe(2);
+			expect(invalidate).toHaveBeenCalledTimes(1);
+			expect(useConnectionStore.getState().lost).toBe(false);
+		});
+
+		it('connects at once when the connection is known to be down, and says so if that fails', async () => {
+			await connected();
+			made[0].connected = false;
+			slowHandshake = true;
+			vi.useFakeTimers();
+			comeBack();
+			expect(made[0].timeout).not.toHaveBeenCalled();
+			expect(made[0].connects).toBe(2);
+			act(() => vi.advanceTimersByTime(2500));
+			expect(useConnectionStore.getState().lost).toBe(true);
+		});
+
+		it('says so when the server neither answers nor takes a new connection', async () => {
+			await connected();
+			made[0].answers = false;
+			slowHandshake = true;
+			vi.useFakeTimers();
+			comeBack();
+			expect(made[0].connects).toBe(2);
+			act(() => vi.advanceTimersByTime(2500));
+			expect(useConnectionStore.getState().lost).toBe(true);
+		});
+
+		it('connects at once when the connection timed out while the page was away', async () => {
+			await connected();
+			vi.useFakeTimers();
+			// socket.io-client finds the ping expired as it sends, keeps the question back and closes.
+			made[0].timeout.mockReturnValueOnce({ emit: () => {} });
+			comeBack();
+			made[0].connected = false;
+			act(() => made[0].fire('disconnect', 'ping timeout'));
+			act(() => vi.advanceTimersByTime(1));
+			expect(made[0].connects).toBe(2);
+		});
+
+		it('does not show the banner from a timer set before the page was frozen', async () => {
+			await connected();
+			slowHandshake = true;
+			vi.useFakeTimers();
+			made[0].connected = false;
+			act(() => made[0].fire('disconnect', 'transport close'));
+			act(() => vi.advanceTimersByTime(1900));
+			comeBack();
+			act(() => vi.advanceTimersByTime(1900));
+			expect(useConnectionStore.getState().lost).toBe(false);
+		});
+
+		it('asks when the network comes back too', async () => {
+			await connected();
+			act(() => void window.dispatchEvent(new Event('online')));
+			expect(made[0].timeout).toHaveBeenCalledTimes(1);
+		});
+
+		it('leaves the connection alone while hidden, and after signing out', async () => {
+			await connected();
+			const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+			comeBack();
+			visibility.mockRestore();
+			expect(made[0].timeout).not.toHaveBeenCalled();
+			act(() => useAuthStore.setState({ token: null }));
+			comeBack();
+			expect(made[0].connects).toBe(1);
+		});
 	});
 });

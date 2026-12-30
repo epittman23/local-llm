@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
 	BookOpen,
+	Camera,
 	Code2,
 	Globe,
 	Image as ImageIcon,
@@ -19,6 +20,7 @@ import { Link as RouterLink } from 'react-router';
 import { AttachWebpageDialog } from '@/components/common/AttachWebpageDialog';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
+import { useMediaQuery } from '@/components/layout/SidePanel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -42,6 +44,7 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useDebouncedValue } from '@/lib/utils/useDebouncedValue';
 import { routePaths } from '@/routes/routePaths';
 import type { Prompt } from './ChatInput';
+import type { AttachOptions } from './useAttachments';
 
 type PickKind = 'knowledge' | 'notes' | 'chats';
 
@@ -252,7 +255,7 @@ function PromptPicker({
 	);
 }
 
-/** Ports MessageInput/InputMenu.svelte: upload files, attach a web page, knowledge, notes or chats. */
+/** Ports MessageInput/InputMenu.svelte: take a photo (touch devices), upload files, attach a web page, knowledge, notes or chats. */
 export function AttachMenu({
 	onFiles,
 	onWeb,
@@ -262,7 +265,7 @@ export function AttachMenu({
 	notesEnabled,
 	onPrompt
 }: {
-	onFiles: (files: File[]) => void;
+	onFiles: (files: File[], opts?: AttachOptions) => void;
 	onWeb: (urls: string[]) => void;
 	onItem: (item: ChatFile) => void;
 	canUpload: boolean;
@@ -272,6 +275,8 @@ export function AttachMenu({
 	onPrompt?: (prompt: Prompt) => void;
 }) {
 	const input = useRef<HTMLInputElement>(null);
+	const camera = useRef<HTMLInputElement>(null);
+	const touch = useMediaQuery('(pointer: coarse)');
 	const [web, setWeb] = useState(false);
 	const [prompting, setPrompting] = useState(false);
 	const [picker, setPicker] = useState<PickKind | null>(null);
@@ -288,6 +293,20 @@ export function AttachMenu({
 					e.target.value = '';
 				}}
 			/>
+			{touch && (
+				<input
+					ref={camera}
+					type="file"
+					accept="image/*"
+					capture="environment"
+					hidden
+					aria-label="Take photo"
+					onChange={(e) => {
+						onFiles(Array.from(e.target.files ?? []), { photo: true });
+						e.target.value = '';
+					}}
+				/>
+			)}
 			<DropdownMenu>
 				<Tip content="Attach">
 					<DropdownMenuTrigger asChild>
@@ -297,6 +316,11 @@ export function AttachMenu({
 					</DropdownMenuTrigger>
 				</Tip>
 				<DropdownMenuContent align="start" side="top" className="w-56">
+					{touch && (
+						<DropdownMenuItem disabled={!canUpload} onSelect={() => camera.current?.click()}>
+							<Camera /> Take photo
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuItem disabled={!canUpload} onSelect={() => input.current?.click()}>
 						<Upload /> Upload files
 					</DropdownMenuItem>

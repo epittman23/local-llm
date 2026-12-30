@@ -6,3 +6,7 @@
 # squash merge.
 7bb79a925e422c804117e8c693526b824d9792e8:docs/audit/repro/README.md:generic-api-key:10
 ff8c3d905d9fb7302d67c1ac3adedf3b07bced33:docs/audit/repro/README.md:generic-api-key:10
+#
+# RFC 8291's published example of a browser's push keys, in a test on the
+# phone app's notifications branch (#1318). The next commits generate them.
+2f78e7c32970cfbccc71af08de67e58e6d120313:apps/server/tests/test_push_notifications.py:generic-api-key:30

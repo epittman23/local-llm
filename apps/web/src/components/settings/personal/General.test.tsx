@@ -46,6 +46,23 @@ describe('General settings tab', () => {
 		await waitFor(() => expect(stable.update).toHaveBeenCalledWith({ system: 'be thorough', params: {} }));
 	});
 
+	it('says how to add the app to the home screen on a phone, and not on a computer', () => {
+		const show = () =>
+			render(
+				<TooltipProvider>
+					<General />
+				</TooltipProvider>
+			);
+		show();
+		expect(screen.queryByText('Add to your home screen')).toBeNull();
+		cleanup();
+		const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5)');
+		show();
+		agent.mockRestore();
+		expect(screen.getByText('Add to your home screen')).toBeInTheDocument();
+		expect(screen.getByText(/tap Share, then Add to Home Screen/)).toBeInTheDocument();
+	});
+
 	it('offers the theme as four named segments that apply at once (#1089)', () => {
 		render(
 			<TooltipProvider>

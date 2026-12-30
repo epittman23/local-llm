@@ -11,7 +11,8 @@ const { title = 'local-llm' } = Astro.props;
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- cover: the page reaches behind the phone's notch and home indicator, and keeps clear of them itself (LAY-8). -->
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="robots" content="noindex,nofollow" />
 		<!-- lib/theme.ts keeps this at the page colour of the current theme. -->
 		<meta name="theme-color" content="#121916" />
@@ -20,6 +21,8 @@ const { title = 'local-llm' } = Astro.props;
 		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<!-- The backend's (main.py): with it, a phone opens the app from its home screen without the browser around it. -->
+		<link rel="manifest" href="/manifest.json" />
 		<script is:inline>
 			// Anti-FOUC: set before first paint, mirroring d863707:apps/openwebui/src/app.html's
 			// own inline script (same localStorage.theme key, same class-on-<html>

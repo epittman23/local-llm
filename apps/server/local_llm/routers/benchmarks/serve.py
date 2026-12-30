@@ -374,7 +374,7 @@ async def _stop_jobs(jobs: list[str]) -> None:
     from local_llm.routers.benchmarks import tune as tune_router
 
     stops = {
-        'tests': lambda: tests.shutdown(reason='a model was served from the chat, which stopped this job'),
+        'tests': lambda: tests.shutdown(reason='another model was served, which stopped this job'),
         'tune': tune_router.shutdown,
         'prescreen': prescreen.stop_sweep,
     }
@@ -410,7 +410,7 @@ async def _switch_blocked(port: int) -> str | None:
 
 @router.get('/switch')
 async def switch_preview(profile: str, user=Depends(get_admin_user)):
-    """What serving `profile` from the chat's picker would stop, and whether it can happen. Starts nothing."""
+    """What serving `profile` instead (from the chat or Serve) would stop, and whether it can happen. Starts nothing."""
     if await BenchmarkProfiles.get_by_name(profile) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     job = _job

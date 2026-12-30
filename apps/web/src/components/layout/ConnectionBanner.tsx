@@ -38,7 +38,7 @@ export function ConnectionBanner() {
 	return (
 		<div
 			aria-live="polite"
-			className="pointer-events-none fixed inset-x-0 top-[calc(var(--top-band-bottom,0px)+0.5rem)] z-40 flex justify-center px-4"
+			className="pointer-events-none fixed inset-x-0 top-[calc(max(var(--top-band-bottom,0px),var(--safe-top,0px))+0.5rem)] z-40 flex justify-center px-4"
 		>
 			{lost && (
 				<p

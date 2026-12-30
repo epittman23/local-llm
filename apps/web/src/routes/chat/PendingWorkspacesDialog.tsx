@@ -281,7 +281,7 @@ export function PendingWorkspacesDialog() {
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => !next && close()}>
-			<DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+			<DialogContent className="max-h-[min(85svh,calc(var(--visible-height)-2rem))] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Sandboxes waiting for your answer</DialogTitle>
 					<DialogDescription>

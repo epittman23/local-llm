@@ -113,6 +113,15 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Context.** Upload files, attach a knowledge base with `#`, pick a
   skill for one message with `/`, insert a saved prompt from the `+`
   menu's Insert prompt, or open a chat with `?load-url=` or `?youtube=`.
+- **Photos.** On a touch device the `+` menu has **Take photo**. The photo
+  is attached as a JPEG of at most 2048 pixels on its longer side, or the
+  size set under Image Compression. A HEIC image (an iPhone's own format)
+  becomes a JPEG where the browser can read it, and is refused elsewhere.
+  Other images go as they are unless Image Compression, or the server's
+  limit, sets a size. A photo the browser cannot convert goes as it was
+  taken. When no chosen model can read images, the image is
+  refused and the message names models that can: those whose Vision
+  capability is not switched off. Not yet checked on an iPhone.
 - **Tools.** Per-chat toggles for web search, image generation and the code
   interpreter, and the tools to offer. A saved chat keeps its own: a change
   is saved in the chat's record (`features`, `tool_ids`), so reopening the
@@ -332,6 +341,38 @@ connections, models, documents (retrieval), web search, code execution,
 images, audio, subagents and more; Analytics is its own Admin page,
 `/admin/analytics`. The full tab list is in
 [README.md](../../README.md#signed-in).
+
+### Reply notifications
+
+Settings > Notifications > **This device** turns on a notification for when
+a reply finishes, fails, or stops to ask something (a question, or approval
+for a tool), sent to that phone or browser with the app closed. An iPhone or
+iPad needs iOS 16.4 or later and the app on its home screen (Settings >
+General has the steps), and any browser needs an `https` address or
+`localhost`. **Send a test** checks the whole way. Used on an
+iPhone since 2026-12-30; setting one up is in [phone.md](phone.md).
+
+- **What it says:** "Your reply is ready", "Your reply failed" or "Your
+  reply needs an answer from you", never anything from the chat. It is
+  encrypted to the device; the push service that carries it sees which
+  device, when, how large, and this app's address (Web Push asks for a
+  contact).
+- **Who is told:** each device that is not showing the app. None are while
+  the page that asked is on screen and was used in the last 3 minutes. Pages
+  report this over the socket (`lib/push/presence.ts`,
+  `utils/push_notifications.py`).
+- **It ends** when the switch is turned off, the device is removed from
+  another one, the person signs out there, their password changes or is
+  reset (on every device, the one in hand included: turn it on again), or
+  the push service no longer knows the device. A session that simply runs
+  out does not end it.
+- Temporary chats and sub-agents' own replies are never announced. With
+  several models on one question, each reply is announced by itself.
+- The server's signing key is `DATA_DIR/push/vapid.pem`, made on first use.
+  Without it every device has to be turned on again.
+
+Notification Targets, on the same tab, are webhooks and separate: they carry
+the event's data, a finished reply's text included.
 
 ### Admin pages (`/admin`)
 

@@ -11,7 +11,7 @@ which helper existed:
   Deleted, because nobody else can see or relies on it:
     sign-in credential, API key, OAuth sessions, memories (and their vector
     collection), feedback, prompt history, tags, pinned notes, chats and their
-    messages, shares and file links, folders, automations and their runs,
+    messages, shares and file links, folders, notification devices, automations and their runs,
     calendar attendance, group and channel memberships, reactions, grants
     naming the user, notes and calendars shared with no one, and the user's
     files that nothing else references (row, stored object and vector
@@ -96,6 +96,7 @@ async def purge_user(user_id: str, db: AsyncSession | None = None) -> bool:
     from local_llm.models.oauth_sessions import OAuthSession
     from local_llm.models.prompt_history import PromptHistory
     from local_llm.models.prompts import Prompt
+    from local_llm.models.push_subscriptions import PushSubscription
     from local_llm.models.skills import Skill
     from local_llm.models.tags import Tag
     from local_llm.models.tools import Tool
@@ -123,7 +124,18 @@ async def purge_user(user_id: str, db: AsyncSession | None = None) -> bool:
                 await Channels.delete_channel_by_id(channel_id)
 
         # Private records.
-        for table in (ApiKey, OAuthSession, Memory, Feedback, PromptHistory, Tag, PinnedNote, Folder, ChatFile):
+        for table in (
+            ApiKey,
+            OAuthSession,
+            Memory,
+            Feedback,
+            PromptHistory,
+            Tag,
+            PinnedNote,
+            Folder,
+            ChatFile,
+            PushSubscription,
+        ):
             await session.execute(delete(table).where(table.user_id == user_id))
         for table in (CalendarEventAttendee, ChannelMember, MessageReaction):
             await session.execute(delete(table).where(table.user_id == user_id))

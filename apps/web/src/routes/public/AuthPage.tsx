@@ -254,10 +254,10 @@ export function AuthPage() {
 	}
 
 	return (
-		<main className="flex min-h-svh w-full flex-col px-4">
+		<main className="safe-screen flex min-h-svh w-full flex-col">
 			{/* A third of the free space above and two below on a phone, where the keyboard rises; centred from sm up. */}
 			<div aria-hidden className="flex-1" />
-			<div className="mx-auto w-full max-w-sm">
+			<div className="mx-auto w-full max-w-sm px-4">
 				<form className="flex flex-col justify-center" onSubmit={submitHandler}>
 					{/* WRD-3: the product's mark above its name (#1004, #1065). */}
 					<AppMark size={32} className="mx-auto mb-3" />

@@ -19,7 +19,9 @@ vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 		stopServe: vi.fn(),
 		streamServe: vi.fn(),
 		getLive: vi.fn(),
-		previewServe: vi.fn()
+		previewServe: vi.fn(),
+		previewSwitch: vi.fn(),
+		switchServe: vi.fn()
 	};
 });
 vi.mock('@/lib/apis/benchmarks/profiles', async (importOriginal) => {
@@ -322,6 +324,101 @@ describe('ServePage', () => {
 		renderPage();
 		fireEvent.click(await screen.findByRole('button', { name: 'Stop server' }));
 		expect(await screen.findByText(/Couldn't stop the server: not running/)).toBeInTheDocument();
+	});
+
+	it('switches to another profile: the new server is asked for, and the log starts again', async () => {
+		vi.mocked(api.checkServe).mockResolvedValue({ running: true, port: 8090, profile: 'qwen38' } as never);
+		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
+		vi.mocked(api.streamServe).mockImplementation(async () => stream(['old server']));
+		vi.mocked(api.previewSwitch).mockResolvedValue({
+			current: { profile: 'qwen38', model: 'qwen3.8-27b' },
+			jobs: [],
+			blocked: null
+		});
+		vi.mocked(api.switchServe).mockResolvedValue({ started: true });
+		const router = renderPage('/benchmarks/serve?profile=qwen38&ctx=8192&spec=off');
+		expect(await screen.findByText('old server')).toBeInTheDocument();
+		expect(screen.getByRole('textbox', { name: /Context/ })).toHaveValue('8192');
+		fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Serve instead' }), { key: 'Enter' });
+		// The running profile is not one to switch to.
+		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['qwen25c · qwen25c display']);
+		fireEvent.click(screen.getByRole('option'));
+		await screen.findByText(/Serving it stops qwen3.8-27b/);
+
+		vi.mocked(api.checkServe).mockResolvedValue({ running: true, port: 8090, profile: 'qwen25c' } as never);
+		vi.mocked(api.streamServe).mockImplementation(async () => stream(['new server']));
+		fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+		expect(await screen.findByText('Serving qwen25c')).toBeInTheDocument();
+		expect(await screen.findByText('new server')).toBeInTheDocument();
+		expect(screen.queryByText('old server')).toBeNull();
+		expect(api.switchServe).toHaveBeenCalledWith('test-token', 'qwen25c', []);
+		// It runs with its profile's own settings, so the last one's overrides are gone from the form and the address.
+		expect(screen.getByRole('textbox', { name: /Context/ })).toHaveValue('');
+		expect(router.state.location.search).toBe('?profile=qwen25c');
+	});
+
+	it('asks again what is served when a switch fails: the old server may be gone', async () => {
+		vi.mocked(api.checkServe).mockResolvedValue({ running: true, port: 8090, profile: 'qwen38' } as never);
+		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
+		vi.mocked(api.streamServe).mockImplementation(async () => stream([]));
+		vi.mocked(api.previewSwitch).mockResolvedValue({
+			current: { profile: 'qwen38', model: 'qwen3.8-27b' },
+			jobs: [],
+			blocked: null
+		});
+		vi.mocked(api.switchServe).mockRejectedValue('the previous model was stopped, but the new one did not start');
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Switch profile' }));
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Serve instead' }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option'));
+		await screen.findByText(/Serving it stops/);
+		vi.mocked(api.checkServe).mockResolvedValue({ running: false, port: 8090, profile: null } as never);
+		fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+		expect(await screen.findByText(/did not finish: the previous model was stopped/)).toBeInTheDocument();
+		expect(await screen.findByText('Nothing served')).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(screen.getByRole('combobox', { name: 'Profile' })).toHaveFocus());
+	});
+
+	it('keeps Stop when a later status check fails while a model is served', async () => {
+		vi.mocked(api.checkServe).mockResolvedValue({ running: true, port: 8090, profile: 'qwen38' } as never);
+		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
+		vi.mocked(api.streamServe).mockImplementation(async () => stream([]));
+		renderPage();
+		await screen.findByText('Serving qwen38');
+		vi.mocked(api.checkServe).mockRejectedValue('no connection');
+		fireEvent.click(screen.getByRole('button', { name: 'Check status' }));
+		expect(await screen.findByText("Couldn't check the server")).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Stop server' })).toBeEnabled();
+	});
+
+	describe('at phone width', () => {
+		beforeEach(() =>
+			vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+		);
+		afterEach(() => vi.unstubAllGlobals());
+
+		it('folds the details and overrides away, and Start comes before the preview', async () => {
+			renderPage();
+			const config = await screen.findByText('c98ef02c');
+			expect(screen.getByRole('button', { name: /^Profile details/ })).toHaveAttribute('aria-expanded', 'false');
+			expect(screen.queryByRole('textbox', { name: /GPU layers/ })).toBeNull();
+			const start = screen.getByRole('button', { name: 'Start' });
+			expect(start.compareDocumentPosition(config) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		});
+
+		it("shows a link's overrides at once, counted, and Start opens them again at a wrong one", async () => {
+			renderPage('/benchmarks/serve?profile=qwen38&ngl=many&ctx=8192');
+			const overrides = await screen.findByRole('button', { name: /^Overrides .*2 set/ });
+			expect(overrides).toHaveAttribute('aria-expanded', 'true');
+			fireEvent.click(overrides);
+			expect(overrides).toHaveAttribute('aria-expanded', 'false');
+			fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+			await waitFor(() => expect(screen.getByRole('textbox', { name: /GPU layers/ })).toHaveFocus());
+			expect(screen.getByText('Enter a whole number of layers, 0 or more.')).toBeInTheDocument();
+			expect(api.startServe).not.toHaveBeenCalled();
+		});
 	});
 
 	it('opens Manage profiles from an edit link, and takes the link off when it closes (B-D8)', async () => {

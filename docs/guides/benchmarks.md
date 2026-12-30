@@ -73,7 +73,10 @@ another process, such as a second backend on the same database):
   fields instead of environment variables. It opens on the served profile
   (else the default), shows the server's state (Stopped, Loading, Ready)
   with its config_id, uptime and endpoint, previews the command and
-  config_id before Start, and streams the server's output. The profile and
+  config_id before Start, and streams the server's output. While a model is
+  served, **Switch profile** serves another in its place, after saying what
+  that stops, with the new profile's own settings. On a phone the profile's
+  details and the overrides are folded away. The profile and
   overrides are in the address
   (`?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=`), which
   fills the form and never starts anything (`spec=off` drops the profile's

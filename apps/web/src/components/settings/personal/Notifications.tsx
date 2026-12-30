@@ -37,6 +37,7 @@ import {
 	SettingsSection,
 	useSavedFlash
 } from '../controls';
+import { ThisDevice } from './ThisDevice';
 
 const DEFAULT_EVENTS = [
 	{ event: 'chat.finished', label: 'Chat finished', description: 'A chat run finished successfully.' },
@@ -82,7 +83,7 @@ export default function Notifications() {
 			const permission = 'Notification' in window ? await Notification.requestPermission() : 'denied';
 			if (permission !== 'granted') {
 				toast.error(
-					'Response notifications cannot be activated as the website permissions have been denied. Please visit your browser settings to grant the necessary access.'
+					'Browser notifications cannot be activated as the website permissions have been denied. Please visit your browser settings to grant the necessary access.'
 				);
 				return;
 			}
@@ -106,7 +107,10 @@ export default function Notifications() {
 	return (
 		<SettingsForm title="Notifications" footer={false} savesAtOnce>
 			<SettingsSection first>
-				<SettingRow label="Browser Notifications" description="Allow browser notifications for completed responses.">
+				<SettingRow
+					label="Browser Notifications"
+					description="For channel messages and calendar events, while the app is open in a tab."
+				>
 					{(id) => (
 						<span className="flex items-center gap-3">
 							{isSaved('notificationEnabled') && <SavedNote />}
@@ -118,7 +122,7 @@ export default function Notifications() {
 						</span>
 					)}
 				</SettingRow>
-				<SettingRow label="Notification Sound" description="Play a sound when a response completes.">
+				<SettingRow label="Notification Sound" description="Play a sound for a new channel message.">
 					{(id) => (
 						<span className="flex items-center gap-3">
 							{isSaved('notificationSound') && <SavedNote />}
@@ -136,6 +140,7 @@ export default function Notifications() {
 					)}
 				</SettingRow>
 			</SettingsSection>
+			<ThisDevice />
 			{canWebhooks && (
 				<SettingsSection title="Notification Targets">
 					<div className="flex justify-end">
