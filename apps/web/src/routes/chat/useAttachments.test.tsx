@@ -3,17 +3,24 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Message } from '@/lib/chat/history';
+import { uploadFile } from '@/lib/apis/files';
 import { getUserSettings } from '@/lib/apis/users';
+import type { Message } from '@/lib/chat/history';
 import { pathFiles } from '@/lib/chat/request';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
+import { photoToJpeg } from '@/lib/utils/image';
 import { useAttachments } from './useAttachments';
 
 // An upload that never answers, so the test sees the state while it is in flight.
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 vi.mock('@/lib/apis/files', () => ({ uploadFile: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/lib/apis/users', () => ({ getUserSettings: vi.fn(async () => ({ ui: {} })), updateUserSettings: vi.fn() }));
+// jsdom draws no images: e2e/chat-photos.spec.ts has the real conversion.
+vi.mock('@/lib/utils/image', async (original) => ({
+	...(await original<typeof import('@/lib/utils/image')>()),
+	photoToJpeg: vi.fn()
+}));
 // Each page is processed when the test answers it.
 const pages: ((v: unknown) => void)[] = [];
 vi.mock('@/lib/apis/retrieval', () => ({
@@ -31,6 +38,8 @@ describe('useAttachments', () => {
 	beforeEach(() => {
 		vi.mocked(toast.error).mockClear();
 		vi.mocked(toast.warning).mockClear();
+		vi.mocked(uploadFile).mockClear();
+		vi.mocked(photoToJpeg).mockReset();
 		useAuthStore.setState({
 			status: 'authenticated',
 			token: 't',
@@ -122,7 +131,7 @@ describe('useAttachments', () => {
 		);
 		act(() => result.current.addFiles([image(), new File(['notes'], 'notes.txt', { type: 'text/plain' })]));
 		expect(result.current.files).toEqual([expect.objectContaining({ name: 'notes.txt', status: 'uploading' })]);
-		expect(toast.error).toHaveBeenCalledWith('Selected model(s) do not support image inputs');
+		expect(toast.error).toHaveBeenCalledWith('None of your models can read images.');
 	});
 
 	it('an image is kept when at least one selected model can see images (#219)', () => {
@@ -139,27 +148,131 @@ describe('useAttachments', () => {
 		act(() => result.current.addFiles([image()]));
 		expect(result.current.files).toEqual([expect.objectContaining({ name: 'photo.png', status: 'uploading' })]);
 		expect(toast.warning).toHaveBeenCalledWith('Model(s) are not vision capable');
-		expect(toast.error).not.toHaveBeenCalledWith('Selected model(s) do not support image inputs');
+		expect(toast.error).not.toHaveBeenCalled();
 	});
 
 	it.each([
 		['image/heic', 'photo.heic'],
 		['image/heif', 'photo.heif'],
 		['', 'IMG_0001.HEIC']
-	])('a HEIC image (%s %s) is refused, not uploaded raw, and the other files still go (#220)', (type, name) => {
+	])(
+		'a HEIC image (%s %s) the browser cannot read is refused, not uploaded raw, and the other files still go (#220)',
+		async (type, name) => {
+			vi.mocked(photoToJpeg).mockRejectedValue(new Error('unreadable'));
+			const { result } = renderHook(
+				() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
+				{ wrapper }
+			);
+			act(() =>
+				result.current.addFiles([
+					new File([new Uint8Array([0, 0, 0, 24])], name, { type }),
+					new File(['notes'], 'notes.txt', { type: 'text/plain' })
+				])
+			);
+			await waitFor(() =>
+				expect(result.current.files).toEqual([expect.objectContaining({ name: 'notes.txt', status: 'uploading' })])
+			);
+			expect(toast.error).toHaveBeenCalledWith(
+				'HEIC images are not supported. Convert the image to JPEG or PNG first.'
+			);
+			expect(toast.error).toHaveBeenCalledTimes(1);
+			expect(vi.mocked(uploadFile).mock.calls.map(([, file]) => file.name)).toEqual(['notes.txt']);
+		}
+	);
+
+	it.each([
+		['image/heic', 'IMG_1.heic'],
+		['', 'IMG_1.HEIC']
+	])('a HEIC image (%s %s) the browser can read is uploaded as a JPEG, unscaled', async (type, name) => {
+		const jpeg = new File(['jpeg'], 'IMG_1.jpg', { type: 'image/jpeg' });
+		vi.mocked(photoToJpeg).mockResolvedValue(jpeg);
 		const { result } = renderHook(
 			() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
 			{ wrapper }
 		);
-		act(() =>
-			result.current.addFiles([
-				new File([new Uint8Array([0, 0, 0, 24])], name, { type }),
-				new File(['notes'], 'notes.txt', { type: 'text/plain' })
+		act(() => result.current.addFiles([new File(['heic'], name, { type })]));
+		await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+		expect(vi.mocked(uploadFile).mock.calls[0][1]).toBe(jpeg);
+		expect(photoToJpeg).toHaveBeenCalledWith(expect.anything(), null);
+		expect(result.current.files).toEqual([expect.objectContaining({ name: 'IMG_1.jpg', size: 4 })]);
+	});
+
+	it('a HEIC image is refused like any other image when no selected model can see images', () => {
+		const { result } = renderHook(
+			() => useAttachments({ temporary: false, selectedModels: ['text-only'], models: [blind] as never, chatId: null }),
+			{ wrapper }
+		);
+		act(() => result.current.addFiles([new File(['heic'], 'IMG_1.HEIC', { type: '' })]));
+		expect(result.current.files).toEqual([]);
+		expect(toast.error).toHaveBeenCalledWith('None of your models can read images.');
+	});
+
+	it('a photo taken here is scaled to the default size with compression off, or to the size that is set', async () => {
+		vi.mocked(photoToJpeg).mockResolvedValue(new File(['jpeg'], 'image.jpg', { type: 'image/jpeg' }));
+		const { result } = renderHook(
+			() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
+			{ wrapper }
+		);
+		act(() => result.current.addFiles([image()], { photo: true }));
+		await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+		expect(photoToJpeg).toHaveBeenLastCalledWith(expect.anything(), { width: 2048, height: 2048 });
+
+		act(() => useConfigStore.setState({ config: { file: { image_compression: { width: 800 } } } as never }));
+		act(() => result.current.addFiles([image()], { photo: true }));
+		await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
+		expect(photoToJpeg).toHaveBeenLastCalledWith(expect.anything(), { width: 800, height: null });
+	});
+
+	it("a temporary chat's photo travels as the converted JPEG", async () => {
+		vi.mocked(photoToJpeg).mockResolvedValue(new File(['jpeg'], 'IMG_1.jpg', { type: 'image/jpeg' }));
+		const { result } = renderHook(
+			() => useAttachments({ temporary: true, selectedModels: ['m'], models, chatId: null }),
+			{ wrapper }
+		);
+		act(() => result.current.addFiles([new File(['heic'], 'IMG_1.heic', { type: 'image/heic' })]));
+		await waitFor(() =>
+			expect(result.current.files).toEqual([
+				expect.objectContaining({
+					name: 'IMG_1.jpg',
+					url: `data:image/jpeg;base64,${btoa('jpeg')}`,
+					status: 'uploaded'
+				})
 			])
 		);
-		expect(result.current.files).toEqual([expect.objectContaining({ name: 'notes.txt', status: 'uploading' })]);
-		expect(toast.error).toHaveBeenCalledWith('HEIC images are not supported. Convert the image to JPEG or PNG first.');
-		expect(toast.error).toHaveBeenCalledTimes(1);
+		expect(uploadFile).not.toHaveBeenCalled();
+	});
+
+	it('a photo removed while it converts is not uploaded', async () => {
+		let converted: (file: File) => void = () => {};
+		vi.mocked(photoToJpeg).mockReturnValue(new Promise((resolve) => (converted = resolve)));
+		const { result } = renderHook(
+			() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
+			{ wrapper }
+		);
+		act(() => result.current.addFiles([image()], { photo: true }));
+		act(() => result.current.clear());
+		await act(async () => converted(new File(['jpeg'], 'image.jpg', { type: 'image/jpeg' })));
+		expect(uploadFile).not.toHaveBeenCalled();
+		expect(result.current.files).toEqual([]);
+	});
+
+	it('the size limit counts what a photo became, not what the camera made', async () => {
+		useConfigStore.setState({ config: { file: { max_size: 1 } } as never });
+		const { result } = renderHook(
+			() => useAttachments({ temporary: false, selectedModels: ['m'], models, chatId: null }),
+			{ wrapper }
+		);
+		const large = (name: string) => new File([new Uint8Array(1024 * 1024 + 1)], name, { type: 'image/jpeg' });
+		vi.mocked(photoToJpeg).mockResolvedValueOnce(new File(['small'], 'image.jpg', { type: 'image/jpeg' }));
+		act(() => result.current.addFiles([large('image.jpg')], { photo: true }));
+		await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+		expect(toast.error).not.toHaveBeenCalled();
+
+		vi.mocked(photoToJpeg).mockResolvedValueOnce(large('still-large.jpg'));
+		act(() => result.current.addFiles([large('still-large.jpg')], { photo: true }));
+		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('File size should not exceed 1 MB.'));
+		expect(result.current.files.map((f) => f.name)).toEqual(['image.jpg']);
+		expect(uploadFile).toHaveBeenCalledTimes(1);
 	});
 
 	it('a JPEG whose name ends in .heic is still attached (#220)', () => {

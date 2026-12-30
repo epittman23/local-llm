@@ -17,6 +17,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   including with the phone locked. An admin can still open other members'
   chats (`ENABLE_ADMIN_CHAT_ACCESS` stays on, owner decision), and the guide
   says to tell people before they join. Android is untested.
+- **2026-12-30**: **Photos can be taken into a chat from a phone** (phase 4
+  of [the plan](plans/mobile-app.md)). **Take photo** is in the attach menu
+  on touch devices, and the photo goes as a JPEG of at most 2048 pixels on
+  its longer side, even with Image Compression off. HEIC, refused since
+  #220, is converted to JPEG where the browser can read it, with no added
+  dependency. Image Compression keeps a JPEG a JPEG, where every
+  image it scaled became a PNG. An image no chosen model can read is still refused; the
+  message now names models that can. Checked in Chromium, which cannot read
+  HEIC, and not on an iPhone: that needs phase 1.
 - **2026-12-29** (notifications): **A phone or browser can be told when a
   reply is ready, failed, or needs an answer** (phase 3 of
   [the plan](plans/mobile-app.md)), off until turned on for each device in

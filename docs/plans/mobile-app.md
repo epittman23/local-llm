@@ -1,7 +1,8 @@
 # Plan: a phone app
 
 > **Status: phases 2 and 3 built 2026-12-29, phase 1 done and all three used
-> on an iPhone 2026-12-30; the rest planned.** Written 2026-12-29 from the owner's answers
+> on an iPhone 2026-12-30; phase 4 built 2026-12-30, not yet checked on an
+> iPhone; the rest planned.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -278,6 +279,12 @@ is in use.
 - Take photo, scaling down, HEIC, and the clearer refusal for a text-only
   model.
 - On the iPhone: a photographed math problem sent to a vision model.
+
+As built: the default largest size is 2048 pixels on the longer side. HEIC
+is scaled only by an Image Compression size, or when a side is over 4096
+pixels, since iOS draws no larger square canvas. Image Compression now
+keeps a JPEG a JPEG; any other format it scales still becomes a PNG. Max Upload
+Size is compared with the converted photo, not the original.
 
 ### Phase 5: the server at phone width
 
