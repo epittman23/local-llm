@@ -5,6 +5,7 @@ import logging
 import random
 import sys
 import time
+from typing import Any
 from urllib.parse import urlsplit
 
 import socketio
@@ -546,6 +547,12 @@ async def connect(sid, environ, auth):
             await sio.enter_room(sid, f'user:{user.id}')
 
 
+def _renew_session(sid: str, user: dict) -> None:
+    """Write the session's user again, keeping what its page reported (page_state), which only the pool holds."""
+    page = (SESSION_POOL.get(sid) or {}).get('page')
+    SESSION_POOL[sid] = {**user, 'page': page} if page else user
+
+
 @sio.on('user-join')
 async def user_join(sid, data):
     auth = data.get('auth')
@@ -573,7 +580,7 @@ async def user_join(sid, data):
         'last_seen_at': int(time.time()),
     }
 
-    SESSION_POOL[sid] = socket_user
+    _renew_session(sid, socket_user)
     await sio.save_session(sid, {'user': socket_user, 'token': _token_claims(auth['token'])})
     await sio.enter_room(sid, f'user:{user.id}')
 
@@ -605,8 +612,40 @@ async def heartbeat(sid, data):
         return
     user = await get_socket_session_user(sid)
     if user:
-        SESSION_POOL[sid] = {**user, 'last_seen_at': int(time.time())}
+        _renew_session(sid, {**user, 'last_seen_at': int(time.time())})
         await Users.update_last_active_by_id(user['id'])
+
+
+def _page_state(data: Any, now: float) -> dict:
+    """What a page says about itself, timed by this server's clock."""
+    data = data if isinstance(data, dict) else {}
+    idle = data.get('idle')
+    known = isinstance(idle, int | float) and not isinstance(idle, bool) and 0 <= idle <= now
+    device = data.get('device')
+    return {
+        'visible': data.get('visible') is True,
+        'at': now,
+        'used_at': now - idle if known else 0,
+        'device': device if isinstance(device, str) and len(device) <= 64 else None,
+    }
+
+
+@sio.event
+async def page_state(sid, data):
+    """Whether this page is on screen and when it was last used, so its user's phone is not told what they see."""
+    session = SESSION_POOL.get(sid)
+    if session:
+        SESSION_POOL[sid] = {**session, 'page': _page_state(data, time.time())}
+
+
+def get_user_pages(user_id: str) -> dict[str, dict]:
+    """The user's connected pages that reported their state, by socket session."""
+    pages = {}
+    for sid in get_session_ids_by_user_id(user_id):
+        entry = SESSION_POOL.get(sid) or {}
+        if entry.get('id') == user_id and entry.get('page'):
+            pages[sid] = entry['page']
+    return pages
 
 
 @sio.on('join-channels')

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { Spinner } from '@/components/common/Spinner';
+import { useSmUp } from '@/components/layout/SidePanel';
 import { Disclosure, FormField } from '@/components/settings/formFields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,12 +27,14 @@ import { errorMessage } from '@/lib/apis/errors';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useCopy } from '@/lib/ui/useCopy';
 import { useFieldErrors } from '@/lib/ui/useFieldErrors';
+import { cn } from '@/lib/utils';
 import { routePaths } from '@/routes/routePaths';
 import { ChoiceSelect, FlagLabel } from './fields';
 import { ProfilesPanel } from './ProfilesPanel';
 import { argvToText, type DefinitionKey, FIELD_META, isEditParam, showValue } from './profileForm';
 import { speculativeOnly } from './resultLinks';
 import { type LogLine, ServeLog } from './ServeLog';
+import { SwitchProfileDialog } from './SwitchProfileDialog';
 
 const CHECK_POLL_MS = 5000;
 const PREVIEW_DEBOUNCE_MS = 300;
@@ -100,6 +103,10 @@ const profileLabel = (entry: ProfileEntry) =>
  * never starts anything. `?edit=<profile>&def.<field>=` opens Manage
  * profiles on a prefilled new version (B-D8; ProfilesPanel).
  *
+ * At phone width the profile's details and the overrides fold away and Start
+ * comes before the preview, so what a phone is for (what runs, Start, Stop,
+ * Switch profile) takes no long scroll (docs/plans/mobile-app.md, phase 5).
+ *
  * "download weights" is not here: there is no backend endpoint for it.
  * docs/guides/model-downloads.md remains the documented path.
  */
@@ -130,6 +137,8 @@ export function ServePage() {
 	// The profile a link's flags were chosen for: another model may have no use for them (MTP needs its head).
 	const [linkProfile, setLinkProfile] = useState(() => params.get('profile') ?? '');
 	const [actionError, setActionError] = useState<{ title: string; reason: string } | null>(null);
+	const switchButton = useRef<HTMLButtonElement>(null);
+	const [switchOpen, setSwitchOpen] = useState(false);
 	const [profilesPanelOpen, setProfilesPanelOpen] = useState(() => params.has('edit'));
 
 	const profilesQuery = useQuery({
@@ -317,6 +326,7 @@ export function ServePage() {
 
 	// FRM-2: Start shows every wrong override and focuses the first, instead of sending it.
 	const start = () => {
+		if (!valid) setOverridesOpen(true);
 		if (!submit()) return;
 		startMutation.mutate();
 	};
@@ -335,10 +345,155 @@ export function ServePage() {
 		);
 	};
 
+	const refreshServer = () => {
+		void queryClient.invalidateQueries({ queryKey: ['serve-check'] });
+		void queryClient.invalidateQueries({ queryKey: ['live'] });
+	};
+	// Another server answers next: its log starts again, and it runs without the last one's overrides.
+	const switched = (profile: string) => {
+		setActionError(null);
+		setSelectedProfile(profile);
+		setNumbers({ ngl: '', ctx: '', threads: '', parallel: '' });
+		setOt('');
+		setReasoning('');
+		setSpec('');
+		void startLogStream();
+		refreshServer();
+	};
+
+	const wide = useSmUp();
+	// The ones Start would send: a reasoning or spec value the profile has no use for is not.
+	const overridden = Object.keys(form).filter((key) => key !== 'profile').length;
+	// On a phone: open when a link brought overrides, and by Start when one is wrong.
+	const [overridesOpen, setOverridesOpen] = useState(overridden > 0);
+
 	const port = (checkQuery.data?.port as number | undefined) ?? 8090;
 	const locked = running;
 	const lockHelp = 'Stop the server to change the profile or overrides.';
 	const reasoningDefault = definition?.reasoning_effort_default;
+	const others = entries.filter((e) => e.profile.name !== shownProfile);
+
+	const launchPreview = (
+		<LaunchPreview
+			loading={previewQuery.fetchStatus === 'fetching'}
+			invalid={!valid}
+			preview={previewQuery.data ?? null}
+			error={previewQuery.isError ? previewQuery.error : null}
+		/>
+	);
+	const checkButton = (
+		<Button variant="ghost" onClick={() => checkQuery.refetch()} disabled={checkQuery.isFetching}>
+			{checkQuery.isFetching ? 'Checking…' : 'Check status'}
+		</Button>
+	);
+	const actionFailure = actionError && (
+		<div role="alert" className="text-danger text-dense flex items-start gap-1.5">
+			<CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+			<p>
+				{actionError.title}: {actionError.reason}
+			</p>
+		</div>
+	);
+	const overridesHelp = locked
+		? lockHelp
+		: 'One-off changes for this start. Leave a field empty to use the profile’s value.';
+	const overrideFields = (
+		<fieldset disabled={locked} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+			{NUMBER_FIELDS.map((field) => {
+				const meta = NUMBER_META[field];
+				const profileValue = definition ? showValue(meta.key, definition[meta.key]) : '';
+				return (
+					<FormField
+						key={field}
+						id={`serve-${field}`}
+						label={<FlagLabel label={meta.label} flag={meta.flag} />}
+						optional
+						error={errors[field]}
+						help={definition ? `The profile uses ${profileValue}.` : undefined}
+					>
+						{(props) => (
+							<Input
+								{...props}
+								{...fieldEvents(field)}
+								inputMode="numeric"
+								autoComplete="off"
+								placeholder={profileValue === '–' ? '' : profileValue}
+								value={numbers[field]}
+								onChange={(e) => setNumbers((n) => ({ ...n, [field]: e.target.value }))}
+							/>
+						)}
+					</FormField>
+				);
+			})}
+			<FormField
+				id="serve-ot"
+				className="sm:col-span-2"
+				label={<FlagLabel label="Override tensors" flag="-ot" />}
+				optional
+				help={
+					definition?.override_tensors
+						? 'Replaces the profile’s pattern, shown as the example.'
+						: 'A tensor pattern and where its tensors go, such as blk\\.1[0-9]\\.ffn_.*=CPU.'
+				}
+			>
+				{(props) => (
+					<Input
+						{...props}
+						autoComplete="off"
+						className="font-mono"
+						placeholder={definition?.override_tensors ?? ''}
+						value={ot}
+						onChange={(e) => setOt(e.target.value)}
+					/>
+				)}
+			</FormField>
+			<FormField
+				id="serve-reasoning"
+				label="Reasoning effort"
+				help={noThinking ? 'This model has no thinking budget to set.' : undefined}
+			>
+				{(props) => (
+					<ChoiceSelect
+						{...props}
+						value={noThinking ? '' : reasoning}
+						onChange={setReasoning}
+						disabled={locked || noThinking}
+						options={[
+							['', reasoningDefault ? `Default (${reasoningDefault})` : 'Default'],
+							['low', 'Low'],
+							['medium', 'Medium'],
+							['high', 'High']
+						]}
+					/>
+				)}
+			</FormField>
+			<FormField
+				id="serve-spec"
+				label="Speculative decoding"
+				help={
+					linkedSpec
+						? 'From the link: these flags replace the profile’s for this run.'
+						: noSpec
+							? 'This profile has no speculative decoding to turn off.'
+							: undefined
+				}
+			>
+				{(props) => (
+					<ChoiceSelect
+						{...props}
+						value={noSpec && !linkedSpec ? '' : shownSpec}
+						onChange={setSpec}
+						disabled={locked || (noSpec && !linkApplies)}
+						options={[
+							['', noSpec ? 'Default (off)' : 'Default (the profile’s flags)'],
+							...(noSpec ? [] : [['off', 'Off'] as const]),
+							...(linkApplies ? [[specFromLink, specFromLink] as const] : [])
+						]}
+					/>
+				)}
+			</FormField>
+		</fieldset>
+	);
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -360,6 +515,33 @@ export function ServePage() {
 				configId={run?.config_id ?? null}
 				startedAt={run?.started_at ?? null}
 				port={port}
+				actions={
+					<>
+						<div className="flex flex-wrap items-center gap-2">
+							<Button
+								variant="outline"
+								onClick={() => stopMutation.mutate()}
+								disabled={stopMutation.isPending}
+								aria-busy={stopMutation.isPending || undefined}
+							>
+								{stopMutation.isPending && <Spinner className="size-3.5" />}
+								{stopMutation.isPending ? 'Stopping…' : 'Stop server'}
+							</Button>
+							{others.length > 0 && (
+								<Button
+									ref={switchButton}
+									variant="outline"
+									onClick={() => setSwitchOpen(true)}
+									disabled={stopMutation.isPending}
+								>
+									Switch profile
+								</Button>
+							)}
+							{checkButton}
+						</div>
+						{actionFailure}
+					</>
+				}
 			/>
 
 			{profilesQuery.isError ? (
@@ -403,113 +585,37 @@ export function ServePage() {
 								</p>
 							</StatusNotice>
 						)}
-						{definition && <ProfileSummary definition={definition} />}
+						{definition &&
+							(wide ? (
+								<ProfileSummary definition={definition} className="rounded-lg border p-3" />
+							) : (
+								<Disclosure title="Profile details" description={`Version ${definition.version}`} level={3}>
+									<ProfileSummary definition={definition} />
+								</Disclosure>
+							))}
 					</section>
 
-					<section aria-labelledby="serve-overrides-heading" className="flex min-w-0 flex-col gap-3">
-						<div>
-							<h3 id="serve-overrides-heading" className="font-strong">
-								Overrides
-							</h3>
-							<p className="text-foreground-muted text-dense mt-1">
-								{locked ? lockHelp : 'One-off changes for this start. Leave a field empty to use the profile’s value.'}
-							</p>
-						</div>
-						<fieldset disabled={locked} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-							{NUMBER_FIELDS.map((field) => {
-								const meta = NUMBER_META[field];
-								const profileValue = definition ? showValue(meta.key, definition[meta.key]) : '';
-								return (
-									<FormField
-										key={field}
-										id={`serve-${field}`}
-										label={<FlagLabel label={meta.label} flag={meta.flag} />}
-										optional
-										error={errors[field]}
-										help={definition ? `The profile uses ${profileValue}.` : undefined}
-									>
-										{(props) => (
-											<Input
-												{...props}
-												{...fieldEvents(field)}
-												inputMode="numeric"
-												autoComplete="off"
-												placeholder={profileValue === '–' ? '' : profileValue}
-												value={numbers[field]}
-												onChange={(e) => setNumbers((n) => ({ ...n, [field]: e.target.value }))}
-											/>
-										)}
-									</FormField>
-								);
-							})}
-							<FormField
-								id="serve-ot"
-								className="sm:col-span-2"
-								label={<FlagLabel label="Override tensors" flag="-ot" />}
-								optional
-								help={
-									definition?.override_tensors
-										? 'Replaces the profile’s pattern, shown as the example.'
-										: 'A tensor pattern and where its tensors go, such as blk\\.1[0-9]\\.ffn_.*=CPU.'
-								}
+					<section aria-label="Overrides" className="flex min-w-0 flex-col gap-3">
+						{wide ? (
+							<>
+								<div>
+									<h3 className="font-strong">Overrides</h3>
+									<p className="text-foreground-muted text-dense mt-1">{overridesHelp}</p>
+								</div>
+								{overrideFields}
+							</>
+						) : (
+							<Disclosure
+								title="Overrides"
+								description={overridesHelp}
+								level={3}
+								meta={overridden > 0 && <Badge variant="secondary">{overridden} set</Badge>}
+								open={overridesOpen}
+								onOpenChange={setOverridesOpen}
 							>
-								{(props) => (
-									<Input
-										{...props}
-										autoComplete="off"
-										className="font-mono"
-										placeholder={definition?.override_tensors ?? ''}
-										value={ot}
-										onChange={(e) => setOt(e.target.value)}
-									/>
-								)}
-							</FormField>
-							<FormField
-								id="serve-reasoning"
-								label="Reasoning effort"
-								help={noThinking ? 'This model has no thinking budget to set.' : undefined}
-							>
-								{(props) => (
-									<ChoiceSelect
-										{...props}
-										value={noThinking ? '' : reasoning}
-										onChange={setReasoning}
-										disabled={locked || noThinking}
-										options={[
-											['', reasoningDefault ? `Default (${reasoningDefault})` : 'Default'],
-											['low', 'Low'],
-											['medium', 'Medium'],
-											['high', 'High']
-										]}
-									/>
-								)}
-							</FormField>
-							<FormField
-								id="serve-spec"
-								label="Speculative decoding"
-								help={
-									linkedSpec
-										? 'From the link: these flags replace the profile’s for this run.'
-										: noSpec
-											? 'This profile has no speculative decoding to turn off.'
-											: undefined
-								}
-							>
-								{(props) => (
-									<ChoiceSelect
-										{...props}
-										value={noSpec && !linkedSpec ? '' : shownSpec}
-										onChange={setSpec}
-										disabled={locked || (noSpec && !linkApplies)}
-										options={[
-											['', noSpec ? 'Default (off)' : 'Default (the profile’s flags)'],
-											...(noSpec ? [] : [['off', 'Off'] as const]),
-											...(linkApplies ? [[specFromLink, specFromLink] as const] : [])
-										]}
-									/>
-								)}
-							</FormField>
-						</fieldset>
+								{overrideFields}
+							</Disclosure>
+						)}
 						{refusedLinkSpec && (
 							<StatusNotice tone="warning" title="Not taken from the link">
 								<p>
@@ -523,28 +629,10 @@ export function ServePage() {
 				</div>
 			)}
 
+			{!running && wide && launchPreview}
 			{!running && (
-				<LaunchPreview
-					loading={previewQuery.fetchStatus === 'fetching'}
-					invalid={!valid}
-					preview={previewQuery.data ?? null}
-					error={previewQuery.isError ? previewQuery.error : null}
-				/>
-			)}
-
-			<div className="flex flex-col gap-2">
-				<div className="flex flex-wrap items-center gap-2">
-					{running ? (
-						<Button
-							variant="outline"
-							onClick={() => stopMutation.mutate()}
-							disabled={stopMutation.isPending}
-							aria-busy={stopMutation.isPending || undefined}
-						>
-							{stopMutation.isPending && <Spinner className="size-3.5" />}
-							{stopMutation.isPending ? 'Stopping…' : 'Stop server'}
-						</Button>
-					) : (
+				<div className="flex flex-col gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<Button
 							onClick={start}
 							disabled={startMutation.isPending || !selectedProfile}
@@ -553,23 +641,23 @@ export function ServePage() {
 							{startMutation.isPending && <Spinner className="size-3.5" />}
 							{startMutation.isPending ? 'Starting…' : 'Start'}
 						</Button>
-					)}
-					<Button variant="ghost" onClick={() => checkQuery.refetch()} disabled={checkQuery.isFetching}>
-						{checkQuery.isFetching ? 'Checking…' : 'Check status'}
-					</Button>
-				</div>
-				{actionError && (
-					<div role="alert" className="text-danger text-dense flex items-start gap-1.5">
-						<CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-						<p>
-							{actionError.title}: {actionError.reason}
-						</p>
+						{checkButton}
 					</div>
-				)}
-			</div>
+					{actionFailure}
+				</div>
+			)}
+			{!running && !wide && launchPreview}
 
 			<ServeLog lines={logLines} streaming={streaming} />
 
+			<SwitchProfileDialog
+				open={switchOpen}
+				onOpenChange={setSwitchOpen}
+				profiles={others.map((e) => [e.profile.name, profileLabel(e)] as const)}
+				onSwitched={switched}
+				onFailed={refreshServer}
+				returnFocusTo={() => switchButton.current ?? document.getElementById('serve-profile')}
+			/>
 			<ProfilesPanel open={profilesPanelOpen} onOpenChange={closeProfiles} />
 		</div>
 	);
@@ -591,7 +679,8 @@ function ServerStatus({
 	profile,
 	configId,
 	startedAt,
-	port
+	port,
+	actions
 }: {
 	loading: boolean;
 	failed: unknown;
@@ -603,23 +692,29 @@ function ServerStatus({
 	configId: string | null;
 	startedAt: number | null;
 	port: number;
+	/** Shown while a model is served: Stop, Switch profile and Check status. */
+	actions: ReactNode;
 }) {
 	const { copied, copy } = useCopy();
 	const endpoint = `http://127.0.0.1:${port}/v1`;
 	if (failed) {
+		// Served when last seen, so it can still be stopped.
 		return (
-			<StatusNotice
-				tone="danger"
-				title="Couldn't check the server"
-				details={errorMessage(failed)}
-				action={
-					<Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
-						{retrying ? 'Checking…' : 'Check again'}
-					</Button>
-				}
-			>
-				<p>Whether a model is being served is not known. The backend may be restarting.</p>
-			</StatusNotice>
+			<div className="flex flex-col gap-3">
+				<StatusNotice
+					tone="danger"
+					title="Couldn't check the server"
+					details={errorMessage(failed)}
+					action={
+						<Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
+							{retrying ? 'Checking…' : 'Check again'}
+						</Button>
+					}
+				>
+					<p>Whether a model is being served is not known. The backend may be restarting.</p>
+				</StatusNotice>
+				{running && actions}
+			</div>
 		);
 	}
 	const badge = loading ? (
@@ -657,8 +752,9 @@ function ServerStatus({
 					<p className="text-foreground-muted text-dense">Loading the model; the log below shows how far it is.</p>
 				)}
 			</div>
+			{running && actions}
 			{running && (
-				<dl className="grid gap-x-6 gap-y-2 text-dense sm:grid-cols-[auto_1fr]">
+				<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-dense">
 					<StatusRow label="Configuration">
 						{configId ? <span className="font-mono">{configId}</span> : 'Not recorded yet'}
 					</StatusRow>
@@ -698,10 +794,10 @@ function StatusRow({ label, children }: { label: string; children: ReactNode }) 
 }
 
 /** Every field of the selected profile's current version in words, then its notes (#1051: nothing below a fold). */
-function ProfileSummary({ definition }: { definition: ProfileEntry['version'] }) {
+function ProfileSummary({ definition, className }: { definition: ProfileEntry['version']; className?: string }) {
 	const keys = (Object.keys(FIELD_META) as DefinitionKey[]).filter((key) => key !== 'notes');
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border p-3">
+		<div className={cn('flex flex-col gap-3', className)}>
 			<p className="text-foreground-muted text-dense">Version {definition.version}</p>
 			<dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-dense">
 				{keys.map((key) => (

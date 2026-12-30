@@ -22,7 +22,7 @@ from local_llm.utils import middleware
 SAVED_CHAT = 'chat-1'
 
 
-def _run(monkeypatch, message: dict, *, finish_reason='stop', usage=None):
+def _run(monkeypatch, message: dict, *, finish_reason='stop', usage=None, **extra):
     saved: list[dict] = []
     emitted: list[dict] = []
     failed: list[str] = []
@@ -48,7 +48,7 @@ def _run(monkeypatch, message: dict, *, finish_reason='stop', usage=None):
     monkeypatch.setattr(middleware, 'publish_chat_finished_event', nothing)
     monkeypatch.setattr(middleware, 'outlet_filter_handler', nothing)
     monkeypatch.setattr(middleware, 'background_tasks_handler', nothing)
-    monkeypatch.setattr(middleware, '_publish_chat_failed', chat_failed)
+    monkeypatch.setattr(middleware, 'publish_chat_failed', chat_failed)
 
     ctx = {
         'request': SimpleNamespace(state=SimpleNamespace()),
@@ -60,6 +60,7 @@ def _run(monkeypatch, message: dict, *, finish_reason='stop', usage=None):
     response = {
         'choices': [{'message': {'role': 'assistant', **message}, 'finish_reason': finish_reason}],
         **({'usage': usage} if usage else {}),
+        **extra,
     }
     asyncio.run(middleware.non_streaming_chat_response_handler(response, ctx))
     _run.failed = failed
@@ -128,3 +129,15 @@ def test_provider_reasoning_details_are_kept_on_a_reply_without_text(monkeypatch
     done_saves, _ = _finished(saved, emitted)
     (reasoning,) = [item for item in done_saves[0]['output'] if item['type'] == 'reasoning']
     assert reasoning['reasoning_details'] == details
+
+
+def test_a_null_error_beside_a_good_reply_is_not_a_failure(monkeypatch):
+    saved, emitted = _run(monkeypatch, {'content': 'Hello'}, error=None)
+    assert _run.failed == []
+    assert not any('error' in data for data in saved)
+    assert len(_finished(saved, emitted)[1]) == 1
+
+
+def test_a_provider_error_is_a_failure_in_its_own_words(monkeypatch):
+    _run(monkeypatch, {'content': ''}, error={'message': 'no credit', 'code': 402})
+    assert _run.failed == ['no credit']

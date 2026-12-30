@@ -25,4 +25,5 @@ experiments/<name>/
 
 | Experiment | Date | Question |
 |---|---|---|
+| [react-native-chat](react-native-chat/report.md) | 2026-12-30 | Whether a native phone app is worth its cost next to the installed web app (not yet run on a phone) |
 | [ling3-files-and-tools](ling3-files-and-tools/report.md) | 2026-12-10 | How ling3 answers about an attached paper: retrieval against full context, tool calls, a router |

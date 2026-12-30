@@ -1,7 +1,8 @@
 # Plan: a phone app
 
-> **Status: phase 2 built 2026-12-29, not yet checked on an iPhone; the
-> rest planned.** Written 2026-12-29 from the owner's answers
+> **Status: phases 2 and 3 built 2026-12-29, phase 1 done and all three used
+> on an iPhone 2026-12-30; phases 4 and 5 built 2026-12-30, not yet checked on
+> an iPhone; phase 6 written, its comparison to come.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -52,6 +53,8 @@ Sources, read 2026-12-29:
 
 ## What exists today
 
+As it was before phase 2, on 2026-12-29:
+
 | Area | Today | Where |
 |---|---|---|
 | Phone layout | A phone bar with a drawer, 44 px touch targets, and Playwright specs at phone width. No use of the iPhone's safe areas or the visual viewport | `components/layout/AppShell.tsx`, `apps/web/e2e/` |
@@ -80,7 +83,8 @@ the router, and `LLLM_BACKEND_HOST` is not changed.
   phone, then signs in to their own local-llm account.
 - **The chat socket accepts a page only when its `Origin` matches the
   request's `Host`** (`socket_cors_origins`). Whether `tailscale serve` keeps
-  `Host` is unconfirmed, so phase 1 checks it first. If it does not, the
+  `Host` was unconfirmed when this was written, so phase 1 checked it first (it does;
+  see Phase 1). If it does not, the
   address has to go in `CORS_ALLOW_ORIGIN`, which `make backend` sets itself
   today, so that would take a Makefile change (a gate file; see "PR gate").
   The check itself is not loosened.
@@ -226,6 +230,19 @@ that stays open until phase 1 is done.
   should be able to open other members' chats (on today, above) before
   anyone joins.
 
+As done (2026-12-30): `tailscale serve` keeps `Host`, so the chat socket
+accepts the page and neither the Makefile nor `CORS_ALLOW_ORIGIN` changed.
+Another site's `Origin` is still refused. The backend listens on loopback,
+Serve only on the Tailscale interface, and the address has no public DNS
+record. The owner added the app to an iPhone's home screen, signed in, had a
+reply stream, got the test notification and one for a reply that finished
+with the phone locked, and chatted over mobile data. Not reported on: turning
+the phone, and coming back to a reply still being written. The cookies keep
+their defaults (`lax`, not marked `Secure`): the same backend is used at
+`http://127.0.0.1:4000`, and Serve publishes the address over HTTPS only.
+An admin can still open other members' chats (owner decision); the guide says
+to tell people before they join.
+
 ### Phase 2: installable
 
 - The manifest, safe areas, keyboard, reconnecting, and the Settings
@@ -247,11 +264,27 @@ that stays open until phase 1 is done.
 - On the iPhone: a reply that finishes with the phone locked.
 - Reviewed as a security change (`reviewer` on Opus).
 
+As built: a page reports itself every 5 s while on screen, and a report
+counts for 12 s. The new event is `chat.needs_answer`. The old switch was
+reworded, not rewired: it is for channel messages and calendar events. A
+person keeps up to 20 devices. An address of an open push service is refused
+unless it is one of the four named above, so a browser with another service
+cannot be told. The desktop app's window has no push service and says so.
+If the laptop's connection drops and returns during a reply, the page that
+asked is no longer recognised, so the phone may be told although the laptop
+is in use.
+
 ### Phase 4: photos and files
 
 - Take photo, scaling down, HEIC, and the clearer refusal for a text-only
   model.
 - On the iPhone: a photographed math problem sent to a vision model.
+
+As built: the default largest size is 2048 pixels on the longer side. HEIC
+is scaled only by an Image Compression size, or when a side is over 4096
+pixels, since iOS draws no larger square canvas. Image Compression now
+keeps a JPEG a JPEG; any other format it scales still becomes a PNG. Max Upload
+Size is compared with the converted photo, not the original.
 
 ### Phase 5: the server at phone width
 
@@ -259,10 +292,22 @@ that stays open until phase 1 is done.
   standard. Skipped if #1246 is built first; its needs are then checked
   there.
 
+As built: Live already worked at 390 px and is unchanged. On Serve, Stop was
+three screens down; it is now beside the state at the top, with a new
+**Switch profile** that uses the model picker's switch and its words. At
+phone width the profile's details and the overrides are folded away, and
+Start comes before the preview. The job in progress is the section's status
+chip, as before. For #1246: keep the state, Stop and Switch profile on the
+first screen.
+
 ### Phase 6: the React Native prototype
 
 - The experiment and its report. The code can be written without the
   laptop; running it on the iPhone needs phase 1 and Expo Go.
+
+Written 2026-12-30: [the prototype and its report](../../experiments/react-native-chat/report.md).
+It has run in a browser only. The comparison on the iPhone, and with it the
+owner's decision, is still to come.
 
 ## Risks and how they are handled
 

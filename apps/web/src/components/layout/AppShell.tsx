@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthGate } from '@/lib/auth/useAuthGate';
+import { usePush } from '@/lib/push/usePush';
 import { useUserSettings } from '@/lib/settings/userSettings';
 import { useSettingsUrl } from '@/lib/settings/useSettingsUrl';
 import { useSocketReady } from '@/lib/socket/SocketProvider';
@@ -62,6 +63,7 @@ export function AppShell() {
 	const authStatus = useAuthGate();
 	useSettingsUrl();
 	useKeyboardInset();
+	usePush();
 	useChannelUnreadEvents();
 	useCalendarAlerts();
 	// The socket connects once the shell and its route have attached their

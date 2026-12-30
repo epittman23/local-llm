@@ -39,7 +39,12 @@ const handListed: IndexedSetting[] = [
 	},
 	{ tab: 'general', label: 'System prompt', description: 'Default instructions for new chats' },
 	{ tab: 'general', label: 'Model parameters', description: 'Temperature, top p, max tokens, advanced parameters' },
-	{ tab: 'notifications', label: 'Browser Notifications', description: 'Notify when a response completes' },
+	{ tab: 'notifications', label: 'Browser Notifications', description: 'Channel messages and calendar events' },
+	{
+		tab: 'notifications',
+		label: 'Reply notifications',
+		description: 'Tell this phone or computer when a response completes, push'
+	},
 	{ tab: 'notifications', label: 'Notification Sound', description: 'Play a sound, chime' },
 	{ tab: 'notifications', label: 'Notification Targets', description: 'Webhooks' },
 	{ tab: 'shortcuts', label: 'Keyboard Shortcuts', description: 'Hotkeys, key bindings' },

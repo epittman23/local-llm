@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "local-llm prototype",
+    "slug": "local-llm-prototype",
+    "version": "0.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true }
+  }
+}

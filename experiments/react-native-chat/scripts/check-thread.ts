@@ -1,0 +1,22 @@
+import { ask, apply, branch, EMPTY, readThread, fail } from '../app/src/thread';
+import { serverAddress } from '../app/src/backend';
+const eq=(n:string,a:unknown,b:unknown)=>{
+	const ok=JSON.stringify(a)===JSON.stringify(b);
+	if(!ok) process.exitCode=1;
+	console.log(ok?'ok':'BAD',n,ok?'':JSON.stringify(a));
+};
+let {thread:t}=ask(EMPTY,'hi','m',{user:'u',reply:'r'},1);
+const ev=(type:string,data:any,message_id='r')=>({message_id,data:{type,data}});
+t=apply(t,ev('chat:completion',{choices:[{delta:{content:'a'}}]})); t=apply(t,ev('chat:completion',{choices:[{delta:{content:'b'}}]}));
+eq('deltas add up',t.messages.r.content,'ab');
+t=apply(t,ev('response:completion',{type:'response.output_text.delta',delta:'c'})); t=apply(t,ev('response:completion',{type:'response.reasoning_text.delta',delta:'no'}));
+eq('streamed text, no reasoning',t.messages.r.content,'abc');
+t=apply(t,ev('chat:completion',{done:true,output:[{type:'reasoning',content:[{text:'no'}]},{type:'message',content:[{text:'x'}]},{type:'message',content:[{text:'y'}]}]}));
+eq('output wins, no reasoning',[t.messages.r.content,t.messages.r.done],['x\ny',true]);
+eq('done stays',apply(t,ev('chat:completion',{usage:{}})).messages.r.done,true);
+eq('other message ignored',apply(t,ev('chat:completion',{content:'z'},'q'))===t,true);
+eq('error',fail(t,'r',{error:{message:'boom'}}).messages.r.error,'boom');
+eq('branch',branch(t).map(m=>m.id),['u','r']);
+eq('stored failure is over',readThread({chat:{history:{currentId:'a',messages:{a:{id:'a',role:'assistant',content:'',error:{content:'e'}}}}}}).messages.a.done,true);
+eq('cycle ends',branch({currentId:'a',messages:{a:{id:'a',parentId:'b'},b:{id:'b',parentId:'a'}} as any}).length,2);
+for (const [i,o] of [['laptop.x.ts.net','https://laptop.x.ts.net'],['http://localhost:4000/','http://localhost:4000'],['http://192.168.1.2:4000',null],['http://localhost@evil.com',null],['https://a.b/path',null],['HTTPS://A.b','https://A.b']] as const) eq(i,(serverAddress(i) as any).url??null,o);

@@ -11030,6 +11030,13 @@
     }
    ],
    [
+    "publish_chat_failed",
+    "u1",
+    "local:abc",
+    "a1",
+    "payload exploded"
+   ],
+   [
     "has_active_tasks",
     "local:abc",
     false
@@ -11255,6 +11262,13 @@
     true
    ],
    [
+    "publish_chat_failed",
+    "u1",
+    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+    "a1",
+    "payload exploded"
+   ],
+   [
     "has_active_tasks",
     "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
     false
@@ -11473,6 +11487,13 @@
      }
     ],
     {}
+   ],
+   [
+    "publish_chat_failed",
+    "u1",
+    "7f1c0d9e-3b5a-4c1e-9a2f-0b8d6e4c2a10",
+    "a1",
+    "payload exploded"
    ],
    [
     "has_active_tasks",
