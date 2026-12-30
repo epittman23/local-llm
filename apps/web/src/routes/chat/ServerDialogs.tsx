@@ -22,8 +22,7 @@ type Question = {
 	allow_other?: boolean;
 };
 type Answer =
-	| { type: 'option'; option_index: number; label: string; description?: string }
-	| { type: 'other'; text: string };
+	{ type: 'option'; option_index: number; label: string; description?: string } | { type: 'other'; text: string };
 
 /**
  * What a function or tool on the server can ask of the user mid-reply

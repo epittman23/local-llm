@@ -25,10 +25,7 @@ export const LOAD_POLL_MS = 2000;
 export const LOAD_LIMIT_MS = 15 * 60_000;
 
 type Phase =
-	| { kind: 'ask' }
-	| { kind: 'loading' }
-	| { kind: 'failed'; message: string; error?: unknown }
-	| { kind: 'unlisted' };
+	{ kind: 'ask' } | { kind: 'loading' } | { kind: 'failed'; message: string; error?: unknown } | { kind: 'unlisted' };
 
 /**
  * "This model is not being served. Serve it now?" for a local model the
