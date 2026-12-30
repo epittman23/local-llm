@@ -1,6 +1,6 @@
 # Plan: a phone app
 
-> **Status: phases 2 and 3 built 2026-12-29 and phase 4 2026-12-30, not yet
+> **Status: phases 2 and 3 built 2026-12-29 and phases 4 and 5 2026-12-30, not yet
 > checked on an iPhone; the rest planned.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
@@ -276,6 +276,14 @@ Size is compared with the converted photo, not the original.
 - Serve and Live at 390 px, with the four data states of the interface
   standard. Skipped if #1246 is built first; its needs are then checked
   there.
+
+As built: Live already worked at 390 px and is unchanged. On Serve, Stop was
+three screens down; it is now beside the state at the top, with a new
+**Switch profile** that uses the model picker's switch and its words. At
+phone width the profile's details and the overrides are folded away, and
+Start comes before the preview. The job in progress is the section's status
+chip, as before. For #1246: keep the state, Stop and Switch profile on the
+first screen.
 
 ### Phase 6: the React Native prototype
 

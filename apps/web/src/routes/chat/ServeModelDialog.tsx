@@ -14,20 +14,15 @@ import {
 	DialogTitle
 } from '@/components/ui/dialog';
 import { getModels } from '@/lib/apis';
-import { checkServe, previewSwitch, type ServeJob, switchServe } from '@/lib/apis/benchmarks';
+import { checkServe, previewSwitch, switchServe } from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { SwitchEffects } from '@/routes/benchmarks/SwitchEffects';
 import { routePaths } from '@/routes/routePaths';
 import type { ChatModel } from './useModels';
 
 /** How often the load is checked, and how long it may take (the large MoE profiles take minutes on the laptop). */
 export const LOAD_POLL_MS = 2000;
 export const LOAD_LIMIT_MS = 15 * 60_000;
-
-const JOB_WORDS: Record<ServeJob, (current: string | null) => string> = {
-	tests: (current) => `The Tests run${current ? ` on ${current}` : ''} will stop.`,
-	tune: () => 'The Tune sweep will stop; it can be resumed from the Tune page.',
-	prescreen: () => 'The pre-screen will stop.'
-};
 
 type Phase =
 	| { kind: 'ask' }
@@ -161,8 +156,6 @@ export function ServeModelDialog({
 		onDoneRef.current();
 	};
 
-	const current = preview.data?.current ?? null;
-	const jobs = preview.data?.jobs ?? [];
 	const blocked = preview.data?.blocked ?? null;
 	const serverPage = `${routePaths.benchmarksServe}?${new URLSearchParams({ profile })}`;
 
@@ -195,30 +188,7 @@ export function ServeModelDialog({
 							{errorText(preview.error) && <ErrorDetails detail={errorText(preview.error) ?? ''} />}
 						</div>
 					)}
-					{phase.kind === 'ask' && preview.isSuccess && blocked && (
-						<div>
-							<p>
-								It can't be served from here: something this app did not start is using the local server, such as a
-								model left running by an earlier start of the app. Stop it in a terminal (pkill -f llama-server), then
-								try again.
-							</p>
-							<ErrorDetails detail={blocked} />
-						</div>
-					)}
-					{phase.kind === 'ask' && preview.isSuccess && !blocked && (
-						<>
-							<p>
-								{current
-									? `Serving it stops ${current.model}, and any reply it is writing.`
-									: 'Nothing is being served now.'}
-							</p>
-							{jobs.map((job) => (
-								<p key={job} className="text-warning">
-									{JOB_WORDS[job](current?.model ?? null)}
-								</p>
-							))}
-						</>
-					)}
+					{phase.kind === 'ask' && preview.isSuccess && <SwitchEffects preview={preview.data} />}
 					{phase.kind === 'loading' && (
 						<p className="flex items-center gap-2">
 							<Loader2Icon aria-hidden className="size-4 animate-spin" /> Loading {model.name}. A large model can take a

@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-30** (server on a phone): **Serve can be used from a phone, and
+  switches profile while one is running** (phase 5 of
+  [the plan](plans/mobile-app.md)). Stop and a new **Switch profile** are at
+  the top of the page, on every screen size; switching is the chat model
+  picker's own switch (#1240) and names what it stops first. At phone width
+  the profile's details and the overrides fold away. Live needed no change.
+  Built on today's page because the Server page (#1246) still waits for its
+  mockup. Checked in a simulated phone screen, not on an iPhone.
 - **2026-12-30**: **Photos can be taken into a chat from a phone** (phase 4
   of [the plan](plans/mobile-app.md)). **Take photo** is in the attach menu
   on touch devices, and the photo goes as a JPEG of at most 2048 pixels on

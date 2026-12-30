@@ -133,7 +133,8 @@ Start here for "how do I run/use this."
 - **`plans/`** — implementation plans awaiting or under execution:
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
-  phases 2 and 3 of 6 built 2026-12-29, phase 4 2026-12-30),
+  phases 2 and 3 of 6 built 2026-12-29, phases 4 and 5
+  2026-12-30),
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
   token service, and a separate Linux user later; phases 1 and 2 built
