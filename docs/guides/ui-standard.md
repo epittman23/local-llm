@@ -1037,8 +1037,8 @@ track, with a `--foreground-strong` tick across it where compaction starts,
 then the percentage in tabular figures. On a phone it is in the app bar
 instead, left of the chat's menu: a round 44 px button (LAY-3) with the
 percentage, as a bare number in the caption size, inside a 32 px ring that
-has no tick. Under 10% it has one decimal ("0.8"), always rounded down. From
-where compaction starts, the arc is `--warning` and a `CircleAlert` in the
+has no tick. Everywhere it is shown, the percentage has one decimal under 10%
+("0.8") and none above, and is rounded down. From where compaction starts, the arc is `--warning` and a `CircleAlert` in the
 same colour joins it; at the window, `--danger` (COL-3). The state is also words, in the button's name and in Activity
 ("Past where earlier steps are summarized", "The window is full"). With no
 known window there is no ring, only the tokens used (short on a phone:

@@ -70,10 +70,10 @@ export const contextShare = (r: ContextReading) => (r.window ? r.used / r.window
 /**
  * "43", or "4.3" under 10, where a whole number would sit still for a long
  * time in a large window. Rounded down, so a full window is never shown before
- * it is; the epsilon keeps 2.9% from becoming 2.8 in binary.
+ * it is.
  */
 export function percentNumber(share: number): string {
-	const tenths = Math.floor(share * 1000 + 1e-9);
+	const tenths = Math.floor(share * 1000);
 	if (tenths >= 100) return `${Math.min(999, Math.floor(tenths / 10))}`;
 	return (tenths / 10).toFixed(1);
 }
