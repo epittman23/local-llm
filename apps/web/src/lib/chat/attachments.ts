@@ -10,12 +10,7 @@ type ModelLike = {
 	info?: { meta?: { capabilities?: Record<string, boolean>; toolIds?: string[]; defaultFeatureIds?: string[] } };
 };
 export type Capability =
-	| 'vision'
-	| 'file_upload'
-	| 'web_search'
-	| 'image_generation'
-	| 'code_interpreter'
-	| 'citations';
+	'vision' | 'file_upload' | 'web_search' | 'image_generation' | 'code_interpreter' | 'citations';
 
 /** Every selected model has the capability (a capability that is not set counts as present, as in the Svelte app). */
 export function allCapable(selected: string[], models: ModelLike[], cap: Capability): boolean {

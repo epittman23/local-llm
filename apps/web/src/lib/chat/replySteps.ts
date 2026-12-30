@@ -9,16 +9,7 @@ import { getMessageText, getReasoningText, getToolResultText, type OutputItem } 
 
 export type StepStatus = 'running' | 'done' | 'failed' | 'waiting' | 'queued' | 'denied' | 'unanswered';
 export type StepKind =
-	| 'reasoning'
-	| 'command'
-	| 'file'
-	| 'search'
-	| 'question'
-	| 'code'
-	| 'tool'
-	| 'summary'
-	| 'plan'
-	| 'owner';
+	'reasoning' | 'command' | 'file' | 'search' | 'question' | 'code' | 'tool' | 'summary' | 'plan' | 'owner';
 
 /** What a tool call returned, parsed from the JSON the sandbox tools answer with. */
 export type StepResult =

@@ -100,8 +100,7 @@ export function missingGenerationSetting(config: Rec): { field: string; error: s
 
 /** The payload, or what is wrong and the key of the field it is about (FRM-2). */
 export type Prepared =
-	| { ok: true; payload: Rec }
-	| { ok: false; field: string; error: string; disableGeneration?: boolean };
+	{ ok: true; payload: Rec } | { ok: false; field: string; error: string; disableGeneration?: boolean };
 
 /**
  * The body of `POST /images/config/update`, or the reason it cannot be sent.
