@@ -141,7 +141,9 @@ backend that doesn't reload and whose shutdown can't hang on an open stream.
 Redis is required: it holds session
 revocation (sign-out, password changes), and the backend refuses to start
 without `REDIS_URL`, which `make backend` sets. The backend listens on `127.0.0.1` only;
-to reach it from another machine, start it with
+to reach it from a phone, publish it to your own devices with Tailscale
+([docs/guides/phone.md](docs/guides/phone.md)); to open it to the whole home
+network instead, start it with
 `make backend LLLM_BACKEND_HOST=0.0.0.0`. A page opened that way is plain
 HTTP, where browsers withhold `crypto.randomUUID`; the app makes its ids
 without it. Its chat socket accepts the address the page was opened at, so
@@ -390,6 +392,7 @@ OpenAI-compatible endpoint.
 | Frontend dev server, build, rough edges | [docs/guides/frontend.md](docs/guides/frontend.md) |
 | The interface standard: the rules every UI change is checked against | [docs/guides/ui-standard.md](docs/guides/ui-standard.md) |
 | The desktop app: install, startup and shutdown, settings, security | [docs/guides/desktop.md](docs/guides/desktop.md) |
+| The app on a phone, over Tailscale | [docs/guides/phone.md](docs/guides/phone.md) |
 | The code interpreter, web search (SearXNG), retrieval models | [docs/guides/assistant-tools.md](docs/guides/assistant-tools.md) |
 | Turning OAuth sign-in on (environment variables only) | [docs/guides/oauth.md](docs/guides/oauth.md) |
 | Agent skills, the reviewer agent, codebase-memory-mcp | [docs/guides/agent-tooling.md](docs/guides/agent-tooling.md) |

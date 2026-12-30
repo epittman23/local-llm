@@ -1,7 +1,8 @@
 # Plan: a phone app
 
-> **Status: phases 2 and 3 built 2026-12-29 and phase 4 2026-12-30, not yet
-> checked on an iPhone; the rest planned.** Written 2026-12-29 from the owner's answers
+> **Status: phases 2 and 3 built 2026-12-29, phase 1 done and all three used
+> on an iPhone 2026-12-30; phase 4 built 2026-12-30, not yet checked on an
+> iPhone; the rest planned.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
 > #1310 to #1315.
 
@@ -82,7 +83,8 @@ the router, and `LLLM_BACKEND_HOST` is not changed.
   phone, then signs in to their own local-llm account.
 - **The chat socket accepts a page only when its `Origin` matches the
   request's `Host`** (`socket_cors_origins`). Whether `tailscale serve` keeps
-  `Host` is unconfirmed, so phase 1 checks it first. If it does not, the
+  `Host` was unconfirmed when this was written, so phase 1 checked it first (it does;
+  see Phase 1). If it does not, the
   address has to go in `CORS_ALLOW_ORIGIN`, which `make backend` sets itself
   today, so that would take a Makefile change (a gate file; see "PR gate").
   The check itself is not loosened.
@@ -227,6 +229,19 @@ that stays open until phase 1 is done.
 - Check cookie settings for HTTPS, and ask the owner whether an admin
   should be able to open other members' chats (on today, above) before
   anyone joins.
+
+As done (2026-12-30): `tailscale serve` keeps `Host`, so the chat socket
+accepts the page and neither the Makefile nor `CORS_ALLOW_ORIGIN` changed.
+Another site's `Origin` is still refused. The backend listens on loopback,
+Serve only on the Tailscale interface, and the address has no public DNS
+record. The owner added the app to an iPhone's home screen, signed in, had a
+reply stream, got the test notification and one for a reply that finished
+with the phone locked, and chatted over mobile data. Not reported on: turning
+the phone, and coming back to a reply still being written. The cookies keep
+their defaults (`lax`, not marked `Secure`): the same backend is used at
+`http://127.0.0.1:4000`, and Serve publishes the address over HTTPS only.
+An admin can still open other members' chats (owner decision); the guide says
+to tell people before they join.
 
 ### Phase 2: installable
 

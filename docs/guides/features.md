@@ -349,8 +349,8 @@ a reply finishes, fails, or stops to ask something (a question, or approval
 for a tool), sent to that phone or browser with the app closed. An iPhone or
 iPad needs iOS 16.4 or later and the app on its home screen (Settings >
 General has the steps), and any browser needs an `https` address or
-`localhost`. **Send a test** checks the whole way. Not yet checked on an
-iPhone.
+`localhost`. **Send a test** checks the whole way. Used on an
+iPhone since 2026-12-30; setting one up is in [phone.md](phone.md).
 
 - **What it says:** "Your reply is ready", "Your reply failed" or "Your
   reply needs an answer from you", never anything from the chat. It is
