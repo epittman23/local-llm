@@ -322,7 +322,7 @@ def _context_after_compaction(
         'window': window or last.get('window'),
         'threshold': last.get('threshold') or threshold,
         'breakdown': breakdown,
-        'summary_at': messages[0]['id'] if summary else None,
+        **({'summary_at': messages[0]['id']} if summary else {}),
     }
 
 
