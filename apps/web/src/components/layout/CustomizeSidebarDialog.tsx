@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, GripVertical, Lock, RotateCcw, SquarePen } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -67,6 +68,12 @@ function Rows({ rows, choices, onSave }: Props) {
 	const place = moved ? rows.findIndex((r) => r.id === moved.id) : -1;
 	useLayoutEffect(() => {
 		if (!moved || place < 0) return;
+		// Only when the move took the focus: not off Reset, or a switch, that was used since.
+		const at = document.activeElement;
+		if (at && at !== document.body && !(at instanceof HTMLElement && at.dataset.move === moved.id)) {
+			setMoved(null);
+			return;
+		}
 		const buttons = [...(list.current?.querySelectorAll<HTMLButtonElement>(`[data-move="${moved.id}"]`) ?? [])];
 		const target = buttons.find((b) => b.dataset.by === moved.by && !b.disabled) ?? buttons.find((b) => !b.disabled);
 		target?.focus();
@@ -127,30 +134,34 @@ function Rows({ rows, choices, onSave }: Props) {
 						<GripVertical aria-hidden className="text-foreground-muted size-4" />
 						<row.icon aria-hidden className="size-4" />
 						<span className="min-w-0 flex-1 truncate">{row.label}</span>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon-sm"
-							data-move={row.id}
-							data-by="up"
-							aria-label={`Move ${row.label} up`}
-							disabled={i === 0}
-							onClick={() => step(i, 'up')}
-						>
-							<ArrowUp aria-hidden />
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon-sm"
-							data-move={row.id}
-							data-by="down"
-							aria-label={`Move ${row.label} down`}
-							disabled={i === shown.length - 1}
-							onClick={() => step(i, 'down')}
-						>
-							<ArrowDown aria-hidden />
-						</Button>
+						<Tip content="Move up">
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								data-move={row.id}
+								data-by="up"
+								aria-label={`Move ${row.label} up`}
+								disabled={i === 0}
+								onClick={() => step(i, 'up')}
+							>
+								<ArrowUp aria-hidden />
+							</Button>
+						</Tip>
+						<Tip content="Move down">
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								data-move={row.id}
+								data-by="down"
+								aria-label={`Move ${row.label} down`}
+								disabled={i === shown.length - 1}
+								onClick={() => step(i, 'down')}
+							>
+								<ArrowDown aria-hidden />
+							</Button>
+						</Tip>
 						<Switch
 							aria-label={`Show ${row.label} in the sidebar`}
 							checked={row.shown}

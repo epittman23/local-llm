@@ -187,7 +187,12 @@ test.describe('on a touch phone', () => {
 		await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
 		for (const row of await rows.all()) {
 			expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-			expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+			// Every box in the row, since a name is cut off inside its own.
+			expect(
+				await row.evaluate((el) =>
+					[el, ...el.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth || !e.clientWidth)
+				)
+			).toBe(true);
 		}
 		// The last chat is reached by scrolling the drawer, with the user row still in place.
 		const last = drawer.getByRole('link', { name: 'Recipe ideas' });

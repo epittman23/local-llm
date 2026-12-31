@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { FlaskConical, House, Search } from 'lucide-react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { CustomizeSidebarDialog } from './CustomizeSidebarDialog';
 import type { SidebarChoice } from './sidebarRows';
 
@@ -34,7 +35,11 @@ function Harness({ onSave }: { onSave: (c: SidebarChoice[] | null) => void }) {
 }
 const setup = () => {
 	const onSave = vi.fn();
-	render(<Harness onSave={onSave} />);
+	render(
+		<TooltipProvider>
+			<Harness onSave={onSave} />
+		</TooltipProvider>
+	);
 	return onSave;
 };
 const items = () => within(screen.getByRole('list', { name: 'Sidebar rows' })).getAllByRole('listitem');
@@ -54,6 +59,8 @@ describe('CustomizeSidebarDialog', () => {
 		const onSave = setup();
 		expect(button('Move Search up')).toBeDisabled();
 		expect(button('Move Playground down')).toBeDisabled();
+		// A real click focuses the button first.
+		button('Move Playground up').focus();
 		fireEvent.click(button('Move Playground up'));
 		expect(names()).toEqual(['Search', 'Playground', 'Home']);
 		expect(button('Move Playground up')).toHaveFocus();
@@ -87,9 +94,14 @@ describe('CustomizeSidebarDialog', () => {
 		expect(names()).toEqual(['Search', 'Home', 'Playground']);
 		expect(onSave).not.toHaveBeenCalled();
 	});
-	it('goes back to the default with Reset', () => {
+	it('goes back to the default with Reset, which keeps the focus and announces no move', () => {
 		const onSave = setup();
+		fireEvent.click(button('Move Playground up'));
+		button('Reset').focus();
 		fireEvent.click(button('Reset'));
-		expect(onSave).toHaveBeenCalledWith(null);
+		expect(onSave).toHaveBeenLastCalledWith(null);
+		expect(names()).toEqual(['Search', 'Home', 'Playground']);
+		expect(button('Reset')).toHaveFocus();
+		expect(screen.queryByText(/is row/)).toBeNull();
 	});
 });

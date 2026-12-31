@@ -321,8 +321,8 @@ touch, where a row is 44 px, and on a screen under 600 px tall, the rows
 scroll with the lists. The rows are New chat, always first, then the ones the
 person chose, in their order, then **More**, which holds the rest and
 Customize sidebar (`components/layout/sidebarRows.ts`, saved with the
-account). The lists are Pinned, Folders and Recents, with Channels and Pinned
-notes when there are any, each under a quiet heading that closes it
+account). The lists are Pinned, Folders and Recents, with Channels where they
+are on and Pinned notes when there are any, each under a quiet heading that closes it
 (`SidebarSection`, remembered per browser). Nothing in a scrolling region is wider
 than the region, since focus can scroll even an `overflow-x: hidden` box.
 Nor does anything in it stretch the page past its end: an absolutely placed
@@ -336,7 +336,7 @@ or closed. Closed, it is a 48 px rail (`SidebarRail` in
 and the account menu at the foot, each an icon named by its tooltip, so
 closing the sidebar loses none of them. Close sidebar and Open sidebar hand
 focus to each other. Phones have the drawer instead, wide enough (20 rem, or
-85% of a narrower screen) that each destination's name fits beside its icon,
+85% of a narrower screen) that each row's name fits beside its icon,
 since touch has no tooltips (OVL-4).
 
 **LAY-8. Content keeps clear of what a phone draws over the page:** the

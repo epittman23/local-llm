@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getUserSettings, updateUserSettings } from '@/lib/apis/users';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
@@ -29,6 +29,35 @@ export function resolvePinnedModels(
 
 const KEY = ['user-settings'];
 
+type Change = { patch: SettingsPatch };
+/**
+ * What the server last held, and the changes not yet saved. A change waits as
+ * itself, not as a copy of every setting: when one fails, only that one is
+ * undone, and the ones after it neither bring it back nor are lost with it.
+ */
+type Queue = { confirmed: UserUiSettings; waiting: Change[] };
+const queues = new WeakMap<QueryClient, Queue>();
+function queueOf(client: QueryClient): Queue {
+	let queue = queues.get(client);
+	if (!queue) {
+		queue = { confirmed: {}, waiting: [] };
+		queues.set(client, queue);
+	}
+	return queue;
+}
+const applied = (ui: UserUiSettings, patch: SettingsPatch): UserUiSettings => ({
+	...ui,
+	...(typeof patch === 'function' ? patch(ui) : patch)
+});
+/** Shows the settings with every waiting change made, so several quick ones add up. */
+function showChanges(client: QueryClient) {
+	const { confirmed, waiting } = queueOf(client);
+	client.setQueryData(
+		KEY,
+		waiting.reduce((ui, { patch }) => applied(ui, patch), confirmed)
+	);
+}
+
 export function useUserSettings() {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const defaultPinned = useConfigStore((s) => s.config?.default_pinned_models);
@@ -48,31 +77,39 @@ export function useUserSettings() {
 		// could land in the wrong order (several quick moves of a sidebar row).
 		mutationKey: KEY,
 		scope: { id: 'user-settings' },
-		mutationFn: ({ ui }: { ui: UserUiSettings; previous: UserUiSettings }) => updateUserSettings(token, { ui }),
-		// Optimistic: `saveWith` has shown it already. Stopping a load that was
-		// under way can undo that, so it is set again.
-		onMutate: async ({ ui }) => {
-			await queryClient.cancelQueries({ queryKey: KEY });
-			queryClient.setQueryData(KEY, ui);
+		mutationFn: async ({ patch }: Change) => {
+			const queue = queueOf(queryClient);
+			const ui = applied(queue.confirmed, patch);
+			await updateUserSettings(token, { ui });
+			queue.confirmed = ui;
 		},
-		onError: (_e, { previous }) => queryClient.setQueryData(KEY, previous),
-		// Only the last of several reloads them: an earlier one would bring back
-		// what the next save is about to change.
-		onSettled: () =>
-			queryClient.isMutating({ mutationKey: KEY }) === 1 ? queryClient.invalidateQueries({ queryKey: KEY }) : undefined
+		// Optimistic: `saveWith` has shown it already. Stopping a load that was
+		// under way can undo that, so it is shown again.
+		onMutate: async () => {
+			await queryClient.cancelQueries({ queryKey: KEY });
+			showChanges(queryClient);
+		},
+		onSettled: (_d, _e, change) => {
+			const queue = queueOf(queryClient);
+			queue.waiting = queue.waiting.filter((c) => c !== change);
+			showChanges(queryClient);
+			// Only the last of several reloads them: an earlier one would bring back
+			// what the next save is about to change.
+			return queue.waiting.length ? undefined : queryClient.invalidateQueries({ queryKey: KEY });
+		}
 	});
 
 	// The API replaces `ui` wholesale, so nothing is saved until the current
 	// settings are known -- merging into a missing object would wipe them.
 	const loaded = query.isSuccess;
 
-	// Shown at once and built on what was last shown, not on the last render, so
-	// several quick changes (a row moved three times) add up.
 	const saveWith = (patch: SettingsPatch) => {
-		const previous = queryClient.getQueryData<UserUiSettings>(KEY) ?? {};
-		const ui = { ...previous, ...(typeof patch === 'function' ? patch(previous) : patch) };
-		queryClient.setQueryData(KEY, ui);
-		return save.mutateAsync({ ui, previous });
+		const queue = queueOf(queryClient);
+		if (!queue.waiting.length) queue.confirmed = queryClient.getQueryData<UserUiSettings>(KEY) ?? {};
+		const change = { patch };
+		queue.waiting.push(change);
+		showChanges(queryClient);
+		return save.mutateAsync(change);
 	};
 
 	const togglePinned = (modelId: string) => {
