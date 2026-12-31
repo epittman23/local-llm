@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { toastFailure } from '@/components/common/failureToast';
 import { isNotFound } from '@/components/common/Gone';
 import { chatAction, generateTags, getTaskIdsByChatId, stopTask, stopTasksByChatId } from '@/lib/apis';
-import { deleteChatMessageById, getChatById, updateChatById } from '@/lib/apis/chats';
+import { compactChatById, deleteChatMessageById, getChatById, updateChatById } from '@/lib/apis/chats';
+import { latestContext, parseContextReading, tokensText } from '@/lib/chat/contextMeter';
 import { createNewFeedback, deleteFeedbackById, updateFeedbackById } from '@/lib/apis/evaluations';
 import { generateOpenAIChatCompletion } from '@/lib/apis/openai';
 import { PENDING_WORKSPACE_IDS_KEY } from '@/lib/apis/sandbox';
@@ -202,17 +203,57 @@ export function useChatSession({
 
 	const refreshList = useCallback(() => queryClient.invalidateQueries({ queryKey: CHAT_LIST_KEY }), [queryClient]);
 
+	/** The chat being compacted (`/compact`), which may not be the one on screen by the time it is done. */
+	const [compactingId, setCompactingId] = useState<string | null>(null);
+	const compactingRef = useRef<string | null>(null);
+	/** Settles when that ends. */
+	const compactedRef = useRef<Promise<void>>(Promise.resolve());
+	const waitingRef = useRef(false);
+	/** A message is being deleted: the next queued prompt waits, or it could go under that message. */
+	const [deleting, setDeleting] = useState(false);
+
+	/**
+	 * Waits until the open chat is compacted, for what changes its messages or
+	 * asks for a reply: the chat is loaded again then, which would undo it.
+	 * False, having said so, when it cannot go ahead: another chat was opened,
+	 * or something else waits already (a second click on Regenerate). Edits in
+	 * place (`edit`) may all wait together.
+	 */
+	const afterCompaction = useCallback(async (edit = false) => {
+		const id = chatIdRef.current;
+		if (compactingRef.current !== id) return true;
+		if (!edit && waitingRef.current) {
+			toast.info('Another change already waits for the chat to be compacted. This one was not made.');
+			return false;
+		}
+		toast.info('This goes ahead once the chat is compacted.');
+		if (!edit) waitingRef.current = true;
+		await compactedRef.current;
+		if (!edit) waitingRef.current = false;
+		if (chatIdRef.current === id) return true;
+		toast.error('The chat changed before the change could be made.');
+		return false;
+	}, []);
+
+	/**
+	 * Loads a saved chat into the page; false when it could not be, or another
+	 * was opened meanwhile. `again`: the chat already shown, which stays on
+	 * screen meanwhile (an open editor keeps its text), and when that fails.
+	 */
 	const loadChat = useCallback(
-		async (id: string) => {
-			setLoading(true);
-			setMissing(null);
+		async (id: string, again = false) => {
+			if (!again) {
+				setLoading(true);
+				setMissing(null);
+			}
 			let failure: unknown = null;
 			const record = (await getChatById(token, id).catch((e) => {
 				failure = e ?? new Error('Request failed');
 				return null;
 			})) as ChatRecord | null;
-			if (chatIdRef.current !== id) return;
+			if (chatIdRef.current !== id) return false;
 			if (!record?.chat) {
+				if (again) return false;
 				// A queue given back to this chat cannot go anywhere now: drop it, saying
 				// so, before `loading` ends and would let it into the chat still shown (#218).
 				leftQueues.current.delete(id);
@@ -220,7 +261,7 @@ export function useChatSession({
 				setQueue([]);
 				setLoading(false);
 				setMissing({ kind: failure === null || isNotFound(failure) ? 'not-found' : 'failed', error: failure });
-				return;
+				return false;
 			}
 			const content = record.chat;
 			let h = normalizeHistory(content.history, content.messages, record.current_message_id);
@@ -229,7 +270,7 @@ export function useChatSession({
 			const pending = listed ?? [];
 			// Checked after every await: a slower load of the chat the user just
 			// left must not overwrite the one now open (and later be saved into it).
-			if (chatIdRef.current !== id) return;
+			if (chatIdRef.current !== id) return false;
 			const current = h.currentId ? h.messages[h.currentId] : null;
 			const complete = current?.role === 'assistant' && current.done;
 			if (pending.length && !complete) setTaskIds(pending);
@@ -248,6 +289,7 @@ export function useChatSession({
 			setParams(p);
 			setHistory(h);
 			setLoading(false);
+			return true;
 		},
 		[token, setHistory]
 	);
@@ -627,6 +669,55 @@ export function useChatSession({
 		});
 	}, [token, taskIds, setHistory]);
 
+	/**
+	 * Compacts the open chat now (`/compact`): the server summarizes all but its
+	 * last question and answer. The chat is then loaded again, so that a later
+	 * save here does not put back the messages without their summary.
+	 */
+	const compact = useCallback(async () => {
+		const id = chatIdRef.current;
+		if (compactingRef.current)
+			return void toast.info(
+				compactingRef.current === id
+					? 'This chat is already being compacted.'
+					: 'Another chat is being compacted. Try again when it is done.'
+			);
+		if (isGenerating(historyRef.current)) return void toast.error('Wait for the reply to finish, then compact.');
+		if (id && isTemporaryChatId(id))
+			return void toast.error('A temporary chat is not saved, so it cannot be compacted.');
+		if (!id) return void toast.info('There is nothing to compact yet.');
+		const before = latestContext(historyRef.current);
+		compactingRef.current = id;
+		setCompactingId(id);
+		let done = () => {};
+		compactedRef.current = new Promise<void>((resolve) => {
+			done = resolve;
+		});
+		try {
+			const res = await compactChatById(token, id, latest.current.selectedModels[0] || null);
+			if (!res?.compacted) {
+				if (res?.reason === 'disabled')
+					toast.error('Context compaction is off. Turn it on in Admin > Settings > Tasks & prompts.');
+				else toast.info('There is nothing to compact yet.');
+				return;
+			}
+			if (chatIdRef.current === id && !(await loadChat(id, true)) && chatIdRef.current === id)
+				return void toast.error('The chat was compacted but could not be loaded again. Reload the page.');
+			const after = parseContextReading(res.context);
+			toast.success(
+				before && after && after.used < before.used
+					? `Chat compacted: about ${tokensText(after.used)}, down from ${tokensText(before.used)}`
+					: 'Chat compacted'
+			);
+		} catch (error) {
+			toastFailure('The chat could not be compacted', error);
+		} finally {
+			compactingRef.current = null;
+			setCompactingId(null);
+			done();
+		}
+	}, [token, loadChat]);
+
 	/** The input's submit: validated, then sent now or queued behind the reply being written. */
 	const submit = useCallback(
 		/** `modelId`: a model picked with `@` answers just this message. */
@@ -644,6 +735,11 @@ export function useChatSession({
 			if (maxCount !== null && files.length + l.chatFiles.length > maxCount) {
 				toast.error(`You can only chat with a maximum of ${maxCount} file(s) at a time.`);
 				return false;
+			}
+			// While the chat is compacted a message waits: its request then holds the summary.
+			if (compactingRef.current !== null && compactingRef.current === chatIdRef.current) {
+				setQueue((q) => [...q, { id: uuid(), prompt, files, modelId, models: l.selectedModels }]);
+				return true;
 			}
 			if (isGenerating(historyRef.current)) {
 				if (l.settings?.enableMessageQueue ?? true) {
@@ -668,19 +764,22 @@ export function useChatSession({
 
 	// When the reply finishes, the next queued prompt goes.
 	const generating = isGenerating(history);
+	// A new chat has no id, and is not the one being compacted when none is.
+	const compacting = compactingId !== null && compactingId === chatIdRef.current;
 	useEffect(() => {
 		// Not before the chat has loaded: a queue given back on returning to a
 		// chat would otherwise go into the history still shown (#218).
-		if (generating || loading || !queue.length) return;
+		if (generating || loading || compacting || deleting || !queue.length) return;
 		const [next, ...rest] = queue;
 		setQueue(rest);
 		// Already taken off the queue, so it must not be refused for the reply
 		// it waited on failing; the prompt and its files were lost (#213).
 		void send(next.prompt, next.files, next.modelId, true, next.models);
-	}, [generating, loading, queue, send]);
+	}, [generating, loading, compacting, deleting, queue, send]);
 
 	const regenerate = useCallback(
 		async (message: Message, suggestionPrompt?: string) => {
+			if (compactingRef.current && !(await afterCompaction())) return;
 			const userMessage = message.parentId ? historyRef.current.messages[message.parentId] : null;
 			if (!userMessage) {
 				toast.error('Parent message not found');
@@ -694,7 +793,7 @@ export function useChatSession({
 				...(multi ? { modelId: message.model, modelIdx: message.modelIdx } : {})
 			});
 		},
-		[requestReply]
+		[requestReply, afterCompaction]
 	);
 
 	/** Saves the history (edits, deletions, branch changes) for a saved chat. */
@@ -721,6 +820,7 @@ export function useChatSession({
 	/** Continues a finished reply from where it stopped (the server appends to it). */
 	const continueReply = useCallback(
 		async (message: Message) => {
+			if (compactingRef.current && !(await afterCompaction())) return;
 			const l = latest.current;
 			const model = l.models.find((m) => m.id === (message.selectedModelId ?? message.model));
 			if (!model) {
@@ -767,12 +867,29 @@ export function useChatSession({
 				endRequest(req);
 			}
 		},
-		[socket, token, user, config, setHistory, userLocation, beginRequest, endRequest, stillOpen, cancelStopped]
+		[
+			socket,
+			token,
+			user,
+			config,
+			setHistory,
+			userLocation,
+			beginRequest,
+			endRequest,
+			stillOpen,
+			cancelStopped,
+			afterCompaction
+		]
 	);
 
-	/** Edits a prompt and sends it again as a new branch (`resend`), or edits a message in place. */
+	/**
+	 * Edits a prompt and sends it again as a new branch (`resend`), or edits a
+	 * message in place. `onStart` runs once it goes ahead, which closes the editor.
+	 */
 	const editMessage = useCallback(
-		async (message: Message, content: string, mode: 'save' | 'resend' | 'copy') => {
+		async (message: Message, content: string, mode: 'save' | 'resend' | 'copy', onStart?: () => void) => {
+			if (compactingRef.current && !(await afterCompaction(mode !== 'resend'))) return;
+			onStart?.();
 			const h = historyRef.current;
 			if (mode === 'resend') {
 				const { history: next, id } = addUserMessage(h, message.parentId, {
@@ -788,29 +905,35 @@ export function useChatSession({
 			setHistory(next);
 			await save(next);
 		},
-		[requestReply, save, setHistory]
+		[requestReply, save, setHistory, afterCompaction]
 	);
 
 	/** Deletes a message (and its replies): on the server for a saved chat, which answers with the new history. */
 	const removeMessage = useCallback(
 		async (message: Message) => {
-			const id = chatIdRef.current;
-			if (id && !isTemporaryChatId(id)) {
-				const res = (await deleteChatMessageById(token, id, message.id).catch((e) => {
-					toast.error(`${e}`);
-					return null;
-				})) as { chat?: { history?: History } } | null;
-				// The server's copy still has replies this load finished; with
-				// nothing generating, finish them again (#150). Not if another
-				// chat opened meanwhile: its view would take this one's history.
-				if (res?.chat?.history && chatIdRef.current === id) {
-					const h = normalizeHistory(res.chat.history);
-					setHistory(taskIds ? h : finishReplies(h));
-				}
-				void refreshList();
-			} else setHistory((h) => deleteMessage(h, message.id));
+			setDeleting(true);
+			try {
+				if (compactingRef.current && !(await afterCompaction())) return;
+				const id = chatIdRef.current;
+				if (id && !isTemporaryChatId(id)) {
+					const res = (await deleteChatMessageById(token, id, message.id).catch((e) => {
+						toast.error(`${e}`);
+						return null;
+					})) as { chat?: { history?: History } } | null;
+					// The server's copy still has replies this load finished; with
+					// nothing generating, finish them again (#150). Not if another
+					// chat opened meanwhile: its view would take this one's history.
+					if (res?.chat?.history && chatIdRef.current === id) {
+						const h = normalizeHistory(res.chat.history);
+						setHistory(taskIds ? h : finishReplies(h));
+					}
+					void refreshList();
+				} else setHistory((h) => deleteMessage(h, message.id));
+			} finally {
+				setDeleting(false);
+			}
 		},
-		[token, refreshList, setHistory, taskIds]
+		[token, refreshList, setHistory, taskIds, afterCompaction]
 	);
 
 	/**
@@ -822,6 +945,7 @@ export function useChatSession({
 	 */
 	const runAction = useCallback(
 		async (actionId: string, message: Message) => {
+			if (compactingRef.current && !(await afterCompaction())) return;
 			const chatId = chatIdRef.current;
 			const list = messagesList(historyRef.current, message.id);
 			const res = (await chatAction(token, actionId, {
@@ -853,7 +977,7 @@ export function useChatSession({
 			setHistory(h);
 			await save(h);
 		},
-		[token, socket, save, setHistory]
+		[token, socket, save, setHistory, afterCompaction]
 	);
 
 	// Replies whose rating is being saved or removed (ACT-5): a second call before the first
@@ -1048,6 +1172,8 @@ export function useChatSession({
 		dialog,
 		closeDialog: () => setDialog(null),
 		submit,
+		compact,
+		compacting,
 		stop,
 		regenerate,
 		requestReply,

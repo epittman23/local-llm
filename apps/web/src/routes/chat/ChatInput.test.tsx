@@ -671,3 +671,93 @@ describe("ChatInput: insertPrompt (the + menu's Insert prompt)", () => {
 		expect(view.box().selectionStart).toBe('Hi Test User, '.length);
 	});
 });
+
+describe('ChatInput: "/" lists and runs the page’s commands', () => {
+	afterEach(() => {
+		cleanup();
+		vi.mocked(getSkills).mockResolvedValue([]);
+	});
+	const withCompact = () => {
+		const run = vi.fn();
+		return { run, view: input({ commands: [{ name: 'compact', detail: 'Summarize earlier messages', run }] }) };
+	};
+
+	it('runs the one picked, empties the box and sends nothing', async () => {
+		const { run, view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/com');
+		expect(screen.getByRole('option').textContent).toBe('/compactSummarize earlier messages');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(run).toHaveBeenCalledTimes(1);
+		expect(view.box().value).toBe('');
+		expect(view.onSubmit).not.toHaveBeenCalled();
+	});
+
+	it('runs one typed whole and sent with the button, and sends a message that only starts with it', () => {
+		const { run, view } = withCompact();
+		type(view.box(), '/compact ');
+		fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+		expect(run).toHaveBeenCalledTimes(1);
+		expect(view.onSubmit).not.toHaveBeenCalled();
+
+		type(view.box(), '/compact is a command');
+		fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+		expect(run).toHaveBeenCalledTimes(1);
+		expect(view.onSubmit).toHaveBeenCalledWith('/compact is a command', []);
+	});
+
+	it('comes after the skills for a bare "/", and first once its name is typed', async () => {
+		vi.mocked(getSkills).mockResolvedValue([
+			{ id: 'notes', name: 'Notes', description: 'Compact notes of a text' }
+		] as never);
+		const { view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/');
+		await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+		expect(screen.getAllByRole('option').map((o) => o.firstElementChild?.textContent)).toEqual(['/notes', '/compact']);
+		type(view.box(), '/comp');
+		expect(screen.getAllByRole('option').map((o) => o.firstElementChild?.textContent)).toEqual(['/compact', '/notes']);
+	});
+
+	it('still says there are no skills yet, under the commands', async () => {
+		const { view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/');
+		expect((await screen.findByRole('status')).textContent).toBe('No skills yet. Create one in Workspace > Skills');
+		expect(screen.getByRole('option')).toBeInTheDocument();
+		type(view.box(), '/compact');
+		expect(screen.queryByRole('status')).toBeNull();
+	});
+
+	it('says what a message sent now waits for', () => {
+		input({ busy: 'Summarizing earlier messages…' });
+		expect(screen.getByRole('status').textContent).toBe('Summarizing earlier messages…');
+	});
+
+	it('does not run for Enter on a bare "/", until an arrow key picks it', async () => {
+		const { run, view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/');
+		await screen.findByRole('status');
+		expect(screen.getByRole('option').getAttribute('aria-selected')).toBe('false');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(run).not.toHaveBeenCalled();
+		expect(view.onSubmit).toHaveBeenCalledWith('/', []);
+
+		type(view.box(), '/');
+		fireEvent.keyDown(view.box(), { key: 'ArrowDown' });
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it('comes after a skill whose own name starts with what is typed', async () => {
+		vi.mocked(getSkills).mockResolvedValue([
+			{ id: 'code-review', name: 'Code Review', description: 'Review' }
+		] as never);
+		const { view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/c');
+		await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+		expect(screen.getAllByRole('option')[0].textContent).toContain('/code-review');
+	});
+});

@@ -52,7 +52,7 @@ type Session = {
 	/** The chat's title, which a reply saved to a new note starts from. */
 	title?: string;
 	history: History;
-	editMessage: (m: Message, content: string, mode: 'save' | 'resend' | 'copy') => Promise<void>;
+	editMessage: (m: Message, content: string, mode: 'save' | 'resend' | 'copy', onStart?: () => void) => Promise<void>;
 	removeMessage: (m: Message) => Promise<void>;
 	continueReply: (m: Message) => Promise<void>;
 	regenerate: (m: Message, suggestion?: string) => Promise<void>;
@@ -73,8 +73,8 @@ function EditBox({ message, onDone, session }: { message: Message; onDone: () =>
 	const [text, setText] = useState(initial);
 	useUnsavedWork(text !== initial, 'The message you are editing');
 	const run = async (mode: 'save' | 'resend' | 'copy') => {
-		onDone();
-		await session.editMessage(message, skillTagPrefix(skills) + text, mode);
+		// Closed once the edit goes ahead: one that is refused keeps its text here.
+		await session.editMessage(message, skillTagPrefix(skills) + text, mode, onDone);
 	};
 	return (
 		<div className="bg-muted/40 w-full rounded-2xl p-3" data-testid="message-editor">

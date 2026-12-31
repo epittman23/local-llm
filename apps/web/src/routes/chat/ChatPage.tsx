@@ -452,6 +452,11 @@ export function ChatPage() {
 		if (ok) attachments.clear();
 		return ok;
 	};
+	const { compact } = session;
+	const commands = useMemo(
+		() => [{ name: 'compact', detail: 'Summarize earlier messages to free context', run: () => void compact() }],
+		[compact]
+	);
 	/** Sends a new prompt, or first asks to confirm web search; false keeps it in the input meanwhile. */
 	const requestSend = (text: string, files: ChatFile[] = [], fromInput = false) => {
 		// An empty prompt goes straight to send's own "Please enter a prompt".
@@ -994,6 +999,8 @@ export function ChatPage() {
 						ref={input}
 						draftKey={user ? draftKeyFor(user.id, id, folderId) : undefined}
 						generating={session.generating}
+						commands={commands}
+						busy={session.compacting ? 'Summarizing earlier messages…' : null}
 						queued={session.queue}
 						onRemoveQueued={session.removeQueued}
 						onStop={() => void session.stop()}

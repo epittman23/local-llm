@@ -425,8 +425,13 @@ describe('editing a prompt sent with skills (docs/plans/skills.md, Phase 1)', ()
 			expect(session.editMessage).toHaveBeenCalledWith(
 				expect.objectContaining({ id: 'u' }),
 				'</code-review|Code Review> new text',
-				'resend'
+				'resend',
+				expect.any(Function)
 			)
 		);
+		// Open until the edit goes ahead, so one that is refused keeps its text.
+		expect(box.value).toBe('new text');
+		act(() => vi.mocked(session.editMessage).mock.calls[0][3]?.());
+		expect(screen.queryByTestId('message-editor')).toBeNull();
 	});
 });

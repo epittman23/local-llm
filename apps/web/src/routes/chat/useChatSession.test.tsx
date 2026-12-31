@@ -50,6 +50,7 @@ vi.mock('@/lib/apis/chats', async (orig) => ({
 		}
 	})),
 	updateChatById: vi.fn(async () => null),
+	compactChatById: vi.fn(async () => null),
 	// The server's copy after a delete: the sibling still saved mid-stream.
 	deleteChatMessageById: vi.fn(async () => ({
 		chat: {
@@ -245,6 +246,129 @@ describe('useChatSession loadChat', () => {
 		);
 		await waitFor(() => expect(asked('next')).toBe(true));
 		expect(session.queue).toHaveLength(0);
+	});
+
+	it('a prompt queued in a chat with no id yet is sent when its first reply failed', async () => {
+		renderAt(null);
+		await waitFor(() => expect(session.loading).toBe(false));
+		const messages = {
+			q: { id: 'q', parentId: null, childrenIds: ['r'], role: 'user', content: 'q' },
+			r: { id: 'r', parentId: 'q', childrenIds: [], role: 'assistant', content: '', done: false }
+		};
+		act(() => session.setHistory({ currentId: 'r', messages } as never));
+		act(() => void session.submit('next', [], 'm'));
+		expect(session.queue).toHaveLength(1);
+		act(() => session.setHistory((h) => updateMessage(h, 'r', { done: true, error: { content: 'boom' } })));
+		await waitFor(() => expect(asked('next')).toBe(true));
+	});
+
+	describe('compact (/compact)', () => {
+		/** Chat A being compacted; call the result to end it. */
+		async function compacting() {
+			const router = await openChatA();
+			let end: (result: unknown) => void = () => {};
+			vi.mocked(chatsApi.compactChatById).mockImplementationOnce(
+				() => new Promise((resolve, reject) => (end = (r) => (r instanceof Error ? reject(r) : resolve(r as never))))
+			);
+			act(() => void session.compact());
+			expect(session.compacting).toBe(true);
+			return { router, end: (r: unknown) => act(async () => end(r)) };
+		}
+
+		it('holds a message until it is done, and sends it once even when it failed', async () => {
+			const { end } = await compacting();
+			act(() => void session.submit('next', [], 'm'));
+			expect(session.queue).toHaveLength(1);
+			await end(new Error('no summary'));
+			await waitFor(() => expect(asked('next')).toBe(true));
+			expect(session.compacting).toBe(false);
+			expect(session.queue).toHaveLength(0);
+			expect(Object.values(session.history.messages).filter((m) => m.content === 'next')).toHaveLength(1);
+		});
+
+		it('makes an edit wait, then applies it to the chat as loaded again', async () => {
+			const { end } = await compacting();
+			delete pending.A;
+			let edited: Promise<void> | undefined;
+			act(() => {
+				edited = session.editMessage(session.history.messages['A-m'], 'changed', 'save');
+			});
+			expect(session.history.messages['A-m'].content).toBe('hello from A');
+			await end({ compacted: true });
+			await waitFor(() => expect(pending.A).toBeDefined());
+			await act(async () => pending.A(undefined));
+			await act(async () => edited);
+			expect(session.history.messages['A-m'].content).toBe('changed');
+		});
+
+		it('regenerates once, however often it is asked meanwhile', async () => {
+			const { end } = await compacting();
+			delete pending.A;
+			const reply = { id: 'x', parentId: 'A-m', childrenIds: [], role: 'assistant', content: '' } as never;
+			probeModels = [{ id: 'm' }];
+			try {
+				act(() => {
+					void session.regenerate(reply);
+					void session.regenerate(reply);
+				});
+				await end({ compacted: true });
+				await waitFor(() => expect(pending.A).toBeDefined());
+				await act(async () => pending.A(undefined));
+				const replies = () => Object.values(session.history.messages).filter((m) => m.role === 'assistant');
+				await waitFor(() => expect(replies()).toHaveLength(1));
+				await act(async () => {});
+				expect(replies()).toHaveLength(1);
+			} finally {
+				probeModels = [];
+			}
+		});
+
+		it('keeps the chat and the queue when it cannot be loaded again', async () => {
+			const { end } = await compacting();
+			act(() => void session.submit('next', [], 'm'));
+			vi.mocked(chatsApi.getChatById).mockRejectedValueOnce('Database is locked');
+			await end({ compacted: true });
+			await waitFor(() => expect(asked('next')).toBe(true));
+			expect(session.missing).toBeNull();
+		});
+
+		it('refuses a second change that would wait, leaving its editor open', async () => {
+			const { end } = await compacting();
+			const closed = vi.fn();
+			const reply = { id: 'x', parentId: 'gone', childrenIds: [], role: 'assistant', content: '' } as never;
+			act(() => void session.regenerate(reply));
+			await act(() => session.editMessage(session.history.messages['A-m'], 'changed', 'resend', closed));
+			expect(closed).not.toHaveBeenCalled();
+			await end({ compacted: false, reason: 'too_short' });
+		});
+
+		it('sends a queued prompt only after a delete that waited has finished', async () => {
+			const { end } = await compacting();
+			act(() => void session.submit('next', [], 'm'));
+			let deleted: (v: unknown) => void = () => {};
+			vi.mocked(chatsApi.deleteChatMessageById).mockImplementationOnce(
+				() => new Promise((resolve) => (deleted = resolve)) as never
+			);
+			act(() => void session.removeMessage(session.history.messages['A-m']));
+			await end({ compacted: false, reason: 'too_short' });
+			await waitFor(() => expect(session.compacting).toBe(false));
+			expect(session.queue).toHaveLength(1);
+			await act(async () => deleted({ chat: { history: { currentId: null, messages: {} } } }));
+			await waitFor(() => expect(asked('next')).toBe(true));
+			expect(session.history.messages['A-m']).toBeUndefined();
+			expect(Object.values(session.history.messages).find((m) => m.content === 'next')?.parentId).toBeNull();
+		});
+
+		it('leaves the chat opened meanwhile alone', async () => {
+			const { router, end } = await compacting();
+			await act(() => router.navigate('/c/B'));
+			await waitFor(() => expect(pending.B).toBeDefined());
+			await act(async () => pending.B(undefined));
+			expect(session.compacting).toBe(false);
+			await end({ compacted: true });
+			expect(session.chat?.id).toBe('B');
+			expect(session.history.messages['B-m']?.content).toBe('hello from B');
+		});
 	});
 
 	it('sends files at a Max Upload Count of 0, which means no limit (#596)', async () => {

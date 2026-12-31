@@ -522,7 +522,7 @@ flowchart TB
   keeps. A reply that waits a long time on its tools, such as sub-agents,
   still shows its steps when opened again.
 - **A long chat compacts its earlier messages.** With context compaction on
-  (Admin > Settings > Chats), a request past the threshold has the
+  (Admin > Settings > Tasks & prompts), a request past the threshold has the
   compaction model summarize the chat's older messages, and the summary is
   sent in their place. The cut is at a question of yours, keeping about the
   retention percentage of the messages, or fewer when those are past the
@@ -539,6 +539,16 @@ flowchart TB
   threshold. The new reply's status line says "Summarizing earlier
   messages". A failed summary leaves the chat as it was, and the next
   request past the threshold tries again.
+- **`/compact` compacts the chat now** (since 2026-12-31), whatever its
+  size. It is in the message box's `/` list, or is sent as the whole
+  message. The last question and its answer stay; everything before them is
+  summarized, and so are the answer's own tool steps when they hold over
+  about 500 tokens (they stay on screen). The box says "Summarizing earlier
+  messages…" meanwhile, and a message sent then, a regeneration,
+  an edit or a deletion waits for the summary. The
+  context meter then shows an estimate, until the next request is measured.
+  It needs context compaction to be on, a saved chat and no reply running
+  (`POST /api/v1/chats/{id}/compact`).
 - **A summary is asked for without thinking** (since 2026-12-31), here and
   for a reply's steps. A thinking model could spend the whole answer on its
   thinking and write nothing, so nothing was compacted. The request sets
@@ -549,7 +559,7 @@ flowchart TB
   over all of this. Thinking is never taken for a summary.
 - **A long reply compacts its own steps** (since 2026-12-11; plan in
   docs/plans/in-reply-compaction.md). With context compaction on (Admin >
-  Settings > Chats), before each request that continues a reply after its
+  Settings > Tasks & prompts), before each request that continues a reply after its
   tools or code, the backend sizes the request: the larger of an estimate
   (characters over four) and the tokens the provider reported for the last
   request. Past the threshold, it has the compaction model summarize the

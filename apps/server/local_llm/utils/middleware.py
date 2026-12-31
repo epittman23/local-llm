@@ -90,6 +90,7 @@ from local_llm.utils.context_compaction import (
     estimate_steps_tokens,
     find_steps_cut,
     steps_compaction_threshold,
+    steps_summary_item,
     summarize_steps,
 )
 from local_llm.utils.files import (
@@ -5530,16 +5531,7 @@ async def compact_output_steps(
         await compaction_status(event_emitter, 'Summarizing earlier steps failed', done=True, error=True)
         raise StepsSummaryFailed from e
 
-    output.insert(
-        cut,
-        {
-            'type': STEPS_SUMMARY_TYPE,
-            'id': output_id('ss'),
-            'text': summary,
-            'compacted_items': len(steps),
-            'status': 'completed',
-        },
-    )
+    output.insert(cut, steps_summary_item(summary, len(steps)))
     log.info(
         'Compacted reply steps for chat=%s message=%s items=%d summary_chars=%d',
         metadata.get('chat_id'),

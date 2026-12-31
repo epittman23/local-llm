@@ -45,6 +45,7 @@ from local_llm.models.groups import GroupForm, Groups
 from local_llm.models.shared_chats import SharedChats
 from local_llm.models.users import Users
 from local_llm.routers import chats as chats_router
+from local_llm.utils import context_compaction
 from local_llm.utils.auth import create_token
 
 
@@ -538,3 +539,89 @@ def test_a_fork_or_clone_leaves_out_a_folder_the_caller_cannot_write_to(client, 
     elsewhere = _folder(people.other)
     for copy_ in _copies(client, people.owner, _chat_in(people.owner, elsewhere)):
         assert copy_['folder_id'] is None
+
+
+# --- /compact ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def compact(client, monkeypatch, people):
+    """Compacts a stored chat of two exchanges; only the model is faked. `meanwhile(chat_id)` runs while it writes."""
+
+    def run(meanwhile=None):
+        history = copy.deepcopy(HISTORY)
+        history['messages']['m2']['childrenIds'] = ['m3']
+        history['messages'] |= {
+            'm3': {'id': 'm3', 'parentId': 'm2', 'childrenIds': ['m4'], 'role': 'user', 'content': 'second'},
+            'm4': {'id': 'm4', 'parentId': 'm3', 'childrenIds': [], 'role': 'assistant', 'content': 'answer'},
+        }
+        history['currentId'] = 'm4'
+        chat_id = str(uuid.uuid4())
+        form = ChatForm(chat={'title': 't', 'history': history, 'models': ['m'], 'tags': []})
+        _run(Chats.insert_new_chat(chat_id, people.owner.id, form))
+
+        async def completion(*_a):
+            if meanwhile:
+                await meanwhile(chat_id)
+            return 'the summary'
+
+        async def window(*_a):
+            return 8000
+
+        async def settings():
+            return {
+                'enable': True,
+                'token_threshold': 1000,
+                'token_cap': 1000,
+                'retention_percentage': 30,
+                'prompt_template': '',
+            }
+
+        monkeypatch.setattr(context_compaction, '_summary_completion', completion)
+        monkeypatch.setattr(context_compaction, 'context_window', window)
+        monkeypatch.setattr(context_compaction, '_load_config', settings)
+        client.app.state.redis = None
+        client.app.state.MODELS = {'m': {'id': 'm'}}
+        response = client.post(f'/chats/{chat_id}/compact', json={'model': 'm'}, headers=people.owner.headers)
+        return response, _run(Chats.get_chat_by_id(chat_id)).chat['history'], chat_id
+
+    return run
+
+
+def test_compacting_stores_the_summary_on_the_last_question(compact):
+    r, history, chat_id = compact()
+
+    assert r.status_code == 200 and r.json()['compacted'] is True, r.text
+    assert history['messages']['m3']['contextSummary'] == 'the summary'
+    assert history['messages']['m4']['context']['summary_at'] == 'm3'
+    assert history['messages']['m4']['content'] == 'answer'
+    assert _run(Chats.get_messages_map_by_chat_id(chat_id))['m3']['contextSummary'] == 'the summary'
+
+
+def test_a_question_deleted_while_compacting_leaves_no_empty_message(compact):
+    async def delete(chat_id):
+        await Chats.delete_message_from_chat_by_id_and_message_id(chat_id, 'm3')
+
+    r, history, _ = compact(delete)
+
+    assert r.status_code == 502
+    assert (sorted(history['messages']), history['currentId']) == (['m1', 'm2'], 'm2')
+
+
+def test_a_compaction_that_fails_is_a_502_and_leaves_the_chat(client, monkeypatch, people):
+    async def fail(*_a, **_k):
+        raise ValueError('the model wrote no summary')
+
+    monkeypatch.setattr(chats_router, 'compact_chat_branch', fail)
+    chat_id = _chat(people.owner)
+    client.app.state.redis = None
+    client.app.state.MODELS = {'m': {'id': 'm'}}
+    before = _run(Chats.get_chat_by_id(chat_id)).chat
+
+    r = client.post(f'/chats/{chat_id}/compact', json={'model': 'm'}, headers=people.owner.headers)
+
+    assert (r.status_code, r.json()['detail']) == (
+        502,
+        'The chat was not compacted: no summary could be written or stored.',
+    )
+    assert _run(Chats.get_chat_by_id(chat_id)).chat == before
