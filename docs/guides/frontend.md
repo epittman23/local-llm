@@ -63,9 +63,10 @@ against it before opening a pull request.
 Signing out and in again does not reload the page, and TanStack Query's keys
 hold no account. `lib/query/QueryProvider.tsx` therefore empties the cache when
 a different account signs in; the same account keeps what it had loaded. Code
-that writes to the cache with `setQueryData` after a request must allow for the
-account having changed meanwhile, as `lib/settings/userSettings.ts` does for a
-save still under way.
+that writes to the cache after a request must allow for the account having
+changed meanwhile: give `setQueryData` an updater that leaves a missing entry
+missing (`(old) => old && ...`). `lib/settings/userSettings.ts` ties each save
+to its account instead.
 
 ## Known rough edges
 

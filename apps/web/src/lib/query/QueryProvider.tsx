@@ -33,7 +33,9 @@ export function createQueryClient() {
  * SSR/StrictMode guidance even though this app has no SSR yet.
  *
  * Signing out and in again does not reload the page, and the keys carry no
- * account, so the cache is emptied when a different account signs in. A request
+ * account, so the cache is emptied when a different account signs in (not at the
+ * sign-out: a page closed by it may still save an edit, which builds on what is
+ * cached). A request
  * the last one still had under way then answers a query that is no longer in it.
  * The same account keeps what it loaded, as it keeps its drafts (#1061).
  */

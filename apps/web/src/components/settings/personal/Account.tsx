@@ -162,7 +162,8 @@ export default function Account() {
 				date_of_birth: profile.date_of_birth || null
 			});
 			const savedVariables = await updateUserVariables(token, variables);
-			if (updated && user)
+			// Only into the session it was saved in: one ended meanwhile stays ended.
+			if (updated && user && useAuthStore.getState().token === token)
 				setSession(token, { ...user, name: profile.name, profile_image_url: profile.profile_image_url });
 			const savedRows = variableRows((savedVariables as { variables?: unknown } | null)?.variables ?? variables);
 			setRows(savedRows);

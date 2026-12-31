@@ -34,16 +34,15 @@ const NOT_LOADED = 'Your settings have not loaded yet; nothing was saved.';
  * What the server last held, and the changes not yet saved. A change waits as
  * itself, not as a copy of every setting: when one fails, only that one is
  * undone, and the ones after it neither bring it back nor are lost with it.
- * It belongs to one account: a save still under way when another signs in goes
- * on with its own, and leaves the settings then on screen alone.
+ * It belongs to one account: a save still under way when another signs in sends
+ * only its own account's settings, and leaves those then on screen alone.
  */
 type Queue = { owner: string | undefined; confirmed: UserUiSettings; waiting: Change[] };
 type Change = { patch: SettingsPatch; queue: Queue };
 const signedIn = () => useAuthStore.getState().user?.id;
 const queues = new WeakMap<QueryClient, Queue>();
-function queueOf(client: QueryClient): Queue {
+function queueOf(client: QueryClient, owner: string | undefined): Queue {
 	let queue = queues.get(client);
-	const owner = signedIn();
 	if (!queue || queue.owner !== owner) {
 		queue = { owner, confirmed: {}, waiting: [] };
 		queues.set(client, queue);
@@ -65,6 +64,8 @@ function showChanges(client: QueryClient, { owner, confirmed, waiting }: Queue) 
 
 export function useUserSettings() {
 	const token = useAuthStore((s) => s.token) ?? '';
+	// Whose settings these are, read with the token: a change made as the session ends is still theirs.
+	const owner = useAuthStore((s) => s.user?.id);
 	const defaultPinned = useConfigStore((s) => s.config?.default_pinned_models);
 	const queryClient = useQueryClient();
 
@@ -112,8 +113,9 @@ export function useUserSettings() {
 
 	const saveWith = (patch: SettingsPatch) => {
 		const held = queryClient.getQueryData<UserUiSettings>(KEY);
-		if (!held) return Promise.reject(new Error(NOT_LOADED));
-		const queue = queueOf(queryClient);
+		const now = signedIn();
+		if (!held || (now !== undefined && now !== owner)) return Promise.reject(new Error(NOT_LOADED));
+		const queue = queueOf(queryClient, owner);
 		if (!queue.waiting.length) queue.confirmed = held;
 		const change = { patch, queue };
 		queue.waiting.push(change);

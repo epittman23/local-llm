@@ -372,7 +372,8 @@ function NoteEditor() {
 		edited.current = true;
 		try {
 			await toggleNotePinnedStatusById(token, n.id);
-			queryClient.setQueryData(['notes', 'item', id], { ...n, is_pinned: !n.is_pinned });
+			// Only a note still cached: another account may have signed in meanwhile.
+			queryClient.setQueryData<typeof n>(['notes', 'item', id], (old) => old && { ...old, is_pinned: !n.is_pinned });
 			toast.success(n.is_pinned ? 'Note unpinned' : 'Note pinned');
 		} catch (error) {
 			toastFailure(n.is_pinned ? "Couldn't unpin the note." : "Couldn't pin the note.", error);
