@@ -46,6 +46,10 @@ export function useCanvas(
 			return workspaceChatId ? workspaceDocument(workspaceChatId, workspacePath, workspaceBytes) : null;
 		const known = documents.find((d) => d.id === openId);
 		if (known) return known;
+		// A file open while the reply edits it again, or an old link to it: it stays as it was, so
+		// nothing being read or edited there moves. Its card opens the newest one.
+		const earlier = documents.flatMap((d) => d.earlier ?? []).find((d) => d.id === openId);
+		if (earlier) return earlier;
 		const fileId = KNOWLEDGE_ID.exec(openId)?.[1];
 		return fileId ? knowledgeDocument(deferred, fileId, documents) : null;
 	}, [documents, deferred, openId, workspacePath, workspaceChatId, workspaceBytes]);

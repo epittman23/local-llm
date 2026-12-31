@@ -38,6 +38,8 @@ export type CanvasDocument = {
 	bytes: number | null;
 	messageId: string;
 	source: DocumentSource;
+	/** output: the same sandbox file as this reply left it before, oldest first, when it was edited since. */
+	earlier?: CanvasDocument[];
 };
 
 /** The longest a code block can be, in lines, and stay inline; a longer one is a document. */
@@ -283,31 +285,44 @@ function fileDocuments(m: Message): CanvasDocument[] {
 		attached.add(s.f.id);
 	}
 	for (const pages of previews.values()) pages.sort((a, b) => a.page - b.page);
-	return shaped
-		.filter((s) => !attached.has(s.f.id))
-		.map(({ f, from, kind, language }) => {
-			const size = f.size;
-			const doc: CanvasDocument = {
-				id: f.id,
-				name: str(f.name) || (from === 'output' ? 'output' : 'file'),
-				kind,
-				bytes: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
-				messageId: m.id,
-				source:
-					from === 'output'
-						? { type: 'output', fileId: f.id, previews: previews.get(f.id) ?? [] }
-						: { type: 'upload', fileId: f.id }
-			};
-			if (language) doc.language = language;
-			return doc;
-		});
+	const docs: CanvasDocument[] = [];
+	// Each edit of a sandbox file attaches it again under a new id: one document per path, where the
+	// path first came up, showing the newest file and holding the earlier ones.
+	const byPath = new Map<string, number>();
+	for (const { f, from, kind, language } of shaped) {
+		if (attached.has(f.id)) continue;
+		const size = f.size;
+		const doc: CanvasDocument = {
+			id: f.id,
+			name: str(f.name) || (from === 'output' ? 'output' : 'file'),
+			kind,
+			bytes: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
+			messageId: m.id,
+			source:
+				from === 'output'
+					? { type: 'output', fileId: f.id, previews: previews.get(f.id) ?? [] }
+					: { type: 'upload', fileId: f.id }
+		};
+		if (language) doc.language = language;
+		// A preview left without its PDF has the PDF's path or none of its own: never an edit of another file.
+		const path = from === 'output' && !previewOf(f) ? str(metaOf(f).sandbox_path) : undefined;
+		const at = path ? byPath.get(path) : undefined;
+		if (at !== undefined) {
+			const { earlier = [], ...last } = docs[at];
+			docs[at] = { ...doc, earlier: [...earlier, last] };
+			continue;
+		}
+		if (path) byPath.set(path, docs.length);
+		docs.push(doc);
+	}
+	return docs;
 }
 
 const memo = new WeakMap<Message, CanvasDocument[]>();
 
 /**
  * One message's documents: its fenced blocks (a reply's only) in text order,
- * then its files. Memoised per Message object, so a streaming token re-lexes
+ * then its files, each sandbox file once however often the reply edited it. Memoised per Message object, so a streaming token re-lexes
  * only the message it changed.
  */
 export function messageDocuments(m: Message): CanvasDocument[] {

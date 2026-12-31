@@ -22,7 +22,8 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   first request turns thinking off, and only a failure is asked again with
   room to think. A chat's history had two more faults: one long reply and the
   next question were never compacted, and a reply with tools was sized by the
-  sum of its requests. When a history summary has no answer, the model's
+  sum of its requests. It is now sized by the context meter's reading, so a
+  meter at 100% is what compacts the next message. When a history summary has no answer, the model's
   thinking is no longer stored in its place.
 - **2026-12-31** (Activity): **Activity is one scrolling summary in place of
   five tabs** (owner decision; phase 5 of [the plan](plans/app-layout.md)).

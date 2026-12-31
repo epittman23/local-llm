@@ -136,7 +136,10 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   [How a chat reaches a model](#how-a-chat-reaches-a-model).
 - **Documents.** A file the model leaves in the sandbox's outputs, a page of
   HTML or SVG it writes (complete, or over 15 lines), a file you upload, and
-  a long code block you open are cards in the reply. A card opens the canvas
+  a long code block you open are cards in the reply. A file the model edits
+  several times in one reply is one card, for its newest content (since
+  2026-12-31; each edit added a card before); the canvas's file menu lists
+  its earlier copies. A card opens the canvas
   beside the chat (a sheet below `md`), which previews the document, shows
   its source, copies or downloads it and, for HTML, runs it in a sandboxed
   frame that loads nothing from the network. The open document is in the
@@ -522,13 +525,14 @@ flowchart TB
   (Admin > Settings > Chats), a request past the threshold has the
   compaction model summarize the chat's older messages, and the summary is
   sent in their place. The cut is at a question of yours, keeping about the
-  retention percentage of the messages. A chat too short for that, such as
-  one long reply and the next question, is cut at that question (since
-  2026-12-31; it was never compacted before). The size is what the provider
-  measured for the last plain reply plus an estimate of what came after. A
-  reply that ran tools or code stores the sum of all its requests, so it is
-  estimated from what is sent of it (since 2026-12-31; the sum made chats
-  look several times their size). The summary is written from the replies'
+  retention percentage of the messages, or fewer when those are past the
+  threshold by themselves, such as one huge reply and the next question
+  (since 2026-12-31; a chat that short was never compacted before). The size
+  is the context meter's reading of the last reply plus an estimate of what
+  came after it (since 2026-12-31; it was the reply's token usage, which for
+  a reply that ran tools is the sum of all its requests). Readings from
+  before a summary do not count after it: the messages are then estimated,
+  without their thinking. The summary is written from the replies'
   steps as well as their text, and the longest messages are cut to fit.
   Nothing is summarized when the part to summarize is under an eighth of the
   threshold. The new reply's status line says "Summarizing earlier

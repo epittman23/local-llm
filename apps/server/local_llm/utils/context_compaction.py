@@ -110,15 +110,14 @@ async def compact_messages_for_request(
         window=window,
         reserve=answer_reserve(model, metadata.get('params') or {}, window) if window else None,
     )
-    if not _exceeds_token_threshold(messages, system_prompt, previous_summary, token_threshold):
+    size = await _request_tokens(metadata.get('chat_id'), messages, system_prompt, previous_summary)
+    if token_threshold <= 0 or size <= token_threshold:
         return unchanged
 
-    boundary = _find_compaction_boundary(messages, config['retention_percentage'])
+    boundary = _find_compaction_boundary(messages, config['retention_percentage'], token_threshold)
     compacted_messages = messages[:boundary]
     recent_messages = messages[boundary:]
-    if not compacted_messages or not recent_messages:
-        return unchanged
-    if _estimate_history_tokens(compacted_messages) < token_threshold // MIN_COMPACTED_SHARE:
+    if not compacted_messages:
         # What fills the request is in the part kept: a summary would cost a request and free nothing.
         return unchanged
 
@@ -141,6 +140,10 @@ async def compact_messages_for_request(
             config['prompt_template'],
             char_budget=token_threshold * 2,
         )
+    except asyncio.CancelledError:
+        # The reply was stopped: its status line must not go on saying so.
+        await compaction_status(event_emitter, 'Earlier messages not summarized', done=True)
+        raise
     except Exception:
         log.exception(
             'Context compaction failed for chat=%s; sending the messages as they are', metadata.get('chat_id')
@@ -156,7 +159,7 @@ async def compact_messages_for_request(
         await Chats.upsert_message_to_chat_by_id_and_message_id(
             chat_id,
             checkpoint_message_id,
-            {'contextSummary': summary},
+            {'contextSummary': summary, 'contextSummaryBy': metadata.get('message_id')},
             touch=False,
         )
 
@@ -667,8 +670,33 @@ def _apply_latest_summary_checkpoint(messages: list[dict]) -> tuple[list[dict], 
     return messages[summary_idx:], summary
 
 
-def _exceeds_token_threshold(messages: list[dict], system_prompt: str, summary: str | None, threshold: int) -> bool:
-    return threshold > 0 and _history_tokens(messages, system_prompt, summary) > threshold
+async def _request_tokens(chat_id: str | None, messages: list[dict], system_prompt: str, summary: str | None) -> int:
+    """The size of the chat's next request, from the reading its context meter shows when there is one.
+
+    A reply stores the size of its last request (`context`), tools and files
+    included. With a summary, only a reading taken since counts: from the
+    reply that request was for (`contextSummaryBy`, beside the summary) on.
+    Without one the messages are estimated, and the last reading gives the
+    system prompt's and the tools' share.
+    """
+    chat = await Chats.get_chat_by_id(chat_id) if chat_id and is_saved_chat_id(chat_id) else None
+    history = (chat.chat or {}).get('history') if chat else None
+    stored = (history or {}).get('messages') or {}
+    since = 0
+    if summary:
+        by = (stored.get(messages[0].get('id')) or {}).get('contextSummaryBy')
+        since = next((idx for idx, message in enumerate(messages) if by and message.get('id') == by), len(messages))
+    for idx in range(len(messages) - 1, -1, -1):
+        reading = (stored.get(messages[idx].get('id')) or {}).get('context')
+        if not isinstance(reading, dict) or not isinstance(reading.get('used'), int) or reading['used'] <= 0:
+            continue
+        if idx >= since:
+            answer = _estimate_tokens(get_content_from_message(messages[idx]))
+            return reading['used'] + answer + _estimate_history_tokens(messages[idx + 1 :])
+        parts = reading.get('breakdown') or {}
+        fixed = (parts.get('system') or 0) + (parts.get('tools') or 0)
+        return max(fixed, _estimate_tokens(system_prompt)) + _history_tokens(messages, '', summary)
+    return _history_tokens(messages, system_prompt, summary)
 
 
 def _history_tokens(messages: list[dict], system_prompt: str, summary: str | None) -> int:
@@ -676,19 +704,16 @@ def _history_tokens(messages: list[dict], system_prompt: str, summary: str | Non
 
     A reply that ran tools made a request per round, and its stored usage is
     their sum: ten rounds of 30,000 tokens read as 300,000. Such a reply is
-    estimated from the messages it is sent as. A reply kept whole by a
-    compaction may have measured the request before it, so with a summary a
-    reading over twice the estimate is not taken either.
+    estimated from the messages it is sent as. So are all of them after a
+    compaction, since a reply kept whole may have measured the chat before it.
     """
-    estimate = _estimate_tokens(system_prompt) + _estimate_tokens(summary or '') + _estimate_history_tokens(messages)
-    for idx in range(len(messages) - 1, -1, -1):
+    for idx in range(-1 if summary else len(messages) - 1, -1, -1):
         usage = messages[idx].get('usage') or (messages[idx].get('info') or {}).get('usage')
         if _ran_steps(messages[idx]) or not isinstance(usage, dict):
             continue
         if tokens := _usage_token_count(usage):
-            measured = tokens + _estimate_history_tokens(messages[idx + 1 :])
-            return estimate if summary and measured > 2 * estimate else measured
-    return estimate
+            return tokens + _estimate_history_tokens(messages[idx + 1 :])
+    return _estimate_tokens(system_prompt) + _estimate_tokens(summary or '') + _estimate_history_tokens(messages)
 
 
 def _ran_steps(message: dict) -> bool:
@@ -699,8 +724,8 @@ def _ran_steps(message: dict) -> bool:
 
 
 def _estimate_history_tokens(messages: list[dict]) -> int:
-    """Stored messages' size as they are sent: a reply as its text, calls and results, from its last steps summary
-    on, not as its stored items (its thinking too) beside their text."""
+    """Stored messages' size, about as they are sent: a reply as its text, calls and results, from its last steps
+    summary on, not as its stored items beside their text. Its thinking is left out, which llama.cpp is also sent."""
     sent = []
     for message in messages:
         output = message.get('output')
@@ -709,18 +734,27 @@ def _estimate_history_tokens(messages: list[dict]) -> int:
     return _estimate_messages_tokens(sent)
 
 
-def _find_compaction_boundary(messages: list[dict], retention_percentage: int = 40) -> int:
-    """Where to cut the chat: at the last user message that leaves the newest part (at least two messages) whole.
+def _find_compaction_boundary(messages: list[dict], retention_percentage: int, threshold: int) -> int:
+    """Where to cut the chat, always at a user message; 0 when no cut is worth a summary.
 
-    A short chat may have none so early: one long reply and the next question,
-    say. It is then cut at the first user message after the opening one.
-    0 when there is none.
+    It is the last one that leaves the newest part (the retention
+    percentage, at least two messages) whole. When too little comes before
+    it, or what it keeps is past the threshold by itself (one huge reply
+    near the end), a later one is taken: the first that is worth it and
+    fits, else the last that is worth it.
     """
     retention_percentage = _clamp_retention_percentage(retention_percentage)
     keep_count = max(2, len(messages) * retention_percentage // 100)
     target = max(1, len(messages) - keep_count)
     boundaries = [idx for idx, message in enumerate(messages) if message.get('role') == 'user' and idx > 0]
-    return next((idx for idx in reversed(boundaries) if idx <= target), boundaries[0] if boundaries else 0)
+    preferred = max((idx for idx in boundaries if idx <= target), default=0)
+    worth = [
+        idx
+        for idx in boundaries
+        if idx >= preferred and _estimate_history_tokens(messages[:idx]) >= threshold // MIN_COMPACTED_SHARE
+    ]
+    fitting = (idx for idx in worth if _estimate_history_tokens(messages[idx:]) <= threshold)
+    return next(fitting, worth[-1] if worth else 0)
 
 
 def _summary_view(messages: list[dict], char_budget: int | None) -> list[dict]:

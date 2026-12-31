@@ -254,7 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             self._chunk(model, {'tool_calls': [{'index': 0, 'id': call_id, 'type': 'function', 'function': call}]})
             self._chunk(model, {}, 'tool_calls')
             return self._stream_end()
-        usage = {'prompt_tokens': 42, 'completion_tokens': len(text) // 4, 'total_tokens': 42 + len(text) // 4}
+        sent, written = len(json.dumps(req.get('messages'))) // 4, len(text) // 4
+        usage = {'prompt_tokens': sent, 'completion_tokens': written, 'total_tokens': sent + written}
         if req.get('stream'):
             self._stream_start()
             slow = 'slowly' in json.dumps(req.get('messages', '')).lower()
