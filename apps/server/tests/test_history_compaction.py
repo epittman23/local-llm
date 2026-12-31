@@ -292,3 +292,139 @@ def test_a_failed_summary_keeps_the_messages_and_the_last_summary_and_says_so(co
     assert messages == chat[1:]
     assert (summary, now, seen.stored) == ('BEFORE', False, [])
     assert seen.events == [('status', False, False), ('status', True, True)]
+
+
+# --- /compact ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def compact_now(monkeypatch):
+    """Runs compact_chat_branch on a chat of `messages`; returns its result and the messages as then stored."""
+
+    def run(messages, *, enable=True, edited=None, summary='S', context=None):
+        ids = [f'm{i}' for i in range(len(messages))]
+        stored = {
+            i: {**m, 'id': i, 'parentId': ids[n - 1] if n else None, 'childrenIds': ids[n + 1 : n + 2]}
+            for n, (i, m) in enumerate(zip(ids, messages, strict=True))
+        }
+        history = {'messages': {ids[-1]: {**stored[ids[-1]], 'context': context}}, 'currentId': ids[-1]}
+        chat = SimpleNamespace(id='c1', chat={'history': history}, current_message_id=ids[-1])
+
+        async def config():
+            return {
+                'enable': enable,
+                'token_threshold': 1000,
+                'token_cap': 1000,
+                'retention_percentage': 30,
+                'prompt_template': '',
+            }
+
+        async def window(request, model):
+            return 8000
+
+        async def completion(*args):
+            if edited:
+                stored[ids[-1]] = {**stored[ids[-1]], 'content': edited}
+            return summary
+
+        async def messages_map(chat_id):
+            return dict(stored)
+
+        async def upsert(chat_id, message_id, data, touch=True):
+            stored[message_id] = {**stored[message_id], **data}
+
+        monkeypatch.setattr(cc, '_load_config', config)
+        monkeypatch.setattr(cc, 'context_window', window)
+        monkeypatch.setattr(cc, '_summary_completion', completion)
+        monkeypatch.setattr(cc.Chats, 'get_messages_map_by_chat_id', messages_map)
+        monkeypatch.setattr(cc.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
+        return asyncio.run(cc.compact_chat_branch(None, None, chat, 'm', MODELS)), list(stored.values())
+
+    return run
+
+
+def _next_request(messages):
+    """The messages the next request sends, and the summary with them."""
+    kept, summary = cc._apply_latest_summary_checkpoint(messages)
+    return cc._estimate_history_tokens(kept), summary
+
+
+def test_compacting_keeps_the_last_question_and_answer(compact_now):
+    chat = [user('a' * 8000), reply('b' * 8000), user('last'), reply('answer')]
+
+    result, stored = compact_now(chat)
+
+    assert (result['compacted'], result['dropped_messages'], result['kept_messages']) == (True, 2, 2)
+    assert stored[2]['contextSummary'] == 'S'
+    size, summary = _next_request(stored)
+    assert size < 50 and summary == 'S'
+
+
+def test_compacting_one_exchange_summarizes_the_answers_steps(compact_now):
+    result, stored = compact_now([user('go'), reply('done', output=steps(3, 4000))])
+
+    output = stored[1]['output']
+    assert (result['compacted'], result['summarized_steps']) == (True, 6)
+    assert [i['type'] for i in output[-2:]] == [STEPS_SUMMARY_TYPE, 'message']
+    assert len(output) == 8
+    assert 'contextSummary' not in stored[0]
+    assert _next_request(stored)[0] < 50
+
+
+def test_the_stored_context_reading_falls_and_keeps_what_is_not_compacted(compact_now):
+    before = {
+        'used': 9000,
+        'measured': True,
+        'window': 8000,
+        'threshold': 900,
+        'breakdown': {'system': 100, 'tools': 200, 'messages': 5000, 'steps': 3700},
+    }
+    result, stored = compact_now([user('go'), reply('done', output=steps(3, 4000))], context=before)
+
+    reading = stored[1]['context']
+    assert reading == result['context']
+    assert 300 < reading['used'] < 400
+    assert reading['measured'] is False
+    assert (reading['window'], reading['threshold']) == (8000, 900)
+    assert (reading['breakdown']['system'], reading['breakdown']['tools']) == (100, 200)
+
+
+@pytest.mark.parametrize(
+    'chat',
+    [
+        [user('hi'), reply('hello')],
+        [user('go'), reply('done', output=steps(1, 100))],
+        [user('go'), reply('', done=False, output=steps(3, 4000))],
+        [user('go')],
+    ],
+)
+def test_there_may_be_nothing_to_compact(compact_now, chat):
+    result, stored = compact_now(chat)
+
+    assert (result['compacted'], result['reason']) == (False, 'too_short')
+    assert not any('contextSummary' in m for m in stored)
+
+
+def test_compacting_twice_does_nothing_the_second_time(compact_now):
+    _, stored = compact_now([user('a' * 8000), reply(), user('last'), reply('done', output=steps(3, 4000))])
+    result, _ = compact_now(stored)
+
+    assert result['reason'] == 'too_short'
+
+
+def test_compaction_turned_off_says_so(compact_now):
+    result, _ = compact_now([user('a'), reply(), user('b'), reply()], enable=False)
+
+    assert result['reason'] == 'disabled'
+
+
+def test_an_answer_edited_meanwhile_is_left_alone(compact_now):
+    _, stored = compact_now([user('go'), reply('done', output=steps(3, 4000))], edited='my edit')
+
+    assert stored[1]['content'] == 'my edit'
+    assert len(stored[1]['output']) == 7
+
+
+def test_a_failed_summary_stores_nothing(compact_now):
+    with pytest.raises(ValueError, match='no summary'):
+        compact_now([user('a'), reply(), user('b'), reply()], summary='')

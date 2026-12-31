@@ -6,6 +6,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 import aiohttp
 from fastapi.responses import JSONResponse
@@ -173,7 +174,20 @@ async def compact_messages_for_request(
     return [*system_messages, *recent_messages], summary, True
 
 
+#: The least a reply's steps hold, in tokens, for `/compact` to summarize them: under it a summary saves little.
+MIN_STEPS_TOKENS = 500
+
+
 async def compact_chat_branch(request, user, chat: Any, model_id: str, models: dict) -> dict:
+    """Compact a saved chat now, whatever its size (the chat's `/compact`).
+
+    The last question and its answer stay. What comes before them is
+    summarized as compact_messages_for_request does, with the summary stored
+    on that question; and the answer's own tool steps are summarized as
+    compact_output_steps does, with a summary item before its final text.
+    The result says what was done, and holds the context reading now stored
+    on the answer, an estimate until the next request measures it.
+    """
     config = await _load_config()
     if not config['enable']:
         return {'ok': True, 'compacted': False, 'reason': 'disabled'}
@@ -182,44 +196,122 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
     history = chat_data.get('history') or {}
     current_id = getattr(chat, 'current_message_id', None) or history.get('currentId')
     if not current_id:
-        current_id = chat_data.get('currentId') or chat_data.get('branchPointMessageId')
-    if not current_id and isinstance(chat_data.get('messages'), list) and chat_data['messages']:
-        current_id = chat_data['messages'][-1].get('id')
-    if not current_id:
-        return {'ok': True, 'compacted': False, 'reason': 'empty'}
+        return {'ok': True, 'compacted': False, 'reason': 'too_short'}
 
-    messages_map = await Chats.get_messages_map_by_chat_id(chat.id)
-    if not messages_map:
-        messages_map = history.get('messages') or {}
-
+    messages_map = await Chats.get_messages_map_by_chat_id(chat.id) or history.get('messages') or {}
     messages, previous_summary = _apply_latest_summary_checkpoint(get_message_list(messages_map, current_id))
-    compacted_messages = messages[:-1]
-    recent_messages = messages[-1:]
-    if not compacted_messages or not recent_messages:
+    boundary = next((idx for idx in reversed(range(len(messages))) if messages[idx].get('role') == 'user'), 0)
+    compacted_messages, recent_messages = messages[:boundary], messages[boundary:]
+    reply = recent_messages[-1] if recent_messages and recent_messages[-1].get('role') == 'assistant' else None
+    steps, cut, steps_summary = _finished_steps(reply)
+    if not compacted_messages and not steps:
         return {'ok': True, 'compacted': False, 'reason': 'too_short'}
 
     window = await context_window(request, (models or {}).get(model_id))
-    summary = await _generate_summary(
-        request,
-        user,
-        model_id,
-        models,
-        compacted_messages,
-        recent_messages,
-        previous_summary,
-        config['prompt_template'],
-        char_budget=min(config['token_threshold'], window or config['token_threshold']) * 2,
-    )
-    await Chats.upsert_message_to_chat_by_id_and_message_id(
-        chat.id, current_id, {'contextSummary': summary}, touch=False
-    )
+    metadata = {'params': chat_data.get('params') or {}}
+    threshold = _resolve_token_threshold(config['token_threshold'], config['token_cap'], metadata, window=window)
+
+    async def summarize_history() -> str | None:
+        if not compacted_messages:
+            return None
+        return await _generate_summary(
+            request,
+            user,
+            model_id,
+            models,
+            compacted_messages,
+            recent_messages,
+            previous_summary,
+            config['prompt_template'],
+            char_budget=threshold * 2,
+        )
+
+    async def summarize_reply() -> str | None:
+        if not steps:
+            return None
+        task = get_last_user_message(recent_messages) or ''
+        return await summarize_steps(
+            request, user, model_id, models, task, steps, steps_summary, char_budget=threshold * 2
+        )
+
+    summary, new_steps_summary = await asyncio.gather(summarize_history(), summarize_reply())
+
+    if summary:
+        await Chats.upsert_message_to_chat_by_id_and_message_id(
+            chat.id, recent_messages[0]['id'], {'contextSummary': summary}, touch=False
+        )
+    # The reply may have been edited meanwhile: its steps are then left as they are now stored.
+    stored = (await Chats.get_messages_map_by_chat_id(chat.id) or messages_map).get(reply['id']) if reply else None
+    context = None
+    if reply and stored and all(stored.get(key) == reply.get(key) for key in ('content', 'output')):
+        update = {'content': reply.get('content')}
+        if new_steps_summary:
+            output = reply['output']
+            item = steps_summary_item(new_steps_summary, len(steps))
+            update['output'] = [*output[:cut], item, *output[cut:]]
+        context = _context_after_compaction(
+            chat_data, [*recent_messages[:-1], {**reply, **update}], summary or previous_summary, window, threshold
+        )
+        await Chats.upsert_message_to_chat_by_id_and_message_id(
+            chat.id, reply['id'], {**update, 'context': context}, touch=False
+        )
 
     return {
         'ok': True,
         'compacted': True,
         'dropped_messages': len(compacted_messages),
         'kept_messages': len(recent_messages),
-        'summary_chars': len(summary),
+        'summarized_steps': len(steps),
+        'summary_chars': len(summary or '') + len(new_steps_summary or ''),
+        'context': context,
+    }
+
+
+def _finished_steps(reply: dict | None) -> tuple[list[dict], int, str | None]:
+    """A finished reply's steps up to its final text, for `/compact`: (steps, index after them, their last summary).
+
+    No steps when there is little in them, or when the reply still waits for
+    something (an approval, an answer), since it resumes from them.
+    """
+    output = (reply or {}).get('output')
+    if not isinstance(output, list) or (reply or {}).get('done') is False:
+        return [], 0, None
+    ends = [idx + 1 for idx, item in enumerate(output) if item.get('type') in _ROUND_END_TYPES]
+    summaries = [idx for idx, item in enumerate(output) if item.get('type') == STEPS_SUMMARY_TYPE]
+    start = summaries[-1] + 1 if summaries else 0
+    cut = ends[-1] if ends else 0
+    steps = output[start:cut]
+    if estimate_steps_tokens(steps) < MIN_STEPS_TOKENS:
+        return [], 0, None
+    return steps, cut, output[summaries[-1]].get('text') if summaries else None
+
+
+def _context_after_compaction(
+    chat_data: dict, messages: list[dict], summary: str | None, window: int | None, threshold: int
+) -> dict:
+    """The context reading of a chat just compacted: its last one with the messages estimated anew.
+
+    The system prompt and the tools are taken from the last reading, since
+    they are only known while a request is made.
+    """
+    stored = ((chat_data.get('history') or {}).get('messages') or {}).get(messages[-1]['id']) or {}
+    last = stored.get('context') or {}
+    parts = last.get('breakdown') or {}
+    breakdown = {
+        'system': parts.get('system') or 0,
+        'tools': parts.get('tools') or 0,
+        'messages': _estimate_history_tokens(messages) + _estimate_tokens(summary),
+        'steps': 0,
+        'summary': 0,
+    }
+    used = sum(breakdown.values())
+    return {
+        'used': used,
+        'estimated': used,
+        'measured': False,
+        'window': window or last.get('window'),
+        'threshold': last.get('threshold') or threshold,
+        'breakdown': breakdown,
     }
 
 
@@ -1009,6 +1101,17 @@ def _step_line(item: dict, limit: int) -> str:
     if item_type == STEPS_SUMMARY_TYPE:
         return f'Summary of earlier steps: {_clip(str(item.get("text", "")), limit)}'
     return ''
+
+
+def steps_summary_item(text: str, compacted_items: int) -> dict:
+    """The output item that stands for the steps before it when a reply is sent again."""
+    return {
+        'type': STEPS_SUMMARY_TYPE,
+        'id': f'ss_{uuid4().hex[:24]}',
+        'text': text,
+        'compacted_items': compacted_items,
+        'status': 'completed',
+    }
 
 
 def _steps_text(items: list[dict], char_budget: int) -> str:

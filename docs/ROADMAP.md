@@ -191,6 +191,7 @@ timeline
       2026-12-31 (message box) : One line with + and Send : a centred new chat : the model and effort under the box
       2026-12-31 (Activity) : One summary with sections in place of tabs : Controls from its own row
       2026-12-31 (compaction) : Summaries asked for without thinking : short chats with one long reply compact : tool replies sized by what is sent
+      2026-12-31 (/compact) : A chat compacted by hand from the message box : app commands beside skills in the / list
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : a mockup of the whole section and a Server page, then the back ends (chat harness, cloud targets, retrieval scoring, statistics), then each page once, then retrieval end to end

@@ -1297,7 +1297,18 @@ export const updateChatById = async (
 	return res;
 };
 
-export const compactChatById = async (token: string, id: string, model?: string | null) => {
+/** What `POST /chats/{id}/compact` did: `context` is the reading now stored on the last reply. */
+export type CompactResult = {
+	compacted: boolean;
+	reason?: 'disabled' | 'too_short';
+	context?: unknown;
+};
+
+export const compactChatById = async (
+	token: string,
+	id: string,
+	model?: string | null
+): Promise<CompactResult | null> => {
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/compact`, {

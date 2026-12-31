@@ -7,6 +7,12 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (`/compact`): **A chat can be compacted by hand** (owner
+  request), with `/compact` in the message box. It keeps the last question
+  and answer and summarizes the rest, the answer's tool steps included,
+  because one long tool run is what fills a chat most often. The route
+  existed without a button and kept only the last reply, steps and all. The
+  `/` list, which held skills alone, now also holds the app's own commands.
 - **2026-12-31** (compaction): **Summaries are asked for without thinking.**
   Compaction failed with a thinking model: on `qwen/qwen3.8-flash`
   through OpenRouter, a steps summary of about 43,000 prompt tokens spent all

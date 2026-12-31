@@ -295,8 +295,8 @@ test('/ picks a skill as a chip, and the message goes with its tag in front', as
 	const box = page.getByRole('textbox', { name: 'Message' });
 	await expect(box).toHaveAttribute('placeholder', /Type \/ for skills/);
 	await box.pressSequentially('/');
-	// Only enabled skills are offered.
-	await expect(page.getByRole('option')).toHaveCount(1);
+	// Only enabled skills are offered, then the app's own command.
+	await expect(page.getByRole('option')).toHaveText([/^\/code-review/, /^\/compact/]);
 	await page.getByRole('option', { name: /code-review/ }).click();
 	await expect(page.getByTestId('input-skill')).toContainText('Code Review');
 	await expect(box).toHaveValue('');

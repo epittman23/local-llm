@@ -534,6 +534,15 @@ flowchart TB
   threshold. The new reply's status line says "Summarizing earlier
   messages". A failed summary leaves the chat as it was, and the next
   request past the threshold tries again.
+- **`/compact` compacts the chat now** (since 2026-12-31), whatever its
+  size. It is in the message box's `/` list, or is sent as the whole
+  message. The last question and its answer stay; everything before them is
+  summarized, and so are the answer's own tool steps when they hold over
+  about 500 tokens (they stay on screen). The box says "Summarizing earlier
+  messages…" meanwhile, and a message sent then waits for the summary. The
+  context meter then shows an estimate, until the next request is measured.
+  It needs context compaction to be on, a saved chat and no reply running
+  (`POST /api/v1/chats/{id}/compact`).
 - **A summary is asked for without thinking** (since 2026-12-31), here and
   for a reply's steps. A thinking model could spend the whole answer on its
   thinking and write nothing, so nothing was compacted. The request sets

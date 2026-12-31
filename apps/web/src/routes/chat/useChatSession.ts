@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { toastFailure } from '@/components/common/failureToast';
 import { isNotFound } from '@/components/common/Gone';
 import { chatAction, generateTags, getTaskIdsByChatId, stopTask, stopTasksByChatId } from '@/lib/apis';
-import { deleteChatMessageById, getChatById, updateChatById } from '@/lib/apis/chats';
+import { compactChatById, deleteChatMessageById, getChatById, updateChatById } from '@/lib/apis/chats';
+import { latestContext, parseContextReading, tokensText } from '@/lib/chat/contextMeter';
 import { createNewFeedback, deleteFeedbackById, updateFeedbackById } from '@/lib/apis/evaluations';
 import { generateOpenAIChatCompletion } from '@/lib/apis/openai';
 import { PENDING_WORKSPACE_IDS_KEY } from '@/lib/apis/sandbox';
@@ -627,6 +628,48 @@ export function useChatSession({
 		});
 	}, [token, taskIds, setHistory]);
 
+	/** The chat being compacted (`/compact`), which may not be the one on screen by the time it is done. */
+	const [compactingId, setCompactingId] = useState<string | null>(null);
+	const compactingRef = useRef<string | null>(null);
+
+	/**
+	 * Compacts the open chat now (`/compact`): the server summarizes all but its
+	 * last question and answer. The chat is then loaded again, so that a later
+	 * save here does not put back the messages without their summary.
+	 */
+	const compact = useCallback(async () => {
+		const id = chatIdRef.current;
+		if (compactingRef.current) return;
+		if (isGenerating(historyRef.current)) return void toast.error('Wait for the reply to finish, then compact.');
+		if (id && isTemporaryChatId(id))
+			return void toast.error('A temporary chat is not saved, so it cannot be compacted.');
+		if (!id) return void toast.info('There is nothing to compact yet.');
+		const before = latestContext(historyRef.current);
+		compactingRef.current = id;
+		setCompactingId(id);
+		try {
+			const res = await compactChatById(token, id, latest.current.selectedModels[0] || null);
+			if (!res?.compacted) {
+				if (res?.reason === 'disabled')
+					toast.error('Context compaction is turned off. An admin can turn it on in Admin > Settings > Chats.');
+				else toast.info('There is nothing to compact yet.');
+				return;
+			}
+			if (chatIdRef.current === id) await loadChat(id);
+			const after = parseContextReading(res.context);
+			toast.success(
+				before && after && after.used < before.used
+					? `Chat compacted: about ${tokensText(after.used)}, down from ${tokensText(before.used)}`
+					: 'Chat compacted'
+			);
+		} catch (error) {
+			toastFailure('The chat could not be compacted', error);
+		} finally {
+			compactingRef.current = null;
+			setCompactingId(null);
+		}
+	}, [token, loadChat]);
+
 	/** The input's submit: validated, then sent now or queued behind the reply being written. */
 	const submit = useCallback(
 		/** `modelId`: a model picked with `@` answers just this message. */
@@ -644,6 +687,11 @@ export function useChatSession({
 			if (maxCount !== null && files.length + l.chatFiles.length > maxCount) {
 				toast.error(`You can only chat with a maximum of ${maxCount} file(s) at a time.`);
 				return false;
+			}
+			// While the chat is compacted a message waits: its request then holds the summary.
+			if (compactingRef.current !== null && compactingRef.current === chatIdRef.current) {
+				setQueue((q) => [...q, { id: uuid(), prompt, files, modelId, models: l.selectedModels }]);
+				return true;
 			}
 			if (isGenerating(historyRef.current)) {
 				if (l.settings?.enableMessageQueue ?? true) {
@@ -671,13 +719,13 @@ export function useChatSession({
 	useEffect(() => {
 		// Not before the chat has loaded: a queue given back on returning to a
 		// chat would otherwise go into the history still shown (#218).
-		if (generating || loading || !queue.length) return;
+		if (generating || loading || compactingId === chatIdRef.current || !queue.length) return;
 		const [next, ...rest] = queue;
 		setQueue(rest);
 		// Already taken off the queue, so it must not be refused for the reply
 		// it waited on failing; the prompt and its files were lost (#213).
 		void send(next.prompt, next.files, next.modelId, true, next.models);
-	}, [generating, loading, queue, send]);
+	}, [generating, loading, compactingId, queue, send]);
 
 	const regenerate = useCallback(
 		async (message: Message, suggestionPrompt?: string) => {
@@ -1048,6 +1096,8 @@ export function useChatSession({
 		dialog,
 		closeDialog: () => setDialog(null),
 		submit,
+		compact,
+		compacting: compactingId !== null && compactingId === chatIdRef.current,
 		stop,
 		regenerate,
 		requestReply,

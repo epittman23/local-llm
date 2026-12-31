@@ -53,6 +53,8 @@ export type ChatInputHandle = {
 const PLACEHOLDER = 'Message. Type / for skills, # for files, @ for a model';
 const PLACEHOLDER_SHORT = 'Message';
 
+const NO_COMMANDS: SlashCommand[] = [];
+
 /** A touch screen (a coarse pointer): Enter there is a new line, and only the Send button sends (#947). */
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
@@ -65,7 +67,10 @@ type ListedSkill = {
 	is_active?: boolean;
 	meta?: { user_invocable?: boolean } | null;
 };
+/** A command of the app itself, typed or picked like a skill (`/compact`): it runs, and nothing is sent. */
+export type SlashCommand = { name: string; detail: string; run: () => void };
 type Suggestion =
+	| { kind: 'command'; key: string; label: string; detail: string; command: SlashCommand }
 	| { kind: 'skill'; key: string; label: string; detail: string; skill: PickedSkill }
 	| { kind: 'item'; key: string; label: string; detail: string; item: ChatFile }
 	| { kind: 'web'; key: string; label: string; detail: string; url: string }
@@ -129,7 +134,9 @@ function SkillChip({ skill, onRemove }: { skill: PickedSkill; onRemove: () => vo
  * Typing `/` at the start offers the user's skills: a picked one becomes a
  * chip, and goes to the model whole with this message only (`skillTags`).
  * Saved prompts come from the `+` menu instead (`insertPrompt`: their
- * `{{variables}}` filled from the user's details, or asked for). `#` offers
+ * `{{variables}}` filled from the user's details, or asked for). The page's own
+ * `commands` are in the `/` list too; one runs when picked, or sent as the
+ * whole message. `#` offers
  * knowledge and web pages, `@` a model to answer just this message. While a reply is being written
  * the button stops it, and anything sent meanwhile is listed as queued.
  */
@@ -139,6 +146,9 @@ export const ChatInput = forwardRef<
 		onSubmit: (text: string, files: ChatFile[]) => boolean;
 		onStop: () => void;
 		generating: boolean;
+		commands?: SlashCommand[];
+		/** Work on the chat that a message sent now waits for, said above the box ("Summarizing earlier messages…"). */
+		busy?: string | null;
 		queued: { id: string; prompt: string }[];
 		onRemoveQueued: (id: string) => void;
 		placeholder?: string;
@@ -181,6 +191,8 @@ export const ChatInput = forwardRef<
 		onSubmit,
 		onStop,
 		generating,
+		commands = NO_COMMANDS,
+		busy = null,
 		queued,
 		onRemoveQueued,
 		placeholder,
@@ -303,8 +315,12 @@ export const ChatInput = forwardRef<
 	const suggestions: Suggestion[] = useMemo(() => {
 		if (!active) return [];
 		const query = active.query.toLowerCase();
-		if (active.trigger === '/')
-			return (skills.data ?? [])
+		if (active.trigger === '/') {
+			// A command being typed by its name comes first; after a bare "/" the skills do.
+			const named: Suggestion[] = commands
+				.filter((c) => c.name.startsWith(query))
+				.map((c) => ({ kind: 'command', key: `/${c.name}`, label: `/${c.name}`, detail: c.detail, command: c }));
+			const found: Suggestion[] = (skills.data ?? [])
 				.filter(
 					(s) =>
 						!picked.some((p) => p.id === s.id) &&
@@ -318,6 +334,8 @@ export const ChatInput = forwardRef<
 					detail: (s.description ?? '').split('\n')[0] || s.name,
 					skill: { id: s.id, name: s.name }
 				}));
+			return query ? [...named, ...found] : [...found, ...named];
+		}
 		if (active.trigger === '@')
 			return models
 				.filter(
@@ -346,7 +364,7 @@ export const ChatInput = forwardRef<
 			detail: item.type === 'collection' ? 'Collection' : 'File',
 			item
 		}));
-	}, [active, skills.data, picked, models, knowledge.data]);
+	}, [active, skills.data, picked, models, knowledge.data, commands]);
 
 	useEffect(() => setSelected(0), [active?.trigger, active?.query]);
 	// The list can shrink without the query changing (the knowledge search
@@ -358,7 +376,9 @@ export const ChatInput = forwardRef<
 	// A trigger with nothing to offer says so in one row, once its list has loaded (STA-2), and
 	// tells "none yet" from "none match" (STA-3, #1083). Escape closes it; Enter still sends.
 	const emptyRow: ReactNode = (() => {
-		if (!active || suggestions.length) return null;
+		// The commands are always there: beside them, a bare "/" still says there are no skills yet.
+		const others = suggestions.some((s) => s.kind !== 'command');
+		if (!active || others || (suggestions.length && active.query)) return null;
 		const typed = active.query.trim();
 		if (active.trigger === '/') {
 			if (!skills.isSuccess || skills.isFetching) return null;
@@ -433,6 +453,11 @@ export const ChatInput = forwardRef<
 
 	const pick = (s: Suggestion) => {
 		if (!active) return;
+		if (s.kind === 'command') {
+			place(replaceCommand(text, active.start, cursor, ''), active.start);
+			s.command.run();
+			return;
+		}
 		place(replaceCommand(text, active.start, cursor, ''), active.start);
 		if (s.kind === 'skill') setPicked((p) => (p.some((x) => x.id === s.skill.id) ? p : [...p, s.skill]));
 		if (s.kind === 'item') onAddItem?.(s.item);
@@ -457,6 +482,13 @@ export const ChatInput = forwardRef<
 	};
 	const submit = () => {
 		if (disabled) return;
+		// A command typed whole and sent (the Send button, or Enter with the list closed).
+		const typed = commands.find((c) => text.trim().toLowerCase() === `/${c.name}`);
+		if (typed) {
+			place('', 0);
+			typed.run();
+			return;
+		}
 		if (uploading) {
 			setHeld({ text, itemIds: files.filter((f) => f.status === 'uploading').map((f) => String(f.itemId)) });
 			return;
@@ -553,6 +585,12 @@ export const ChatInput = forwardRef<
 					))}
 				</ul>
 			)}
+			{busy && (
+				<div role="status" className="bg-muted/50 mb-1.5 flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
+					<Loader2 aria-hidden className="size-3.5 animate-spin" />
+					<span className="text-muted-foreground">{busy}</span>
+				</div>
+			)}
 			{status && (
 				<div role="status" className="bg-muted/50 mb-1.5 flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
 					<span className="text-muted-foreground">Sends {status.text}</span>
@@ -569,53 +607,52 @@ export const ChatInput = forwardRef<
 				</div>
 			)}
 			<div className="relative">
-				{active && suggestions.length > 0 && (
-					<div
-						role="listbox"
-						aria-label="Suggestions"
-						className="bg-popover absolute bottom-full left-0 z-30 mb-2 max-h-72 w-full max-w-md overflow-y-auto rounded-xl border p-1 shadow-lg"
-					>
-						{suggestions.map((s, i) => (
-							<RowButton
-								key={s.key}
-								role="option"
-								aria-selected={i === highlighted}
-								onMouseDown={(e) => e.preventDefault()}
-								onClick={() => pick(s)}
-								className={cn(
-									'flex min-h-9 items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11',
-									i === highlighted && 'bg-surface-3'
-								)}
-							>
-								{s.kind === 'model' ? (
-									<ModelRow model={s.model} />
-								) : s.kind === 'skill' ? (
-									<>
-										<span className="shrink-0 font-mono">{s.label}</span>
-										<span className="text-foreground-muted min-w-0 truncate" title={s.detail}>
-											{s.detail}
-										</span>
-									</>
-								) : (
-									<>
-										<span className="min-w-0 truncate" title={s.label}>
-											{s.label}
-										</span>
-										<span className="text-foreground-muted ml-auto shrink-0 text-caption">{s.detail}</span>
-									</>
-								)}
-							</RowButton>
-						))}
-					</div>
-				)}
-				{emptyRow && (
-					<div
-						role="status"
-						className="bg-popover text-foreground-muted absolute bottom-full left-0 z-30 mb-2 w-full max-w-md rounded-xl border px-3 py-2"
-					>
-						{emptyRow}
-					</div>
-				)}
+				<div className="absolute bottom-full left-0 z-30 mb-2 flex w-full max-w-md flex-col gap-1 empty:hidden">
+					{active && suggestions.length > 0 && (
+						<div
+							role="listbox"
+							aria-label="Suggestions"
+							className="bg-popover max-h-72 w-full overflow-y-auto rounded-xl border p-1 shadow-lg"
+						>
+							{suggestions.map((s, i) => (
+								<RowButton
+									key={s.key}
+									role="option"
+									aria-selected={i === highlighted}
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={() => pick(s)}
+									className={cn(
+										'flex min-h-9 items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11',
+										i === highlighted && 'bg-surface-3'
+									)}
+								>
+									{s.kind === 'model' ? (
+										<ModelRow model={s.model} />
+									) : s.kind === 'skill' || s.kind === 'command' ? (
+										<>
+											<span className="shrink-0 font-mono">{s.label}</span>
+											<span className="text-foreground-muted min-w-0 truncate" title={s.detail}>
+												{s.detail}
+											</span>
+										</>
+									) : (
+										<>
+											<span className="min-w-0 truncate" title={s.label}>
+												{s.label}
+											</span>
+											<span className="text-foreground-muted ml-auto shrink-0 text-caption">{s.detail}</span>
+										</>
+									)}
+								</RowButton>
+							))}
+						</div>
+					)}
+					{emptyRow && (
+						<div role="status" className="bg-popover text-foreground-muted w-full rounded-xl border px-3 py-2">
+							{emptyRow}
+						</div>
+					)}
+				</div>
 				<div
 					data-composite-field
 					className={cn('bg-surface-1 border-border-control border', pill ? 'rounded-3xl p-1' : 'rounded-2xl p-2')}
