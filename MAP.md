@@ -134,7 +134,8 @@ Start here for "how do I run/use this."
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
   `app-layout.md` (named sidebar rows each person can reorder, a centred new
-  chat, Activity as one summary, neutral greys; planned),
+  chat, Activity as one summary, neutral greys; phases 1 and 2 of 5 built,
+  2026-12-31),
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
   phase 1 of 6 done, phases 2 and 3 built and used on an iPhone, phases 4

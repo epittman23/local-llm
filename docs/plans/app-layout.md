@@ -1,6 +1,6 @@
 # A new app layout: sidebar, message box, Activity and greys
 
-Status: planned, not built. The owner approved the plan and its mockup on
+Status: phases 1 and 2 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
 2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
 #1328, with one sub-issue per phase (#1329 to #1333).
 
@@ -13,7 +13,9 @@ the box for the model, and one scrolling summary beside an open chat. When this
 is done, the app is arranged that way in every chat, and each person chooses
 which rows their sidebar shows and in what order.
 
-## What exists today
+## What existed before
+
+As of 2026-12-31, before phase 1.
 
 - **Sidebar** (`components/layout/Sidebar.tsx`). New chat and Search are at the
   top. The destinations (Home, Workspace, Notes, Automations, Calendar,
@@ -167,9 +169,15 @@ Decided here, and shown to the owner with the mockup:
 One pull request each, in this order.
 
 1. **Neutral greys** (built 2026-12-31). The tokens, their copies, the contrast
+<<<<<<< HEAD
    test, the `/ui` screenshots, and the standard's colour section and its paragraph on the
    visual identity, which calls dark a green-grey blackboard.
 2. **Context use** (built 2026-12-31). The scale, the ring without its tick, and Activity's
+=======
+   test, the `/ui` screenshots, and the standard's colour section and its
+   paragraph on the visual identity, which called dark a green-grey blackboard.
+2. **Context use.** The scale, the ring without its tick, and Activity's
+>>>>>>> feat/neutral-greys
    numbers and note. CNT-7 and `/ui`.
 3. **Sidebar.** Rows, More, Customize sidebar, the lists and the rail. LAY-7
    and `/ui`.
