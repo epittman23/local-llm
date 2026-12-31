@@ -1,7 +1,7 @@
 # A new app layout: sidebar, message box, Activity and greys
 
 Status: planned, not built. The owner approved the plan and its mockup on
-2026-12-31, with two changes (decisions 8 and 9). Tracked by #1328, with one
+2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by #1328, with one
 sub-issue per phase (#1329 to #1333).
 
 ## What the owner asked for
@@ -79,8 +79,13 @@ stands for the arrangement; the rules below settle what it does not show.
   model's description moves to its row in the picker.
 - **It stays one mounted element** when it moves, so the text, the focus and a
   held send survive.
-- **In the box:** + and Send. + opens one menu with files, web page, library,
-  the feature switches and Tools, and shows how many are on.
+- **The box is one line:** + at the left, the text, Send at the right. It grows
+  with the text, and the buttons stay at its foot. + opens one menu with files,
+  web page, library, the feature switches and Tools.
+- **The count on +** is how many of those switches and tools differ from the
+  chat's default, on or off. With web search and code interpreter on by
+  default, leaving them on shows no count and turning one off shows 1. The
+  phone's + counts the same way.
 - **Under the box**, at the right: the context meter, the model and the
   reasoning effort. An effort the model does not offer keeps its warning there
   (CNT-8). There is no folder choice: the screenshots' folder is for local
@@ -93,7 +98,7 @@ stands for the arrangement; the rules below settle what it does not show.
   the bottom there, because the folder's chats need the space.
 - **Phone:** the owner's phone layout of 2026-12-30 stays (LAY-9): the pill at
   the bottom, the sheet behind +, the model under the title. Only the greeting
-  changes.
+  and the count change.
 
 ### Context use
 
@@ -131,7 +136,7 @@ Settled by the owner on 2026-12-31:
 3. **Activity:** one summary with sections, replacing the tabs chosen on
    2026-12-12.
 4. **Look:** the layout and neutral greys; not the font.
-5. **Tools:** behind +, with a count.
+5. **Tools:** behind +, with a count only of what differs from the default.
 6. **New chat:** nothing under the message box but the model's own suggested
    prompts.
 7. **Order of work:** a mockup first, then each part merges when its checks
@@ -140,6 +145,7 @@ Settled by the owner on 2026-12-31:
    Chat folders in the sidebar stay.
 9. **Context use reads 100% where compaction starts**, instead of a mark on the
    ring.
+10. **The message box is one line**, with + at the left and Send at the right.
 
 Decided here, and shown to the owner with the mockup:
 
