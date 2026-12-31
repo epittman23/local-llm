@@ -74,7 +74,7 @@ export function applyTheme(theme: string) {
 	document.querySelector('meta[name="theme-color"]')?.setAttribute(
 		'content',
 		// --page in each theme (styles/standard.css).
-		root.classList.contains('oled') ? '#000000' : root.classList.contains('dark') ? '#121916' : '#f8f7f2'
+		root.classList.contains('oled') ? '#000000' : root.classList.contains('dark') ? '#1f1f1f' : '#f8f7f2'
 	);
 	for (const listener of themeListeners) listener();
 }

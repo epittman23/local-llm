@@ -17,7 +17,7 @@ const { title = 'local-llm' } = Astro.props;
 		<meta http-equiv="x-dns-prefetch-control" content="off" />
 		<meta name="robots" content="noindex,nofollow" />
 		<!-- lib/theme.ts keeps this at the page colour of the current theme. -->
-		<meta name="theme-color" content="#121916" />
+		<meta name="theme-color" content="#1f1f1f" />
 		<title>{title}</title>
 		<!-- The mark (decision 2026-11-16): the ll of the name and a block cursor. -->
 		<link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -40,7 +40,7 @@ const { title = 'local-llm' } = Astro.props;
 				// --page in each theme (styles/standard.css), as lib/theme.ts's applyTheme sets it.
 				document
 					.querySelector('meta[name="theme-color"]')
-					?.setAttribute('content', classes.includes('oled') ? '#000000' : classes.includes('dark') ? '#121916' : '#f8f7f2');
+					?.setAttribute('content', classes.includes('oled') ? '#000000' : classes.includes('dark') ? '#1f1f1f' : '#f8f7f2');
 			})();
 		</script>
 	</head>

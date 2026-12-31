@@ -48,7 +48,7 @@ describe('themeClasses', () => {
 		meta.name = 'theme-color';
 		document.head.append(meta);
 		applyTheme('dark');
-		expect(meta.content).toBe('#121916');
+		expect(meta.content).toBe('#1f1f1f');
 		applyTheme('oled-dark');
 		expect(meta.content).toBe('#000000');
 		applyTheme('light');

@@ -7,6 +7,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (greys): **The dark theme is neutral grey** (owner decision;
+  phase 1 of [the plan](plans/app-layout.md)). Its surfaces, dividers and text
+  were a green-grey "blackboard". The page is now `#1f1f1f` and panels
+  `#242424`, as in the owner's screenshots; the message box and other controls
+  keep an edge of at least 3:1, which is stronger than theirs. The black
+  theme's raised surfaces are neutral too. The font, the blue, the status
+  colours and the light theme are unchanged. The app's icons, the desktop
+  app's windows and the report figures' dark palette follow. A report made
+  before this keeps its old figures.
 - **2026-12-31**: **A new app layout is planned, after the Claude desktop
   app's** (owner request; planned, not built). The sidebar gets named rows
   that each person can hide and reorder, with New chat fixed first; a new chat

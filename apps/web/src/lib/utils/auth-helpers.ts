@@ -46,10 +46,10 @@ export const generateInitialsImage = (name: string): string => {
 		return `${WEBUI_BASE_URL}/user.png`;
 	}
 
-	ctx.fillStyle = tokenHex('--surface-3', '#2c3532');
+	ctx.fillStyle = tokenHex('--surface-3', '#3a3a3a');
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-	ctx.fillStyle = tokenHex('--foreground-strong', '#f1efe6');
+	ctx.fillStyle = tokenHex('--foreground-strong', '#eeeeee');
 	ctx.font = `500 40px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';

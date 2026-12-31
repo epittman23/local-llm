@@ -103,14 +103,14 @@ class Palette:
 PALETTES = {
     'light': Palette(INK, INK_2, MUTED, GRID, SURFACE, SERIES, FLAG, FILL_OFF, FILL_ON),
     'dark': Palette(
-        ink='#f1efe6',
-        ink_2='#d0d2ca',
-        muted='#b1bab3',
-        grid='#414a46',
-        surface='#19211e',
+        ink='#eeeeee',
+        ink_2='#d1d1d1',
+        muted='#b7b7b7',
+        grid='#424242',
+        surface='#242424',
         series='#82c7f0',
         flag='#eb9a75',
-        fill_off='#2c3532',
+        fill_off='#3a3a3a',
         fill_on='#2f4c5d',
     ),
 }
