@@ -71,12 +71,12 @@ function show() {
 	);
 }
 
-const selectTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 });
+const section = (name: string) => screen.queryByRole('region', { name });
+const openControls = () => fireEvent.click(screen.getByRole('button', { name: /^Controls/ }));
 
 beforeEach(() => {
-	localStorage.removeItem('chatSidebar.tab');
 	sessionStorage.removeItem('subagent-banner-hidden:c1');
-	useUIStore.setState({ chatPanel: { open: false, tab: null } });
+	useUIStore.setState({ chatPanel: { open: false, at: null, asked: 0 } });
 	useAuthStore.setState({
 		status: 'authenticated',
 		token: 't',
@@ -134,41 +134,42 @@ describe('ChatPage header', () => {
 		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 	});
 
-	it('shows Controls on its tab in the side panel, which closes back to the chat (canvas C2)', () => {
+	it('opens Controls from its row in the side panel, with a way back, and closes back to the chat (canvas C2)', () => {
 		show();
 		fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 		const panel = screen.getByRole('complementary', { name: 'Activity' });
-		selectTab('Controls');
+		openControls();
 		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
+		expect(screen.getByRole('heading', { level: 2, name: 'Controls' })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole('button', { name: 'Back to Activity' }));
 		expect(screen.getByRole('heading', { level: 2, name: 'Activity' })).toBeInTheDocument();
+		expect(screen.queryByTestId('controls-panel')).toBeNull();
+		openControls();
 		fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
 		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
-		expect(useUIStore.getState().chatPanel).toEqual({ open: false, tab: 'controls' });
+		expect(useUIStore.getState().chatPanel).toMatchObject({ open: false, at: 'controls' });
 	});
 
-	it('opens on Plan the first time with no sub-agent running, then on the tab last shown, kept per browser', () => {
+	it('says what will be here while a new chat has nothing to show, and opens at the summary each time', () => {
 		show();
 		const button = screen.getByRole('button', { name: 'Activity' });
 		fireEvent.click(button);
-		expect(screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected')).toBe('true');
-		// A new chat has no plan yet, and says what will be here.
-		expect(screen.getByRole('heading', { name: 'No plan yet' })).toBeInTheDocument();
-		// Not saved: no Files tab.
-		expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Plan', 'Agents', 'Context', 'Controls']);
-		selectTab('Context');
-		expect(localStorage.getItem('chatSidebar.tab')).toBe('context');
+		expect(screen.getByRole('heading', { name: 'Nothing here yet' })).toBeInTheDocument();
+		// Not saved: no files to show either.
+		expect(screen.queryAllByRole('region')).toEqual([]);
+		openControls();
 		fireEvent.click(button);
 		fireEvent.click(button);
-		expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByRole('heading', { name: 'Nothing measured yet' })).toBeInTheDocument();
+		expect(screen.getByRole('heading', { level: 2, name: 'Activity' })).toBeInTheDocument();
+		expect(screen.queryByTestId('controls-panel')).toBeNull();
 	});
 
 	it('opens on Controls from the store, as the Controls shortcut does, and closes from there', () => {
 		show();
-		act(() => useUIStore.getState().toggleChatPanel('controls'));
-		expect(screen.getByRole('tab', { name: 'Controls' }).getAttribute('aria-selected')).toBe('true');
+		act(() => useUIStore.getState().toggleChatControls());
+		expect(screen.getByRole('heading', { level: 2, name: 'Controls' })).toBeInTheDocument();
 		expect(screen.getByTestId('controls-panel')).toBeInTheDocument();
-		act(() => useUIStore.getState().toggleChatPanel('controls'));
+		act(() => useUIStore.getState().toggleChatControls());
 		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 	});
 });
@@ -758,17 +759,12 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		fireEvent.click(button);
 		expect(button.getAttribute('aria-pressed')).toBe('true');
 		const panel = screen.getByRole('complementary', { name: 'Activity' });
-		expect(screen.getByRole('tab', { name: 'Agents' }).getAttribute('aria-selected')).toBe('true');
+		expect(section('Agents')).toHaveTextContent('1 running');
 		expect(panel).toContainElement(screen.getByRole('button', { name: /^Task s2/ }));
-		// A saved chat has all five tabs, in order; Controls is one of them, in the same panel (CNV-2).
-		expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-			'Plan',
-			'Agents',
-			'Files',
-			'Context',
-			'Controls'
-		]);
-		selectTab('Controls');
+		// No plan and nothing measured: those sections are left out. Code cannot run here, so neither is there Files.
+		expect(screen.getAllByRole('region').map((r) => r.querySelector('h3')?.textContent)).toEqual(['Agents']);
+		// Controls is in the same panel (CNV-2).
+		openControls();
 		expect(panel).toContainElement(screen.getByTestId('controls-panel'));
 		expect(screen.getAllByRole('complementary', { name: 'Activity' })).toHaveLength(1);
 	});
@@ -791,7 +787,7 @@ describe('ChatPage: sub-agents (docs/plans/chat-visibility.md, Phase 3)', () => 
 		vi.mocked(getChatSubagents)
 			.mockRejectedValueOnce('Server error')
 			.mockResolvedValueOnce([row('s1', 'done')]);
-		useUIStore.setState({ chatPanel: { open: false, tab: 'agents' } });
+		useUIStore.setState({ chatPanel: { open: false, at: null, asked: 0 } });
 		showAt('/c/c1');
 		fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the sub-agents");
@@ -914,17 +910,17 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		sandbox.text.mockReset();
 	});
 
-	it("opens on Context from the meter beside Send, with the reading's breakdown", async () => {
+	it("opens on Context from the meter under the message box, with the reading's breakdown", async () => {
 		vi.mocked(getChatById).mockResolvedValue(withA1({ context: READING }) as never);
 		showAt('/c/c1');
 		const meter = await screen.findByRole('button', { name: 'Context: 38% used' });
 		fireEvent.click(meter);
-		expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true');
+		expect(section('Context')).toContainElement(screen.getByTestId('context-breakdown'));
 		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 52,000 tokens (38%)');
-		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'context' });
+		expect(useUIStore.getState().chatPanel).toMatchObject({ open: true, at: 'context' });
 	});
 
-	it('shows on Plan a step left in progress as to do while no reply runs', async () => {
+	it('shows in Plan a step left in progress as to do while no reply runs', async () => {
 		vi.mocked(getChatById).mockResolvedValue(
 			withA1({}, { tasks: [{ id: '1', content: 'Fit the model', status: 'in_progress' }] }) as never
 		);
@@ -962,14 +958,73 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		await waitFor(() => expect(useUIStore.getState().chatPanel.open).toBe(false));
 	});
 
+	it('lists the files only when asked, since listing may start the sandbox, and not again in another chat', async () => {
+		codeOn();
+		sandbox.tree.mockResolvedValue({
+			path: '/workspace',
+			entries: [{ name: 'fit.py', kind: 'file', size: 120, mtime: 0 }],
+			truncated: false
+		});
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
+			chatId === 'c2'
+				? ({ ...SAVED, id: 'c2', title: 'Other', chat: { ...SAVED.chat, title: 'Other' } } as never)
+				: (SAVED as never)
+		);
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider>
+					<RouterProvider
+						router={createMemoryRouter(
+							[
+								{
+									element: (
+										<>
+											<Go />
+											<Outlet />
+										</>
+									),
+									children: [{ path: '/c/:id', element: <ChatPage /> }]
+								}
+							],
+							{ initialEntries: ['/c/c1'] }
+						)}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>
+		);
+		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
+		const button = screen.getByRole('button', { name: 'Activity' });
+		fireEvent.click(button);
+		expect(section('Files')).toBeInTheDocument();
+		expect(sandbox.tree).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole('button', { name: /^Show files/ }));
+		expect(await screen.findByRole('button', { name: /^fit\.py/ })).toBeInTheDocument();
+		// Closed and opened again, the list is still there and is not asked for again.
+		fireEvent.click(button);
+		fireEvent.click(button);
+		expect(screen.getByRole('button', { name: /^fit\.py/ })).toBeInTheDocument();
+		expect(sandbox.tree).toHaveBeenCalledTimes(1);
+		// Another chat asks for itself, and so does this one on coming back.
+		for (const [to, title] of [
+			['to c2', 'Other'],
+			['to c1', 'Arithmetic']
+		] as const) {
+			fireEvent.click(screen.getByRole('button', { name: to }));
+			await screen.findByRole('button', { name: `Chat title: ${title}. Rename` });
+			fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+			expect(screen.getByRole('button', { name: /^Show files/ })).toBeInTheDocument();
+			expect(sandbox.tree).toHaveBeenCalledTimes(1);
+		}
+	});
+
 	it("keeps Controls' changes on the chat: the button's dot then says so", async () => {
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
-		useUIStore.setState({ chatPanel: { open: false, tab: 'controls' } });
+		useUIStore.setState({ chatPanel: { open: false, at: 'controls', asked: 1 } });
 		showAt('/c/c1');
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
 		const button = screen.getByRole('button', { name: 'Activity' });
 		expect(button.getAttribute('aria-description')).toBeNull();
-		fireEvent.click(button);
+		act(() => useUIStore.getState().toggleChatControls());
 		fireEvent.click(screen.getByRole('button', { name: 'Set the temperature' }));
 		expect(button.getAttribute('aria-description')).toBe('Controls: 1 changed');
 	});
@@ -983,13 +1038,13 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 			truncated: false
 		});
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
-		useUIStore.setState({ chatPanel: { open: true, tab: 'controls' } });
+		useUIStore.setState({ chatPanel: { open: true, at: 'controls', asked: 1 } });
 		showAt('/c/c1?canvas=ws:/workspace/fit.py');
 		await waitFor(() => expect(useUIStore.getState().chatPanel.open).toBe(false));
 		expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull();
 		fireEvent.click(await screen.findByRole('button', { name: 'Back to files' }));
-		await waitFor(() => expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'files' }));
-		expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true');
+		await waitFor(() => expect(useUIStore.getState().chatPanel).toMatchObject({ open: true, at: 'files' }));
+		expect(section('Files')).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Back to files' })).toBeNull();
 		// A file on Files opens in the canvas again, which takes the panel.
 		fireEvent.click(await screen.findByRole('button', { name: /^fit\.py/ }));
@@ -1003,7 +1058,7 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
 		showAt('/c/c1?canvas=ws:/workspace/fit.py');
 		await screen.findByRole('button', { name: 'Back to files' });
-		act(() => useUIStore.getState().toggleChatPanel('controls'));
+		act(() => useUIStore.getState().toggleChatControls());
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to files' })).toBeNull());
 		expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument();
 	});

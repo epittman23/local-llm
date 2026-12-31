@@ -39,7 +39,7 @@ export function parsePlan(raw: unknown): PlanStep[] {
 
 /**
  * The plan as shown with no reply running: a step still `in_progress` was cut off (Stop, a failure, or a sub-agent
- * stopped from the Agents tab), so nothing is working on it and it reads as to do. The stored plan is untouched, so
+ * stopped from the Agents section), so nothing is working on it and it reads as to do. The stored plan is untouched, so
  * a reply that continues it picks the step up where it was.
  */
 export const planAtRest = (plan: PlanStep[]): PlanStep[] =>

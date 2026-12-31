@@ -84,7 +84,7 @@ describe('PlanList', () => {
 });
 
 describe('PlanSteps', () => {
-	it("lists the steps on their own, as the chat sidebar's Plan tab shows them", () => {
+	it("lists the steps on their own, as the chat sidebar's Plan section shows them", () => {
 		render(<PlanSteps plan={plan} />);
 		const items = screen.getAllByRole('listitem');
 		expect(items.map((li) => li.textContent)).toEqual([

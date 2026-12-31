@@ -22,7 +22,7 @@ test('the effort chosen in the composer is saved with the chat, sent, and shown 
 
 	await page.getByTestId('chat-sidebar-button').click();
 	const panel = page.getByRole('complementary', { name: 'Activity' });
-	await panel.getByRole('tab', { name: 'Controls' }).click();
+	await panel.getByRole('button', { name: /^Controls/ }).click();
 	await expect(panel.getByRole('textbox', { name: 'Reasoning effort' })).toHaveValue('low');
 
 	await page.getByRole('textbox', { name: 'Message' }).fill('And 3+3?');

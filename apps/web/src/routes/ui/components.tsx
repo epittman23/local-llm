@@ -1434,7 +1434,7 @@ const SAMPLE_CONTEXT = [
 	{ used: 12345, window: null, threshold: null, breakdown: { system: 2100, messages: 10245 } }
 ].map(parseContextReading);
 
-/** Invented sub-agents, one in each state, as the Agents tab lists them. */
+/** Invented sub-agents, one in each state, as the Agents section lists them. */
 const SAMPLE_AGENTS_AT = Math.floor(Date.now() / 1000);
 const SAMPLE_AGENTS = parseSubagents([
 	{
@@ -1564,7 +1564,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="A model's plan, above the message box"
-				note="The checklist a model keeps with its task-list tools, as plain grey lines like a reply's steps: no box and no header bar, a first line with the step icon and the count, then each step's state as an icon and, for a screen reader, a word. The step in progress is in the normal text colour and named. The first line collapses it to one line that names the step in progress, and the choice is kept per chat; the whole plan is also Activity's Plan tab."
+				note="The checklist a model keeps with its task-list tools, as plain grey lines like a reply's steps: no box and no header bar, a first line with the step icon and the count, then each step's state as an icon and, for a screen reader, a word. The step in progress is in the normal text colour and named. The first line collapses it to one line that names the step in progress, and the choice is kept per chat; the whole plan is also Activity's Plan section."
 			>
 				<div className="max-w-3xl">
 					<PlanList chatId={null} plan={SAMPLE_PLAN} generating phone={false} />
@@ -1613,7 +1613,7 @@ export function ContentSection() {
 				</div>
 			</Example>
 			<Example
-				title="The numbers behind it, in Activity's Context tab"
+				title="The numbers behind it, in Activity's Context section"
 				note="The tokens used, of where compaction starts, in tabular figures (TYP-6), the request's parts as a stacked bar in the series colours (COL-8) and as a list, past the threshold in words as well as the warning colour (COL-3), and the model's full window. Left, a measured reading past the threshold; right, one with no known window."
 			>
 				<div className="grid gap-4 md:grid-cols-2">
@@ -1629,13 +1629,13 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="Activity, the chat's side panel"
-				note="One button in the chat header, on every chat, opens one side panel (CNV-2) with a tab for each thing about the chat: Plan, Agents, Files, Context and Controls. The button's badge counts the running sub-agents in tabular figures and its name says so ('1 agent running'), else 'Activity'; its dot says the chat's parameters were changed, in words for a screen reader. It opens on the tab last shown in this browser; the first time, on Agents while a sub-agent runs, else Plan. Each tab says what belongs there when it is empty (STA-3). Where five tabs do not fit, the row scrolls sideways and the page does not (LAY-4); on a phone it is a full-screen sheet with 44 px tabs (LAY-3)."
+				note="One button in the chat header, on every chat, opens one side panel (CNV-2) showing one scrolling summary, a section for each thing the chat has: Plan, Agents, Files and Context. A section known to be empty is left out; one that is loading or failed stays (STA-3, STA-4). Controls is a row at the end that opens the chat's parameters in the same panel, with a way back. The button's badge counts the running sub-agents in tabular figures and its name says so ('1 agent running'), else 'Activity'; its dot says the chat's parameters were changed, in words for a screen reader. It opens at the top; the context meter opens it at Context and the Controls shortcut on Controls. Long lists show their first rows and Show all. On a phone it is a full-screen sheet with 44 px rows (LAY-3)."
 			>
 				<ChatSidebarDemo plan={SAMPLE_PLAN} agents={SAMPLE_AGENTS} context={SAMPLE_CONTEXT[1]} />
 			</Example>
 			<Example
 				title="A chat's sub-agents, in Activity"
-				note="Activity's Agents tab (CNV-2), where its button opens the first time while a sub-agent runs. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none it says what belongs here; a failed load says so in place, with Try again (STA-1)."
+				note="Activity's Agents section (CNV-2), with the running ones always among the first shown. Each row opens the sub-agent's chat (ACT-7) and says its task, its state as a word with an icon in its status colour (COL-3), its mode, when it started (the exact time on hover, DAT-5) and how long it ran in tabular figures (TYP-6), and its last step, titled as a reply's steps are. Beside it are its context meter and, while it runs, Stop, which says Stopping… while it is asked (ACT-5). With none the section is left out; a failed load says so in place, with Try again (STA-1)."
 			>
 				<Panel className="max-w-sm p-3">
 					<AgentsList
@@ -1652,7 +1652,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="A chat's sandbox files, in Activity"
-				note="Activity's Files tab (CNV-2), on every saved chat; where code cannot run it says the chat has no sandbox. It lists the sandbox one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty sandbox (STA-3), the agent holding the sandbox (the warning colour, with Try again) and a server without a sandbox (STA-4)."
+				note="Activity's Files section (CNV-2), on every saved chat where code can run. It first offers Show files, since listing may start a stopped sandbox. It lists the sandbox one folder at a time: a folder's row opens and closes it (aria-expanded) and lists it once, and Download as a zip is beside it (ACT-4, named with a tooltip; busy while it runs, ACT-5). A file's row says its kind and size in tabular figures (TYP-6) and opens it read-only in the canvas with the canvas's own viewers (CNV-4), whose bar offers Back to files; one over 10 MiB offers only Download. Links are listed and never opened. A long name is cut and whole in its title (TYP-7); every row and button is 44 px on touch (LAY-3). Below it: the first listing, which may start a stopped sandbox and says so (STA-2), the empty sandbox (STA-3), the agent holding the sandbox (the warning colour, with Try again) and a server without a sandbox (STA-4)."
 			>
 				<FilesTabDemo />
 			</Example>

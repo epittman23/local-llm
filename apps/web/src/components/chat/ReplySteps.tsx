@@ -42,7 +42,7 @@ import { cn } from '@/lib/utils';
 /** How much of a long result shows before "Show all". */
 const PREVIEW = 6000;
 
-/** Each kind of step's icon, wherever a step is named (the Agents tab's last step too). */
+/** Each kind of step's icon, wherever a step is named (the Agents section's last step too). */
 export const STEP_ICONS: Record<StepKind, LucideIcon> = {
 	reasoning: Brain,
 	command: SquareTerminal,

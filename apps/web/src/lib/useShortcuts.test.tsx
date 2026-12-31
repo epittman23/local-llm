@@ -82,18 +82,17 @@ describe('the Controls shortcut (docs/plans/chat-sidebar.md)', () => {
 		});
 	afterEach(() => {
 		localStorage.clear();
-		useUIStore.setState({ chatPanel: { open: false, tab: null } });
+		useUIStore.setState({ chatPanel: { open: false, at: null, asked: 0 } });
 	});
 
-	it('opens the chat sidebar on Controls, moves it there from another tab, and closes it when there', () => {
+	it('opens the chat sidebar on Controls, moves it there from the summary, and closes it when there', () => {
 		mount({ [Shortcut.TOGGLE_CONTROLS]: 'Alt+C' });
 		press();
-		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'controls' });
-		act(() => useUIStore.getState().openChatPanel('agents'));
+		expect(useUIStore.getState().chatPanel).toMatchObject({ open: true, at: 'controls' });
+		act(() => useUIStore.getState().openChatPanel('context'));
 		press();
-		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'controls' });
+		expect(useUIStore.getState().chatPanel).toMatchObject({ open: true, at: 'controls' });
 		press();
-		expect(useUIStore.getState().chatPanel).toEqual({ open: false, tab: 'controls' });
-		expect(localStorage.getItem('chatSidebar.tab')).toBe('controls');
+		expect(useUIStore.getState().chatPanel).toMatchObject({ open: false });
 	});
 });

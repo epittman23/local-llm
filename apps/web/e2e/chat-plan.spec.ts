@@ -77,9 +77,7 @@ test.describe('the plan above the composer, wide', () => {
 		await expect(page.getByRole('region', { name: 'Plan' })).toHaveCount(0);
 	});
 
-	test("the whole plan is the chat sidebar's Plan tab, where it opens first; a chat without one says so", async ({
-		page
-	}) => {
+	test('the whole plan is the first section of Activity; a chat without one has no such section', async ({ page }) => {
 		const chat = await mockChat(page, {
 			chats: [
 				savedChat('c1', 'Analysis', messages, {
@@ -92,9 +90,10 @@ test.describe('the plan above the composer, wide', () => {
 		await chat.socket.connected;
 		await page.getByTestId('chat-sidebar-button').click();
 		const panel = page.getByRole('complementary', { name: 'Activity' });
-		await expect(panel.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+		const plan = panel.getByRole('region', { name: 'Plan' });
+		await expect(plan).toContainText('1 of 2 done');
 		// No reply is running, so the step left in progress reads as to do, as on the pinned plan (planAtRest, #1211).
-		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
+		await expect(plan.getByRole('listitem')).toHaveText([/Done: Load the data/, /To do: Fit the model/]);
 		await expect(panel.locator('li[aria-current="step"]')).toHaveCount(0);
 		// It follows the reply's plan events, as the pinned plan does.
 		chat.socket.emit('events', {
@@ -105,11 +104,13 @@ test.describe('the plan above the composer, wide', () => {
 				data: { tasks: [step('1', 'Load the data', 'completed'), step('2', 'Fit the model', 'completed')] }
 			}
 		});
-		await expect(panel.getByRole('listitem')).toHaveText([/Done: Load the data/, /Done: Fit the model/]);
+		await expect(plan.getByRole('listitem')).toHaveText([/Done: Load the data/, /Done: Fit the model/]);
 
 		await page.goto('/c/c2');
 		await page.getByTestId('chat-sidebar-button').click();
-		await expect(panel.getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+		await expect(panel.getByRole('button', { name: /^Controls/ })).toBeVisible();
+		await expect(plan).toHaveCount(0);
+		await expect(panel.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
 	});
 
 	test('a plan event for another chat is not shown', async ({ page }) => {

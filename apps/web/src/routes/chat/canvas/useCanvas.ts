@@ -25,7 +25,7 @@ export type CanvasState = {
  * is the branch shown; `loading` is whether the chat is still loading, since
  * until then a missing document may just not have arrived. `ws:<path>` is a
  * file of the chat's workspace (`workspace`: the saved chat's id, and the size
- * the Files tab listed for a path); it is no document without a saved chat.
+ * the Files section listed for a path); it is no document without a saved chat.
  */
 export function useCanvas(
 	messages: Message[],

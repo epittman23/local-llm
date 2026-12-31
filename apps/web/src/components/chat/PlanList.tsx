@@ -24,8 +24,8 @@ const STATES: Record<PlanStatus, { icon: typeof Circle; word: string }> = {
 /**
  * A plan's steps as lines like a reply's steps: muted, each with its state's
  * icon (and the word, for a screen reader), the step in progress in the
- * normal text colour and named. Above the message box and in the chat
- * sidebar's Plan tab.
+ * normal text colour and named. Above the message box and in
+ * Activity's Plan section.
  */
 export function PlanSteps({ plan, id, className }: { plan: PlanStep[]; id?: string; className?: string }) {
 	return (

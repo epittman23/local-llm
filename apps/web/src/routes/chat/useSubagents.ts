@@ -30,7 +30,7 @@ export function applySubagentEvent(client: QueryClient, chatId: string, change: 
 }
 
 /**
- * The sub-agents of the chat on screen, newest first (the Agents tab). A
+ * The sub-agents of the chat on screen, newest first (Activity's Agents section). A
  * saved chat's list is fetched when it opens, so the header can say whether
  * it has any; another chat's is another query, so a chat switch starts
  * clean. A refetch keeps a row's last reading where the server has none.

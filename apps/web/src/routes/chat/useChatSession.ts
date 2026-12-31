@@ -314,7 +314,7 @@ export function useChatSession({
 						setPlan(e.plan);
 						break;
 					case 'subagents':
-						// The Agents tab's list (useSubagents) is the query this patches and refetches.
+						// The Agents section's list (useSubagents) is the query this patches and refetches.
 						if (chatIdRef.current) applySubagentEvent(queryClient, chatIdRef.current, e.change);
 						break;
 					case 'title':

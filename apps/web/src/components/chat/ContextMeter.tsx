@@ -74,7 +74,7 @@ function PhoneRing({ share, level }: { share: number; level: ContextLevel }) {
  * the share used, where 100% is where compaction starts, and the percentage.
  * Without a known window it shows the tokens used and no ring. With `onOpen`
  * (under the message box) it is a button that opens the breakdown, the chat sidebar's
- * Context tab; without it (a sub-agent's row) it is only a picture with a name.
+ * Context section; without it (a sub-agent's row) it is only a picture with a name.
  * `phone` is the one in the phone's bar: a round button with the number inside the ring.
  */
 export function ContextMeter({
@@ -105,7 +105,7 @@ export function ContextMeter({
 				className="text-foreground-strong relative rounded-full tabular-nums"
 				// The name holds the text shown (WCAG 2.5.3): "8.9k", not the whole number, which Activity has.
 				aria-label={share === null ? `Context: ${shortCount(reading.used)} tokens used` : label}
-				aria-description="Opens the Context tab in Activity"
+				aria-description="Opens the Context section in Activity"
 				onClick={onOpen}
 				data-testid="context-meter"
 				data-level={level}
@@ -150,7 +150,7 @@ export function ContextMeter({
 			size="sm"
 			className="text-foreground-muted max-md:h-11 max-md:min-w-11 tabular-nums"
 			aria-label={label}
-			aria-description="Opens the Context tab in Activity"
+			aria-description="Opens the Context section in Activity"
 			onClick={onOpen}
 			data-testid="context-meter"
 			data-level={level}
@@ -163,7 +163,7 @@ export function ContextMeter({
 /**
  * The numbers behind the meter, as Claude Code's `/context` shows them: the
  * tokens used of where compaction starts (or of the window), the request's
- * parts as a stacked bar and a list, and the model's full window. The chat sidebar's Context tab.
+ * parts as a stacked bar and a list, and the model's full window. Activity's Context section, which names it.
  */
 export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const level = contextLevel(reading);
@@ -173,14 +173,11 @@ export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const status = levelText(reading);
 	return (
 		<div className="flex flex-col gap-3" data-testid="context-breakdown">
-			<div className="flex flex-col gap-1">
-				<h3 className="text-body font-title">Context</h3>
-				<p className="text-foreground-muted text-dense tabular-nums">
-					{limit !== null && share !== null
-						? `${reading.used.toLocaleString('en-US')} of ${tokensText(limit)} (${percentText(share)})`
-						: `${tokensText(reading.used)}; the model's window is not known`}
-				</p>
-			</div>
+			<p className="text-dense tabular-nums">
+				{limit !== null && share !== null
+					? `${reading.used.toLocaleString('en-US')} of ${tokensText(limit)} (${percentText(share)})`
+					: `${tokensText(reading.used)}; the model's window is not known`}
+			</p>
 			{status && (
 				<p className={cn('text-dense flex items-center gap-1.5', LEVEL_COLOUR[level])}>
 					<CircleAlert className="size-4 shrink-0" aria-hidden />
