@@ -1,8 +1,8 @@
 # A new app layout: sidebar, message box, Activity and greys
 
 Status: planned, not built. The owner approved the plan and its mockup on
-2026-12-31, with two changes (decisions 8 and 9). Tracked by #1328, with one
-sub-issue per phase (#1329 to #1333).
+2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
+#1328, with one sub-issue per phase (#1329 to #1333).
 
 ## What the owner asked for
 
@@ -21,18 +21,19 @@ which rows their sidebar shows and in what order.
   list between them has Pinned, Folders, and the other chats under time groups.
   Closed, it is a 48 px rail with New chat and Search.
 - **Message box** (`routes/chat/ChatInput.tsx`). Always at the bottom. On a
-  wide screen its toolbar holds +, Tools, the feature toggles, reasoning effort
-  and the context meter. The model picker is at the top left of the page.
+  wide screen its toolbar holds +, Tools (whose menu has the feature switches), a
+  button for each feature that is on, reasoning effort and the context meter. The model picker is at the top left of the page.
 - **New chat** (`ChatPlaceholder.tsx`). The model's name and id, its
-  description, and its suggested prompts.
+  description, and its suggested prompts, or the server's default ones when the
+  model has none.
 - **Activity** (`ChatSidebar.tsx`). Five tabs: Plan, Agents, Files, Context and
   Controls.
 - **Dark theme** (`styles/standard.css`). Green-grey surfaces.
 
 ## Design
 
-The mockup is the route `/layout-next` on the unmerged branch
-`mockup/app-layout`. It uses the app's real components with invented data. It
+The mockup is the route `/layout-next` on the branch `mockup/app-layout`, which
+stays on the owner's machine and is neither pushed nor merged. It uses the app's real components with invented data. It
 stands for the arrangement; the rules below settle what it does not show.
 
 ### Greys
@@ -45,7 +46,8 @@ stands for the arrangement; the rules below settle what it does not show.
 - The message box keeps an edge of at least 3:1 (COL-4), so its outline is
   stronger than in the screenshots.
 - Copies of the old page colour change with it: `lib/theme.ts`, `Base.astro`,
-  `favicon.svg`, the desktop app's windows (`apps/desktop/src/main.ts`) and the
+  `favicon.svg`, the desktop app (`src/main.ts`, `static/status.css` and
+  `static/mark.svg` under `apps/desktop/`) and the
   web manifest (`main.py`). The implementer searches for others, the report
   figures' palette included.
 
@@ -74,26 +76,33 @@ stands for the arrangement; the rules below settle what it does not show.
 ### Message box and new chat
 
 - **A new chat** centres "Welcome, <name>" with the message box under it. The
-  model's suggested prompts show under the box when it has some; otherwise
-  nothing does. The box moves to the bottom when the first message is sent. The
+  model's suggested prompts show under the box when it has some, or else the
+  defaults set in Admin > Settings > Models, which are empty unless someone
+  fills them. Otherwise nothing shows there. The box moves to the bottom when the first message is sent. The
   model's description moves to its row in the picker.
 - **It stays one mounted element** when it moves, so the text, the focus and a
   held send survive.
-- **In the box:** + and Send. + opens one menu with files, web page, library,
-  the feature switches and Tools, and shows how many are on.
+- **The box is one line:** + at the left, the text, Send at the right. It grows
+  with the text, and the buttons stay at its foot. + opens one menu with files,
+  web page, library, the feature switches and Tools.
+- **The count on +** is how many of those switches and tools differ from the
+  chat's default, on or off. With web search and code interpreter on by
+  default, leaving them on shows no count and turning one off shows 1. The
+  phone's + counts the same way.
 - **Under the box**, at the right: the context meter, the model and the
   reasoning effort. An effort the model does not offer keeps its warning there
   (CNT-8). There is no folder choice: the screenshots' folder is for local
   agentic coding, which this app does not have yet.
 - **The top bar** holds the chat's title and menu at the left, and Activity at
-  the right. In a new chat it holds only the temporary-chat button.
+  the right. In a new chat it holds the temporary-chat button and Activity,
+  which is how Controls is reached before the first message.
 - **More than one model:** "Add another model" is in the model menu, and the
   row says "2 models".
 - **A folder's page** keeps its contents above the message box, which stays at
   the bottom there, because the folder's chats need the space.
 - **Phone:** the owner's phone layout of 2026-12-30 stays (LAY-9): the pill at
   the bottom, the sheet behind +, the model under the title. Only the greeting
-  changes.
+  and the count change.
 
 ### Context use
 
@@ -113,7 +122,9 @@ stands for the arrangement; the rules below settle what it does not show.
 - **One scrolling panel** with sections in this order: Plan, Agents, Files,
   Context, Controls. A long list shows its first rows and Show more.
 - **A section is hidden only when it is known to be empty.** One that is
-  loading or failed still shows, with Try again.
+  loading or failed still shows, with Try again. With nothing to show but
+  Controls, the panel says what will appear there. STA-3 asks every empty view
+  for that, so the standard records that a section inside a summary may hide.
 - **Controls** is a row that opens the full form in the same panel, with a way
   back.
 - **What opened a tab now opens a section** and moves to it: the context meter,
@@ -131,7 +142,7 @@ Settled by the owner on 2026-12-31:
 3. **Activity:** one summary with sections, replacing the tabs chosen on
    2026-12-12.
 4. **Look:** the layout and neutral greys; not the font.
-5. **Tools:** behind +, with a count.
+5. **Tools:** behind +, with a count only of what differs from the default.
 6. **New chat:** nothing under the message box but the model's own suggested
    prompts.
 7. **Order of work:** a mockup first, then each part merges when its checks
@@ -140,6 +151,7 @@ Settled by the owner on 2026-12-31:
    Chat folders in the sidebar stay.
 9. **Context use reads 100% where compaction starts**, instead of a mark on the
    ring.
+10. **The message box is one line**, with + at the left and Send at the right.
 
 Decided here, and shown to the owner with the mockup:
 
@@ -154,8 +166,9 @@ Decided here, and shown to the owner with the mockup:
 
 One pull request each, in this order.
 
-1. **Neutral greys** (built 2026-12-31). The tokens, their copies, the contrast test, the `/ui`
-   screenshots, and the standard's colour section.
+1. **Neutral greys** (built 2026-12-31). The tokens, their copies, the contrast
+   test, the `/ui` screenshots, and the standard's colour section and its paragraph on the
+   visual identity, which calls dark a green-grey blackboard.
 2. **Context use.** The scale, the ring without its tick, and Activity's
    numbers and note. CNT-7 and `/ui`.
 3. **Sidebar.** Rows, More, Customize sidebar, the lists and the rail. LAY-7
@@ -163,7 +176,7 @@ One pull request each, in this order.
 4. **Message box and new chat.** The centred new chat, the + menu, the row
    under the box and the top bar. CNT-7, CNT-8 and `/ui`.
 5. **Activity.** Sections in place of tabs, and everything that opens them.
-   CNV-2 and `/ui`.
+   CNV-2, STA-3 and `/ui`.
 
 Each phase has Vitest and Playwright tests, dark-first screenshots at 1440×810
 and 390×693, a real-backend check where it crosses that seam (the saved order in
