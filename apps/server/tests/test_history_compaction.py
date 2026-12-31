@@ -424,6 +424,7 @@ def test_compacting_keeps_the_last_question_and_answer(compact_now):
 
     assert (result['compacted'], result['dropped_messages'], result['kept_messages']) == (True, 2, 2)
     assert stored[2]['contextSummary'] == 'S'
+    assert stored[2]['contextSummaryBy'] == stored[3]['id']
     size, summary = _next_request(stored)
     assert size < 50 and summary == 'S'
 
@@ -496,3 +497,11 @@ def test_an_answer_edited_meanwhile_is_left_alone(compact_now):
 def test_a_failed_summary_stores_nothing(compact_now):
     with pytest.raises(ValueError, match='no summary'):
         compact_now([user('a'), reply(), user('b'), reply()], summary='')
+
+
+def test_an_edited_answers_old_reading_does_not_count_after_the_summary(compact_now):
+    chat = [user('a' * 8000), reply('b' * 8000), user('last'), reply('answer')]
+
+    _, stored = compact_now(chat, edited='my edit')
+
+    assert (stored[2]['contextSummary'], stored[2]['contextSummaryBy']) == ('S', None)

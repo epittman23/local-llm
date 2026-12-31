@@ -239,10 +239,6 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
 
     summary, new_steps_summary = await asyncio.gather(summarize_history(), summarize_reply())
 
-    if summary:
-        await Chats.upsert_message_to_chat_by_id_and_message_id(
-            chat.id, recent_messages[0]['id'], {'contextSummary': summary}, touch=False
-        )
     # The reply may have been edited meanwhile: its steps are then left as they are now stored.
     stored = (await Chats.get_messages_map_by_chat_id(chat.id) or messages_map).get(reply['id']) if reply else None
     context = None
@@ -257,6 +253,12 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
         )
         await Chats.upsert_message_to_chat_by_id_and_message_id(
             chat.id, reply['id'], {**update, 'context': context}, touch=False
+        )
+    if summary:
+        # The answer's own reading counts after this summary only if it was just made anew.
+        by = reply['id'] if reply and context else None
+        await Chats.upsert_message_to_chat_by_id_and_message_id(
+            chat.id, recent_messages[0]['id'], {'contextSummary': summary, 'contextSummaryBy': by}, touch=False
         )
 
     return {

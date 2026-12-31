@@ -538,3 +538,22 @@ def test_a_fork_or_clone_leaves_out_a_folder_the_caller_cannot_write_to(client, 
     elsewhere = _folder(people.other)
     for copy_ in _copies(client, people.owner, _chat_in(people.owner, elsewhere)):
         assert copy_['folder_id'] is None
+
+
+# --- /compact ----------------------------------------------------------------------
+
+
+def test_a_compaction_that_fails_is_a_502_and_leaves_the_chat(client, monkeypatch, people):
+    async def fail(*_a, **_k):
+        raise ValueError('the model wrote no summary')
+
+    monkeypatch.setattr(chats_router, 'compact_chat_branch', fail)
+    chat_id = _chat(people.owner)
+    client.app.state.redis = None
+    client.app.state.MODELS = {'m': {'id': 'm'}}
+    before = _run(Chats.get_chat_by_id(chat_id)).chat
+
+    r = client.post(f'/chats/{chat_id}/compact', json={'model': 'm'}, headers=people.owner.headers)
+
+    assert (r.status_code, r.json()['detail']) == (502, 'The chat was not compacted: no summary could be written.')
+    assert _run(Chats.get_chat_by_id(chat_id)).chat == before

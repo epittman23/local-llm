@@ -11,7 +11,15 @@ const reading = (used: number) => ({
 });
 const messages = (used: number) => [
 	{ id: 'u1', role: 'user', content: 'Analyse the data' },
-	{ id: 'a1', role: 'assistant', content: 'Done.', model: 'qwen', modelName: 'Qwen', done: true, context: reading(used) }
+	{
+		id: 'a1',
+		role: 'assistant',
+		content: 'Done.',
+		model: 'qwen',
+		modelName: 'Qwen',
+		done: true,
+		context: reading(used)
+	}
 ];
 
 test('/compact summarizes the chat, says so while it works, holds a message sent meanwhile, and the meter falls', async ({
@@ -63,7 +71,9 @@ test('/compact says why it did nothing', async ({ page }) => {
 	];
 	await page.route('**/api/v1/chats/c1/compact', (route) => {
 		const answer = answers.shift();
-		return answer ? json(route, answer) : route.fulfill({ status: 502, json: { detail: 'The model wrote no summary.' } });
+		return answer
+			? json(route, answer)
+			: route.fulfill({ status: 502, json: { detail: 'The model wrote no summary.' } });
 	});
 	await page.goto('/c/c1');
 	await chat.socket.connected;
