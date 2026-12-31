@@ -1013,3 +1013,48 @@ def test_a_sub_agent_offers_the_skills_its_parent_offered(monkeypatch):
     for skill_id in carried:
         assert f'<id>{skill_id}</id>' in system
     assert 'sk-chip instructions' not in system
+
+
+# --- uploaded images, for the sandbox's upload sync, asserted directly
+
+
+PICTURE = 'daa67266-c27f-42e1-a5ee-8f80016d53c0'
+OLDER = '1ab45061-a87e-4681-aa3f-4f37e21dd841'
+
+
+def _image_part(url):
+    return {'type': 'image_url', 'image_url': {'url': url}}
+
+
+def test_uploaded_images_in_the_stored_history_reach_the_sandbox_but_not_document_search(monkeypatch):
+    image = {'type': 'file', 'content_type': 'image/jpeg'}
+    world = {
+        'db_messages': [
+            {'role': 'user', 'content': 'First', 'files': [{**image, 'id': OLDER, 'url': OLDER}]},
+            {'role': 'assistant', 'content': 'Seen'},
+            {'role': 'user', 'content': '', 'files': [{**image, 'id': PICTURE, 'url': PICTURE}]},
+        ]
+    }
+    observed = _run({'messages': CHAT}, {'chat_id': SAVED_CHAT, 'user_message_id': 'u1'}, world, None, monkeypatch)
+
+    assert observed['metadata']['image_files'] == [{'type': 'file', 'id': OLDER}, {'type': 'file', 'id': PICTURE}]
+    assert not observed['metadata']['files']
+
+
+def test_uploaded_images_a_temporary_chat_sends_reach_the_sandbox(monkeypatch):
+    content = [
+        {'type': 'text', 'text': 'Look'},
+        _image_part(PICTURE),
+        _image_part(PICTURE),
+        _image_part('data:image/png;base64,xx'),
+        _image_part('https://example.com/a.png'),
+        _image_part(None),
+    ]
+    observed = _run({'messages': [{'role': 'user', 'content': content}]}, {}, {}, None, monkeypatch)
+
+    assert observed['metadata']['image_files'] == [{'type': 'file', 'id': PICTURE}]
+
+
+def test_a_chat_without_uploaded_images_names_none(monkeypatch):
+    messages = [{'role': 'assistant', 'content': [_image_part(PICTURE)]}, *CHAT]
+    assert 'image_files' not in _run({'messages': messages}, {}, {}, None, monkeypatch)['metadata']

@@ -745,7 +745,8 @@ async def _sandbox_session(
     whose sandbox it shares (owner decision Q6).
 
     With `upload_notes` given (`bash`, `view`), the chat's attached files
-    (`metadata['files']`) are synced into /workspace/uploads first
+    (`metadata['files']`, then the images in its messages,
+    `metadata['image_files']`) are synced into /workspace/uploads first
     (sandbox/uploads.py), then the skills the request offers
     (`metadata['skill_ids']`) into /workspace/skills (sandbox/skills.py), and
     the notes for files and skills left out are appended to it; never for a
@@ -801,12 +802,14 @@ async def _sandbox_session(
             if waited and event_emitter is not None:
                 await event_emitter({'type': 'status', 'data': {'description': 'Sandbox ready', 'done': True}})
             if upload_notes is not None:
+                attached = [
+                    *((metadata or {}).get('files') or []),
+                    *((metadata or {}).get('image_files') or []),
+                ]
                 try:
                     upload_notes.extend(
                         # The owner is looked up only when the chat has files.
-                        await sync_uploads(
-                            session, (metadata or {}).get('files'), account, lambda: chat_owner(chat, account)
-                        )
+                        await sync_uploads(session, attached, account, lambda: chat_owner(chat, account))
                     )
                 except SandboxNotRunning:
                     raise

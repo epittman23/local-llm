@@ -272,6 +272,46 @@ def _names(put: list[tuple[str, bytes]]) -> list[str]:
     return [name for name, _ in put]
 
 
+def test_the_chats_images_are_copied_after_its_files(stored_files, monkeypatch):
+    rig = _Rig(monkeypatch)
+    stored_files('f1', 'sales.csv', content=b'a,b')
+    stored_files('p1', 'image.jpg', content=b'one')
+    stored_files('p2', 'image.jpg', content=b'two')
+    stored_files('theirs', 'secret.jpg', user_id='someone-else')
+
+    call = {
+        '__request__': rig.request,
+        '__user__': {'id': 'owner'},
+        '__chat_id__': CHAT,
+        '__metadata__': {'files': _items('f1'), 'image_files': _items('p1', 'p2', 'theirs')},
+    }
+
+    async def go():
+        result = await builtin.bash(command='cat "uploads/image (2).jpg"', **call)
+        await builtin.view(path='.', **call)
+        return json.loads(result)
+
+    assert asyncio.run(go())['stdout'] == 'two'
+    # Both tools asked for the same set, so it was copied once.
+    assert [_names(put) for put in rig.puts()] == [['sales.csv', 'image.jpg', 'image (2).jpg']]
+
+
+def test_images_alone_are_copied(stored_files, monkeypatch):
+    rig = _Rig(monkeypatch)
+    stored_files('p1', 'image.jpg', content=b'one')
+
+    async def go():
+        return await builtin.bash(
+            command='cat uploads/image.jpg',
+            __request__=rig.request,
+            __user__={'id': 'owner'},
+            __chat_id__=CHAT,
+            __metadata__={'files': None, 'image_files': _items('p1')},
+        )
+
+    assert json.loads(asyncio.run(go()))['stdout'] == 'one'
+
+
 def test_the_first_call_copies_the_files_read_only(stored_files, monkeypatch):
     rig = _Rig(monkeypatch)
     stored_files('f1', 'sales.csv', content=b'a,b\n1,2\n')

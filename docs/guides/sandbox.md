@@ -902,14 +902,18 @@ A `JUPYTER_TOKEN=` line left in `infra/.env` is harmless.
 `apps/server/local_llm/sandbox/uploads.py`. Before every `bash` and `view`
 call, inside the call's session (under the sandbox's lock, after the
 previous call's processes were killed), the files attached to the
-conversation (`metadata['files']`) are copied into `/workspace/uploads`,
+conversation (`metadata['files']`, then the uploaded images in its messages,
+`metadata['image_files']`) are copied into `/workspace/uploads`,
 where the model's prompt says they are.
 
 Which files: the files on the current message path that the calling user
 may read (`has_access_to_file`, or their own), checked again on every call
 because the list comes from the request; only uploaded files count
-(knowledge bases, web results and images are not files on disk), each file
-id once. A saved chat's sandbox is usable only by its owner, and by an
+(knowledge bases, web results and images given by address are not files on
+disk), each file id once. Images are listed apart because `files` is also what
+document search reads, and an image has no text to search: the server takes
+their ids from the messages (`_message_image_files` in `utils/middleware.py`)
+before older ones are compacted away. A saved chat's sandbox is usable only by its owner, and by an
 admin while admin chat access is on (Q14); an admin's call copies only the
 files the chat's owner may read too, so none of the admin's own files
 lands in the owner's workspace, and when the owner cannot be looked up

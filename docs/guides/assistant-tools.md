@@ -24,7 +24,8 @@ It needs no service from the Compose file beyond the package mirror that
   `<code_interpreter>` block runs as a Python file in the same sandbox. The
   prompts are `CODE_INTERPRETER_SANDBOX_PROMPT` and
   `CODE_INTERPRETER_SANDBOX_TAG_PROMPT` in `config.py`.
-- **Files.** The chat's attachments are in `/workspace/uploads`, read-only.
+- **Files.** The chat's attachments, images included, are in
+  `/workspace/uploads`, read-only.
   Whatever the code leaves in `/workspace/outputs` is attached to the
   reply and shown under it: images, a sandboxed frame for HTML, PDF page
   previews, highlighted text and CSV tables, and a download link for
