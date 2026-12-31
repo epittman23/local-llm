@@ -37,6 +37,15 @@ describe('useCanvas', () => {
 		expect(result.current.canvas.documents.map((d) => d.id)).toEqual([docId]);
 	});
 
+	it('keeps a file open when the reply edits it again, while the list holds only the newest', () => {
+		const edited = { ...reply, files: [...(reply.files ?? []), output('f', 'report.html')] };
+		const { result } = setup(`/c/x?canvas=${docId}`, [edited]);
+		expect(result.current.canvas.doc?.id).toBe(docId);
+		expect(result.current.canvas.gone).toBe(false);
+		expect(new URLSearchParams(result.current.location.search).get('canvas')).toBe(docId);
+		expect(result.current.canvas.documents.map((d) => d.id)).toEqual([id('f')]);
+	});
+
 	it('is closed without the parameter', () => {
 		const { result } = setup('/c/x', [reply]);
 		expect(result.current.canvas.openId).toBeNull();
