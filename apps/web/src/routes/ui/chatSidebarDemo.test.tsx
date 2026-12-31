@@ -82,7 +82,7 @@ describe('ChatSidebarDemo', () => {
 		tab('Plan');
 		expect(screen.getByRole('listitem')).toHaveTextContent('Done: Load the data');
 		tab('Context');
-		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 65,536 tokens (30%)');
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 52,000 tokens (38%)');
 		tab('Controls');
 		expect(screen.getByText("The chat's Controls: its system prompt, files and parameters.")).toBeInTheDocument();
 	});

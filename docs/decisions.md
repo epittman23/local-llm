@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (context use): **100% of the context meter is where
+  compaction starts** (owner decision; phase 2 of
+  [the plan](plans/app-layout.md)). The ring, the phone's circle, a
+  sub-agent's row and Activity showed a share of the model's window, with a
+  tick at the threshold. They now show a share of the threshold, and the tick
+  is gone. With compaction off, 100% is the window. A request past the threshold still reads 100%, in the warning colour
+  and in words. Activity names the model's full window.
 - **2026-12-31** (greys): **The dark theme is neutral grey** (owner decision;
   phase 1 of [the plan](plans/app-layout.md)). Its surfaces, dividers and text
   were a green-grey "blackboard". The page is now `#1f1f1f` and panels

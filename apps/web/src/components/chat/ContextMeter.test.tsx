@@ -16,7 +16,7 @@ describe('ContextMeter', () => {
 		const { container } = render(<ContextMeter reading={null} />);
 		expect(container).toBeEmptyDOMElement();
 	});
-	it('shows the share of the window as a ring with the threshold tick, and opens the breakdown on a click', () => {
+	it('shows the share of where compaction starts as a ring, and opens the breakdown on a click', () => {
 		const onOpen = vi.fn();
 		render(
 			<ContextMeter
@@ -30,12 +30,11 @@ describe('ContextMeter', () => {
 				onOpen={onOpen}
 			/>
 		);
-		const button = screen.getByRole('button', { name: 'Context: 61% of the window used' });
+		const button = screen.getByRole('button', { name: 'Context: 76% used' });
 		expect(button).toHaveAttribute('data-level', 'ok');
 		// Where it leads, for a screen reader: the numbers are no longer behind it but in the sidebar.
 		expect(button).toHaveAccessibleDescription('Opens the Context tab in Activity');
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
-		expect(screen.getByTestId('context-threshold')).toBeInTheDocument();
 		fireEvent.click(button);
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		// The popover went: the breakdown is the chat sidebar's Context tab.
@@ -44,18 +43,18 @@ describe('ContextMeter', () => {
 	it('on a phone is a round button with the percentage inside the ring', () => {
 		const onOpen = vi.fn();
 		const { rerender } = render(<ContextMeter phone reading={read({ used: 29500, window: 65536 })} onOpen={onOpen} />);
-		const button = screen.getByRole('button', { name: 'Context: 45% of the window used' });
+		const button = screen.getByRole('button', { name: 'Context: 45% used' });
 		expect(button).toHaveTextContent(/^45$/);
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
 		fireEvent.click(button);
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		rerender(<ContextMeter phone reading={read({ used: 62000, window: 65536 })} onOpen={onOpen} />);
 		expect(button).toHaveAttribute('data-level', 'near');
-		expect(button).toHaveAccessibleName('Context: 94% of the window used. Nearly full');
+		expect(button).toHaveAccessibleName('Context: 94% used. Nearly full');
 		// A large window: one decimal, the same in the name.
 		rerender(<ContextMeter phone reading={read({ used: 8910, window: 1_000_000 })} onOpen={onOpen} />);
 		expect(button).toHaveTextContent(/^0\.8$/);
-		expect(button).toHaveAccessibleName('Context: 0.8% of the window used');
+		expect(button).toHaveAccessibleName('Context: 0.8% used');
 		// With no known window there is nothing to be a share of: the tokens, short, and no ring.
 		rerender(<ContextMeter phone reading={read({ used: 8910 })} onOpen={onOpen} />);
 		expect(button).toHaveTextContent(/^8\.9k$/);
@@ -77,13 +76,13 @@ describe('ContextMeter', () => {
 		const meter = screen.getByTestId('context-meter');
 		expect(screen.queryByRole('button')).toBeNull();
 		expect(meter).toHaveAttribute('role', 'img');
-		expect(meter).toHaveAccessibleName('Context: 30% of the window used');
+		expect(meter).toHaveAccessibleName('Context: 38% used');
 	});
 	it('says, not only shows in colour, that it is past the threshold or full', () => {
 		const { rerender } = render(<ContextMeter reading={read({ used: 53000, window: 65536, threshold: 52000 })} />);
 		const meter = screen.getByTestId('context-meter');
 		expect(meter).toHaveAttribute('data-level', 'near');
-		expect(meter).toHaveAccessibleName('Context: 80% of the window used. Past where earlier steps are summarized');
+		expect(meter).toHaveAccessibleName('Context: 100% used. Past where earlier steps are summarized');
 		rerender(<ContextMeter reading={read({ used: 66000, window: 65536, threshold: 52000 })} />);
 		expect(meter).toHaveAttribute('data-level', 'full');
 		render(<ContextBreakdown reading={read({ used: 66000, window: 65536, threshold: 52000 })} />);
@@ -105,7 +104,7 @@ describe('ContextMeter', () => {
 		expect(breakdown).toHaveTextContent("12,345 tokens; the model's window is not known");
 		expect(breakdown).toHaveTextContent('Compaction is off. Estimated before the request.');
 	});
-	it('breaks the reading down: the tokens of the window, the parts as a bar and a list, and the threshold', () => {
+	it('breaks the reading down: the tokens of where compaction starts, the parts as a bar and a list, and the full window', () => {
 		render(
 			<ContextBreakdown
 				reading={read({
@@ -118,9 +117,11 @@ describe('ContextMeter', () => {
 			/>
 		);
 		const breakdown = screen.getByTestId('context-breakdown');
-		expect(screen.getByRole('heading', { name: 'Context window' })).toBeInTheDocument();
-		expect(breakdown).toHaveTextContent('40,000 of 65,536 tokens (61%)');
-		expect(breakdown).toHaveTextContent('Earlier steps are summarized from 52,000 tokens.');
+		expect(screen.getByRole('heading', { name: 'Context' })).toBeInTheDocument();
+		expect(breakdown).toHaveTextContent('40,000 of 52,000 tokens (76%)');
+		expect(breakdown).toHaveTextContent(
+			"Earlier steps are summarized at 100%. The model's full window is 65,536 tokens."
+		);
 		expect(breakdown).toHaveTextContent('Measured by the model server; the parts are estimates.');
 		expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
 			'System prompt2,000',
@@ -130,12 +131,24 @@ describe('ContextMeter', () => {
 		]);
 		expect(screen.getByRole('img', { name: /System prompt: 2,000 tokens/ })).toBeInTheDocument();
 	});
-	it('draws the ring without a tick when compaction is off, and the breakdown says so', () => {
+	it('says in tokens where compaction starts when the window is not known', () => {
+		render(<ContextBreakdown reading={read({ used: 12345, window: null, threshold: 80000 })} />);
+		const breakdown = screen.getByTestId('context-breakdown');
+		expect(breakdown).toHaveTextContent("12,345 tokens; the model's window is not known");
+		expect(breakdown).toHaveTextContent('Earlier steps are summarized from 80,000 tokens.');
+	});
+	it('says neither where compaction starts nor that it is off when the window comes first', () => {
+		render(<ContextBreakdown reading={read({ used: 16384, window: 65536, threshold: 80000 })} />);
+		const breakdown = screen.getByTestId('context-breakdown');
+		expect(breakdown).toHaveTextContent('16,384 of 65,536 tokens (25%)');
+		expect(breakdown).not.toHaveTextContent('summarized');
+		expect(breakdown).not.toHaveTextContent('Compaction is off');
+	});
+	it('measures against the window when compaction is off, and the breakdown says so', () => {
 		const reading = read({ used: 16384, window: 65536, threshold: null, breakdown: { messages: 16384 } });
 		render(<ContextMeter reading={reading} onOpen={vi.fn()} />);
-		expect(screen.getByRole('button', { name: 'Context: 25% of the window used' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Context: 25% used' })).toBeInTheDocument();
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
-		expect(screen.queryByTestId('context-threshold')).toBeNull();
 		render(<ContextBreakdown reading={reading} />);
 		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('16,384 of 65,536 tokens (25%)');
 		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('Compaction is off.');

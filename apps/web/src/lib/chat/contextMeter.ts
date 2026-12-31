@@ -64,8 +64,20 @@ export function latestContext(history: History): ContextReading | null {
 	return null;
 }
 
-/** Used as a share of the window, 0 to 1 (more than 1 when a request ran past it); null without a window. */
-export const contextShare = (r: ContextReading) => (r.window ? r.used / r.window : null);
+/**
+ * The size that reads as 100%: where compaction starts, or the window when
+ * compaction is off or would only start past it. Null without a window.
+ */
+export const contextLimit = (r: ContextReading) => (r.window ? Math.min(r.threshold ?? r.window, r.window) : null);
+
+/**
+ * Used as a share of that limit, 0 to 1. A request can run past where
+ * compaction starts; it still reads as 100%, and `levelText` says the rest.
+ */
+export function contextShare(r: ContextReading): number | null {
+	const limit = contextLimit(r);
+	return limit ? Math.min(1, r.used / limit) : null;
+}
 
 /**
  * "43", or "4.3" under 10, where a whole number would sit still for a long
@@ -115,11 +127,11 @@ export function levelText(r: ContextReading): string | null {
 	return null;
 }
 
-/** Each part's share of the bar (of the window when known, else of the request), in drawing order. */
+/** Each part's share of the bar (of the limit, or of the request when that is larger or no window is known), in drawing order. */
 export function breakdownShares(
 	r: ContextReading
 ): { key: ContextPart; label: string; tokens: number; share: number }[] {
-	const total = r.window ?? Math.max(1, sumParts(r));
+	const total = Math.max(1, contextLimit(r) ?? 0, sumParts(r));
 	return CONTEXT_PARTS.filter(({ key }) => (r.breakdown[key] ?? 0) > 0).map(({ key, label }) => ({
 		key,
 		label,

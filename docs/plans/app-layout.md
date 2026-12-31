@@ -1,6 +1,6 @@
 # A new app layout: sidebar, message box, Activity and greys
 
-Status: phase 1 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
+Status: phases 1 and 2 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
 2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
 #1328, with one sub-issue per phase (#1329 to #1333).
 
@@ -109,7 +109,7 @@ stands for the arrangement; the rules below settle what it does not show.
 ### Context use
 
 - **100% is where compaction starts**, not the end of the model's window. With
-  compaction off, or set to start past the window, 100% is the window. The
+  compaction off, 100% is the window. The
   ring's tick goes.
 - The ring, the phone's circle, a sub-agent's row and Activity all use this one
   scale. A request past that point still reads 100%, in the warning colour,
@@ -171,8 +171,8 @@ One pull request each, in this order.
 1. **Neutral greys** (built 2026-12-31). The tokens, their copies, the contrast
    test, the `/ui` screenshots, and the standard's colour section and its
    paragraph on the visual identity, which called dark a green-grey blackboard.
-2. **Context use.** The scale, the ring without its tick, and Activity's
-   numbers and note. CNT-7 and `/ui`.
+2. **Context use** (built 2026-12-31). The scale, the ring without its tick,
+   and Activity's numbers and note. CNT-7 and `/ui`.
 3. **Sidebar.** Rows, More, Customize sidebar, the lists and the rail. LAY-7
    and `/ui`.
 4. **Message box and new chat.** The centred new chat, the + menu, the row
