@@ -1,15 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUp, BookOpen, FileText, Globe, Image as ImageIcon, Loader2, Sparkles, Square, X } from 'lucide-react';
-import {
-	forwardRef,
-	type ReactNode,
-	useEffect,
-	useImperativeHandle,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore
-} from 'react';
+import { forwardRef, type ReactNode, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -60,14 +51,7 @@ export type ChatInputHandle = {
 
 /** The placeholder is an example, not the label (FRM-1); a phone gets the short one, so it is never clipped. */
 const PLACEHOLDER = 'Message. Type / for skills, # for files, @ for a model';
-const PLACEHOLDER_SHORT = 'Message. / skills, # files, @ model';
-const NARROW = '(max-width: 479px)';
-const subscribeNarrow = (onChange: () => void) => {
-	const mq = window.matchMedia?.(NARROW);
-	mq?.addEventListener('change', onChange);
-	return () => mq?.removeEventListener('change', onChange);
-};
-const isNarrow = () => window.matchMedia?.(NARROW).matches ?? false;
+const PLACEHOLDER_SHORT = 'Message';
 
 /** A touch screen (a coarse pointer): Enter there is a new line, and only the Send button sends (#947). */
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -158,7 +142,8 @@ export const ChatInput = forwardRef<
 		queued: { id: string; prompt: string }[];
 		onRemoveQueued: (id: string) => void;
 		placeholder?: string;
-		toolbar?: ReactNode;
+		/** The one button at the box's start, before the text (+). */
+		add?: ReactNode;
 		files?: ChatFile[];
 		onRemoveFile?: (itemId: string) => void;
 		onAddItem?: (item: ChatFile) => void;
@@ -171,9 +156,9 @@ export const ChatInput = forwardRef<
 		wide?: boolean;
 		/** Shown above the queued messages, at the box's width (the chat's plan). */
 		above?: ReactNode;
-		/** Shown at the end of the toolbar, beside Send (the context meter). */
-		beforeSend?: ReactNode;
-		/** The phone's form (LAY-9): one row, `toolbar` (one round button), the text and Send, in a pill; no `beforeSend`. */
+		/** The quiet row under the box, at its end (the context meter, the model, the effort); not on a phone. */
+		below?: ReactNode;
+		/** The phone's form (LAY-9): the same one row with round 44 px buttons, in a pill; no `below`. */
 		pill?: boolean;
 		/** Set when "Paste Large Text as File" is on: long pasted text arrives here as a .txt file. */
 		onPasteText?: (file: File) => void;
@@ -199,7 +184,7 @@ export const ChatInput = forwardRef<
 		queued,
 		onRemoveQueued,
 		placeholder,
-		toolbar,
+		add,
 		files = [],
 		onRemoveFile,
 		onAddItem,
@@ -209,7 +194,7 @@ export const ChatInput = forwardRef<
 		atModel,
 		onAtModel,
 		above,
-		beforeSend,
+		below,
 		pill = false,
 		wide = false,
 		onPasteText,
@@ -223,7 +208,6 @@ export const ChatInput = forwardRef<
 	const token = useAuthStore((s) => s.token) ?? '';
 	const user = useAuthStore((s) => s.user);
 	const [text, setText] = useState(() => (draftKey ? loadDraft(draftKey) : ''));
-	const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
 	/** The draft of a message sent and not yet answered: cleared once the reply ends while signed in. */
 	const sent = useRef<string | null>(null);
 	const wasGenerating = useRef(generating);
@@ -634,7 +618,7 @@ export const ChatInput = forwardRef<
 				)}
 				<div
 					data-composite-field
-					className={cn('bg-surface-1 border-border-control rounded-3xl border', pill ? 'p-1' : 'px-3 py-2')}
+					className={cn('bg-surface-1 border-border-control border', pill ? 'rounded-3xl p-1' : 'rounded-2xl p-2')}
 				>
 					{atModel && (
 						<div
@@ -671,8 +655,8 @@ export const ChatInput = forwardRef<
 						</div>
 					)}
 					{/* One tree at both widths, so a phone turned on its side keeps the text and the focus. */}
-					<div className={cn(pill && 'flex items-end gap-1')}>
-						{pill && toolbar}
+					<div className="flex items-end gap-1">
+						{add}
 						<textarea
 							ref={area}
 							id="chat-input"
@@ -681,7 +665,7 @@ export const ChatInput = forwardRef<
 							autoFocus
 							disabled={disabled}
 							value={text}
-							placeholder={placeholder ?? (pill ? 'Message' : narrow ? PLACEHOLDER_SHORT : PLACEHOLDER)}
+							placeholder={placeholder ?? (pill ? PLACEHOLDER_SHORT : PLACEHOLDER)}
 							onChange={(e) => {
 								edit(e.target.value);
 								setCursor(e.target.selectionStart ?? e.target.value.length);
@@ -733,21 +717,15 @@ export const ChatInput = forwardRef<
 								}
 							}}
 							className={cn(
-								'text-body max-h-72 w-full resize-none bg-transparent px-1 [field-sizing:content]',
-								pill ? 'min-h-11 min-w-0 flex-1 py-3' : 'min-h-10 py-1.5'
+								'text-body max-h-72 min-w-0 flex-1 resize-none bg-transparent px-1 [field-sizing:content]',
+								pill ? 'min-h-11 py-3' : 'min-h-7 py-1'
 							)}
 						/>
-						{pill && <div className="flex shrink-0 items-center gap-1">{sendButtons}</div>}
+						<div className="flex shrink-0 items-center gap-1">{sendButtons}</div>
 					</div>
-					{pill ? null : (
-						<div className="flex items-center gap-1">
-							<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{toolbar}</div>
-							{beforeSend}
-							{sendButtons}
-						</div>
-					)}
 				</div>
 			</div>
+			{!pill && below && <div className="flex min-w-0 items-center justify-end gap-1 px-1 pt-1.5">{below}</div>}
 			<InputVariablesDialog
 				variables={variables?.vars ?? null}
 				onCancel={() => {

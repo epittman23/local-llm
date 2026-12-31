@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (message box): **The message box is one line, and a new chat
+  has it in the middle** (owner decision; phase 4 of
+  [the plan](plans/app-layout.md)). **+** is one menu in place of Attach, Tools
+  and the chips of switched-on features. Its count is only what differs from
+  the chat's default, here and on a phone: with web search and the code
+  interpreter on by default, nothing is counted until one is turned off. A
+  chat begun with several models starts with nothing on, as before, and is
+  counted against that. The model moved from the
+  top bar to a quiet row under the box, with the context meter and the effort.
+  A new chat greets the person, not the model, whose description is in the
+  picker.
 - **2026-12-31** (sidebar): **The sidebar has named rows that each person
   chooses** (owner decision; phase 3 of [the plan](plans/app-layout.md)). The
   pages were icons without names at its foot. They are now rows under New

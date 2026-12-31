@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { getTagsById, updateChatById } from '@/lib/apis/chats';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { cn } from '@/lib/utils';
 import { patchCachedChat } from './sidebar/useChatList';
 
 /** How many tags the header shows before "+N". */
@@ -94,7 +95,8 @@ export function ChatTitle({
 	const hidden = tags.slice(SHOWN_TAGS).map((t) => t.name);
 
 	return (
-		<div className="flex min-w-0 flex-1 items-center gap-2">
+		// Only as wide as the title, so the chat's menu sits beside it.
+		<div className={cn('flex min-w-0 items-center gap-2', editing && 'flex-1')}>
 			{editing ? (
 				<Input
 					autoFocus

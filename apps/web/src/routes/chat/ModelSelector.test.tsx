@@ -57,6 +57,7 @@ describe('ModelSelector: the list (NAV-5, #943)', () => {
 			'CCoderFor **code** review',
 			'MMathqwen/qwen3.6-27b(current)',
 			'Qqwen/qwen-2.5',
+			'Add another model',
 			'Make default'
 		]);
 		expect(screen.queryByText('Hidden')).toBeNull();
@@ -108,8 +109,9 @@ describe('ModelSelector: the list (NAV-5, #943)', () => {
 describe('ModelSelector: Make default (#944)', () => {
 	it('saves the selection, without empty ids, and closes the list', async () => {
 		show(['math', '']);
-		open('Math');
-		fireEvent.click(screen.getByRole('option', { name: /Make default/ }));
+		// With an empty slot the button says what to do, and lists both.
+		open('Choose a model');
+		fireEvent.click(screen.getByRole('button', { name: 'Make default' }));
 		expect(update).toHaveBeenCalledExactlyOnceWith({ models: ['math'] });
 		await act(async () => {});
 		expect(toast.success).toHaveBeenCalledWith('Default model saved');
@@ -136,37 +138,46 @@ describe('ModelSelector: Make default (#944)', () => {
 });
 
 describe('ModelSelector: adding and removing a model', () => {
-	it('Add model opens the new picker at once and adds the model chosen', () => {
+	const add = () => fireEvent.click(screen.getByRole('option', { name: /Add another model/ }));
+
+	it('Add another model opens the new slot’s list at once and adds the model chosen', () => {
 		const { onChange } = show();
-		fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
-		expect(screen.getByRole('button', { name: 'Model: Choose a model' })).toBeInTheDocument();
+		open('Coder');
+		add();
 		fireEvent.click(screen.getByRole('option', { name: /Math/ }));
 		expect(onChange).toHaveBeenCalledExactlyOnceWith(['coder', 'math']);
+		expect(screen.queryByRole('listbox')).toBeNull();
 	});
 
-	it('an added picker dismissed with no choice goes again, saving nothing, and focus returns to Add model', async () => {
+	it('an added slot dismissed with no choice goes again, saving nothing, and focus returns to the button', async () => {
 		const { onChange } = show();
-		const add = screen.getByRole('button', { name: 'Add model' });
-		fireEvent.click(add);
+		screen.getByRole('button', { name: 'Model: Coder' }).focus();
+		open('Coder');
+		add();
 		fireEvent.keyDown(field(), { key: 'Escape' });
 		await act(() => new Promise((done) => setTimeout(done, 0)));
-		expect(screen.queryByRole('button', { name: 'Model: Choose a model' })).toBeNull();
 		expect(onChange).not.toHaveBeenCalled();
-		expect(document.activeElement).toBe(add);
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Model: Coder' }));
+		// Opened again it is one model's list, not two slots.
+		open('Coder');
+		expect(screen.queryByRole('list', { name: 'Models in this chat' })).toBeNull();
 	});
 
 	it('Remove model drops that model', () => {
 		const { onChange } = show(['coder', 'math']);
-		fireEvent.click(screen.getByRole('button', { name: 'Remove model' }));
+		open('2 models');
+		fireEvent.click(screen.getByRole('button', { name: 'Remove model 2' }));
 		expect(onChange).toHaveBeenCalledExactlyOnceWith(['coder']);
 	});
 
-	it('marks an empty saved slot as an error with its help line (FRM-2)', () => {
+	it('marks an empty saved slot as an error, in words on the button and in the list (FRM-2)', () => {
 		show(['coder', '']);
-		const empty = screen.getByRole('button', { name: 'Model: Choose a model' });
-		expect(empty.getAttribute('aria-invalid')).toBe('true');
-		const help = document.getElementById(empty.getAttribute('aria-describedby') ?? '');
-		expect(help?.textContent?.trim()).toBe('Choose a model or remove this one');
+		const button = screen.getByRole('button', { name: 'Model: Choose a model' });
+		expect(button.getAttribute('aria-invalid')).toBe('true');
+		fireEvent.click(button);
+		expect(screen.getByRole('button', { name: 'Change model 2: Choose a model' })).toHaveTextContent(
+			'Choose a model or remove this one'
+		);
 	});
 });
 
@@ -191,29 +202,29 @@ describe('ModelSelector: opened from elsewhere', () => {
 	});
 });
 
-describe('ModelSelector compact (the phone’s message box)', () => {
+describe('ModelSelector: one button (under the message box, and in the phone’s bar)', () => {
 	it('is one chip naming the model, opening the list with Add model', () => {
-		const { onChange } = show(['coder'], { compact: true });
+		const { onChange } = show(['coder']);
 		open('Coder');
-		expect(screen.getByRole('option', { name: /Add model/ })).toBeInTheDocument();
+		expect(screen.getByRole('option', { name: /Add another model/ })).toBeInTheDocument();
 		fireEvent.click(screen.getByRole('option', { name: /Math/ }));
 		expect(onChange).toHaveBeenCalledExactlyOnceWith(['math']);
 	});
 
 	it('Add model from the chip shows the new slot’s list, with a way back', () => {
-		const { onChange } = show(['coder'], { compact: true });
+		const { onChange } = show(['coder']);
 		open('Coder');
-		fireEvent.click(screen.getByRole('option', { name: /Add model/ }));
+		fireEvent.click(screen.getByRole('option', { name: /Add another model/ }));
 		// Back drops the unfilled slot: one model again, so its list.
 		fireEvent.click(screen.getByRole('button', { name: /All models/ }));
 		expect(screen.getByRole('option', { name: /Coder.*current/ })).toBeInTheDocument();
-		fireEvent.click(screen.getByRole('option', { name: /Add model/ }));
+		fireEvent.click(screen.getByRole('option', { name: /Add another model/ }));
 		fireEvent.click(screen.getByRole('option', { name: /Math/ }));
 		expect(onChange).toHaveBeenCalledExactlyOnceWith(['coder', 'math']);
 	});
 
 	it('with several models reads "2 models" and lists them to change or remove', () => {
-		const { onChange } = show(['coder', 'math'], { compact: true });
+		const { onChange } = show(['coder', 'math']);
 		open('2 models');
 		fireEvent.click(screen.getByRole('button', { name: 'Remove model 2' }));
 		expect(onChange).toHaveBeenLastCalledWith(['coder']);
@@ -226,7 +237,7 @@ describe('ModelSelector compact (the phone’s message box)', () => {
 	});
 
 	it('opens from openModelPicker() too', () => {
-		show(['coder'], { compact: true });
+		show(['coder']);
 		act(() => openModelPicker());
 		expect(field()).toBeInTheDocument();
 	});

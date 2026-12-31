@@ -4,14 +4,18 @@ import {
 	allCapable,
 	anyCapable,
 	commandAt,
+	defaultSwitches,
 	featureButtons,
 	fillPromptVariables,
 	imageTargetSize,
 	isUrl,
 	modelDefaults,
 	modelsWithoutVision,
+	NO_SWITCHES,
+	nearestStart,
 	noVisionMessage,
 	replaceCommand,
+	switchesDiffer,
 	warnModelsWithoutVision
 } from './attachments';
 
@@ -149,5 +153,38 @@ describe('input variables', () => {
 				tone: 'a'
 			})
 		).toBe('Write about cats in a {{other}}');
+	});
+});
+
+describe('what a chat’s switches started as', () => {
+	const model = {
+		id: 'm',
+		info: {
+			meta: {
+				capabilities: { web_search: true, code_interpreter: true },
+				defaultFeatureIds: ['code_interpreter'],
+				toolIds: ['calc', 'gone']
+			}
+		}
+	};
+	const buttons = { webSearch: true, imageGeneration: true, codeInterpreter: true };
+
+	it('takes the model’s defaults, off where it says nothing, with web search on for "Always"', () => {
+		expect(defaultSwitches(model, ['calc'], ['mine'], buttons, false)).toEqual({
+			toggles: { webSearch: false, imageGeneration: false, codeInterpreter: true },
+			toolIds: ['calc']
+		});
+		expect(defaultSwitches(model, ['calc'], [], buttons, true).toggles.webSearch).toBe(true);
+		// Not where the server or the person may not search at all.
+		expect(defaultSwitches(model, [], [], { ...buttons, webSearch: false }, true).toggles.webSearch).toBe(false);
+		expect(defaultSwitches(undefined, [], ['mine'], buttons, false)).toEqual({ ...NO_SWITCHES, toolIds: ['mine'] });
+	});
+
+	it('takes the start a saved chat’s switches are nearest to', () => {
+		const start = defaultSwitches(model, ['calc'], [], buttons, false);
+		expect(nearestStart(NO_SWITCHES, [start, NO_SWITCHES])).toBe(NO_SWITCHES);
+		const oneMore = { ...start, toolIds: ['calc', 'units'] };
+		expect(nearestStart(oneMore, [start, NO_SWITCHES])).toBe(start);
+		expect(switchesDiffer(oneMore, start)).toBe(1);
 	});
 });

@@ -5,8 +5,11 @@ test('a new chat: greeting and suggestions, send, stream, and the URL becomes th
 	const chat = await mockChat(page);
 	await page.goto('/');
 	await chat.socket.connected;
-	await expect(page.getByRole('heading', { name: 'Qwen' })).toBeVisible();
-	await expect(page.getByText('fast', { exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: /^Welcome, / })).toBeVisible();
+	// The model is named under the box, its description in the picker's row.
+	await page.getByRole('button', { name: 'Model: Qwen' }).click();
+	await expect(page.getByRole('option', { name: /Qwen.*fast.*model/ })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await expect(page.getByRole('button', { name: /Tell me/ })).toBeVisible();
 
 	const box = page.getByRole('textbox', { name: 'Message' });
@@ -141,9 +144,11 @@ test('two models answer side by side', async ({ page }) => {
 	const chat = await mockChat(page);
 	await page.goto('/');
 	await chat.socket.connected;
-	// Add model opens the new model's list at once (#944).
-	await page.getByRole('button', { name: 'Add model' }).click();
+	// Add another model opens the new model's list at once (#944).
+	await page.getByRole('button', { name: 'Model: Qwen' }).click();
+	await page.getByRole('option', { name: 'Add another model' }).click();
 	await page.getByRole('option', { name: 'Llama' }).click();
+	await expect(page.getByRole('button', { name: 'Model: 2 models' })).toBeVisible();
 	await page.getByRole('textbox', { name: 'Message' }).fill('Compare');
 	await page.keyboard.press('Enter');
 	await expect.poll(() => chat.seen.completions.length).toBe(1);
@@ -468,7 +473,7 @@ test('a send waiting for the model list can be called off (#659)', async ({ page
 	await page.getByRole('button', { name: "Don't send when the models load" }).click();
 	await expect(page.getByText('Sends when the models load')).toHaveCount(0);
 	release();
-	await expect(page.getByRole('heading', { name: 'Llama' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Model: Llama' })).toBeVisible();
 	await expect(box).toHaveValue('not yet');
 	// Sent now, the box goes whole and as the only request: had the called-off
 	// send gone once the models loaded, it would have gone first, without " now".

@@ -25,8 +25,12 @@ import { getTools } from '@/lib/apis/tools';
 import {
 	canUploadFiles,
 	canUploadWeb,
+	defaultSwitches,
 	featureButtons,
 	modelDefaults,
+	NO_SWITCHES,
+	nearestStart,
+	type Switches,
 	warnModelsWithoutVision
 } from '@/lib/chat/attachments';
 import { codeRunner } from '@/lib/chat/codeRun';
@@ -44,26 +48,27 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
 import { type ChatPanelTab, useUIStore } from '@/lib/stores/uiStore';
+import { cn } from '@/lib/utils';
 import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
 import { ChatControls } from './ChatControls';
 import { ChatInput, type ChatInputHandle, type Prompt } from './ChatInput';
 import { ChatMenu, UnsavedChatMenu } from './ChatMenu';
 import { ChatMessages, type MessageHandlers } from './ChatMessages';
-import { ChatPlaceholder } from './ChatPlaceholder';
+import { ChatGreeting, ChatSuggestions } from './ChatPlaceholder';
 import { ChatSidebar, ChatSidebarButton } from './ChatSidebar';
 import { ChatTitle, RenameChatDialog } from './ChatTitle';
 import { CitationDialog } from './CitationDialog';
+import { ComposerSheet } from './ComposerSheet';
 import { CanvasContext } from './canvas/CanvasContext';
 import { CanvasPanel } from './canvas/CanvasPanel';
 import { useCanvas } from './canvas/useCanvas';
 import { useCanvasAutoOpen } from './canvas/useCanvasAutoOpen';
 import { savedSwitches, switchesRecord } from './chatSwitches';
 import { DropOverlay, useFileDrag } from './DropOverlay';
-import { ComposerSheet } from './ComposerSheet';
 import { EffortMenu } from './EffortMenu';
 import { FolderHome } from './FolderHome';
-import { AttachMenuView, IntegrationsMenu, type Toggles, useAttach } from './InputMenus';
+import { AddMenu, type Toggles, useAttach } from './InputMenus';
 import { JumpToLatest } from './JumpToLatest';
 import { useMessageActions } from './MessageActions';
 import { ModelSelector } from './ModelSelector';
@@ -230,6 +235,10 @@ export function ChatPage() {
 	// as well as the model: keyed by the model alone, opening a chat with
 	// another model reset the switches, and coming back did not bring them back.
 	const switchesFor = useRef<{ chat: string; models: string } | null>(null);
+	/** What the switches of the chat on screen are counted against; null until they have been set. */
+	const [startedWith, setStartedWith] = useState<Switches | null>(null);
+	const switchesNow = useRef<Switches>({ toggles, toolIds });
+	switchesNow.current = { toggles, toolIds };
 	/** Whether the chat on screen has switches of its own (saved, or changed since it opened). */
 	const ownSwitches = useRef(false);
 	useEffect(() => {
@@ -255,6 +264,16 @@ export function ChatPage() {
 			ownSwitches.current = true;
 			return;
 		}
+		const known = (tools.data ?? []).map((t) => t.id);
+		const personalTools = (settings as { tools?: string[] } | null)?.tools;
+		const first = models.find((m) => m.id === selectedModels[0]);
+		const startOf = (always: boolean) => defaultSwitches(first, known, personalTools, buttons, always);
+		/** How a chat that has its own switches may have started. */
+		const starts = [
+			startOf(prefs.webSearchAlways),
+			startOf(false),
+			...(selectedModels.length > 1 ? [NO_SWITCHES] : [])
+		];
 		if (!sameChat) {
 			ownSwitches.current = false;
 			const saved = id ? savedSwitches(session.chat?.chat) : null;
@@ -262,27 +281,29 @@ export function ChatPage() {
 				ownSwitches.current = true;
 				setToggles(saved.toggles);
 				setToolIds(saved.toolIds);
+				setStartedWith(nearestStart(saved, starts));
 				return;
 			}
-		} else if (ownSwitches.current) return;
+		} else if (ownSwitches.current) {
+			setStartedWith(nearestStart(switchesNow.current, starts));
+			return;
+		}
 		// Where no one model gives defaults, or the model sets none for a switch, the
 		// switch stays as it is in this chat (the first chat shown starts from the
 		// URL's); another chat starts with it off and no tools.
-		const off = { webSearch: false, imageGeneration: false, codeInterpreter: false };
+		const off = NO_SWITCHES.toggles;
 		const fresh = !sameChat && last !== null;
 		if (selectedModels.length !== 1) {
+			// A model added to a chat leaves its switches, and what they are counted against, as they were.
+			if (!sameChat) setStartedWith(NO_SWITCHES);
 			if (fresh) {
 				setToggles(off);
 				setToolIds([]);
 			}
 			return;
 		}
-		const d = modelDefaults(
-			models.find((m) => m.id === selectedModels[0]),
-			(tools.data ?? []).map((t) => t.id),
-			(settings as { tools?: string[] } | null)?.tools,
-			buttons
-		);
+		const d = modelDefaults(first, known, personalTools, buttons);
+		setStartedWith(startOf(!id && prefs.webSearchAlways));
 		if (!search.get('tools') && !search.get('tool-ids')) setToolIds(d.toolIds);
 		setToggles((current) => {
 			const t = fresh ? off : current;
@@ -749,9 +770,8 @@ export function ChatPage() {
 	const temporaryLive = temporary && !id && !empty;
 	useLeaveWarning(temporaryLive);
 	const iconSize = isMd ? 'icon-sm' : 'icon';
-	const modelSelector = (
-		<ModelSelector models={models} selected={selectedModels} onChange={changeModels} disabled={session.generating} />
-	);
+	/** A new chat on a wide screen: the greeting and the message box in the middle. A folder's page needs the room for its chats. */
+	const centred = isMd && empty && !session.loading && !folderId;
 	const changedParams = overriddenCount(session.params);
 	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab));
 	const contextMeter = <ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} phone={!isMd} />;
@@ -771,7 +791,9 @@ export function ChatPage() {
 		onToolIds: changeToolIds,
 		buttons,
 		toggles,
-		onToggles: changeToggles
+		onToggles: changeToggles,
+		// Before they are set, nothing has been changed.
+		defaults: startedWith ?? { toggles, toolIds }
 	};
 	const effortProps = {
 		models: targetModels,
@@ -779,6 +801,18 @@ export function ChatPage() {
 		personalDefault: (settings as { params?: Record<string, unknown> } | null)?.params?.reasoning_effort,
 		onChange: (effort: string | undefined) => changeParams({ ...session.params, reasoning_effort: effort })
 	};
+	const chatMenu = id && (
+		<ChatMenu
+			chatId={id}
+			title={title}
+			size={iconSize}
+			onRename={() => setRenaming(true)}
+			phone={isMd ? undefined : { changed: changedParams, onActivity: toggleSidebar }}
+		/>
+	);
+	const suggestions = (
+		<ChatSuggestions model={firstModel} onSelect={(prompt) => applyPrompt(prompt, prefs.insertSuggestion)} />
+	);
 	const headerActions = (
 		<>
 			{temporaryLive
@@ -804,15 +838,7 @@ export function ChatPage() {
 			)}
 			{!isMd && contextMeter}
 			{!isMd && !id && <UnsavedChatMenu phone={{ changed: changedParams, onActivity: toggleSidebar }} />}
-			{id && (
-				<ChatMenu
-					chatId={id}
-					title={title}
-					size={iconSize}
-					onRename={() => setRenaming(true)}
-					phone={isMd ? undefined : { changed: changedParams, onActivity: toggleSidebar }}
-				/>
-			)}
+			{!isMd && chatMenu}
 		</>
 	);
 	if (gone) return <div className="flex h-full min-h-0 w-full flex-col justify-center overflow-y-auto">{gone}</div>;
@@ -848,23 +874,18 @@ export function ChatPage() {
 					)}
 					{isMd ? (
 						// On a phone, toasts and the connection banner start below this row (FBK-2).
-						// Where the column is too narrow for the picker beside the title and the
-						// buttons (a side panel open at 768 or 1024 px), those wrap to a second
-						// row rather than squeezing the title to nothing or spilling over the panel.
-						<header data-page-top className="flex flex-wrap items-start gap-x-2 px-4 py-2">
-							<div className="max-w-full min-w-0">{modelSelector}</div>
-							<div className="flex min-w-48 flex-1 items-center gap-2 pt-1">
-								{id && (
-									<ChatTitle
-										chatId={id}
-										title={title}
-										editing={renaming}
-										onEditingChange={setRenaming}
-										onRenamed={(t) => setRenamed({ id, title: t })}
-									/>
-								)}
-								<div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
-							</div>
+						<header data-page-top className="flex min-h-12 items-center gap-1 px-4 py-2">
+							{id && (
+								<ChatTitle
+									chatId={id}
+									title={title}
+									editing={renaming}
+									onEditingChange={setRenaming}
+									onRenamed={(t) => setRenamed({ id, title: t })}
+								/>
+							)}
+							{chatMenu}
+							<div className="ml-auto flex shrink-0 items-center gap-2 pl-2">{headerActions}</div>
 						</header>
 					) : (
 						// A phone has one header row, the app bar (#1091): the chat's name over its
@@ -872,7 +893,6 @@ export function ChatPage() {
 						<>
 							<ShellBarHeading>
 								<ModelSelector
-									compact
 									heading={id ? title || 'Chat' : 'New chat'}
 									models={models}
 									selected={selectedModels}
@@ -916,11 +936,16 @@ export function ChatPage() {
 							) : (
 								<>
 									{!id && <ChatBanners />}
-									<ChatPlaceholder
-										model={firstModel}
-										temporary={temporary && !id}
-										onSelect={(prompt) => applyPrompt(prompt, prefs.insertSuggestion)}
-									/>
+									<div
+										className={cn(
+											'flex min-h-0 flex-1 flex-col overflow-y-auto',
+											// The safe form, so a greeting taller than the room scrolls from its top.
+											centred ? '[justify-content:safe_end]' : '[justify-content:safe_center]'
+										)}
+									>
+										<ChatGreeting temporary={temporary && !id} />
+										{!centred && suggestions}
+									</div>
 								</>
 							)}
 						</div>
@@ -995,19 +1020,26 @@ export function ChatPage() {
 								<PlanList chatId={session.chatId} plan={session.plan} generating={session.generating} phone={!isMd} />
 							</>
 						}
-						toolbar={
+						add={
 							isMd ? (
-								<>
-									<AttachMenuView attach={attachMenu} {...attachAllowed} />
-									<IntegrationsMenu {...toolProps} />
-									<EffortMenu {...effortProps} />
-								</>
+								<AddMenu attach={attachMenu} allowed={attachAllowed} tools={toolProps} />
 							) : (
 								<ComposerSheet attach={attachMenu} allowed={attachAllowed} tools={toolProps} effort={effortProps} />
 							)
 						}
 						pill={!isMd}
-						beforeSend={contextMeter}
+						below={
+							<>
+								{contextMeter}
+								<ModelSelector
+									models={models}
+									selected={selectedModels}
+									onChange={changeModels}
+									disabled={session.generating}
+								/>
+								<EffortMenu {...effortProps} />
+							</>
+						}
 						onSubmit={submitMessage}
 						waiting={heldSend.waiting}
 						onCancelWaiting={heldSend.cancel}
@@ -1025,6 +1057,8 @@ export function ChatPage() {
 							prefs.largeTextAsFile ? (file) => attachments.addFiles([file], { context: 'full' }) : undefined
 						}
 					/>
+					{/* After the box and not around it, so the box stays the same element when the first message moves it down. */}
+					{centred && <div className="min-h-0 flex-1 overflow-y-auto pt-2">{suggestions}</div>}
 					<ConfirmDialog
 						open={pendingSend !== null}
 						onOpenChange={(open) => !open && setPendingSend(null)}

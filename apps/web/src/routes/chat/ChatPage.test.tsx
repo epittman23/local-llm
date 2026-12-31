@@ -393,10 +393,37 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 	const open = async (title: string) =>
 		screen.findByRole('button', { name: `Chat title: ${title}. Rename` }, { timeout: 3000 });
 	const codeSwitch = async () => {
-		fireEvent.keyDown(await screen.findByRole('button', { name: /^Tools/ }), { key: 'Enter' });
-		return screen.findByRole('switch', { name: 'Code interpreter' });
+		fireEvent.keyDown(await screen.findByRole('button', { name: /^Add to message/ }), { key: 'Enter' });
+		return screen.findByRole('menuitemcheckbox', { name: 'Code interpreter' });
 	};
 	const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+	const plus = () => screen.getByRole('button', { name: /^Add to message/, hidden: true });
+
+	it('counts nothing on + until a switch differs from what the chat started with', async () => {
+		showSwitching();
+		await open('c1');
+		const code = await codeSwitch();
+		// Web search is this model's default: on, and not counted.
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Web search' })).toBeChecked();
+		expect(plus()).toHaveAccessibleName('Add to message');
+		fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Web search' }));
+		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message, 1 changed from the default'));
+		fireEvent.click(code);
+		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message, 2 changed from the default'));
+	});
+
+	it('counts nothing on an untouched chat of several models, which starts with every switch off', async () => {
+		stored.c3 = { features: { web_search: false, image_generation: false, code_interpreter: false }, tool_ids: [] };
+		showSwitching();
+		await open('c1');
+		fireEvent.click(screen.getByRole('button', { name: 'to c3' }));
+		await open('c3');
+		fireEvent.click(await codeSwitch());
+		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message, 1 changed from the default'));
+		fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Code interpreter' }));
+		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message'));
+	});
 
 	it('saves a switch turned on in a saved chat with the chat', async () => {
 		showSwitching();
@@ -438,7 +465,7 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'to c2' }));
 		await open('c2');
 		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
-		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('true');
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Web search' }).getAttribute('aria-checked')).toBe('true');
 		expect(stored.c2).toBeUndefined();
 	});
 
@@ -452,7 +479,7 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'to c3' }));
 		await open('c3');
 		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
-		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('false');
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Web search' }).getAttribute('aria-checked')).toBe('false');
 		expect(stored.c3).toBeUndefined();
 	});
 

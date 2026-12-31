@@ -73,7 +73,7 @@ describe('EffortMenu', () => {
 	it('offers what the served model supports, and picks one', async () => {
 		answers.a = { known: true, levels: ['low', 'high'], off: true };
 		const onChange = show([local('a')]);
-		await openMenu('Reasoning effort: Default');
+		await openMenu('Reasoning effort: Default effort');
 		expect(options()).toEqual(['Default', 'Off', 'Low', 'High']);
 		fireEvent.click(screen.getByRole('menuitemradio', { name: 'Off' }));
 		expect(onChange).toHaveBeenCalledWith('none');

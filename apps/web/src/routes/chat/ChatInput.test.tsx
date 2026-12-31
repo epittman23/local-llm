@@ -494,8 +494,7 @@ describe('ChatInput: placeholder and edge (#1083, FRM-1)', () => {
 		const wide = input();
 		expect(wide.box().placeholder).toBe('Message. Type / for skills, # for files, @ for a model');
 		cleanup();
-		media('(max-width: 479px)');
-		expect(input().box().placeholder).toBe('Message. / skills, # files, @ model');
+		expect(input({ pill: true }).box().placeholder).toBe('Message');
 		cleanup();
 		expect(input({ placeholder: 'New chat in Notes' }).box().placeholder).toBe('New chat in Notes');
 	});

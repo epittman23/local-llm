@@ -11,7 +11,6 @@ import {
 	NotebookText,
 	Plus,
 	Search,
-	Settings2,
 	SquareSlash,
 	Upload,
 	Wrench
@@ -27,21 +26,25 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
 	DropdownMenu,
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { getChatListBySearchText } from '@/lib/apis/chats';
 import { searchKnowledgeBases, searchKnowledgeFiles } from '@/lib/apis/knowledge';
 import { searchNotes } from '@/lib/apis/notes';
 import { getPrompts } from '@/lib/apis/prompts';
-import type { FeatureButtons } from '@/lib/chat/attachments';
+import { type FeatureButtons, type Switches, switchesDiffer } from '@/lib/chat/attachments';
 import type { ChatFile } from '@/lib/chat/history';
 import { useAuthStore } from '@/lib/stores/authStore';
+import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/useDebouncedValue';
 import { routePaths } from '@/routes/routePaths';
 import type { Prompt } from './ChatInput';
@@ -269,7 +272,7 @@ type AttachProps = {
 
 /**
  * What can be attached, with the file inputs and dialogs it needs: the
- * composer's Attach menu and the phone's sheet offer the same things. The
+ * composer's + menu and the phone's sheet offer the same things. The
  * page renders `elements` outside the menu, which closes before they are used.
  */
 export function useAttach({ onFiles, onWeb, onItem, onPrompt }: AttachProps) {
@@ -350,60 +353,21 @@ export function LibraryItems({ attach, notesEnabled }: { attach: Attach; notesEn
 	);
 }
 
-/** Ports MessageInput/InputMenu.svelte: take a photo (touch devices), upload files, attach a web page, knowledge, notes or chats. */
-export function AttachMenu(props: AttachProps) {
-	const attach = useAttach(props);
-	return (
-		<>
-			{attach.elements}
-			<AttachMenuView attach={attach} {...props} />
-		</>
-	);
-}
-
 /** What the server and the person's permissions allow to be attached. */
 export type AttachAllowed = Pick<AttachProps, 'canUpload' | 'canWeb' | 'notesEnabled'>;
-
-/** The menu alone, for a page that keeps `useAttach`'s elements itself. */
-export function AttachMenuView({ attach, canUpload, canWeb, notesEnabled }: { attach: Attach } & AttachAllowed) {
-	return (
-		<DropdownMenu>
-			<Tip content="Attach">
-				<DropdownMenuTrigger asChild>
-					<Button type="button" aria-label="Attach" variant="ghost" size="icon-sm">
-						<Plus aria-hidden className="size-4" />
-					</Button>
-				</DropdownMenuTrigger>
-			</Tip>
-			<DropdownMenuContent align="start" side="top" className="w-56">
-				{attach.takePhoto && (
-					<DropdownMenuItem disabled={!canUpload} onSelect={attach.takePhoto}>
-						<Camera /> Take photo
-					</DropdownMenuItem>
-				)}
-				<DropdownMenuItem disabled={!canUpload} onSelect={attach.upload}>
-					<Upload /> Upload files
-				</DropdownMenuItem>
-				<DropdownMenuItem disabled={!canWeb} onSelect={attach.webPage}>
-					<Link /> Attach a web page
-				</DropdownMenuItem>
-				<DropdownMenuSeparator />
-				<LibraryItems attach={attach} notesEnabled={notesEnabled} />
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
-}
 
 export type Toggles = { webSearch: boolean; imageGeneration: boolean; codeInterpreter: boolean };
 type Tool = { id: string; name: string; meta?: { description?: string } };
 
-type ToolsProps = {
+export type ToolsProps = {
 	tools: Tool[];
 	toolIds: string[];
 	onToolIds: (ids: string[]) => void;
 	buttons: FeatureButtons;
 	toggles: Toggles;
 	onToggles: (t: Toggles) => void;
+	/** What the chat's switches started as: only what differs from it is counted. */
+	defaults: Switches;
 };
 
 /** The switchable features the server, the person's permissions and every chosen model allow. */
@@ -416,120 +380,167 @@ export function offeredFeatures(buttons: FeatureButtons) {
 	return all.filter(({ key }) => buttons[key]);
 }
 
-/** How many tools and features go with the next message. */
-export const toolsOn = ({ toolIds, buttons, toggles }: Pick<ToolsProps, 'toolIds' | 'buttons' | 'toggles'>) =>
-	toolIds.length + offeredFeatures(buttons).filter(({ key }) => toggles[key]).length;
+/** The tools that are on and still exist: a chat can hold the id of one since deleted, which no menu lists. */
+export const toolsOn = ({ tools, toolIds }: Pick<ToolsProps, 'tools' | 'toolIds'>) =>
+	toolIds.filter((id) => tools.some((t) => t.id === id));
 
-/** A switch for each tool, with a search over a long list. */
+/** How many of the features and tools on offer are not as the chat started them, on or off. */
+export function switchesChanged({
+	tools,
+	toolIds,
+	buttons,
+	toggles,
+	defaults
+}: Omit<ToolsProps, 'onToolIds' | 'onToggles'>) {
+	const offered = (s: Switches): Switches => ({
+		toggles: {
+			webSearch: buttons.webSearch && s.toggles.webSearch,
+			imageGeneration: buttons.imageGeneration && s.toggles.imageGeneration,
+			codeInterpreter: buttons.codeInterpreter && s.toggles.codeInterpreter
+		},
+		toolIds: toolsOn({ tools, toolIds: s.toolIds })
+	});
+	return switchesDiffer(offered({ toggles, toolIds }), offered(defaults));
+}
+
+/** The + button's name: what it does, then what its badge counts, in words. */
+export const addName = (changed: number, ...more: (string | null)[]) =>
+	['Add to message', changed > 0 && `${changed} changed from the default`, ...more].filter(Boolean).join(', ');
+
+/** A menu item to check for each tool, with a search over a long list. The menu stays open as they are checked. */
 export function ToolSwitches({ tools, toolIds, onToolIds }: Pick<ToolsProps, 'tools' | 'toolIds' | 'onToolIds'>) {
 	const [toolQuery, setToolQuery] = useState('');
 	const shown = tools.filter((t) => t.name.toLowerCase().includes(toolQuery.toLowerCase()));
+	const field = useRef<HTMLInputElement>(null);
+	const list = useRef<HTMLDivElement>(null);
+	const firstTool = () => list.current?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
 	return (
 		<>
 			{tools.length > 6 && (
 				<Input
+					ref={field}
 					value={toolQuery}
 					onChange={(e) => setToolQuery(e.target.value)}
+					// The menu's own keys (type to find, Home, End) would take what is typed: only Escape goes on to it.
+					onKeyDown={(e) => {
+						if (e.key === 'Escape') return;
+						e.stopPropagation();
+						if (e.key !== 'ArrowDown') return;
+						e.preventDefault();
+						firstTool()?.focus();
+					}}
 					placeholder="Search tools"
 					aria-label="Search tools"
 					className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)]"
 				/>
 			)}
-			<div className="max-h-56 overflow-y-auto">
+			<DropdownMenuGroup
+				ref={list}
+				aria-label="Tools"
+				className="max-h-56 overflow-y-auto"
+				// The menu moves between its items alone: up from the first is how the keyboard reaches the search.
+				onKeyDownCapture={(e) => {
+					if (e.key !== 'ArrowUp' || !field.current || document.activeElement !== firstTool()) return;
+					e.preventDefault();
+					e.stopPropagation();
+					field.current.focus();
+				}}
+			>
 				{shown.map((t) => (
-					<label
+					<DropdownMenuCheckboxItem
 						key={t.id}
-						className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
+						checked={toolIds.includes(t.id)}
+						onCheckedChange={(v) => onToolIds(v ? [...toolIds, t.id] : toolIds.filter((x) => x !== t.id))}
+						onSelect={(e) => e.preventDefault()}
 					>
-						<span className="min-w-0 flex-1 truncate" title={t.meta?.description}>
+						<span className="min-w-0 truncate" title={t.meta?.description}>
 							{t.name}
 						</span>
-						<Switch
-							aria-label={t.name}
-							checked={toolIds.includes(t.id)}
-							onCheckedChange={(v) => onToolIds(v ? [...toolIds, t.id] : toolIds.filter((x) => x !== t.id))}
-						/>
-					</label>
+					</DropdownMenuCheckboxItem>
 				))}
 				{!shown.length && <p className="text-muted-foreground px-2 py-2 text-xs">No tools found</p>}
-			</div>
+			</DropdownMenuGroup>
 		</>
 	);
 }
 
 /**
- * Ports MessageInput/IntegrationsMenu.svelte as the Tools menu: the tools to
- * offer the model and the Web search, Image and Code interpreter switches
- * (each shown only when the server, the user's permissions and every
- * selected model allow it). Its button counts what is on (#1083), and
- * switched-on features also show as chips beside it, to switch off.
+ * The composer's one menu, behind + (MessageInput/InputMenu.svelte and
+ * IntegrationsMenu.svelte): what to attach, the features to switch (each shown
+ * only when the server, the person's permissions and every chosen model allow
+ * it) and the tools. Its badge counts only what differs from how the chat's
+ * model starts. A phone has the same in a sheet (`ComposerSheet`).
  */
-export function IntegrationsMenu({ tools, toolIds, onToolIds, buttons, toggles, onToggles }: ToolsProps) {
+export function AddMenu({
+	attach,
+	allowed: { canUpload, canWeb, notesEnabled },
+	tools: toolsProps
+}: {
+	/** `useAttach`, with its elements rendered by the page: they outlive this menu. */
+	attach: Attach;
+	allowed: AttachAllowed;
+	tools: ToolsProps;
+}) {
+	const { tools, toolIds, onToolIds, buttons, toggles, onToggles } = toolsProps;
 	const features = offeredFeatures(buttons);
-	if (!tools.length && !features.length) return null;
-	const on = toolsOn({ toolIds, buttons, toggles });
+	const changed = switchesChanged(toolsProps);
+	const on = toolsOn(toolsProps).length;
 	return (
-		<>
-			<DropdownMenu>
-				<Tip content="Tools">
-					<DropdownMenuTrigger asChild>
-						<Button
-							type="button"
-							aria-label={on > 0 ? `Tools (${on} on)` : 'Tools'}
-							variant="ghost"
-							size={on > 0 ? 'sm' : 'icon-sm'}
-						>
-							<Settings2 aria-hidden className="size-4" />
-							{on > 0 && (
-								<Badge variant="secondary" data-numeric>
-									{on}
-								</Badge>
-							)}
-						</Button>
-					</DropdownMenuTrigger>
-				</Tip>
-				<DropdownMenuContent align="start" side="top" className="w-64" onKeyDown={(e) => e.stopPropagation()}>
-					{features.map(({ key, label, Icon }) => (
-						<label
-							key={key}
-							className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
-						>
-							<Icon className="size-4" />
-							<span className="flex-1">{label}</span>
-							<Switch
-								aria-label={label}
-								checked={toggles[key]}
-								onCheckedChange={(v) => onToggles({ ...toggles, [key]: v })}
-							/>
-						</label>
-					))}
-					{tools.length > 0 && (
-						<>
-							{features.length > 0 && <DropdownMenuSeparator />}
-							<DropdownMenuLabel className="flex items-center gap-1">
-								<Wrench className="size-3.5" /> Tools
-							</DropdownMenuLabel>
-							<ToolSwitches tools={tools} toolIds={toolIds} onToolIds={onToolIds} />
-						</>
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
-			{features
-				.filter(({ key }) => toggles[key])
-				.map(({ key, label, Icon }) => (
+		<DropdownMenu>
+			<Tip content="Add to message">
+				<DropdownMenuTrigger asChild>
 					<Button
-						key={key}
 						type="button"
-						aria-label={`${label} (on)`}
+						aria-label={addName(changed)}
 						variant="ghost"
-						size="sm"
-						className="bg-brand/10 text-brand"
-						onClick={() => onToggles({ ...toggles, [key]: false })}
+						size={changed > 0 ? 'sm' : 'icon-sm'}
+						className={cn(changed > 0 && 'px-1.5')}
 					>
-						<Icon className="size-3.5" />
-						{label}
+						<Plus aria-hidden className="size-4" />
+						{changed > 0 && (
+							<Badge variant="secondary" data-numeric>
+								{changed}
+							</Badge>
+						)}
 					</Button>
+				</DropdownMenuTrigger>
+			</Tip>
+			<DropdownMenuContent align="start" side="top" className="w-60">
+				{attach.takePhoto && (
+					<DropdownMenuItem disabled={!canUpload} onSelect={attach.takePhoto}>
+						<Camera /> Take photo
+					</DropdownMenuItem>
+				)}
+				<DropdownMenuItem disabled={!canUpload} onSelect={attach.upload}>
+					<Upload /> Upload files
+				</DropdownMenuItem>
+				<DropdownMenuItem disabled={!canWeb} onSelect={attach.webPage}>
+					<Link /> Attach a web page
+				</DropdownMenuItem>
+				<LibraryItems attach={attach} notesEnabled={notesEnabled} />
+				{(features.length > 0 || tools.length > 0) && <DropdownMenuSeparator />}
+				{features.map(({ key, label, Icon }) => (
+					<DropdownMenuCheckboxItem
+						key={key}
+						checked={toggles[key]}
+						onCheckedChange={(v) => onToggles({ ...toggles, [key]: v })}
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Icon /> {label}
+					</DropdownMenuCheckboxItem>
 				))}
-		</>
+				{tools.length > 0 && (
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>
+							<Wrench /> Tools
+							{on > 0 && <span className="text-foreground-muted ml-auto">{on} on</span>}
+						</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent className="w-60">
+							<ToolSwitches tools={tools} toolIds={toolIds} onToolIds={onToolIds} />
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
+				)}
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }

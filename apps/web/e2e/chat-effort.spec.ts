@@ -14,7 +14,7 @@ test('the effort chosen in the composer is saved with the chat, sent, and shown 
 		route.fulfill({ json: { known: true, levels: ['low', 'high'], off: true } })
 	);
 	await page.goto('/c/c1');
-	await page.getByRole('button', { name: 'Reasoning effort: Default' }).click();
+	await page.getByRole('button', { name: 'Reasoning effort: Default effort' }).click();
 	await expect(page.getByRole('menuitemradio')).toHaveText(['Default', 'Off', 'Low', 'High']);
 	await page.getByRole('menuitemradio', { name: 'Low' }).click();
 	await expect(page.getByRole('button', { name: 'Reasoning effort: Low' })).toBeVisible();

@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { Brain, ChevronRight, CircleAlert } from 'lucide-react';
+import { Brain, ChevronDown, ChevronRight, CircleAlert } from 'lucide-react';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import {
@@ -58,7 +58,7 @@ function useEffort(models: ChatModel[]): { choices: string[] | null; entryDefaul
 }
 
 /**
- * How much the model thinks before it answers, in the composer (#1264): the
+ * How much the model thinks before it answers, under the composer (#1264): the
  * chat's own `reasoning_effort`, the same value as in Activity's Controls.
  * Default leaves it out, so the person's own default parameter applies, else
  * the model's entry, else its server. A model with no reasoning control shows
@@ -86,7 +86,7 @@ type ViewProps = {
 	several?: boolean;
 	value: string | null | undefined;
 	onChange: (value: string | undefined) => void;
-	/** A row of the phone's sheet, with its name and value written out, instead of the composer's icon. */
+	/** A row of the phone's sheet, with its name and value written out, instead of the quiet button under the composer. */
 	row?: boolean;
 };
 
@@ -123,19 +123,20 @@ export function EffortMenuView({ choices, inherited, several, value, onChange, r
 					<DropdownMenuTrigger asChild>
 						<Button
 							type="button"
-							aria-label={name}
+							// The words on the button are in its name, so it can be asked for by them.
+							aria-label={effective ? name : 'Reasoning effort: Default effort'}
 							variant="ghost"
-							size={chosen || foreign ? 'sm' : 'icon-sm'}
-							className={foreign ? 'text-warning' : undefined}
+							size="sm"
+							className={cn('font-normal', foreign ? 'text-warning' : 'text-foreground-muted')}
 						>
-							<Brain aria-hidden className="size-4" />
-							{(chosen || foreign) && effortLabel(effective)}
 							{foreign && <CircleAlert aria-hidden className="size-4" />}
+							{effective ? effortLabel(effective) : 'Default effort'}
+							<ChevronDown aria-hidden className="size-4" />
 						</Button>
 					</DropdownMenuTrigger>
 				</Tip>
 			)}
-			<DropdownMenuContent align={row ? 'end' : 'start'} side="top" className="w-56">
+			<DropdownMenuContent align="end" side="top" className="w-56">
 				<DropdownMenuLabel>Reasoning effort</DropdownMenuLabel>
 				<DropdownMenuRadioGroup value={chosen} onValueChange={(v) => onChange(v || undefined)}>
 					<DropdownMenuRadioItem value="">{defaultLabel}</DropdownMenuRadioItem>

@@ -134,7 +134,7 @@ Start here for "how do I run/use this."
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
   `app-layout.md` (named sidebar rows each person can reorder, a centred new
-  chat, Activity as one summary, neutral greys; phases 1 to 3 of 5 built,
+  chat, Activity as one summary, neutral greys; phases 1 to 4 of 5 built,
   2026-12-31),
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
@@ -602,7 +602,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   surface: one layout route for `/`, `/c/<id>` and `/folders/<id>`
   (`ChatPage`; a folder's page above the message box is `FolderHome`), `useChatSession` (load, send, stream over the socket, stop,
   regenerate, save), `ChatMessages`/`MessageActions`, `ChatInput` with
-  `InputMenus`, `ComposerSheet` (the same choices in the phone's sheet) and `useAttachments`, `ModelSelector` (with
+  `InputMenus` (`AddMenu`, the + menu), `ComposerSheet` (the same choices in the phone's sheet), `ChatPlaceholder` (a new chat's greeting and suggested prompts) and `useAttachments`, `ModelSelector` (with
   `modelPickerStore.ts`, whose `openModelPicker()` opens the picker from
   code), `ChatControls`, `canvas/` (the canvas, CNV: `Canvas.tsx` and `CanvasPanel.tsx` the
   panel, `DocumentCard.tsx` the reply's cards, `useCanvas.ts` the `?canvas=`
@@ -647,7 +647,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
   message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
   also Activity's Plan tab), its state in `src/lib/chat/tasks.ts`.
-  `src/components/chat/ContextMeter.tsx` is the context meter beside Send
+  `src/components/chat/ContextMeter.tsx` is the context meter under the message box
   and the breakdown behind it (`ContextBreakdown`, Activity's
   Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
   `src/routes/chat/ChatSidebar.tsx` is Activity (the chat sidebar until 2026-12-19), the side panel's
