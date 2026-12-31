@@ -94,12 +94,12 @@ test.describe('the Agents tab, wide', () => {
 		await expect(fit).toContainText('Running');
 		await expect(fit).toContainText('Background');
 		await expect(fit).toContainText('Fit the model');
-		await expect(fit.getByTestId('context-meter')).toHaveAccessibleName('Context: 30% of the window used');
+		await expect(fit.getByTestId('context-meter')).toHaveAccessibleName('Context: 38% used');
 
 		// A new reading moves its meter at once.
 		chat.subagents.c1[0] = { ...chat.subagents.c1[0], context: reading(40000) };
 		subagentEvent(chat, { id: 's2', context: reading(40000) });
-		await expect(fit.getByTestId('context-meter')).toHaveAccessibleName('Context: 61% of the window used');
+		await expect(fit.getByTestId('context-meter')).toHaveAccessibleName('Context: 76% used');
 
 		// Stop goes through the task-stop path.
 		await fit.getByRole('button', { name: 'Stop Fit the regression' }).click();

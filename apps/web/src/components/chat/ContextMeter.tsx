@@ -5,6 +5,7 @@ import {
 	type ContextLevel,
 	type ContextReading,
 	contextLevel,
+	contextLimit,
 	contextShare,
 	levelText,
 	percentNumber,
@@ -26,10 +27,9 @@ const SERIES = ['bg-series-1', 'bg-series-2', 'bg-series-3', 'bg-series-4', 'bg-
 const R = 7;
 const C = 2 * Math.PI * R;
 
-/** A 20 px ring: the share used as an arc from the top, and the compaction threshold as a tick across the track. */
-function Ring({ share, threshold, level }: { share: number; threshold: number | null; level: ContextLevel }) {
+/** A 20 px ring: the share used as an arc from the top. */
+function Ring({ share, level }: { share: number; level: ContextLevel }) {
 	const filled = Math.min(1, share) * C;
-	const angle = threshold === null ? null : Math.min(1, threshold) * 2 * Math.PI - Math.PI / 2;
 	return (
 		<svg viewBox="0 0 20 20" className="size-5 shrink-0" aria-hidden data-testid="context-ring">
 			<circle cx="10" cy="10" r={R} fill="none" strokeWidth="2.5" className="stroke-current text-border-divider" />
@@ -43,17 +43,6 @@ function Ring({ share, threshold, level }: { share: number; threshold: number | 
 				transform="rotate(-90 10 10)"
 				className={cn('stroke-current', LEVEL_COLOUR[level])}
 			/>
-			{angle !== null && (
-				<line
-					x1={10 + (R - 2.5) * Math.cos(angle)}
-					y1={10 + (R - 2.5) * Math.sin(angle)}
-					x2={10 + (R + 2.5) * Math.cos(angle)}
-					y2={10 + (R + 2.5) * Math.sin(angle)}
-					strokeWidth="1.5"
-					className="stroke-current text-foreground-strong"
-					data-testid="context-threshold"
-				/>
-			)}
 		</svg>
 	);
 }
@@ -82,7 +71,7 @@ function PhoneRing({ share, level }: { share: number; level: ContextLevel }) {
 
 /**
  * How full the current agent's context window is, at a glance: a ring with
- * the share used and the compaction threshold as a tick, and the percentage.
+ * the share used, where 100% is where compaction starts, and the percentage.
  * Without a known window it shows the tokens used and no ring. With `onOpen`
  * (beside Send) it is a button that opens the breakdown, the chat sidebar's
  * Context tab; without it (a sub-agent's row) it is only a picture with a name.
@@ -102,7 +91,7 @@ export function ContextMeter({
 	const level = contextLevel(reading);
 	const status = levelText(reading);
 	const label = [
-		share === null ? `Context: ${tokensText(reading.used)} used` : `Context: ${percentText(share)} of the window used`,
+		share === null ? `Context: ${tokensText(reading.used)} used` : `Context: ${percentText(share)} used`,
 		status
 	]
 		.filter(Boolean)
@@ -134,13 +123,7 @@ export function ContextMeter({
 		);
 	const glance = (
 		<>
-			{share !== null && (
-				<Ring
-					share={share}
-					threshold={reading.threshold && reading.window ? reading.threshold / reading.window : null}
-					level={level}
-				/>
-			)}
+			{share !== null && <Ring share={share} level={level} />}
 			{status && <CircleAlert className={cn('size-4', LEVEL_COLOUR[level])} aria-hidden />}
 			<span className={cn(share !== null && 'max-sm:sr-only')}>
 				{share === null ? reading.used.toLocaleString('en-US') : percentText(share)}
@@ -184,15 +167,17 @@ export function ContextMeter({
  */
 export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const level = contextLevel(reading);
+	const limit = contextLimit(reading);
+	const share = contextShare(reading);
 	const parts = breakdownShares(reading);
 	const status = levelText(reading);
 	return (
 		<div className="flex flex-col gap-3" data-testid="context-breakdown">
 			<div className="flex flex-col gap-1">
-				<h3 className="text-body font-title">Context window</h3>
+				<h3 className="text-body font-title">Context</h3>
 				<p className="text-foreground-muted text-dense tabular-nums">
-					{reading.window
-						? `${reading.used.toLocaleString('en-US')} of ${tokensText(reading.window)} (${percentText(reading.used / reading.window)})`
+					{limit !== null && share !== null
+						? `${reading.used.toLocaleString('en-US')} of ${tokensText(limit)} (${percentText(share)})`
 						: `${tokensText(reading.used)}; the model's window is not known`}
 				</p>
 			</div>
@@ -221,9 +206,11 @@ export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 				))}
 			</ul>
 			<p className="text-caption text-foreground-muted">
-				{reading.threshold
-					? `Earlier steps are summarized from ${tokensText(reading.threshold)}. `
-					: 'Compaction is off. '}
+				{!reading.threshold
+					? 'Compaction is off. '
+					: reading.window && reading.threshold < reading.window
+						? `Earlier steps are summarized at 100%. The model's full window is ${tokensText(reading.window)}. `
+						: ''}
 				{reading.measured ? 'Measured by the model server; the parts are estimates.' : 'Estimated before the request.'}
 			</p>
 		</div>

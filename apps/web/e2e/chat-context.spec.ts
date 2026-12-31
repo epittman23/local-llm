@@ -28,7 +28,7 @@ test.describe('the context meter, wide', () => {
 		await page.goto('/c/c1');
 		await chat.socket.connected;
 		const meter = page.getByTestId('context-meter');
-		await expect(meter).toHaveAccessibleName('Context: 30% of the window used');
+		await expect(meter).toHaveAccessibleName('Context: 38% used');
 		await expect(meter).toHaveAttribute('data-level', 'ok');
 
 		await page.getByRole('textbox', { name: 'Message' }).fill('Now the full report');
@@ -36,24 +36,24 @@ test.describe('the context meter, wide', () => {
 		await expect.poll(() => chat.seen.completions.length).toBe(1);
 		// The new reply's first request, then a continuation near the threshold.
 		chat.event('chat:context', reading(30000));
-		await expect(meter).toHaveAccessibleName('Context: 45% of the window used');
+		await expect(meter).toHaveAccessibleName('Context: 57% used');
 		chat.event(
 			'chat:context',
 			reading(53500, { breakdown: { system: 2000, tools: 6000, messages: 12000, steps: 33500 } })
 		);
 		await expect(meter).toHaveAttribute('data-level', 'near');
 		chat.event('chat:context', reading(53500, { measured: true }));
-		await expect(meter).toHaveAccessibleName(
-			'Context: 81% of the window used. Past where earlier steps are summarized'
-		);
+		await expect(meter).toHaveAccessibleName('Context: 100% used. Past where earlier steps are summarized');
 
 		// The meter opens the chat sidebar on its Context tab, which holds the breakdown.
 		await meter.click();
 		const panel = page.getByRole('complementary', { name: 'Activity' });
 		await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
 		const breakdown = panel.getByTestId('context-breakdown');
-		await expect(breakdown).toContainText('53,500 of 65,536 tokens (81%)');
-		await expect(breakdown).toContainText('Earlier steps are summarized from 52,000 tokens.');
+		await expect(breakdown).toContainText('53,500 of 52,000 tokens (100%)');
+		await expect(breakdown).toContainText(
+			"Earlier steps are summarized at 100%. The model's full window is 65,536 tokens."
+		);
 		await expect(breakdown).toContainText('Measured by the model server; the parts are estimates.');
 		await expect(breakdown).toContainText('Past where earlier steps are summarized');
 		await page.keyboard.press('Escape');
@@ -95,13 +95,13 @@ test.describe('the context meter, phone', () => {
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
 		// In the bar, just left of the chat's menu.
-		await expect(meter).toHaveText('30');
+		await expect(meter).toHaveText('38');
 		const menu = await page.getByRole('button', { name: 'Chat menu', exact: true }).boundingBox();
 		expect(box && menu && menu.x - (box.x + box.width)).toBeLessThanOrEqual(8);
 		await meter.tap();
 		const sheet = page.getByRole('dialog', { name: 'Activity' });
 		await expect(sheet.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
-		await expect(sheet.getByTestId('context-breakdown')).toContainText('20,000 of 65,536 tokens (30%)');
+		await expect(sheet.getByTestId('context-breakdown')).toContainText('20,000 of 52,000 tokens (38%)');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	});
 	test('without a known window it still shows the tokens used', async ({ page }) => {

@@ -1537,8 +1537,8 @@ export function ContentSection() {
 				<ComposerSheetDemo />
 			</Example>
 			<Example
-				title="How full the context window is, beside Send"
-				note="The latest request's share of the model's window as a ring, with a tick where earlier steps start to be summarized. Past the tick it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
+				title="How much context is used, beside Send"
+				note="The latest request as a ring, where 100% is where earlier steps start to be summarized, or the model's window when that comes first or compaction is off. From 100% it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (
@@ -1558,7 +1558,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="The numbers behind it, in Activity's Context tab"
-				note="The tokens used of the window in tabular figures (TYP-6), the request's parts as a stacked bar in the series colours (COL-8) and as a list, past the threshold in words as well as the warning colour (COL-3), and where compaction starts. Left, a measured reading past the threshold; right, one with no known window."
+				note="The tokens used, of where compaction starts, in tabular figures (TYP-6), the request's parts as a stacked bar in the series colours (COL-8) and as a list, past the threshold in words as well as the warning colour (COL-3), and the model's full window. Left, a measured reading past the threshold; right, one with no known window."
 			>
 				<div className="grid gap-4 md:grid-cols-2">
 					{SAMPLE_CONTEXT.slice(1).map(

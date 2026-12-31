@@ -1030,21 +1030,21 @@ state as a word before each step, and the step in progress carries
 (LAY-3). It starts collapsed at phone width and once the plan is finished,
 and keeps the person's choice per chat.
 
-**CNT-7. How full the context window is sits beside Send.** A ghost button
+**CNT-7. How much context is used sits beside Send.** A ghost button
 at the end of the composer's toolbar: a 20 px ring whose arc is the latest
-request's share of the window, from the top, over a `--border-divider`
-track, with a `--foreground-strong` tick across it where compaction starts,
-then the percentage in tabular figures. On a phone it is in the app bar
+request's share, from the top, over a `--border-divider` track, then the
+percentage in tabular figures. **100% is where compaction starts**, not the
+end of the model's window; with compaction off, or set to start past the
+window, 100% is the window. A request past that point still reads 100%. On a phone it is in the app bar
 instead, left of the chat's menu: a round 44 px button (LAY-3) with the
-percentage, as a bare number in the caption size, inside a 32 px ring that
-has no tick. Everywhere it is shown, the percentage has one decimal under 10%
+percentage, as a bare number in the caption size, inside a 32 px ring. Everywhere it is shown, the percentage has one decimal under 10%
 ("0.8") and none above, and is rounded down. From where compaction starts, the arc is `--warning` and a `CircleAlert` in the
 same colour joins it; at the window, `--danger` (COL-3). The state is also words, in the button's name and in Activity
 ("Past where earlier steps are summarized", "The window is full"). With no
 known window there is no ring, only the tokens used (short on a phone:
 "8.9k"). It opens Activity on Context, with the numbers, the request's
 parts as a stacked bar in the series colours in order (COL-8) with a list
-naming each, where compaction starts, and whether the size was measured or estimated (the parts are always estimates).
+naming each, the model's full window, and whether the size was measured or estimated (the parts are always estimates).
 
 **CNT-8. How much the model thinks is an icon in the composer's toolbar**, and
 a row of the **+** sheet on a phone (LAY-9). A

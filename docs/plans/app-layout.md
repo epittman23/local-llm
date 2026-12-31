@@ -169,7 +169,7 @@ One pull request each, in this order.
 1. **Neutral greys** (built 2026-12-31). The tokens, their copies, the contrast
    test, the `/ui` screenshots, and the standard's colour section and its paragraph on the
    visual identity, which calls dark a green-grey blackboard.
-2. **Context use.** The scale, the ring without its tick, and Activity's
+2. **Context use** (built 2026-12-31). The scale, the ring without its tick, and Activity's
    numbers and note. CNT-7 and `/ui`.
 3. **Sidebar.** Rows, More, Customize sidebar, the lists and the rail. LAY-7
    and `/ui`.

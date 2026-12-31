@@ -125,7 +125,7 @@ describe('ChatSidebar', () => {
 
 	it('breaks the context down on Context, and says when nothing has been measured', () => {
 		show({ tab: 'context' });
-		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('40,000 of 65,536 tokens (61%)');
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('40,000 of 52,000 tokens (76%)');
 		cleanup();
 		show({ tab: 'context', context: null });
 		expect(screen.getByRole('heading', { name: 'Nothing measured yet' })).toBeInTheDocument();

@@ -890,10 +890,10 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 	it("opens on Context from the meter beside Send, with the reading's breakdown", async () => {
 		vi.mocked(getChatById).mockResolvedValue(withA1({ context: READING }) as never);
 		showAt('/c/c1');
-		const meter = await screen.findByRole('button', { name: 'Context: 30% of the window used' });
+		const meter = await screen.findByRole('button', { name: 'Context: 38% used' });
 		fireEvent.click(meter);
 		expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 65,536 tokens (30%)');
+		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 52,000 tokens (38%)');
 		expect(useUIStore.getState().chatPanel).toEqual({ open: true, tab: 'context' });
 	});
 

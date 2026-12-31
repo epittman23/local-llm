@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	breakdownShares,
 	contextLevel,
+	contextLimit,
 	contextShare,
 	latestContext,
 	levelText,
@@ -47,9 +48,13 @@ describe('parseContextReading', () => {
 });
 
 describe('the numbers', () => {
-	it('shows the share of the window, rounded down', () => {
+	it('shows the share of where compaction starts, rounded down', () => {
 		const r = reading();
-		expect(contextShare(r)).toBe(0.5);
+		expect(contextLimit(r)).toBe(52000);
+		expect(contextShare(r)).toBeCloseTo(32768 / 52000);
+		// Past it the scale is used up; `levelText` says more.
+		expect(contextShare({ ...r, used: 52000 })).toBe(1);
+		expect(contextShare({ ...r, used: 60000 })).toBe(1);
 		expect(percentText(0.999)).toBe('99%');
 		expect(percentText(12)).toBe('999%');
 		// One decimal under 10%, rounded down too.
@@ -61,6 +66,14 @@ describe('the numbers', () => {
 		expect(contextShare({ ...r, window: null })).toBeNull();
 		expect(tokensText(1)).toBe('1 token');
 		expect(tokensText(65536)).toBe('65,536 tokens');
+	});
+	it('measures against the window when compaction is off or would only start past it', () => {
+		const r = reading();
+		for (const threshold of [null, 65536, 80000]) {
+			expect(contextLimit({ ...r, threshold })).toBe(65536);
+			expect(contextShare({ ...r, threshold })).toBe(0.5);
+		}
+		expect(contextLimit({ ...r, window: null })).toBeNull();
 	});
 	it('warns from the threshold and goes red at the window, in words too', () => {
 		const r = reading();
@@ -75,11 +88,13 @@ describe('the numbers', () => {
 		expect(levelText({ ...r, threshold: null, used: 60000 })).toBe('Nearly full');
 		expect(contextLevel({ ...r, window: null })).toBe('ok');
 	});
-	it('draws the parts as shares of the window, or of the request without one', () => {
+	it('draws the parts as shares of the limit, or of the request when it is larger or has none', () => {
 		const r = reading();
 		const parts = breakdownShares(r);
 		expect(parts.map((p) => p.key)).toEqual(['system', 'tools', 'messages', 'steps', 'summary']);
-		expect(parts[2].share).toBeCloseTo(10000 / 65536);
+		expect(parts[2].share).toBeCloseTo(10000 / 52000);
+		const past = breakdownShares({ ...r, breakdown: { messages: 45000, steps: 15000 } });
+		expect(past.map((p) => p.share)).toEqual([0.75, 0.25]);
 		const noWindow = breakdownShares({ ...r, window: null });
 		expect(noWindow.reduce((n, p) => n + p.share, 0)).toBeCloseTo(1);
 	});
