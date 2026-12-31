@@ -522,13 +522,14 @@ flowchart TB
   (Admin > Settings > Chats), a request past the threshold has the
   compaction model summarize the chat's older messages, and the summary is
   sent in their place. The cut is at a question of yours, keeping about the
-  retention percentage of the messages. A chat too short for that, such as
-  one long reply and the next question, is cut at that question (since
-  2026-12-31; it was never compacted before). The size is what the provider
-  measured for the last plain reply plus an estimate of what came after. A
-  reply that ran tools or code stores the sum of all its requests, so it is
-  estimated from what is sent of it (since 2026-12-31; the sum made chats
-  look several times their size). The summary is written from the replies'
+  retention percentage of the messages, or fewer when those are past the
+  threshold by themselves, such as one huge reply and the next question
+  (since 2026-12-31; a chat that short was never compacted before). The size
+  is the context meter's reading of the last reply plus an estimate of what
+  came after it (since 2026-12-31; it was the reply's token usage, which for
+  a reply that ran tools is the sum of all its requests). Readings from
+  before a summary do not count after it: the messages are then estimated,
+  without their thinking. The summary is written from the replies'
   steps as well as their text, and the longest messages are cut to fit.
   Nothing is summarized when the part to summarize is under an eighth of the
   threshold. The new reply's status line says "Summarizing earlier

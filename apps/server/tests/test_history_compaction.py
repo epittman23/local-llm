@@ -154,11 +154,46 @@ def test_a_plain_replys_usage_is_the_size():
     assert 5200 <= cc._history_tokens(chat, '', None) < 5300
 
 
-def test_a_reading_from_before_a_compaction_is_not_the_size_after_it():
+def test_a_usage_that_may_be_from_before_a_compaction_is_not_the_size_after_it():
     chat = [user('a'), reply(usage={'prompt_tokens': 120_000}), user('b')]
 
     assert cc._history_tokens(chat, '', 'the summary') < 200
     assert cc._history_tokens(chat, '', None) >= 120_000
+
+
+@pytest.fixture
+def size(monkeypatch):
+    """_request_tokens of a saved chat whose stored messages also hold `readings` and the summary's `by`."""
+
+    def run(messages, readings, *, summary=None, by=None):
+        stored = {
+            m['id']: {**m, 'context': {'used': used, 'breakdown': {'system': 100, 'tools': 900}} if used else None}
+            for m, used in zip(messages, readings, strict=True)
+        }
+        stored[messages[0]['id']]['contextSummaryBy'] = by
+
+        async def get(chat_id):
+            return SimpleNamespace(chat={'history': {'messages': stored}})
+
+        monkeypatch.setattr(cc.Chats, 'get_chat_by_id', get)
+        return asyncio.run(cc._request_tokens('c1', messages, '', summary))
+
+    return run
+
+
+def test_the_meters_reading_is_the_size_even_for_a_reply_with_steps(size):
+    chat = [user('a'), reply('one', output=steps(3, 100), usage={'prompt_tokens': 300_000}), user('b')]
+
+    assert 29_000 <= size(chat, [0, 29_000, 0]) < 29_100
+
+
+def test_after_a_compaction_only_a_reading_taken_since_counts(size):
+    chat = [user('a'), reply('one'), user('b'), reply('two'), user('c')]
+
+    # The reply that was being written then, and those after it.
+    assert 29_000 <= size(chat, [0, 120_000, 0, 29_000, 0], summary='S', by='atwo') < 29_100
+    # Regenerated: the reply kept whole measured the chat before the summary, so only its fixed part is taken.
+    assert 1000 <= size(chat[:3], [0, 120_000, 0], summary='S', by='atwo') < 1100
 
 
 def test_a_plain_reply_counts_once_and_without_its_thinking():
@@ -177,14 +212,25 @@ def test_steps_already_summarized_do_not_count():
 # --- where it cuts -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ('roles', 'boundary'),
-    [('uau', 2), ('ua', 0), ('uauau', 2), ('uauauauauau', 6), ('uuu', 1)],
-)
-def test_the_cut_is_at_a_user_message_and_a_short_chat_has_one(roles, boundary):
-    chat = [{'role': 'user' if r == 'u' else 'assistant'} for r in roles]
+def _sized(*sizes):
+    """A chat of user and assistant messages in turn, each of about so many tokens."""
+    return [{'role': 'assistant' if n % 2 else 'user', 'content': 'x' * 4 * size} for n, size in enumerate(sizes)]
 
-    assert cc._find_compaction_boundary(chat, 40) == boundary
+
+@pytest.mark.parametrize(
+    ('sizes', 'boundary'),
+    [
+        ((50,) * 11, 6),  # keeps the retention percentage
+        ((5, 5000, 5), 2),  # one huge reply and the next question
+        ((5, 5, 5, 5000, 5), 4),  # the same, after a small exchange
+        ((5, 900, 5, 900, 5), 2),  # the earlier cut is enough
+        ((5, 5000, 5, 5000, 5), 4),  # what the earlier cut keeps is too much by itself
+        ((5, 5, 9000), 0),  # the size is in the last question: nothing to gain
+        ((5, 5000), 0),
+    ],
+)
+def test_the_cut_is_the_first_worth_a_summary_that_fits(sizes, boundary):
+    assert cc._find_compaction_boundary(_sized(*sizes), 40, 1000) == boundary
 
 
 # --- what the summary is written from ----------------------------------------------
@@ -212,7 +258,7 @@ def compact(monkeypatch):
     """Runs compact_messages_for_request on a saved chat; returns its result and what was stored and shown."""
 
     def run(messages, *, summary='S', threshold=1000):
-        seen = SimpleNamespace(stored=[], events=[], calls=0)
+        seen = run.seen = SimpleNamespace(stored=[], events=[], calls=0)
 
         async def config():
             return {
@@ -228,10 +274,15 @@ def compact(monkeypatch):
 
         async def completion(*args):
             seen.calls += 1
+            if isinstance(summary, BaseException):
+                raise summary
             return summary
 
         async def upsert(chat_id, message_id, data, touch=True):
             seen.stored.append((message_id, data))
+
+        async def no_chat(chat_id):
+            return None
 
         async def emitter(metadata):
             async def emit(event):
@@ -244,6 +295,7 @@ def compact(monkeypatch):
         monkeypatch.setattr(cc, '_summary_completion', completion)
         monkeypatch.setattr(cc.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
         monkeypatch.setattr('local_llm.socket.main.get_event_emitter', emitter)
+        monkeypatch.setattr(cc.Chats, 'get_chat_by_id', no_chat)
         metadata = {'chat_id': 'c1', 'message_id': 'a9'}
         return asyncio.run(cc.compact_messages_for_request(None, None, messages, metadata, 'm', MODELS)), seen
 
@@ -257,8 +309,24 @@ def test_one_huge_reply_and_the_next_question_compact(compact):
 
     assert messages == [chat[2]]
     assert (summary, now) == ('S', True)
-    assert seen.stored == [('usecond', {'contextSummary': 'S'})]
+    assert seen.stored == [('usecond', {'contextSummary': 'S', 'contextSummaryBy': 'a9'})]
     assert seen.events == [('status', False, False), ('status', True, False)]
+
+
+def test_a_small_first_exchange_does_not_keep_a_huge_reply_from_compacting(compact):
+    chat = [user('hi'), reply('hello'), user('first'), reply(output=steps(4, 2000)), user('second')]
+
+    (messages, _, now), seen = compact(chat)
+
+    assert (messages, now, seen.calls) == ([chat[4]], True, 1)
+
+
+def test_stopping_the_reply_ends_its_status_line(compact):
+    chat = [user('first'), reply(output=steps(4, 2000)), user('second')]
+
+    with pytest.raises(asyncio.CancelledError):
+        compact(chat, summary=asyncio.CancelledError())
+    assert compact.seen.events == [('status', False, False), ('status', True, False)]
 
 
 def test_many_rounds_in_a_small_context_do_not_compact(compact):
