@@ -530,9 +530,10 @@ flowchart TB
   (since 2026-12-31; a chat that short was never compacted before). The size
   is the context meter's reading of the last reply plus an estimate of what
   came after it (since 2026-12-31; it was the reply's token usage, which for
-  a reply that ran tools is the sum of all its requests). Readings from
-  before a summary do not count after it: the messages are then estimated,
-  without their thinking. The summary is written from the replies'
+  a reply that ran tools is the sum of all its requests). A reading counts
+  only if its request started from the same summary as this one
+  (`summary_at`). Otherwise the messages are estimated, without their
+  thinking, plus the last reading's system prompt and tools. The summary is written from the replies'
   steps as well as their text, and the longest messages are cut to fit.
   Nothing is summarized when the part to summarize is under an eighth of the
   threshold. The new reply's status line says "Summarizing earlier
