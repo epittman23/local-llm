@@ -5,7 +5,7 @@ import { isTemporaryChatId } from '@/lib/chat/request';
 import { parseWorkspaceListing, ROOT_PATH, type WorkspaceEntry, type WorkspaceListing } from '@/lib/chat/workspaceTree';
 import { useAuthStore } from '@/lib/stores/authStore';
 
-/** One folder of the Files tab: being listed, listed (and perhaps being listed again), or refused. */
+/** One folder of the Files section: being listed, listed (and perhaps being listed again), or refused. */
 export type FolderState =
 	| { status: 'loading' }
 	| { status: 'failed'; error: unknown; retrying: boolean }
@@ -24,11 +24,11 @@ export function listedEntry(client: QueryClient, chatId: string | null, path: st
 }
 
 /**
- * The Files tab's tree for the chat on screen (docs/plans/chat-visibility.md,
+ * The Files section's tree for the chat on screen (docs/plans/chat-visibility.md,
  * Phase 4). Lives with the chat page, not the panel, so the folders opened and
  * their listings survive the panel closing while a file is shown in the canvas.
  * Listings are cached per folder and never refetched by themselves: only
- * Refresh and Try again ask again. Nothing is listed until the tab is shown
+ * Refresh and Try again ask again. Nothing is listed until it is asked for
  * (`active`), since the first listing may start a stopped sandbox; a chat
  * switch starts with the root closed.
  */

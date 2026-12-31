@@ -1,35 +1,27 @@
-import { PanelRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
+import { ArrowLeft, ChevronRight, FolderOpen, PanelRight, SlidersHorizontal } from 'lucide-react';
+import { type ReactNode, type Ref, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { ContextBreakdown } from '@/components/chat/ContextMeter';
 import { PlanSteps } from '@/components/chat/PlanList';
 import { ListEmptyState } from '@/components/common/ListChrome';
 import { Tip } from '@/components/common/Tip';
 import { SidePanel } from '@/components/layout/SidePanel';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RowButton } from '@/components/ui/row-button';
 import type { ContextReading } from '@/lib/chat/contextMeter';
 import { agentsButtonText } from '@/lib/chat/subagents';
-import { type PlanStep, planAtRest } from '@/lib/chat/tasks';
+import { type PlanStep, planAtRest, planCountText } from '@/lib/chat/tasks';
 import type { WorkspaceEntry } from '@/lib/chat/workspaceTree';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { CHAT_PANEL_TABS, type ChatPanelTab } from '@/lib/stores/uiStore';
+import type { ChatPanelPlace } from '@/lib/stores/uiStore';
+import { cn } from '@/lib/utils';
 import { AgentsList } from './AgentsList';
 import { FilesList } from './FilesList';
 import type { useSubagents } from './useSubagents';
 import type { useWorkspaceFiles } from './useWorkspaceFiles';
 import { downloadWorkspace } from './workspaceDownload';
 
-const TAB_NAMES: Record<ChatPanelTab, string> = {
-	plan: 'Plan',
-	agents: 'Agents',
-	files: 'Files',
-	context: 'Context',
-	controls: 'Controls'
-};
-
 /**
- * The chat sidebar's one button, in the chat header on every chat: a badge
+ * Activity's one button, in the chat header on every chat: a badge
  * counts the running sub-agents, and then its name says so ("2 agents
  * running"), else "Activity". Its dot says the chat's parameters differ
  * from the defaults (#996), in words for a screen reader.
@@ -81,43 +73,48 @@ export function ChatSidebarButton({
 	);
 }
 
-/** A tab's panel: it scrolls, keeping room inside its edge for the focus outline (A11Y-1). */
-const PANE = 'min-h-0 overflow-x-hidden overflow-y-auto px-3 py-2';
+/** How many rows of a long list the summary shows at first. */
+const FIRST_AGENTS = 4;
+const FIRST_FILES = 8;
 
-/**
- * The chat sidebar (docs/plans/chat-sidebar.md): the side panel's occupant
- * beside the canvas (CNV-2), with a tab for each thing about the chat: its
- * plan, its sub-agents, its workspace's files (a saved chat only), how full
- * its context window is, and Controls. The tab is the page's, so coming back
- * from a file in the canvas finds Files as it was left.
- */
-export function ChatSidebar({
-	open,
-	onClose,
-	chatId,
-	tab,
-	onTab,
-	plan,
-	generating,
-	agents,
-	onOpenAgent,
-	onStopAgent,
-	files,
-	workspace,
-	focusPath,
-	onFocused,
-	onOpenFile,
-	context,
-	controls,
-	storageKey = 'sidePanel.chat',
-	focusOnOpen
+/** One section of the summary, named by its heading, with what is worth knowing at a glance at its end. */
+function Section({
+	title,
+	note,
+	headingRef,
+	sectionRef,
+	children
 }: {
+	title: string;
+	note?: string;
+	headingRef?: Ref<HTMLHeadingElement>;
+	sectionRef?: Ref<HTMLElement>;
+	children: ReactNode;
+}) {
+	const id = useId();
+	return (
+		<section ref={sectionRef} aria-labelledby={id} className="border-border-divider border-b px-3 py-3">
+			<div className="text-foreground-muted text-dense flex items-center justify-between gap-2 px-1.5 pb-1">
+				<h3 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+					{title}
+				</h3>
+				{note && <span className="tabular-nums">{note}</span>}
+			</div>
+			{children}
+		</section>
+	);
+}
+
+type Props = {
 	open: boolean;
 	onClose: () => void;
 	chatId: string | null;
-	/** The tab to show; Files falls back to Plan on a chat that is not saved, which has no Files tab. */
-	tab: ChatPanelTab;
-	onTab: (tab: ChatPanelTab) => void;
+	/** Where it was opened: at a section, on Controls, or (null) at the top of the summary. */
+	at: ChatPanelPlace | null;
+	/** Changes with each ask, so asking again for the same section moves there again. */
+	asked: number;
+	/** Goes to Controls, or back to the summary. */
+	onGo: (at?: ChatPanelPlace) => void;
 	plan: PlanStep[];
 	/** A reply is being written: a step in progress is worked on; otherwise it reads as to do (`planAtRest`). */
 	generating: boolean;
@@ -127,62 +124,92 @@ export function ChatSidebar({
 	/** Settles when the stop has been asked for; a failure is reported by the caller. */
 	onStopAgent: (id: string) => Promise<void>;
 	files: ReturnType<typeof useWorkspaceFiles>;
-	/** Code can run here, so the chat can have a workspace; without it Files says the chat has none. */
+	/** Code can run here, so a saved chat can have a sandbox; without it there is no Files section. */
 	workspace: boolean;
-	/** The row to focus when Files shows, once: the file that was open in the canvas. */
+	/** The files were asked for in this chat. Until then Files is a row that asks: listing may start the sandbox. */
+	filesAsked: boolean;
+	onAskFiles: () => void;
+	/** The row to focus once Files is listed: the file that was open in the canvas. */
 	focusPath: string | null;
 	onFocused: () => void;
 	onOpenFile: (entry: WorkspaceEntry) => void;
-	/** The latest reading of the chat's context window, for the Context tab. */
+	/** The latest reading of the chat's context window; null while nothing has been measured. */
 	context: ContextReading | null;
-	/** The Controls tab's content (the chat's parameters). */
+	/** How many of the chat's parameters differ from the defaults. */
+	changed: number;
+	/** What Controls shows (the chat's parameters). */
 	controls: ReactNode;
 	/** Where its width is kept: a demo keeps its own, apart from the chat's. */
 	storageKey?: string;
 	/** Focus its heading on opening (the default); a demo that opens by itself does not take the focus. */
 	focusOnOpen?: boolean;
+};
+
+/**
+ * The summary: a section for each thing the chat has. One that is known to
+ * be empty is left out (STA-3); one that is loading or failed stays.
+ */
+function Summary({
+	chatId,
+	at,
+	asked,
+	onGo,
+	plan,
+	generating,
+	agents,
+	onOpenAgent,
+	onStopAgent,
+	files,
+	workspace,
+	filesAsked,
+	onAskFiles,
+	focusPath,
+	onFocused,
+	onOpenFile,
+	context,
+	changed,
+	controlsRow
+}: Omit<Props, 'open' | 'onClose' | 'controls' | 'storageKey' | 'focusOnOpen'> & {
+	controlsRow: Ref<HTMLButtonElement>;
 }) {
 	const token = useAuthStore((s) => s.token) ?? '';
 	const shownPlan = generating ? plan : planAtRest(plan);
-	const tabs = CHAT_PANEL_TABS.filter((t) => t !== 'files' || files.saved);
-	const shown = tabs.includes(tab) ? tab : 'plan';
+	const scroller = useRef<HTMLDivElement>(null);
+	const filesSection = useRef<HTMLElement>(null);
+	const filesHeading = useRef<HTMLHeadingElement>(null);
+	const contextSection = useRef<HTMLElement>(null);
+	// `asked` is read so that each ask scrolls, also one for the place it is at.
+	useEffect(() => {
+		const box = scroller.current;
+		const section = asked && at === 'files' ? filesSection.current : at === 'context' ? contextSection.current : null;
+		// Only this list scrolls: `scrollIntoView` could also move a sheet that is still sliding in.
+		if (box && section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
+	}, [at, asked]);
+
+	const showAgents = agents.loading || agents.failed || agents.rows.length > 0;
+	const showFiles = files.saved && workspace;
+	const nothing = !shownPlan.length && !showAgents && !showFiles && !context;
 	return (
-		<SidePanel
-			open={open}
-			onClose={onClose}
-			title="Activity"
-			storageKey={storageKey}
-			focusOnOpen={focusOnOpen}
-			defaultWidth={384}
-			minWidth={320}
+		<div
+			ref={scroller}
+			className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-4"
+			data-testid="activity-summary"
 		>
-			<Tabs
-				value={shown}
-				onValueChange={(value) => onTab(tabs.find((t) => t === value) ?? 'plan')}
-				className="min-h-0 flex-1 gap-0"
-			>
-				{/* Five tabs may not fit a narrow panel: the row scrolls sideways, never the page (LAY-4). Its bottom
-				    padding keeps the active tab's underline inside the scroller. */}
-				<div className="shrink-0 overflow-x-auto px-4 pb-1.5" data-testid="chat-sidebar-tabs">
-					<TabsList variant="line" className="justify-start pointer-coarse:min-h-11">
-						{tabs.map((t) => (
-							<TabsTrigger key={t} value={t} className="flex-none pointer-coarse:min-h-11">
-								{TAB_NAMES[t]}
-							</TabsTrigger>
-						))}
-					</TabsList>
+			{nothing && (
+				<div className="border-border-divider border-b px-3 py-3">
+					<ListEmptyState
+						title="Nothing here yet"
+						description="As the chat goes on, its plan, sub-agents, files and context use show here."
+					/>
 				</div>
-				<TabsContent value="plan" className={PANE}>
-					{shownPlan.length ? (
-						<PlanSteps plan={shownPlan} />
-					) : (
-						<ListEmptyState
-							title="No plan yet"
-							description="For a task of several steps, the model makes a plan and works through it. Its steps show here."
-						/>
-					)}
-				</TabsContent>
-				<TabsContent value="agents" className={PANE}>
+			)}
+			{shownPlan.length > 0 && (
+				<Section title="Plan" note={planCountText(shownPlan)}>
+					<PlanSteps plan={shownPlan} />
+				</Section>
+			)}
+			{showAgents && (
+				<Section title="Agents" note={agents.running > 0 ? `${agents.running} running` : undefined}>
 					<AgentsList
 						rows={agents.rows}
 						loading={agents.loading}
@@ -192,45 +219,126 @@ export function ChatSidebar({
 						onRetry={agents.refetch}
 						onOpen={onOpenAgent}
 						onStop={onStopAgent}
+						limit={FIRST_AGENTS}
 					/>
-				</TabsContent>
-				{files.saved && (
-					<TabsContent value="files" className={PANE}>
-						{workspace ? (
-							<FilesList
-								folders={files.folders}
-								expanded={files.expanded}
-								refreshing={files.refreshing}
-								focusPath={focusPath}
-								onFocused={onFocused}
-								onToggle={files.toggle}
-								onRetry={files.retry}
-								onRefresh={files.refresh}
-								onOpen={onOpenFile}
-								onDownload={(path, kind) => downloadWorkspace(token, chatId ?? '', path, kind)}
-							/>
-						) : (
-							<ListEmptyState
-								title="This chat has no sandbox"
-								description="A sandbox is the folder the model keeps its files in when it runs code, and running code is off here."
-							/>
-						)}
-					</TabsContent>
-				)}
-				<TabsContent value="context" className={PANE}>
-					{context ? (
-						<ContextBreakdown reading={context} />
-					) : (
-						<ListEmptyState
-							title="Nothing measured yet"
-							description="How much of the model's context window a request uses shows here once the model has been asked."
+				</Section>
+			)}
+			{showFiles && (
+				<Section title="Files" sectionRef={filesSection} headingRef={filesHeading}>
+					{filesAsked ? (
+						<FilesList
+							folders={files.folders}
+							expanded={files.expanded}
+							refreshing={files.refreshing}
+							focusPath={focusPath}
+							onFocused={onFocused}
+							onToggle={files.toggle}
+							onRetry={files.retry}
+							onRefresh={files.refresh}
+							onOpen={onOpenFile}
+							onDownload={(path, kind) => downloadWorkspace(token, chatId ?? '', path, kind)}
+							limit={FIRST_FILES}
 						/>
+					) : (
+						<RowButton
+							className={ROW}
+							onClick={() => {
+								onAskFiles();
+								// The row goes; the keyboard stays in this section.
+								filesHeading.current?.focus();
+							}}
+						>
+							<FolderOpen aria-hidden className="text-foreground-muted size-4 shrink-0" />
+							<span className="flex min-w-0 flex-1 flex-col">
+								<span>Show files</span>
+								<span className="text-caption text-foreground-muted">Starts the chat's sandbox if it has stopped</span>
+							</span>
+						</RowButton>
 					)}
-				</TabsContent>
-				<TabsContent value="controls" className="flex min-h-0 flex-col pt-2">
-					{controls}
-				</TabsContent>
-			</Tabs>
+				</Section>
+			)}
+			{context && (
+				<Section title="Context" sectionRef={contextSection}>
+					<div className="px-1.5">
+						<ContextBreakdown reading={context} />
+					</div>
+				</Section>
+			)}
+			<div className="px-3 pt-3">
+				<RowButton ref={controlsRow} className={ROW} onClick={() => onGo('controls')}>
+					<SlidersHorizontal aria-hidden className="text-foreground-muted size-4 shrink-0" />
+					<span className="flex-1">Controls</span>
+					<span className="text-foreground-muted text-dense tabular-nums">
+						{changed ? `${changed} changed` : 'Defaults'}
+					</span>
+					<ChevronRight aria-hidden className="text-foreground-muted size-4 shrink-0" />
+				</RowButton>
+			</div>
+		</div>
+	);
+}
+
+const ROW = 'flex items-center gap-2 px-1.5 py-1.5 pointer-coarse:min-h-11';
+
+/**
+ * Activity (docs/plans/app-layout.md): the side panel's occupant beside the
+ * canvas (CNV-2), one scrolling summary of the chat: its plan, sub-agents,
+ * sandbox files and context use. Controls is a row at its end that opens the
+ * chat's parameters in the same panel, with a way back.
+ */
+export function ChatSidebar({
+	open,
+	onClose,
+	controls,
+	storageKey = 'sidePanel.chat',
+	focusOnOpen,
+	...summary
+}: Props) {
+	const onControls = summary.at === 'controls';
+	const heading = useRef<{ focus: () => void }>(null);
+	const controlsRow = useRef<HTMLButtonElement>(null);
+	// Going to Controls and back removes the button pressed: the focus goes to the heading, or back to the row (NAV-4).
+	const was = useRef(onControls);
+	useLayoutEffect(() => {
+		if (was.current === onControls) return;
+		was.current = onControls;
+		const lost = !document.activeElement || document.activeElement === document.body;
+		if (!open || !lost) return;
+		if (onControls) heading.current?.focus();
+		else controlsRow.current?.focus();
+	}, [onControls, open]);
+	return (
+		<SidePanel
+			open={open}
+			onClose={onClose}
+			title="Activity"
+			heading={onControls ? 'Controls' : undefined}
+			headingRef={heading}
+			leading={
+				onControls && (
+					<Tip content="Back to Activity">
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							aria-label="Back to Activity"
+							onClick={() => summary.onGo()}
+						>
+							<ArrowLeft aria-hidden />
+						</Button>
+					</Tip>
+				)
+			}
+			storageKey={storageKey}
+			focusOnOpen={focusOnOpen}
+			defaultWidth={384}
+			minWidth={320}
+		>
+			{onControls ? (
+				<div className="flex min-h-0 flex-1 flex-col pt-2">{controls}</div>
+			) : (
+				<Summary {...summary} controlsRow={controlsRow} />
+			)}
 		</SidePanel>
 	);
 }

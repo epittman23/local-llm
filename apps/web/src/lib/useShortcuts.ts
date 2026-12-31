@@ -109,7 +109,7 @@ export function useShortcuts() {
 					break;
 				case Shortcut.TOGGLE_CONTROLS:
 					event.preventDefault();
-					ui.toggleChatPanel('controls');
+					ui.toggleChatControls();
 					break;
 				case Shortcut.NAVIGATE_CHAT_UP:
 				case Shortcut.NAVIGATE_CHAT_DOWN: {

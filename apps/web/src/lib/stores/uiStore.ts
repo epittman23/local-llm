@@ -14,33 +14,21 @@ const readPersistedSidebarOpen = () => {
 	}
 };
 
-/** The chat sidebar's tabs, in their order (docs/plans/chat-sidebar.md). */
-export const CHAT_PANEL_TABS = ['plan', 'agents', 'files', 'context', 'controls'] as const;
-export type ChatPanelTab = (typeof CHAT_PANEL_TABS)[number];
-
-/** The chat sidebar's last tab, kept per browser. */
-const CHAT_PANEL_TAB_KEY = 'chatSidebar.tab';
-const readChatPanelTab = (): ChatPanelTab | null => {
-	try {
-		const tab = localStorage.getItem(CHAT_PANEL_TAB_KEY);
-		return CHAT_PANEL_TABS.find((t) => t === tab) ?? null;
-	} catch {
-		return null;
-	}
-};
+/** Where Activity can be opened: at a section of its summary, or on Controls, its other view. */
+export type ChatPanelPlace = 'files' | 'context' | 'controls';
 
 type UIState = {
 	/**
-	 * The chat sidebar: open or not, and its tab, the last one shown in this
-	 * browser (null before the first; the page then picks Agents while a
-	 * sub-agent runs, else Plan).
+	 * Activity (docs/plans/app-layout.md): open or not, and where: null is
+	 * the summary from its top. `asked` counts the asks, so asking again for
+	 * the place it is at moves there again.
 	 */
-	chatPanel: { open: boolean; tab: ChatPanelTab | null };
-	/** Opens the chat sidebar on `tab` (or moves it there), and remembers the tab. */
-	openChatPanel: (tab: ChatPanelTab) => void;
+	chatPanel: { open: boolean; at: ChatPanelPlace | null; asked: number };
+	/** Opens Activity at `at` (or moves it there), or at the top of its summary. */
+	openChatPanel: (at?: ChatPanelPlace) => void;
 	closeChatPanel: () => void;
-	/** Opens the chat sidebar on `tab`, or closes it when it is already open there (the Controls shortcut). */
-	toggleChatPanel: (tab: ChatPanelTab) => void;
+	/** Opens Activity on Controls, or closes it when it is already there (the Controls shortcut). */
+	toggleChatControls: () => void;
 	/** The chat search dialog (Ctrl/Cmd+K, or Search in the sidebar). */
 	searchOpen: boolean;
 	setSearchOpen: (open: boolean) => void;
@@ -50,20 +38,13 @@ type UIState = {
 };
 
 export const useUIStore = create<UIState>((set, get) => ({
-	chatPanel: { open: false, tab: readChatPanelTab() },
-	openChatPanel: (tab) => {
-		try {
-			localStorage.setItem(CHAT_PANEL_TAB_KEY, tab);
-		} catch {
-			// Not kept: it still opens there.
-		}
-		set({ chatPanel: { open: true, tab } });
-	},
+	chatPanel: { open: false, at: null, asked: 0 },
+	openChatPanel: (at) => set((s) => ({ chatPanel: { open: true, at: at ?? null, asked: s.chatPanel.asked + 1 } })),
 	closeChatPanel: () => set((s) => ({ chatPanel: { ...s.chatPanel, open: false } })),
-	toggleChatPanel: (tab) => {
-		const { open, tab: shown } = get().chatPanel;
-		if (open && shown === tab) get().closeChatPanel();
-		else get().openChatPanel(tab);
+	toggleChatControls: () => {
+		const { open, at } = get().chatPanel;
+		if (open && at === 'controls') get().closeChatPanel();
+		else get().openChatPanel('controls');
 	},
 	searchOpen: false,
 	setSearchOpen: (searchOpen) => set({ searchOpen }),

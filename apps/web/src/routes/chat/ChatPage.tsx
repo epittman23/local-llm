@@ -44,7 +44,7 @@ import { useUserSettings } from '@/lib/settings/userSettings';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore, useDocumentTitle } from '@/lib/stores/configStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
-import { type ChatPanelTab, useUIStore } from '@/lib/stores/uiStore';
+import { type ChatPanelPlace, useUIStore } from '@/lib/stores/uiStore';
 import { cn } from '@/lib/utils';
 import type { NoteChatState } from '@/routes/notes/noteChat';
 import { ChatBanners } from './ChatBanners';
@@ -602,8 +602,6 @@ export function ChatPage() {
 		else if (chatPanel.open && !was.sidebarOpen && canvasOpen) canvas.close();
 		sideWas.current = { canvasOpen, sidebarOpen: chatPanel.open };
 	}, [canvasOpen, chatPanel.open, closeChatPanel, canvas.close]);
-	// Before its first tab is chosen in this browser, the sidebar opens on Agents while a sub-agent runs, else on Plan.
-	const sidebarTab = chatPanel.tab ?? (agents.running > 0 ? 'agents' : 'plan');
 	const sidebarOpen = chatPanel.open && !canvasOpen;
 	const navigate = useNavigate();
 	const stopAgent = async (chatId: string) => {
@@ -616,17 +614,20 @@ export function ChatPage() {
 		}
 		agents.refetch();
 	};
-	const openSidebar = (tab: ChatPanelTab) => {
+	const openSidebar = (at?: ChatPanelPlace) => {
 		if (canvasOpen) canvas.close();
-		openChatPanel(tab);
+		openChatPanel(at);
 	};
 	// The model or Run can write a workspace only where the code interpreter or code execution is on.
 	const codeOn = Boolean(config?.features?.enable_code_interpreter || config?.features?.enable_code_execution);
-	// The Files tab lists only while it is on screen: the first listing may start a stopped sandbox.
-	const files = useWorkspaceFiles(session.chatId, sidebarOpen && sidebarTab === 'files' && codeOn);
-	// Back to files: the canvas closes and the panel reopens on Files, with its folders as they were.
+	// The files are listed only once asked for in this chat: the first listing may start a stopped sandbox.
+	const [filesAskedIn, setFilesAskedIn] = useState<string | null>(null);
+	const filesAsked = filesAskedIn !== null && filesAskedIn === session.chatId;
+	const files = useWorkspaceFiles(session.chatId, sidebarOpen && filesAsked && codeOn);
+	// Back to files: the canvas closes and the panel reopens at Files, with its folders as they were.
 	const backToFiles = () => {
 		setFilesFocus(workspacePathOf(canvas.openId));
+		setFilesAskedIn(session.chatId);
 		openSidebar('files');
 	};
 	// A saved version of a document joins the next message (docs/plans/canvas.md, C16); a temporary chat has no
@@ -754,7 +755,7 @@ export function ChatPage() {
 	/** A new chat on a wide screen: the greeting and the message box in the middle. A folder's page needs the room for its chats. */
 	const centred = isMd && empty && !session.loading && !folderId;
 	const changedParams = overriddenCount(session.params);
-	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar(sidebarTab));
+	const toggleSidebar = () => (sidebarOpen ? closeChatPanel() : openSidebar());
 	const contextMeter = <ContextMeter reading={contextReading} onOpen={() => openSidebar('context')} phone={!isMd} />;
 	const attachAllowed = { canUpload: canUploadFiles(user), canWeb: canUploadWeb(user), notesEnabled };
 	// Here, not in either toolbar: turning a phone on its side swaps those, and
@@ -1084,14 +1085,15 @@ export function ChatPage() {
 					canvas={canvas}
 					focusOnOpen={canvas.openId !== autoOpened}
 					editable={!inTemporary}
-					onBackToFiles={files.saved ? backToFiles : undefined}
+					onBackToFiles={files.saved && codeOn ? backToFiles : undefined}
 				/>
 				<ChatSidebar
 					open={sidebarOpen}
 					onClose={closeChatPanel}
 					chatId={session.chatId}
-					tab={sidebarTab}
-					onTab={openChatPanel}
+					at={chatPanel.at}
+					asked={chatPanel.asked}
+					onGo={openChatPanel}
 					// As the pinned plan shows it: with no reply running, nothing is in progress.
 					plan={session.plan}
 					generating={session.generating}
@@ -1100,10 +1102,13 @@ export function ChatPage() {
 					onStopAgent={stopAgent}
 					files={files}
 					workspace={codeOn}
+					filesAsked={filesAsked}
+					onAskFiles={() => setFilesAskedIn(session.chatId)}
 					focusPath={filesFocus}
 					onFocused={clearFilesFocus}
 					onOpenFile={(entry) => canvas.open(workspaceCanvasId(entry.path))}
 					context={contextReading}
+					changed={changedParams}
 					controls={
 						<ChatControls
 							params={session.params}

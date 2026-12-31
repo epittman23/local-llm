@@ -4,6 +4,7 @@ import { ContextMeter } from '@/components/chat/ContextMeter';
 import { STEP_ICONS } from '@/components/chat/ReplySteps';
 import { ListEmptyState } from '@/components/common/ListChrome';
 import { LoadFailed } from '@/components/common/LoadFailed';
+import { ShowMore } from '@/components/common/ShowMore';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
 import {
@@ -117,7 +118,7 @@ function AgentRow({
 }
 
 /**
- * The Agents tab (docs/plans/chat-visibility.md, Phase 3): one row per
+ * Activity's Agents section (docs/plans/chat-visibility.md, Phase 3): one row per
  * sub-agent, newest first. A row opens the sub-agent's chat; a running one
  * can be stopped. Loading, empty and failed are shown in place (STA-1).
  */
@@ -129,7 +130,8 @@ export function AgentsList({
 	retrying,
 	onRetry,
 	onOpen,
-	onStop
+	onStop,
+	limit
 }: {
 	rows: Subagent[];
 	loading: boolean;
@@ -140,7 +142,10 @@ export function AgentsList({
 	onOpen: (id: string) => void;
 	/** Settles when the stop has been asked for; a failure is reported by the caller. */
 	onStop: (id: string) => Promise<void>;
+	/** Show this many rows, and every running one, with Show more for the rest; all of them without it. */
+	limit?: number;
 }) {
+	const [all, setAll] = useState(false);
 	if (loading)
 		return (
 			<div className="flex flex-col gap-2 py-2" data-testid="agents-loading">
@@ -158,11 +163,15 @@ export function AgentsList({
 				description="A model can hand part of a task to a sub-agent, which works in a chat of its own. Each one shows here as it starts."
 			/>
 		);
+	const shown = all || !limit ? rows : rows.filter((row, i) => i < limit || row.state === 'running');
 	return (
-		<ul className="flex flex-col" aria-label="Sub-agents">
-			{rows.map((row) => (
-				<AgentRow key={row.id} row={row} onOpen={onOpen} onStop={onStop} />
-			))}
-		</ul>
+		<div className="flex flex-col">
+			<ul className="flex flex-col" aria-label="Sub-agents">
+				{shown.map((row) => (
+					<AgentRow key={row.id} row={row} onOpen={onOpen} onStop={onStop} />
+				))}
+			</ul>
+			{(all || shown.length < rows.length) && <ShowMore all={all} total={rows.length} onToggle={() => setAll(!all)} />}
+		</div>
 	);
 }

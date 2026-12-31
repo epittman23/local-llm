@@ -13,6 +13,7 @@ import { createContext, type ReactNode, useContext, useEffect, useId, useRef, us
 import { errorText } from '@/components/common/failureToast';
 import { ListEmptyState } from '@/components/common/ListChrome';
 import { failureCause, LoadFailed } from '@/components/common/LoadFailed';
+import { ShowMore } from '@/components/common/ShowMore';
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import { RowButton } from '@/components/ui/row-button';
@@ -312,11 +313,11 @@ function FolderRow({ entry }: { entry: WorkspaceEntry }) {
 	);
 }
 
-function Entries({ listing, label }: { listing: WorkspaceListing; label: string }) {
+function Entries({ listing, label, limit }: { listing: WorkspaceListing; label: string; limit?: number }) {
 	if (!listing.entries.length) return <p className="text-dense text-foreground-muted px-2 py-1.5">Empty folder</p>;
 	return (
 		<ul className="flex flex-col" aria-label={label}>
-			{listing.entries.map((entry) => (
+			{listing.entries.slice(0, limit).map((entry) => (
 				<li key={entry.path} className="min-w-0" data-testid="workspace-entry" data-kind={entry.kind}>
 					{entry.kind === 'dir' && canOpenName(entry.name) ? (
 						<FolderRow entry={entry} />
@@ -331,7 +332,7 @@ function Entries({ listing, label }: { listing: WorkspaceListing; label: string 
 					)}
 				</li>
 			))}
-			{listing.truncated && (
+			{listing.truncated && !(limit && limit < listing.entries.length) && (
 				<li className="text-dense text-foreground-muted px-2 py-1.5" data-testid="workspace-more">
 					More not shown. Download as a zip to get everything.
 				</li>
@@ -341,7 +342,7 @@ function Entries({ listing, label }: { listing: WorkspaceListing; label: string 
 }
 
 /**
- * The Files tab (docs/plans/chat-visibility.md, Phase 4): the chat's
+ * Activity's Files section (docs/plans/chat-visibility.md, Phase 4): the chat's
  * workspace as a tree that lists a folder when it is opened. A file opens
  * read-only in the canvas (`onOpen`), or, over 10 MiB, is only downloaded;
  * a folder and the whole workspace download as a zip. Loading, empty, failed
@@ -353,6 +354,7 @@ export function FilesList({
 	expanded,
 	refreshing,
 	focusPath = null,
+	limit,
 	onFocused,
 	onToggle,
 	onRetry,
@@ -364,6 +366,8 @@ export function FilesList({
 	expanded: ReadonlySet<string>;
 	refreshing: boolean;
 	focusPath?: string | null;
+	/** Show this many of the root's entries, with Show more for the rest; all of them without it. */
+	limit?: number;
 	onFocused?: () => void;
 	onToggle: (path: string) => void;
 	onRetry: (path: string) => void;
@@ -400,9 +404,23 @@ export function FilesList({
 	};
 	const root = folders[ROOT_PATH] ?? { status: 'loading' };
 	const rootDone = root.status === 'done';
+	const [all, setAll] = useState(false);
+	const total = root.status === 'done' ? root.listing.entries.length : 0;
+	const long = limit !== undefined && total > limit;
+	// A row to come back to is never one of those left out.
+	const hidden =
+		long &&
+		!all &&
+		root.status === 'done' &&
+		root.listing.entries
+			.slice(limit)
+			.some((e) => focusPath === e.path || focusPath?.startsWith(`${e.path}/`) || expanded.has(e.path));
+	useEffect(() => {
+		if (hidden) setAll(true);
+	}, [hidden]);
 	// Back from the canvas: the row of the file that was open, in view and focused, after the panel took focus.
 	useEffect(() => {
-		if (!focusPath || !rootDone) return;
+		if (!focusPath || !rootDone || hidden) return;
 		const timer = setTimeout(() => {
 			const row = rows.current.get(focusPath);
 			row?.scrollIntoView({ block: 'nearest' });
@@ -410,7 +428,7 @@ export function FilesList({
 			onFocused?.();
 		}, 0);
 		return () => clearTimeout(timer);
-	}, [focusPath, rootDone, onFocused]);
+	}, [focusPath, rootDone, hidden, onFocused]);
 
 	if (root.status === 'loading')
 		return (
@@ -479,7 +497,10 @@ export function FilesList({
 						description="Files the model writes while it works in this chat show here."
 					/>
 				) : (
-					<Entries listing={listing} label="Sandbox files" />
+					<>
+						<Entries listing={listing} label="Sandbox files" limit={long && !all ? limit : undefined} />
+						{long && <ShowMore all={all} total={total} onToggle={() => setAll(!all)} />}
+					</>
 				)}
 			</div>
 		</FilesContext.Provider>

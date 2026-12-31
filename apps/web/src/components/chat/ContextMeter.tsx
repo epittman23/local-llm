@@ -163,7 +163,7 @@ export function ContextMeter({
 /**
  * The numbers behind the meter, as Claude Code's `/context` shows them: the
  * tokens used of where compaction starts (or of the window), the request's
- * parts as a stacked bar and a list, and the model's full window. The chat sidebar's Context tab.
+ * parts as a stacked bar and a list, and the model's full window. Activity's Context section, which names it.
  */
 export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const level = contextLevel(reading);
@@ -173,14 +173,11 @@ export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const status = levelText(reading);
 	return (
 		<div className="flex flex-col gap-3" data-testid="context-breakdown">
-			<div className="flex flex-col gap-1">
-				<h3 className="text-body font-title">Context</h3>
-				<p className="text-foreground-muted text-dense tabular-nums">
-					{limit !== null && share !== null
-						? `${reading.used.toLocaleString('en-US')} of ${tokensText(limit)} (${percentText(share)})`
-						: `${tokensText(reading.used)}; the model's window is not known`}
-				</p>
-			</div>
+			<p className="text-dense tabular-nums">
+				{limit !== null && share !== null
+					? `${reading.used.toLocaleString('en-US')} of ${tokensText(limit)} (${percentText(share)})`
+					: `${tokensText(reading.used)}; the model's window is not known`}
+			</p>
 			{status && (
 				<p className={cn('text-dense flex items-center gap-1.5', LEVEL_COLOUR[level])}>
 					<CircleAlert className="size-4 shrink-0" aria-hidden />
