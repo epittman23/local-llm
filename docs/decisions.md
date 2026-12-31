@@ -7,6 +7,18 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (compaction): **Summaries are asked for without thinking.**
+  Compaction failed with a thinking model: on `qwen/qwen3.8-flash`
+  through OpenRouter, a steps summary of about 43,000 prompt tokens spent all
+  4,096 answer tokens on thinking and wrote nothing, and a history summary
+  had 1,000. With `reasoning_effort: none` the same request finished in 7.6 s
+  with 2,710 characters; with thinking and 16,384 tokens it took 90 s. So the
+  first request turns thinking off, and only a failure is asked again with
+  room to think. A chat's history had two more faults: one long reply and the
+  next question were never compacted, and a reply with tools was sized by the
+  sum of its requests. It is now sized by the context meter's reading, so a
+  meter at 100% is when the next message tries to compact. When a history summary has no answer, the model's
+  thinking is no longer stored in its place.
 - **2026-12-31** (Activity): **Activity is one scrolling summary in place of
   five tabs** (owner decision; phase 5 of [the plan](plans/app-layout.md)).
   Plan, Agents, Files and Context are sections, and one the chat has nothing

@@ -81,8 +81,10 @@ from local_llm.utils.ask_user import stage_ask_user_tool_calls
 from local_llm.utils.chat import generate_chat_completion
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.context_compaction import (
+    MIN_COMPACTED_SHARE,
     answer_reserve,
     compact_messages_for_request,
+    compaction_status,
     context_snapshot,
     estimate_request_tokens,
     estimate_steps_tokens,
@@ -2664,8 +2666,8 @@ async def _compact_history(request, user, form_data: dict, metadata: dict, defer
     """Compact the chat's history before the request.
 
     `deferred` is a continued reply the drain appends later: it is counted
-    (its stored usage covers the whole last request) but not kept, since it
-    is the newest message and compaction keeps the newest turn whole.
+    but not kept, since it is the newest message and compaction keeps the
+    newest turn whole.
     """
     if getattr(request.state, 'direct', False) and hasattr(request.state, 'model'):
         compaction_models = {
@@ -5459,32 +5461,8 @@ def _merge_tool_call_delta(current_response_tool_call: dict, delta_tool_call: di
         current_response_tool_call['function']['arguments'] += delta_arguments
 
 
-#: In-reply compaction summarizes only steps worth at least this fraction (1/N) of the threshold.
-MIN_STEPS_SHARE = 8
-
-
 class StepsSummaryFailed(Exception):
     """The compaction model gave no usable summary of a reply's steps."""
-
-
-async def compaction_status(event_emitter, description: str, *, done: bool, error: bool = False) -> None:
-    """A line on the reply's status (the chat shows `status` events), best-effort."""
-    if not event_emitter:
-        return
-    try:
-        await event_emitter(
-            {
-                'type': 'status',
-                'data': {
-                    'action': 'context_compaction',
-                    'description': description,
-                    'done': done,
-                    **({'error': True} if error else {}),
-                },
-            }
-        )
-    except Exception:
-        log.exception('could not emit the compaction status')
 
 
 async def compact_output_steps(
@@ -5507,7 +5485,7 @@ async def compact_output_steps(
     is turned back into messages; every original step stays in the output.
     The request's size is the larger of its estimate and `size_floor` (the
     last request's reported tokens, when known). Nothing is summarized when
-    the steps to summarize are under 1/MIN_STEPS_SHARE of the threshold: a
+    the steps to summarize are under 1/MIN_COMPACTED_SHARE of the threshold: a
     request whose fixed part (system prompt, task, files, tool schemas) is
     near or past the threshold then pays for a summary only once that much
     has piled up, not on every round. True when it compacted; a failed check
@@ -5528,7 +5506,7 @@ async def compact_output_steps(
         summary_idx, cut = found
         start = 0 if summary_idx is None else summary_idx + 1
         steps = output[start:cut]
-        if estimate_steps_tokens(steps) < threshold // MIN_STEPS_SHARE:
+        if estimate_steps_tokens(steps) < threshold // MIN_COMPACTED_SHARE:
             return False
     except Exception:
         log.exception('in-reply compaction check failed; continuing uncompacted')

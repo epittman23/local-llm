@@ -521,6 +521,32 @@ flowchart TB
   every code block, without the tools' images, which the finished reply
   keeps. A reply that waits a long time on its tools, such as sub-agents,
   still shows its steps when opened again.
+- **A long chat compacts its earlier messages.** With context compaction on
+  (Admin > Settings > Chats), a request past the threshold has the
+  compaction model summarize the chat's older messages, and the summary is
+  sent in their place. The cut is at a question of yours, keeping about the
+  retention percentage of the messages, or fewer when those are past the
+  threshold by themselves, such as one huge reply and the next question
+  (since 2026-12-31; a chat that short was never compacted before). The size
+  is the context meter's reading of the last reply plus an estimate of what
+  came after it (since 2026-12-31; it was the reply's token usage, which for
+  a reply that ran tools is the sum of all its requests). A reading counts
+  only if its request started from the same summary as this one
+  (`summary_at`). Otherwise the messages are estimated, without their
+  thinking, plus the last reading's system prompt and tools. The summary is written from the replies'
+  steps as well as their text, and the longest messages are cut to fit.
+  Nothing is summarized when the part to summarize is under an eighth of the
+  threshold. The new reply's status line says "Summarizing earlier
+  messages". A failed summary leaves the chat as it was, and the next
+  request past the threshold tries again.
+- **A summary is asked for without thinking** (since 2026-12-31), here and
+  for a reply's steps. A thinking model could spend the whole answer on its
+  thinking and write nothing, so nothing was compacted. The request sets
+  `reasoning_effort` to `none`, or to the lowest level of a served model
+  that has to think. If that is refused or gives no finished answer, the
+  model is asked once more its usual way, with up to 16,384 tokens (a
+  quarter of the window at most). Task model params set by the admin win
+  over all of this. Thinking is never taken for a summary.
 - **A long reply compacts its own steps** (since 2026-12-11; plan in
   docs/plans/in-reply-compaction.md). With context compaction on (Admin >
   Settings > Chats), before each request that continues a reply after its
@@ -535,7 +561,7 @@ flowchart TB
   Every step stays in the stored reply and on screen, with an "Earlier
   steps summarized" row at the cut that opens to show the summary; while
   it is written, the reply's status line says "Summarizing earlier steps".
-  A failed summary, or one cut off by its length, leaves the reply
+  A summary that fails both times leaves the reply
   uncompacted, and the reply does not try again. Steps worth less than an
   eighth of the threshold are left until more pile up, so a request whose
   fixed part (system prompt, task, attached files, tool schemas) is near

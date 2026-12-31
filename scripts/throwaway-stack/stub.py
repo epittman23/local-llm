@@ -6,7 +6,10 @@ when set, is the context window `GET /props` reports, as llama-server does;
 unset, there is no /props, as on OpenRouter. STUB_NO_VISION, when set with
 STUB_N_CTX, makes /props report `modalities.vision: false` and refuses any chat
 request holding an image with llama-server's 400 ("image input is not
-supported"), as llama-server does without `--mmproj`.
+supported"), as llama-server does without `--mmproj`. STUB_THINKS, when set,
+makes it a model that thinks before a summary: unless the request turns its
+thinking off (`reasoning_effort: none`) or gives it 16000 tokens, the answer is
+all thinking, cut off by its length.
 
 The reply follows the last user message (matched case-insensitively):
 
@@ -21,6 +24,7 @@ The reply follows the last user message (matched case-insensitively):
                              lines (each call padded to ~7000 characters), then `Done after 5 rounds.` (with a small
                              STUB_N_CTX, a reply that compacts its steps)
   "summarize the earlier steps"  `STEPS SUMMARY: ...` after 3 s (the steps-summary task)
+  "summarize the conversation history"  `CHAT SUMMARY: ...` (the history-summary task)
   "make outputs"             tool call that writes page.html, data.csv and a
                              report.pdf into /workspace/outputs
   "quote the edit"           the tail of the messages it was sent, as `CTX: ...`
@@ -48,6 +52,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MODELS = ['qwen/qwen-2.5-coder-32b-instruct', 'qwen/qwen3.6-27b']
 N_CTX = int(os.environ.get('STUB_N_CTX') or 0)
 NO_VISION = bool(os.environ.get('STUB_NO_VISION'))
+THINKS = bool(os.environ.get('STUB_THINKS'))
+SUMMARY_TASKS = ('summarize the earlier steps', 'summarize the conversation history')
 LONG_LOOP_ROUNDS = 5
 RICH = r'''Here is a worked answer.
 
@@ -134,6 +140,8 @@ def reply_for(req):
         time.sleep(3)  # long enough to see the reply's status line say so
         rounds = sorted(set(re.findall(r'round-(\d+)', low)), key=int)
         return f'STEPS SUMMARY: ran rounds {", ".join(rounds)} of the long loop; each printed 1 to 3000.'
+    if 'summarize the conversation history' in low:
+        return f'CHAT SUMMARY: from a prompt of {len(low)} characters.'
     last_user = max([i for i, m in enumerate(msgs) if m.get('role') == 'user'] or [0])
     tools = [m for m in msgs[last_user + 1 :] if m.get('role') == 'tool']
     if 'long loop' in low:
@@ -228,6 +236,12 @@ class Handler(BaseHTTPRequestHandler):
         ):
             hint = 'image input is not supported - hint: if this is unexpected, you may need to provide the mmproj'
             return self._json({'error': {'code': 400, 'message': hint, 'type': 'invalid_request_error'}}, 400)
+        low = last_user_text(req.get('messages') or []).lower()
+        short = req.get('reasoning_effort') != 'none' and (req.get('max_tokens') or 0) < 16000
+        if THINKS and short and any(task in low for task in SUMMARY_TASKS):
+            thinking = {'role': 'assistant', 'content': '', 'reasoning_content': 'Let me think about it.'}
+            choice = {'index': 0, 'message': thinking, 'finish_reason': 'length'}
+            return self._json({'id': 'stub', 'object': 'chat.completion', 'choices': [choice]})
         text = reply_for(req)
         model = req.get('model', MODELS[0])
         if text is None:
@@ -240,7 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             self._chunk(model, {'tool_calls': [{'index': 0, 'id': call_id, 'type': 'function', 'function': call}]})
             self._chunk(model, {}, 'tool_calls')
             return self._stream_end()
-        usage = {'prompt_tokens': 42, 'completion_tokens': len(text) // 4, 'total_tokens': 42 + len(text) // 4}
+        sent, written = len(json.dumps(req.get('messages'))) // 4, len(text) // 4
+        usage = {'prompt_tokens': sent, 'completion_tokens': written, 'total_tokens': sent + written}
         if req.get('stream'):
             self._stream_start()
             slow = 'slowly' in json.dumps(req.get('messages', '')).lower()
