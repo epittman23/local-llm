@@ -258,10 +258,8 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
             chat.id, reply['id'], {**update, 'context': context}, touch=False
         )
     if summary:
-        # The answer's own reading counts after this summary only if it was just made anew.
-        by = reply['id'] if reply and context else None
         await Chats.upsert_message_to_chat_by_id_and_message_id(
-            chat.id, recent_messages[0]['id'], {'contextSummary': summary, 'contextSummaryBy': by}, touch=False
+            chat.id, recent_messages[0]['id'], {'contextSummary': summary}, touch=False
         )
 
     return {
@@ -320,6 +318,7 @@ def _context_after_compaction(
         'window': window or last.get('window'),
         'threshold': last.get('threshold') or threshold,
         'breakdown': breakdown,
+        'summary_at': messages[0]['id'] if summary else None,
     }
 
 
