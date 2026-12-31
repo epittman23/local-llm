@@ -301,6 +301,39 @@ describe('useChatSession loadChat', () => {
 			expect(session.history.messages['A-m'].content).toBe('changed');
 		});
 
+		it('regenerates once, however often it is asked meanwhile', async () => {
+			const { end } = await compacting();
+			delete pending.A;
+			const reply = { id: 'x', parentId: 'A-m', childrenIds: [], role: 'assistant', content: '' } as never;
+			probeModels = [{ id: 'm' }];
+			try {
+				act(() => {
+					void session.regenerate(reply);
+					void session.regenerate(reply);
+				});
+				await end({ compacted: true });
+				await waitFor(() => expect(pending.A).toBeDefined());
+				await act(async () => pending.A(undefined));
+				const replies = () => Object.values(session.history.messages).filter((m) => m.role === 'assistant');
+				await waitFor(() => expect(replies()).toHaveLength(1));
+				await act(async () => {});
+				expect(replies()).toHaveLength(1);
+			} finally {
+				probeModels = [];
+			}
+		});
+
+		it('makes no waiting edit when the chat cannot be loaded again', async () => {
+			const { end } = await compacting();
+			vi.mocked(chatsApi.updateChatById).mockClear();
+			vi.mocked(chatsApi.getChatById).mockRejectedValueOnce('Database is locked');
+			act(() => void session.editMessage(session.history.messages['A-m'], 'changed', 'save'));
+			await end({ compacted: true });
+			await waitFor(() => expect(session.missing?.kind).toBe('failed'));
+			expect(chatsApi.updateChatById).not.toHaveBeenCalled();
+			expect(session.history.messages['A-m'].content).toBe('hello from A');
+		});
+
 		it('leaves the chat opened meanwhile alone', async () => {
 			const { router, end } = await compacting();
 			await act(() => router.navigate('/c/B'));

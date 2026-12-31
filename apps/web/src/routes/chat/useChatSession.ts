@@ -206,19 +206,35 @@ export function useChatSession({
 	/** The chat being compacted (`/compact`), which may not be the one on screen by the time it is done. */
 	const [compactingId, setCompactingId] = useState<string | null>(null);
 	const compactingRef = useRef<string | null>(null);
-	const compactedRef = useRef<Promise<void>>(Promise.resolve());
+	/** Settles when that ends: true unless the chat could not be loaded again. */
+	const compactedRef = useRef<Promise<boolean>>(Promise.resolve(true));
+	const waitingRef = useRef(false);
 
 	/**
 	 * Waits until the open chat is compacted, for what changes its messages or
 	 * asks for a reply: the chat is loaded again then, which would undo it.
-	 * False when another chat was opened meanwhile.
+	 * False, having said so, when it cannot go ahead: the chat was left or did
+	 * not load, or something else waits already (a second click on Regenerate).
+	 * Edits in place (`edit`) may all wait together.
 	 */
-	const afterCompaction = useCallback(async () => {
+	const afterCompaction = useCallback(async (edit = false) => {
 		const id = chatIdRef.current;
 		if (compactingRef.current !== id) return true;
+		if (!edit && waitingRef.current) {
+			toast.info('Another change already waits for the chat to be compacted. This one was not made.');
+			return false;
+		}
 		toast.info('This goes ahead once the chat is compacted.');
-		await compactedRef.current;
-		return chatIdRef.current === id;
+		if (!edit) waitingRef.current = true;
+		const loaded = await compactedRef.current;
+		if (!edit) waitingRef.current = false;
+		if (loaded && chatIdRef.current === id) return true;
+		toast.error(
+			loaded
+				? 'The chat changed before the change could be made.'
+				: 'The change was not made: the chat could not be loaded.'
+		);
+		return false;
 	}, []);
 
 	/** Loads a saved chat into the page; false when it could not be, or another was opened meanwhile. */
@@ -668,8 +684,9 @@ export function useChatSession({
 		const before = latestContext(historyRef.current);
 		compactingRef.current = id;
 		setCompactingId(id);
-		let done = () => {};
-		compactedRef.current = new Promise<void>((resolve) => {
+		let loaded = true;
+		let done: (loaded: boolean) => void = () => {};
+		compactedRef.current = new Promise((resolve) => {
 			done = resolve;
 		});
 		try {
@@ -681,7 +698,8 @@ export function useChatSession({
 				return;
 			}
 			// A chat that could not be loaded again says so itself.
-			if (chatIdRef.current === id && !(await loadChat(id)) && chatIdRef.current === id) return;
+			if (chatIdRef.current === id) loaded = (await loadChat(id)) || chatIdRef.current !== id;
+			if (!loaded) return;
 			const after = parseContextReading(res.context);
 			toast.success(
 				before && after && after.used < before.used
@@ -693,7 +711,7 @@ export function useChatSession({
 		} finally {
 			compactingRef.current = null;
 			setCompactingId(null);
-			done();
+			done(loaded);
 		}
 	}, [token, loadChat]);
 
@@ -864,7 +882,7 @@ export function useChatSession({
 	/** Edits a prompt and sends it again as a new branch (`resend`), or edits a message in place. */
 	const editMessage = useCallback(
 		async (message: Message, content: string, mode: 'save' | 'resend' | 'copy') => {
-			if (compactingRef.current && !(await afterCompaction())) return;
+			if (compactingRef.current && !(await afterCompaction(mode !== 'resend'))) return;
 			const h = historyRef.current;
 			if (mode === 'resend') {
 				const { history: next, id } = addUserMessage(h, message.parentId, {
