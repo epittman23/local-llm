@@ -1,6 +1,7 @@
 """The chat's attached files, copied read-only into `/workspace/uploads` before `bash` and `view` calls.
 
-Which files: `chat_uploads` takes the chat's `metadata['files']` and keeps
+Which files: `chat_uploads` takes the chat's `metadata['files']` and the
+uploaded images in its messages (`metadata['image_files']`), and keeps
 the uploaded files (type `file` with an id, each id once) the user owns or may
 read (`has_access_to_file`, checked on every call), and for the sync also the
 workspace's owner (`chat_owner`): an admin working in another user's saved
@@ -180,9 +181,10 @@ async def chat_uploads(
 ) -> tuple[list[Upload], list[str]]:
     """The chat's uploaded files this user may read, and a note for each file left out.
 
-    `items` is the chat's `metadata['files']`. Only uploaded files count
-    (type 'file' with a str id), each id once: knowledge bases, web results
-    and images are not files on disk. Each one is re-checked against the
+    `items` is the chat's `metadata['files']`, then `metadata['image_files']`.
+    Only uploaded files count (type 'file' with a str id), each id once:
+    knowledge bases, web results and images given by address are not files
+    on disk. Each one is re-checked against the
     user, since the list comes from the request. Past MAX_FILES files, the
     rest are not looked up, nor ids past the first MAX_LOOKUPS distinct
     ones, and one note counts them. With `owner_lookup` (chat_owner, for the

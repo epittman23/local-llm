@@ -2599,6 +2599,33 @@ def _inline_message_images(messages: list[dict]) -> None:
         message.pop('files', None)
 
 
+# A stored file's id, a UUID the server made; an image_url part holds one for an uploaded image.
+_FILE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+
+
+def _message_image_files(messages: list[dict]) -> list[dict]:
+    """The uploaded images in the user messages, as file items for the sandbox's upload sync, each id once.
+
+    In a saved chat an attached image is an image_url part whose url is its
+    file id. A temporary chat uploads nothing: its images are data URLs in the
+    message, with no file to copy, so its sandbox does not get them. The page leaves images
+    out of `files`, which is what document search reads, so this is where
+    the sandbox learns of them. A web address is no file here either.
+    Whether the user may read each one is checked at the sync.
+    """
+    ids: dict[str, None] = {}
+    for message in messages:
+        content = message.get('content')
+        if message.get('role') != 'user' or not isinstance(content, list):
+            continue
+        for part in content:
+            image = part.get('image_url') if isinstance(part, dict) and part.get('type') == 'image_url' else None
+            url = image.get('url') if isinstance(image, dict) else image
+            if isinstance(url, str) and _FILE_ID.fullmatch(url):
+                ids[url] = None
+    return [{'type': 'file', 'id': file_id} for file_id in ids]
+
+
 async def _replay_history_from_db(form_data: dict, metadata: dict, chat_id: str, user_message_id: str) -> dict | None:
     """Use the stored history when there is one: it keeps the structured 'output' items the frontend strips.
 
@@ -3409,6 +3436,10 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     deferred_reply = None
     if has_stored_history:
         deferred_reply = await _replay_history_from_db(form_data, metadata, chat_id, user_message_id)
+
+    # Before compaction drops older messages, and before the images become data URLs.
+    if image_files := _message_image_files(form_data.get('messages') or []):
+        metadata['image_files'] = image_files
 
     if regeneration_prompt:
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
