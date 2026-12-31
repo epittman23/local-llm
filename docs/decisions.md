@@ -12,8 +12,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   [the plan](plans/app-layout.md)). **+** is one menu in place of Attach, Tools
   and the chips of switched-on features. Its count is only what differs from
   the chat's default, here and on a phone: with web search and the code
-  interpreter on by default, nothing is counted until one is turned off. With
-  several models, the default is the first one's. The model moved from the
+  interpreter on by default, nothing is counted until one is turned off. A
+  chat begun with several models starts with nothing on, as before, and is
+  counted against that. The model moved from the
   top bar to a quiet row under the box, with the context meter and the effort.
   A new chat greets the person, not the model, whose description is in the
   picker.

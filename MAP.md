@@ -647,7 +647,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
   message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
   also Activity's Plan tab), its state in `src/lib/chat/tasks.ts`.
-  `src/components/chat/ContextMeter.tsx` is the context meter beside Send
+  `src/components/chat/ContextMeter.tsx` is the context meter under the message box
   and the breakdown behind it (`ContextBreakdown`, Activity's
   Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.
   `src/routes/chat/ChatSidebar.tsx` is Activity (the chat sidebar until 2026-12-19), the side panel's

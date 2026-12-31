@@ -28,6 +28,7 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	DropdownMenuSub,
@@ -40,7 +41,7 @@ import { getChatListBySearchText } from '@/lib/apis/chats';
 import { searchKnowledgeBases, searchKnowledgeFiles } from '@/lib/apis/knowledge';
 import { searchNotes } from '@/lib/apis/notes';
 import { getPrompts } from '@/lib/apis/prompts';
-import type { FeatureButtons } from '@/lib/chat/attachments';
+import { type FeatureButtons, type Switches, switchesDiffer } from '@/lib/chat/attachments';
 import type { ChatFile } from '@/lib/chat/history';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cn } from '@/lib/utils';
@@ -365,10 +366,9 @@ export type ToolsProps = {
 	buttons: FeatureButtons;
 	toggles: Toggles;
 	onToggles: (t: Toggles) => void;
-	/** What the chat's model starts a new chat with (`defaultSwitches`): only what differs from it is counted. */
-	defaults: SwitchDefaults;
+	/** What the chat's switches started as: only what differs from it is counted. */
+	defaults: Switches;
 };
-export type SwitchDefaults = { toggles: Toggles; toolIds: string[] };
 
 /** The switchable features the server, the person's permissions and every chosen model allow. */
 export function offeredFeatures(buttons: FeatureButtons) {
@@ -380,16 +380,28 @@ export function offeredFeatures(buttons: FeatureButtons) {
 	return all.filter(({ key }) => buttons[key]);
 }
 
-/** How many of the tools and offered features are not as the chat's model starts them, on or off. */
-export const switchesChanged = ({
+/** The tools that are on and still exist: a chat can hold the id of one since deleted, which no menu lists. */
+export const toolsOn = ({ tools, toolIds }: Pick<ToolsProps, 'tools' | 'toolIds'>) =>
+	toolIds.filter((id) => tools.some((t) => t.id === id));
+
+/** How many of the features and tools on offer are not as the chat started them, on or off. */
+export function switchesChanged({
+	tools,
 	toolIds,
 	buttons,
 	toggles,
 	defaults
-}: Pick<ToolsProps, 'toolIds' | 'buttons' | 'toggles' | 'defaults'>) =>
-	offeredFeatures(buttons).filter(({ key }) => toggles[key] !== defaults.toggles[key]).length +
-	toolIds.filter((id) => !defaults.toolIds.includes(id)).length +
-	defaults.toolIds.filter((id) => !toolIds.includes(id)).length;
+}: Omit<ToolsProps, 'onToolIds' | 'onToggles'>) {
+	const offered = (s: Switches): Switches => ({
+		toggles: {
+			webSearch: buttons.webSearch && s.toggles.webSearch,
+			imageGeneration: buttons.imageGeneration && s.toggles.imageGeneration,
+			codeInterpreter: buttons.codeInterpreter && s.toggles.codeInterpreter
+		},
+		toolIds: toolsOn({ tools, toolIds: s.toolIds })
+	});
+	return switchesDiffer(offered({ toggles, toolIds }), offered(defaults));
+}
 
 /** The + button's name: what it does, then what its badge counts, in words. */
 export const addName = (changed: number, ...more: (string | null)[]) =>
@@ -399,20 +411,41 @@ export const addName = (changed: number, ...more: (string | null)[]) =>
 export function ToolSwitches({ tools, toolIds, onToolIds }: Pick<ToolsProps, 'tools' | 'toolIds' | 'onToolIds'>) {
 	const [toolQuery, setToolQuery] = useState('');
 	const shown = tools.filter((t) => t.name.toLowerCase().includes(toolQuery.toLowerCase()));
+	const field = useRef<HTMLInputElement>(null);
+	const list = useRef<HTMLDivElement>(null);
+	const firstTool = () => list.current?.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
 	return (
 		<>
 			{tools.length > 6 && (
 				<Input
+					ref={field}
 					value={toolQuery}
 					onChange={(e) => setToolQuery(e.target.value)}
-					// The menu's own keys (type to find, Home, End) would take what is typed; its arrows and Escape still work.
-					onKeyDown={(e) => !['ArrowDown', 'ArrowUp', 'Escape'].includes(e.key) && e.stopPropagation()}
+					// The menu's own keys (type to find, Home, End) would take what is typed: only Escape goes on to it.
+					onKeyDown={(e) => {
+						if (e.key === 'Escape') return;
+						e.stopPropagation();
+						if (e.key !== 'ArrowDown') return;
+						e.preventDefault();
+						firstTool()?.focus();
+					}}
 					placeholder="Search tools"
 					aria-label="Search tools"
 					className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)]"
 				/>
 			)}
-			<div className="max-h-56 overflow-y-auto">
+			<DropdownMenuGroup
+				ref={list}
+				aria-label="Tools"
+				className="max-h-56 overflow-y-auto"
+				// The menu moves between its items alone: up from the first is how the keyboard reaches the search.
+				onKeyDownCapture={(e) => {
+					if (e.key !== 'ArrowUp' || !field.current || document.activeElement !== firstTool()) return;
+					e.preventDefault();
+					e.stopPropagation();
+					field.current.focus();
+				}}
+			>
 				{shown.map((t) => (
 					<DropdownMenuCheckboxItem
 						key={t.id}
@@ -426,7 +459,7 @@ export function ToolSwitches({ tools, toolIds, onToolIds }: Pick<ToolsProps, 'to
 					</DropdownMenuCheckboxItem>
 				))}
 				{!shown.length && <p className="text-muted-foreground px-2 py-2 text-xs">No tools found</p>}
-			</div>
+			</DropdownMenuGroup>
 		</>
 	);
 }
@@ -451,6 +484,7 @@ export function AddMenu({
 	const { tools, toolIds, onToolIds, buttons, toggles, onToggles } = toolsProps;
 	const features = offeredFeatures(buttons);
 	const changed = switchesChanged(toolsProps);
+	const on = toolsOn(toolsProps).length;
 	return (
 		<DropdownMenu>
 			<Tip content="Add to message">
@@ -499,7 +533,7 @@ export function AddMenu({
 					<DropdownMenuSub>
 						<DropdownMenuSubTrigger>
 							<Wrench /> Tools
-							{toolIds.length > 0 && <span className="text-foreground-muted ml-auto">{toolIds.length} on</span>}
+							{on > 0 && <span className="text-foreground-muted ml-auto">{on} on</span>}
 						</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent className="w-60">
 							<ToolSwitches tools={tools} toolIds={toolIds} onToolIds={onToolIds} />

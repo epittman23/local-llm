@@ -338,8 +338,8 @@ per task, each wrapping a specific OpenRouter model id:
 - **Coding** → `qwen/qwen-2.5-coder-32b-instruct`
 - **Reasoning** → `qwen/qwen3.6-27b`
 
-The new-chat greeting shows the Workspace entry's name, with its model id
-beneath; name the entry to change what it says.
+The model button under the message box shows the Workspace entry's name; name
+the entry to change what it says.
 
 A new workspace model starts with memory, web search and the code
 interpreter on (and file upload, file context, citations, status updates,

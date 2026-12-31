@@ -15,7 +15,8 @@ import {
 	offeredFeatures,
 	switchesChanged,
 	ToolSwitches,
-	type ToolsProps
+	type ToolsProps,
+	toolsOn
 } from './InputMenus';
 
 const TILE = 'h-auto min-h-18 flex-col gap-1 rounded-2xl px-1 py-2';
@@ -50,6 +51,7 @@ export function ComposerSheet({
 	const ids = useId();
 	const { tools, toolIds, onToolIds, buttons, toggles, onToggles } = toolsProps;
 	const features = offeredFeatures(buttons);
+	const on = toolsOn(toolsProps).length;
 	const changed = switchesChanged(toolsProps);
 	const foreign = useForeignEffort(effort);
 	const trigger = useRef<HTMLButtonElement>(null);
@@ -148,12 +150,12 @@ export function ComposerSheet({
 							<DropdownMenu>
 								<DropdownMenuTrigger asChild>
 									<RowButton
-										aria-label={`Tools: ${toolIds.length ? `${toolIds.length} on` : 'none on'}`}
+										aria-label={`Tools: ${on ? `${on} on` : 'none on'}`}
 										className="flex min-h-12 items-center gap-3 px-2"
 									>
 										<Wrench aria-hidden className="size-5" />
 										<span className="flex-1">Tools</span>
-										<span className="text-foreground-muted">{toolIds.length ? `${toolIds.length} on` : 'None'}</span>
+										<span className="text-foreground-muted">{on ? `${on} on` : 'None'}</span>
 										<ChevronRight aria-hidden className="text-foreground-muted size-4" />
 									</RowButton>
 								</DropdownMenuTrigger>
