@@ -73,7 +73,7 @@ function PhoneRing({ share, level }: { share: number; level: ContextLevel }) {
  * How full the current agent's context window is, at a glance: a ring with
  * the share used, where 100% is where compaction starts, and the percentage.
  * Without a known window it shows the tokens used and no ring. With `onOpen`
- * (beside Send) it is a button that opens the breakdown, the chat sidebar's
+ * (under the message box) it is a button that opens the breakdown, the chat sidebar's
  * Context tab; without it (a sub-agent's row) it is only a picture with a name.
  * `phone` is the one in the phone's bar: a round button with the number inside the ring.
  */

@@ -71,7 +71,7 @@ export function modelDefaults(
 }
 
 /**
- * What a new chat with this model starts with, every switch decided: the
+ * What a chat with this one model starts with, every switch decided: the
  * model's own defaults, web search always on where the person asked for that,
  * and off where nothing says. The + button counts what differs from it.
  */
@@ -81,7 +81,7 @@ export function defaultSwitches(
 	savedTools: string[] | undefined,
 	buttons: FeatureButtons,
 	webSearchAlways: boolean
-) {
+): Switches {
 	const d = modelDefaults(model, knownToolIds, savedTools, buttons);
 	return {
 		toolIds: d.toolIds,
@@ -92,6 +92,35 @@ export function defaultSwitches(
 		}
 	};
 }
+
+/** The feature switches and tools of a chat. */
+export type Switches = {
+	toggles: { webSearch: boolean; imageGeneration: boolean; codeInterpreter: boolean };
+	toolIds: string[];
+};
+/** What a chat of several models starts with: nothing on. */
+export const NO_SWITCHES: Switches = {
+	toggles: { webSearch: false, imageGeneration: false, codeInterpreter: false },
+	toolIds: []
+};
+
+/** How many switches and tools differ between two, on or off. */
+export function switchesDiffer(a: Switches, b: Switches): number {
+	const keys = Object.keys(a.toggles) as (keyof Switches['toggles'])[];
+	return (
+		keys.filter((k) => a.toggles[k] !== b.toggles[k]).length +
+		a.toolIds.filter((id) => !b.toolIds.includes(id)).length +
+		b.toolIds.filter((id) => !a.toolIds.includes(id)).length
+	);
+}
+
+/**
+ * Which of the ways a saved chat can have started its switches are nearest
+ * to: its record does not say whether it began with one model or several, or
+ * with web search always on, and one left as it began must count no change.
+ */
+export const nearestStart = (now: Switches, starts: Switches[]): Switches =>
+	starts.reduce((best, s) => (switchesDiffer(now, s) < switchesDiffer(now, best) ? s : best));
 
 export const isImageFile = (f: Pick<ChatFile, 'type' | 'content_type'>) =>
 	f.type === 'image' || (f.content_type ?? '').startsWith('image/');

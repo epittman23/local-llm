@@ -370,8 +370,10 @@ middle.** **+** at its start, the text, Send at its end; it grows with the
 text, the buttons staying at its foot. **+** opens one menu: what to attach, a
 check item per feature, and the tools in a submenu (`AddMenu`). Its badge
 counts only the switches and tools that differ, on or off, from what the
-chat's model starts with, so an untouched chat shows none; the button's name
-says it in words. Under the box, at its end, a quiet row holds the context
+chat started with (its model's defaults; nothing on, for a chat begun with
+several models), so an untouched chat shows none; the button's name
+says it in words. In a submenu of more than six tools, Up from the first
+reaches the search field and Down returns (NAV-5). Under the box, at its end, a quiet row holds the context
 meter (CNT-7), the model and the effort (CNT-8). The top bar holds the chat's
 title and menu at the start, and Activity at the end. A new chat shows
 "Welcome, <name>", the box and the model's suggested prompts, if any, in the
@@ -468,9 +470,10 @@ never only a toast. Validate when the person leaves the field or submits, not
 on every keystroke before they have finished. A required choice is never
 left empty by the person: adding a model opens its picker at once, and leaving
 the picker without a choice removes the empty slot. A slot that arrives empty
-(an old saved chat, or no model available) is `aria-invalid`, with the help
-line 'Choose a model or remove this one' under it, and sending opens that
-picker instead of a toast. The line under a field is
+(an old saved chat, or no model available) makes the model button
+`aria-invalid` and "Choose a model"; its slot in the list the button opens
+says 'Choose a model or remove this one', and sending opens that list instead
+of a toast. The line under a field is
 `components/ui/field-message.tsx` (`FieldMessage`, with `fieldProps(id,
 { error, help })` for the field's `aria-describedby` and `aria-invalid`).
 A form is `noValidate` and never shows the browser's bubbles; one without

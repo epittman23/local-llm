@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -184,6 +184,31 @@ describe('The + menu’s switches and its count', () => {
 	it('does not count a feature that is not offered, which goes with no message', () => {
 		add({ buttons: OFF, toggles: OFF });
 		expect(plus()).toHaveAccessibleName('Add to message');
+	});
+
+	it('leaves out a tool that no longer exists, which no menu could switch off', () => {
+		add({
+			tools: [{ id: 't1', name: 'Calc' }],
+			toolIds: ['gone'],
+			defaults: { toggles: { ...OFF, webSearch: true, codeInterpreter: true }, toolIds: ['gone too'] }
+		});
+		expect(plus()).toHaveAccessibleName('Add to message');
+		openMenu('Add to message');
+		expect(screen.getByRole('menuitem', { name: 'Tools' })).toHaveTextContent(/^Tools$/);
+	});
+
+	it('reaches the search over a long list of tools with Up from the first, and comes back with Down', async () => {
+		add({ tools: Array.from({ length: 7 }, (_, i) => ({ id: `t${i}`, name: `Tool ${i}` })) });
+		openMenu('Add to message');
+		fireEvent.keyDown(await screen.findByRole('menuitem', { name: 'Tools' }), { key: 'ArrowRight' });
+		const first = await screen.findByRole('menuitemcheckbox', { name: 'Tool 0' });
+		act(() => first.focus());
+		fireEvent.keyDown(first, { key: 'ArrowUp' });
+		const search = screen.getByRole('textbox', { name: 'Search tools' });
+		expect(search).toHaveFocus();
+		fireEvent.change(search, { target: { value: '5' } });
+		fireEvent.keyDown(search, { key: 'ArrowDown' });
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Tool 5' })).toHaveFocus();
 	});
 
 	it('holds the tools in a submenu that the keyboard reaches', async () => {

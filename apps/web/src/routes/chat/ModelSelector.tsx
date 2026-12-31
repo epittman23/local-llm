@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronDown, Minus, Plus, Star } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Minus, Plus, Star } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Tip } from '@/components/common/Tip';
@@ -176,17 +176,16 @@ export function ModelList({
 
 /**
  * The chat's model picker (ports chat/ModelSelector.svelte and
- * ModelSelector/Selector.svelte). One picker per selected model on `Command`
- * (NAV-5, #943), "Add model" to answer with another model side by side (when
- * the user may) and "Remove model" to drop one. "Make default" sits in the
- * list, shown only when the selection differs from the saved default (#944).
- * An added model's picker opens at once and, dismissed without a choice,
- * goes again: the empty slot never leaves this component, so it is never
- * saved. An empty id that arrives anyway (old saved data) is marked as an
- * error under its picker (FRM-2).
- *
- * `compact` is the phone's form: one button ("Coder", or "2 models") opening
- * the same list. With `heading` it is the bar's, under the chat's name.
+ * ModelSelector/Selector.svelte): one quiet button ("Coder", or "2 models")
+ * under the message box, or with `heading` in the phone's bar, under the
+ * chat's name. It opens the list on `Command` (NAV-5, #943), with "Add
+ * another model" to answer side by side (when the user may) and "Make
+ * default", shown only when the selection differs from the saved default
+ * (#944). With several models it opens their slots first, to change or
+ * remove. An added slot opens its list at once and, dismissed without a
+ * choice, goes again: it never leaves this component, so it is never saved.
+ * An empty id that arrives anyway (old saved data) is an error the button and
+ * its slot say in words (FRM-2).
  *
  * `openModelPicker()` (modelPickerStore) opens it from elsewhere; the Open
  * model selector shortcut (Ctrl+Shift+M) does that.
@@ -405,7 +404,14 @@ export function ModelSelector({
 												aria-label={`Change model ${i + 1}: ${nameOf(id)}`}
 												onClick={() => setOpenSlot(i)}
 											>
-												{m ? <ModelRow model={m} /> : <span className="flex-1 text-danger">{nameOf(id)}</span>}
+												{m ? (
+													<ModelRow model={m} />
+												) : (
+													<span className="flex flex-1 items-center gap-1.5 text-danger">
+														<CircleAlert aria-hidden className="size-4 shrink-0" />
+														{i > 0 ? 'Choose a model or remove this one' : 'Choose a model'}
+													</span>
+												)}
 											</RowButton>
 											{i > 0 && (
 												<Button

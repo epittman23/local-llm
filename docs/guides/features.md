@@ -202,7 +202,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **The message box.** One line: **+**, the text and Send. **+** holds the
   files, web pages, knowledge, notes, chats and saved prompts to add, the
   switches for web search, images and the code interpreter, and the tools. Its
-  badge counts only what differs from what the chat's model starts with. Under
+  badge counts only what differs from what the chat started with: its model's
+  defaults, or nothing on when it began with several models. Under
   the box are the context meter, the model (with Add another model and Make
   default in its list) and the reasoning effort. A new chat shows the box in
   the middle under a greeting, with the model's suggested prompts, if it has

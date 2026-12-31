@@ -347,11 +347,14 @@ test('a new chat has its box in the middle, one line tall, and the same box move
 
 	await box.evaluate((el) => el.setAttribute('data-first', ''));
 	await box.press('Enter');
+	// What is typed while it moves stays in it.
+	await page.keyboard.type('and then');
 	await expect.poll(() => chat.seen.completions.length).toBe(1);
 	await expect(page.getByRole('heading', { name: /^Welcome/ })).toHaveCount(0);
 	await expect.poll(async () => (await at()).bottom).toBeGreaterThan(730);
 	await expect(box).toHaveAttribute('data-first', '');
 	await expect(box).toBeFocused();
+	await expect(box).toHaveValue('and then');
 });
 
 test("the model's suggested prompts show under the centred box, all in reach on a short screen", async ({ page }) => {

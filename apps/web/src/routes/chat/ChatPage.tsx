@@ -28,6 +28,9 @@ import {
 	defaultSwitches,
 	featureButtons,
 	modelDefaults,
+	NO_SWITCHES,
+	nearestStart,
+	type Switches,
 	warnModelsWithoutVision
 } from '@/lib/chat/attachments';
 import { codeRunner } from '@/lib/chat/codeRun';
@@ -232,6 +235,10 @@ export function ChatPage() {
 	// as well as the model: keyed by the model alone, opening a chat with
 	// another model reset the switches, and coming back did not bring them back.
 	const switchesFor = useRef<{ chat: string; models: string } | null>(null);
+	/** What the switches of the chat on screen are counted against; null until they have been set. */
+	const [startedWith, setStartedWith] = useState<Switches | null>(null);
+	const switchesNow = useRef<Switches>({ toggles, toolIds });
+	switchesNow.current = { toggles, toolIds };
 	/** Whether the chat on screen has switches of its own (saved, or changed since it opened). */
 	const ownSwitches = useRef(false);
 	useEffect(() => {
@@ -257,6 +264,16 @@ export function ChatPage() {
 			ownSwitches.current = true;
 			return;
 		}
+		const known = (tools.data ?? []).map((t) => t.id);
+		const personalTools = (settings as { tools?: string[] } | null)?.tools;
+		const first = models.find((m) => m.id === selectedModels[0]);
+		const startOf = (always: boolean) => defaultSwitches(first, known, personalTools, buttons, always);
+		/** How a chat that has its own switches may have started. */
+		const starts = [
+			startOf(prefs.webSearchAlways),
+			startOf(false),
+			...(selectedModels.length > 1 ? [NO_SWITCHES] : [])
+		];
 		if (!sameChat) {
 			ownSwitches.current = false;
 			const saved = id ? savedSwitches(session.chat?.chat) : null;
@@ -264,27 +281,29 @@ export function ChatPage() {
 				ownSwitches.current = true;
 				setToggles(saved.toggles);
 				setToolIds(saved.toolIds);
+				setStartedWith(nearestStart(saved, starts));
 				return;
 			}
-		} else if (ownSwitches.current) return;
+		} else if (ownSwitches.current) {
+			setStartedWith(nearestStart(switchesNow.current, starts));
+			return;
+		}
 		// Where no one model gives defaults, or the model sets none for a switch, the
 		// switch stays as it is in this chat (the first chat shown starts from the
 		// URL's); another chat starts with it off and no tools.
-		const off = { webSearch: false, imageGeneration: false, codeInterpreter: false };
+		const off = NO_SWITCHES.toggles;
 		const fresh = !sameChat && last !== null;
 		if (selectedModels.length !== 1) {
+			// A model added to a chat leaves its switches, and what they are counted against, as they were.
+			if (!sameChat) setStartedWith(NO_SWITCHES);
 			if (fresh) {
 				setToggles(off);
 				setToolIds([]);
 			}
 			return;
 		}
-		const d = modelDefaults(
-			models.find((m) => m.id === selectedModels[0]),
-			(tools.data ?? []).map((t) => t.id),
-			(settings as { tools?: string[] } | null)?.tools,
-			buttons
-		);
+		const d = modelDefaults(first, known, personalTools, buttons);
+		setStartedWith(startOf(!id && prefs.webSearchAlways));
 		if (!search.get('tools') && !search.get('tool-ids')) setToolIds(d.toolIds);
 		setToggles((current) => {
 			const t = fresh ? off : current;
@@ -773,14 +792,8 @@ export function ChatPage() {
 		buttons,
 		toggles,
 		onToggles: changeToggles,
-		// Of the first model, when several answer.
-		defaults: defaultSwitches(
-			firstModel,
-			(tools.data ?? []).map((t) => t.id),
-			(settings as { tools?: string[] } | null)?.tools,
-			buttons,
-			prefs.webSearchAlways
-		)
+		// Before they are set, nothing has been changed.
+		defaults: startedWith ?? { toggles, toolIds }
 	};
 	const effortProps = {
 		models: targetModels,

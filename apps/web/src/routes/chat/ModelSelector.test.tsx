@@ -149,13 +149,15 @@ describe('ModelSelector: adding and removing a model', () => {
 		expect(screen.queryByRole('listbox')).toBeNull();
 	});
 
-	it('an added slot dismissed with no choice goes again, saving nothing', async () => {
+	it('an added slot dismissed with no choice goes again, saving nothing, and focus returns to the button', async () => {
 		const { onChange } = show();
+		screen.getByRole('button', { name: 'Model: Coder' }).focus();
 		open('Coder');
 		add();
 		fireEvent.keyDown(field(), { key: 'Escape' });
 		await act(() => new Promise((done) => setTimeout(done, 0)));
 		expect(onChange).not.toHaveBeenCalled();
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Model: Coder' }));
 		// Opened again it is one model's list, not two slots.
 		open('Coder');
 		expect(screen.queryByRole('list', { name: 'Models in this chat' })).toBeNull();
@@ -173,7 +175,9 @@ describe('ModelSelector: adding and removing a model', () => {
 		const button = screen.getByRole('button', { name: 'Model: Choose a model' });
 		expect(button.getAttribute('aria-invalid')).toBe('true');
 		fireEvent.click(button);
-		expect(screen.getByRole('button', { name: 'Change model 2: Choose a model' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Change model 2: Choose a model' })).toHaveTextContent(
+			'Choose a model or remove this one'
+		);
 	});
 });
 
