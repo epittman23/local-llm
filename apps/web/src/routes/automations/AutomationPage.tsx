@@ -172,7 +172,7 @@ function Automation() {
 		const res = await toggleAutomationById(token, a.id).catch((err) =>
 			toastFailure(`Couldn't ${a.is_active ? 'pause' : 'resume'} the automation`, err)
 		);
-		if (res) queryClient.setQueryData(['automations', 'item', id], res);
+		if (res) queryClient.setQueryData(['automations', 'item', id], (old: typeof a | undefined) => old && res);
 		await refresh();
 	};
 	const runNow = async () => {

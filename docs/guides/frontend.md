@@ -58,6 +58,16 @@ What a page should look like and how it should behave is in
 [ui-standard.md](ui-standard.md), and `/ui` shows it. Check a UI change
 against it before opening a pull request.
 
+## Cached data and accounts
+
+Signing out and in again does not reload the page, and TanStack Query's keys
+hold no account. `lib/query/QueryProvider.tsx` therefore empties the cache when
+a different account signs in; the same account keeps what it had loaded. Code
+that writes to the cache after a request must allow for the account having
+changed meanwhile: give `setQueryData` an updater that leaves a missing entry
+missing (`(old) => old && ...`). `lib/settings/userSettings.ts` ties each save
+to its account instead.
+
 ## Known rough edges
 
 - **Real-backend coverage is a smoke pass, not a suite.** Every page was

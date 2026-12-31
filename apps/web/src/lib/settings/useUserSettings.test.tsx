@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useUserSettings } from './userSettings';
 
@@ -12,7 +12,7 @@ let saved: Record<string, unknown>;
 let finish: ((ok?: boolean) => void)[];
 beforeEach(() => {
 	vi.clearAllMocks();
-	useAuthStore.setState({ token: 't' } as never);
+	useAuthStore.setState({ token: 't', user: null } as never);
 	saved = { theme: 'dark' };
 	finish = [];
 	api.get.mockImplementation(async () => ({ ui: saved }));
@@ -93,4 +93,94 @@ it('goes back to what the server holds when every save fails', async () => {
 	await waitFor(() => expect(finish).toHaveLength(2));
 	await act(async () => finish[1](false));
 	await waitFor(() => expect(result.current.settings).toEqual({ theme: 'dark' }));
+});
+
+it("keeps one account's saves out of the next account's settings, and the other way round", async () => {
+	const held: Record<string, Record<string, unknown>> = { a: { of: 'alice' }, b: { of: 'bob' } };
+	api.get.mockImplementation(async (token: string) => ({ ui: held[token] }));
+	useAuthStore.setState({ token: 'a', user: { id: 'alice' } } as never);
+	const client = new QueryClient();
+	const wrapper = ({ children }: { children: ReactNode }) => (
+		<QueryClientProvider client={client}>{children}</QueryClientProvider>
+	);
+	const alice = renderHook(() => useUserSettings(), { wrapper });
+	await waitFor(() => expect(alice.result.current.settings).toEqual({ of: 'alice' }));
+	// Two saves: one on its way when Alice signs out, one waiting for it.
+	await act(async () => {
+		void alice.result.current.update({ n: 1 });
+		void alice.result.current.update({ m: 1 });
+	});
+	alice.unmount();
+	useAuthStore.setState({ token: null, user: null } as never);
+	client.getQueryCache().clear();
+	useAuthStore.setState({ token: 'b', user: { id: 'bob' } } as never);
+	const bob = renderHook(() => useUserSettings(), { wrapper });
+	await waitFor(() => expect(bob.result.current.settings).toEqual({ of: 'bob' }));
+	await act(async () => void bob.result.current.update({ k: 1 }));
+
+	const seen: unknown[] = [];
+	client.getQueryCache().subscribe(() => seen.push(client.getQueryData(['user-settings'])));
+	for (let i = 0; i < 3; i++) {
+		await waitFor(() => expect(finish.length).toBeGreaterThan(i));
+		await act(async () => finish[i]());
+	}
+	const sent = (token: string) => api.update.mock.calls.filter(([t]) => t === token).map(([, body]) => body.ui);
+	expect(sent('a')).toEqual([
+		{ of: 'alice', n: 1 },
+		{ of: 'alice', n: 1, m: 1 }
+	]);
+	expect(sent('b')).toEqual([{ of: 'bob', k: 1 }]);
+	expect(seen.filter((ui) => (ui as { of?: string } | undefined)?.of === 'alice')).toEqual([]);
+});
+
+it('saves nothing when the settings it would build on are gone', async () => {
+	const client = new QueryClient();
+	const { result } = renderHook(() => useUserSettings(), {
+		wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+	});
+	await waitFor(() => expect(result.current.settings).toEqual({ theme: 'dark' }));
+	const { update } = result.current;
+	client.getQueryCache().clear();
+	await expect(update({ n: 1 })).rejects.toThrow('nothing was saved');
+	expect(api.update).not.toHaveBeenCalled();
+});
+
+describe('a change made as the session ends', () => {
+	const signIn = (token: string, id: string) => useAuthStore.setState({ token, user: { id } } as never);
+	const signOut = () => useAuthStore.setState({ token: null, user: null } as never);
+	const start = async () => {
+		signIn('a', 'alice');
+		const client = new QueryClient();
+		const wrapper = ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={client}>{children}</QueryClientProvider>
+		);
+		const page = renderHook(() => useUserSettings(), { wrapper });
+		await waitFor(() => expect(page.result.current.settings).toEqual({ theme: 'dark' }));
+		// As a page holds it: the function of its last render, called while it closes.
+		const { update } = page.result.current;
+		page.unmount();
+		return { client, wrapper, update };
+	};
+
+	it('is saved whole, and shown when the same account is back before it lands', async () => {
+		const { wrapper, update } = await start();
+		signOut();
+		await act(async () => void update({ n: 1 }));
+		expect(api.update).toHaveBeenCalledWith('a', { ui: { theme: 'dark', n: 1 } });
+		signIn('a2', 'alice');
+		const back = renderHook(() => useUserSettings(), { wrapper });
+		// Its load is answered before the save lands, so with the old settings.
+		await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+		await act(async () => finish[0]());
+		await waitFor(() => expect(back.result.current.settings).toEqual({ theme: 'dark', n: 1 }));
+		expect(api.get).toHaveBeenCalledTimes(3);
+	});
+
+	it("is refused once another account is signed in, whose settings it would send as the first one's", async () => {
+		const { client, update } = await start();
+		signIn('b', 'bob');
+		client.setQueryData(['user-settings'], { of: 'bob' });
+		await expect(update({ n: 1 })).rejects.toThrow('nothing was saved');
+		expect(api.update).not.toHaveBeenCalled();
+	});
 });

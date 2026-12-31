@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auths from '@/lib/apis/auths';
 import * as users from '@/lib/apis/users';
@@ -74,6 +74,24 @@ describe('Account tab after its loads (#259)', () => {
 		});
 		expect(toastError).not.toHaveBeenCalled();
 		await waitFor(() => expect(screen.getByText('All changes saved')).toBeInTheDocument());
+	});
+
+	it('does not bring back a session that ended while the profile was saving', async () => {
+		let finish: () => void = () => {};
+		vi.mocked(users.updateUserVariables).mockImplementation(
+			(_t, variables) =>
+				new Promise((resolve) => {
+					finish = () => resolve({ variables });
+				})
+		);
+		render(<Account />);
+		await screen.findByDisplayValue('my bio');
+		fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ann B' } });
+		fireEvent.click(saveButton());
+		await waitFor(() => expect(users.updateUserVariables).toHaveBeenCalled());
+		act(() => useAuthStore.getState().clearSession());
+		await act(async () => finish());
+		expect(useAuthStore.getState()).toMatchObject({ status: 'anonymous', token: null, user: null });
 	});
 
 	it('marks Bio, Gender and Birth date optional, each help naming the prompt variable it fills (#1088)', async () => {

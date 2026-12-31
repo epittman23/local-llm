@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DEFAULT_KEYBINDINGS } from '@/lib/shortcuts';
@@ -44,7 +44,7 @@ const rebind = () => {
 describe('rebinding a shortcut (#808)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		useAuthStore.setState({ token: 'tok' });
+		useAuthStore.setState({ token: 'tok', user: null });
 	});
 
 	it('puts the old keys back when the save is refused', async () => {
@@ -54,6 +54,23 @@ describe('rebinding a shortcut (#808)', () => {
 		await waitFor(() => expect(api.updateUserSettings).toHaveBeenCalled());
 		await waitFor(() => expect(client.getQueryData(KEYBINDINGS_KEY)).toBeNull());
 		expect(button.textContent).not.toMatch(/J/);
+	});
+
+	it('leaves the keys alone when the save is refused after another account signed in', async () => {
+		useAuthStore.setState({ token: 'tok', user: { id: 'alice', role: 'user' } as never });
+		let refuse: (e: Error) => void = () => {};
+		api.updateUserSettings.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
+		api.getUserSettings.mockReturnValue(new Promise(() => {}));
+		const client = renderTab();
+		rebind();
+		await waitFor(() => expect(api.updateUserSettings).toHaveBeenCalled());
+		const bobs = { ...DEFAULT_KEYBINDINGS, newChat: 'Cmd+B' };
+		act(() => {
+			useAuthStore.setState({ token: 'bob', user: { id: 'bob', role: 'user' } as never });
+			client.setQueryData(KEYBINDINGS_KEY, bobs);
+		});
+		await act(async () => refuse(new Error('refused')));
+		expect(client.getQueryData(KEYBINDINGS_KEY)).toEqual(bobs);
 	});
 
 	it('keeps the new keys when the save succeeds', async () => {
