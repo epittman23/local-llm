@@ -123,7 +123,8 @@ export function EffortMenuView({ choices, inherited, several, value, onChange, r
 					<DropdownMenuTrigger asChild>
 						<Button
 							type="button"
-							aria-label={name}
+							// The words on the button are in its name, so it can be asked for by them.
+							aria-label={effective ? name : 'Reasoning effort: Default effort'}
 							variant="ghost"
 							size="sm"
 							className={cn('font-normal', foreign ? 'text-warning' : 'text-foreground-muted')}
