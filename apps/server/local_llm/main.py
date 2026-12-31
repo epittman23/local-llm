@@ -330,15 +330,25 @@ class SPAStaticFiles(StaticFiles):
 
     An unknown path under one of the backend's own prefixes (`/api/...`, `/ollama/...`) is a missing route,
     not a page, so it stays a 404 (FastAPI's JSON `{"detail": "Not Found"}`), as does a missing `.js` file.
+
+    Every file served says how long to keep it. Without that a browser guesses from the file's age, and opens an old
+    build for hours after a new one. The build names what is in `_astro/` by its content, so those files never
+    change; the page and the rest are checked each time, a 304 when nothing did.
     """
 
     async def get_response(self, path: str, scope):
+        kept = path.startswith('_astro/')
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except (HTTPException, StarletteHTTPException) as ex:
             if ex.status_code != 404 or path.endswith('.js') or self._is_backend_path(path, scope):
                 raise ex
-            return await super().get_response('index.html', scope)
+            response = await super().get_response('index.html', scope)
+            kept = False
+        # A build with a `404.html` answers with it here, instead of raising.
+        kept = kept and response.status_code != 404
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable' if kept else 'no-cache'
+        return response
 
     @staticmethod
     def _is_backend_path(path: str, scope) -> bool:

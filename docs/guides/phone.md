@@ -131,6 +131,7 @@ both:
 | It worked for months, then stopped | The laptop's Tailscale sign-in expired (above) |
 | The first visit takes about half a minute | Normal once: the certificate is being issued |
 | **This device** asks you to add the app to the home screen | It is open in a Safari tab: open it from its icon |
+| The app looks older than on the computer | Close it fully and open it again: an app that is only in the background keeps the version it started with. A phone that last opened the app before the server had the fix of 2026-12-31 may keep its old copy for some hours, or for days if that copy was already weeks old, once. To skip the wait, remove the icon and add it again, then sign in and turn notifications on again |
 | No notification, though the test arrives | None is sent to a phone with the app on screen, nor to any device while the page that asked is on screen and in use |
 
 If the laptop's Tailscale name changes, or the backend moves to another

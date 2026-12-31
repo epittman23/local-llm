@@ -36,6 +36,16 @@ mark (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-512.png`)
 sits at the root of `public/`, so the build serves it at `/`; `favicon.svg`
 is its source, and the others are rendered from it.
 
+**A new build shows the next time the app is opened or reloaded.** The
+backend sends everything in the build with `Cache-Control: no-cache`, so a
+browser asks each time whether its copy is current, except `_astro/`, whose
+file names contain a hash of their content and which is kept for a year. Put
+nothing there under a name that does not change with its content. A
+`CACHE_CONTROL` environment variable (unset by default) replaces both rules;
+one with a `max-age` brings the old page back. A page that is already open
+keeps the build it started with, and cannot load a part it had not used yet
+once a rebuild has replaced the files: reload it.
+
 ## Testing
 
 See [testing.md](testing.md#frontend-appsweb).
