@@ -221,16 +221,16 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   icon.
 - **The context meter.** Beside Send, a ring and a percentage show how much
   context the reply's latest request used. 100% is where compaction starts
-  summarizing earlier steps, or the model's whole window when compaction is
-  off or set to start past it (since 2026-12-31; it was a share of the window
-  with a tick before). Before
+  summarizing earlier steps, which is always before the end of a known window,
+  or the whole window when compaction is off (since 2026-12-31; it was a
+  share of the window with a tick before). Before
   each request (the first and every one after tools or code) the reply
   sends its estimated size, and once the model server reports the measured
   size (llama-server's prompt plus cache, or a provider's `prompt_tokens`)
   that replaces it. The window is the served one (`GET /props`), else the
   model entry's Context window; with neither, the meter shows the tokens
   alone and no ring. On a phone it is a circle at the top right, with the
-  percentage inside, beside the chat's menu. From 100% it turns the warning colour and says
+  percentage inside, beside the chat's menu. From 100% (from 90% with compaction off) it turns the warning colour and says
   so; at the window, the danger colour. Clicking it opens the chat
   sidebar on its Context tab, which shows the numbers and the request's
   parts (system prompt, tool definitions, earlier messages, this reply's

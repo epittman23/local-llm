@@ -22,8 +22,7 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   [the plan](plans/app-layout.md)). The ring, the phone's circle, a
   sub-agent's row and Activity showed a share of the model's window, with a
   tick at the threshold. They now show a share of the threshold, and the tick
-  is gone. With compaction off, or set to start past the window, 100% is the
-  window. A request past the threshold still reads 100%, in the warning colour
+  is gone. With compaction off, 100% is the window. A request past the threshold still reads 100%, in the warning colour
   and in words. Activity names the model's full window.
 - **2026-12-31** (greys): **The dark theme is neutral grey** (owner decision;
   phase 1 of [the plan](plans/app-layout.md)). Its surfaces, dividers and text

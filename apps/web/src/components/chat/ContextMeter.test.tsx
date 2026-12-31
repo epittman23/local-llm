@@ -131,6 +131,12 @@ describe('ContextMeter', () => {
 		]);
 		expect(screen.getByRole('img', { name: /System prompt: 2,000 tokens/ })).toBeInTheDocument();
 	});
+	it('says in tokens where compaction starts when the window is not known', () => {
+		render(<ContextBreakdown reading={read({ used: 12345, window: null, threshold: 80000 })} />);
+		const breakdown = screen.getByTestId('context-breakdown');
+		expect(breakdown).toHaveTextContent("12,345 tokens; the model's window is not known");
+		expect(breakdown).toHaveTextContent('Earlier steps are summarized from 80,000 tokens.');
+	});
 	it('says neither where compaction starts nor that it is off when the window comes first', () => {
 		render(<ContextBreakdown reading={read({ used: 16384, window: 65536, threshold: 80000 })} />);
 		const breakdown = screen.getByTestId('context-breakdown');

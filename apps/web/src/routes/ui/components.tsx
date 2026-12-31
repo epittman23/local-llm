@@ -1545,7 +1545,7 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="How much context is used, beside Send"
-				note="The latest request as a ring, where 100% is where earlier steps start to be summarized, or the model's window when that comes first or compaction is off. From 100% it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
+				note="The latest request as a ring, where 100% is where earlier steps start to be summarized, or the end of the model's window when compaction is off. From 100% (90% with compaction off) it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (

@@ -1040,11 +1040,11 @@ and keeps the person's choice per chat.
 at the end of the composer's toolbar: a 20 px ring whose arc is the latest
 request's share, from the top, over a `--border-divider` track, then the
 percentage in tabular figures. **100% is where compaction starts**, not the
-end of the model's window; with compaction off, or set to start past the
-window, 100% is the window. A request past that point still reads 100%. On a phone it is in the app bar
+end of the model's window, which it always comes before; with compaction off,
+100% is the window. A request past that point still reads 100%. On a phone it is in the app bar
 instead, left of the chat's menu: a round 44 px button (LAY-3) with the
 percentage, as a bare number in the caption size, inside a 32 px ring. Everywhere it is shown, the percentage has one decimal under 10%
-("0.8") and none above, and is rounded down. From where compaction starts, the arc is `--warning` and a `CircleAlert` in the
+("0.8") and none above, and is rounded down. From where compaction starts (from 90% of the window with it off), the arc is `--warning` and a `CircleAlert` in the
 same colour joins it; at the window, `--danger` (COL-3). The state is also words, in the button's name and in Activity
 ("Past where earlier steps are summarized", "The window is full"). With no
 known window there is no ring, only the tokens used (short on a phone:

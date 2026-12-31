@@ -162,8 +162,8 @@ export function ContextMeter({
 
 /**
  * The numbers behind the meter, as Claude Code's `/context` shows them: the
- * tokens used of the window, the request's parts as a stacked bar and a list,
- * and where compaction starts. The chat sidebar's Context tab.
+ * tokens used of where compaction starts (or of the window), the request's
+ * parts as a stacked bar and a list, and the model's full window. The chat sidebar's Context tab.
  */
 export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 	const level = contextLevel(reading);
@@ -208,9 +208,11 @@ export function ContextBreakdown({ reading }: { reading: ContextReading }) {
 			<p className="text-caption text-foreground-muted">
 				{!reading.threshold
 					? 'Compaction is off. '
-					: reading.window && reading.threshold < reading.window
-						? `Earlier steps are summarized at 100%. The model's full window is ${tokensText(reading.window)}. `
-						: ''}
+					: !reading.window
+						? `Earlier steps are summarized from ${tokensText(reading.threshold)}. `
+						: reading.threshold < reading.window
+							? `Earlier steps are summarized at 100%. The model's full window is ${tokensText(reading.window)}. `
+							: ''}
 				{reading.measured ? 'Measured by the model server; the parts are estimates.' : 'Estimated before the request.'}
 			</p>
 		</div>
