@@ -156,6 +156,64 @@ describe('files as documents', () => {
 		});
 	});
 
+	it('shows a sandbox file a reply edited several times once, with the newest file', () => {
+		const docs = messageDocuments(
+			msg({
+				files: [
+					out(1, 'report.md', { size: 1 }, { sandbox_path: '/workspace/outputs/report.md' }),
+					out(2, 'data.csv', {}, { sandbox_path: '/workspace/outputs/data.csv' }),
+					out(3, 'report.md', { size: 3 }, { sandbox_path: '/workspace/outputs/report.md' }),
+					out(4, 'report.md', { size: 4 }, { sandbox_path: '/workspace/outputs/report.md' })
+				]
+			})
+		);
+		expect(docs.map((d) => [d.id, d.name, d.bytes])).toEqual([
+			[id(4), 'report.md', 4],
+			[id(2), 'data.csv', 10]
+		]);
+		expect(docs[0].earlier?.map((d) => d.id)).toEqual([id(1), id(3)]);
+		expect(docs[0].earlier?.some((d) => d.earlier)).toBe(false);
+		expect(docs[1].earlier).toBeUndefined();
+	});
+
+	it('keeps apart files of one name in different directories, and files with no path', () => {
+		const docs = messageDocuments(
+			msg({
+				files: [
+					out(1, 'a.csv', {}, { sandbox_path: '/workspace/outputs/x/a.csv' }),
+					out(2, 'a.csv', {}, { sandbox_path: '/workspace/outputs/y/a.csv' }),
+					out(3, 'a.csv', {}, { sandbox_path: undefined }),
+					out(4, 'a.csv', {}, { sandbox_path: undefined })
+				]
+			})
+		);
+		expect(docs.map((d) => d.id)).toEqual([id(1), id(2), id(3), id(4)]);
+	});
+
+	it('gives an edited PDF its own previews, and shows none of the earlier one as images', () => {
+		const path = { sandbox_path: '/workspace/outputs/r.pdf' };
+		const docs = messageDocuments(
+			msg({
+				files: [
+					out(1, 'r.pdf', {}, path),
+					out(2, 'r-1.png', {}, { ...path, preview_of: id(1), preview_page: 1 }),
+					out(3, 'r.pdf', {}, path),
+					out(4, 'r-1.png', {}, { ...path, preview_of: id(3), preview_page: 1 })
+				]
+			})
+		);
+		expect(docs.map((d) => d.id)).toEqual([id(3)]);
+		expect(docs[0].source).toMatchObject({ previews: [{ id: id(4), page: 1 }] });
+	});
+
+	it('never takes a preview whose PDF is missing for an edit of the PDF', () => {
+		const path = { sandbox_path: '/workspace/outputs/r.pdf' };
+		const docs = messageDocuments(
+			msg({ files: [out(1, 'r.pdf', {}, path), out(2, 'r-1.png', {}, { ...path, preview_of: id(9) })] })
+		);
+		expect(docs.map((d) => d.id)).toEqual([id(1), id(2)]);
+	});
+
 	it('does not attach previews to a file that is not a PDF', () => {
 		const docs = messageDocuments(msg({ files: [out(1, 'a.csv'), out(2, 'p.png', {}, { preview_of: id(1) })] }));
 		expect(docs.map((d) => d.name)).toEqual(['a.csv', 'p.png']);

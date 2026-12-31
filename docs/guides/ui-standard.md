@@ -1112,7 +1112,8 @@ and the comparison's design.** Its plan is
 **CNV-1. What a model provides is a card in the reply and a document in the
 canvas, not inline content.** A file, or a page of HTML or SVG, appears in
 the reply as a card (an icon for its kind, its name, its kind and size) that
-is a button opening the canvas. The card of the open document is marked. An
+is a button opening the canvas. A file edited several times in one reply is
+one card, for its newest copy. The card of the open document is marked. An
 image keeps a thumbnail on its card. A citation is a second entry point: the
 citation dialog's Open in canvas, beside the link of a passage that came from a
 knowledge file, opens that file read-only. It is not a card and not in the
@@ -1153,7 +1154,8 @@ mounted, hidden). `focusOnOpen` is false when the canvas opens by itself.
 **CNV-3. One header, the same for every kind**, left to right: the Preview /
 Source switch when the kind has both, with a third segment, Changes, when a
 text document has more than one saved version (CNV-9); the document's name and kind; then the
-file list (when the chat has more than one document), Copy with its menu
+file list (when the chat has more than one document, or an earlier copy of
+one, listed under it), Copy with its menu
 (Copy, Download), Reload for a live page, Expand, Close. Every icon has a
 name (ACT-4). Below `md` everything but the switch and Close folds into one
 menu.
