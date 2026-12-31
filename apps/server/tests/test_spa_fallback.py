@@ -23,6 +23,9 @@ def client(tmp_path: Path) -> TestClient:
     (tmp_path / 'index.html').write_text(INDEX)
     (tmp_path / 'assets').mkdir()
     (tmp_path / 'assets' / 'app.js').write_text('export {}')
+    (tmp_path / '_astro').mkdir()
+    (tmp_path / '_astro' / 'App.FYMGqAf1.js').write_text('export {}')
+    (tmp_path / 'sw.js').write_text('// the service worker')
     app = FastAPI()
     api = APIRouter()
 
@@ -63,6 +66,31 @@ def test_an_app_page_is_the_web_app(client: TestClient, path: str) -> None:
 def test_a_missing_script_is_a_404_and_a_present_one_is_served(client: TestClient) -> None:
     assert client.get('/assets/missing.js').status_code == 404
     assert client.get('/assets/app.js').text == 'export {}'
+
+
+@pytest.mark.parametrize('path', ['/', '/c/123', '/index.html', '/sw.js', '/assets/app.js'])
+def test_the_page_and_unhashed_files_are_checked_with_the_server_each_time(client: TestClient, path: str) -> None:
+    # Without this a browser guesses from the file's age, and an iPhone kept an old build for hours after a new one.
+    first = client.get(path)
+    assert first.headers['cache-control'] == 'no-cache'
+    # The check is cheap: an unchanged file is a 304, which must repeat the rule for the copy the browser keeps.
+    again = client.get(path, headers={'If-None-Match': first.headers['etag']})
+    assert again.status_code == 304
+    assert again.headers['cache-control'] == 'no-cache'
+
+
+def test_a_file_named_by_its_content_is_kept(client: TestClient) -> None:
+    assert client.get('/_astro/App.FYMGqAf1.js').headers['cache-control'] == 'public, max-age=31536000, immutable'
+
+
+def test_the_page_answering_for_a_missing_hashed_file_is_not_kept(client: TestClient) -> None:
+    # A stylesheet of an older build gets the page. Kept for a year, it would stand in for the file if that came back.
+    response = client.get('/_astro/gone.Js4SiGXe.css')
+    assert response.text == INDEX
+    assert response.headers['cache-control'] == 'no-cache'
+    missing = client.get('/_astro/gone.FYMGqAf1.js')
+    assert missing.status_code == 404
+    assert 'cache-control' not in missing.headers
 
 
 def test_real_routes_still_answer(client: TestClient) -> None:
