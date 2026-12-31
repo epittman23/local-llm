@@ -55,10 +55,16 @@ test('/compact summarizes the chat, says so while it works, holds a message sent
 	await expect(page.getByRole('list', { name: 'Queued messages' })).toContainText('Now the report');
 	expect(chat.seen.completions).toHaveLength(0);
 
+	// An editor opened meanwhile keeps its text when the chat is loaded again.
+	await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+	const editor = page.getByRole('textbox', { name: 'Edit message' });
+	await editor.fill('Analyse it again');
+
 	finish();
 	await expect(page.getByText('Chat compacted: about 12,000 tokens, down from 96,000 tokens')).toBeVisible();
 	await expect(page.getByText('Summarizing earlier messages…')).toHaveCount(0);
 	await expect(meter).toHaveAccessibleName('Context: 12% used');
+	await expect(editor).toHaveValue('Analyse it again');
 	await expect.poll(() => chat.seen.completions.length).toBe(1);
 	expect(asked).toBe(1);
 });

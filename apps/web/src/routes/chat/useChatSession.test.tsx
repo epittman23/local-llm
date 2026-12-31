@@ -323,15 +323,40 @@ describe('useChatSession loadChat', () => {
 			}
 		});
 
-		it('makes no waiting edit when the chat cannot be loaded again', async () => {
+		it('keeps the chat and the queue when it cannot be loaded again', async () => {
 			const { end } = await compacting();
-			vi.mocked(chatsApi.updateChatById).mockClear();
+			act(() => void session.submit('next', [], 'm'));
 			vi.mocked(chatsApi.getChatById).mockRejectedValueOnce('Database is locked');
-			act(() => void session.editMessage(session.history.messages['A-m'], 'changed', 'save'));
 			await end({ compacted: true });
-			await waitFor(() => expect(session.missing?.kind).toBe('failed'));
-			expect(chatsApi.updateChatById).not.toHaveBeenCalled();
-			expect(session.history.messages['A-m'].content).toBe('hello from A');
+			await waitFor(() => expect(asked('next')).toBe(true));
+			expect(session.missing).toBeNull();
+		});
+
+		it('refuses a second change that would wait, leaving its editor open', async () => {
+			const { end } = await compacting();
+			const closed = vi.fn();
+			const reply = { id: 'x', parentId: 'gone', childrenIds: [], role: 'assistant', content: '' } as never;
+			act(() => void session.regenerate(reply));
+			await act(() => session.editMessage(session.history.messages['A-m'], 'changed', 'resend', closed));
+			expect(closed).not.toHaveBeenCalled();
+			await end({ compacted: false, reason: 'too_short' });
+		});
+
+		it('sends a queued prompt only after a delete that waited has finished', async () => {
+			const { end } = await compacting();
+			act(() => void session.submit('next', [], 'm'));
+			let deleted: (v: unknown) => void = () => {};
+			vi.mocked(chatsApi.deleteChatMessageById).mockImplementationOnce(
+				() => new Promise((resolve) => (deleted = resolve)) as never
+			);
+			act(() => void session.removeMessage(session.history.messages['A-m']));
+			await end({ compacted: false, reason: 'too_short' });
+			await waitFor(() => expect(session.compacting).toBe(false));
+			expect(session.queue).toHaveLength(1);
+			await act(async () => deleted({ chat: { history: { currentId: null, messages: {} } } }));
+			await waitFor(() => expect(asked('next')).toBe(true));
+			expect(session.history.messages['A-m']).toBeUndefined();
+			expect(Object.values(session.history.messages).find((m) => m.content === 'next')?.parentId).toBeNull();
 		});
 
 		it('leaves the chat opened meanwhile alone', async () => {
