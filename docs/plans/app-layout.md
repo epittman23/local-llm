@@ -109,7 +109,7 @@ stands for the arrangement; the rules below settle what it does not show.
 ### Context use
 
 - **100% is where compaction starts**, not the end of the model's window. With
-  compaction off, or set to start past the window, 100% is the window. The
+  compaction off, 100% is the window. The
   ring's tick goes.
 - The ring, the phone's circle, a sub-agent's row and Activity all use this one
   scale. A request past that point still reads 100%, in the warning colour,
