@@ -1,6 +1,6 @@
 # A new app layout: sidebar, message box, Activity and greys
 
-Status: phases 1 to 3 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
+Status: phases 1 to 4 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
 2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
 #1328, with one sub-issue per phase (#1329 to #1333).
 
@@ -177,7 +177,7 @@ One pull request each, in this order.
    and Activity's numbers and note. CNT-7 and `/ui`.
 3. **Sidebar** (built 2026-12-31). Rows, More, Customize sidebar, the lists and the rail. LAY-7
    and `/ui`.
-4. **Message box and new chat.** The centred new chat, the + menu, the row
+4. **Message box and new chat** (built 2026-12-31). The centred new chat, the + menu, the row
    under the box and the top bar. CNT-7, CNT-8 and `/ui`.
 5. **Activity.** Sections in place of tabs, and everything that opens them.
    CNV-2, STA-3 and `/ui`.

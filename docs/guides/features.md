@@ -199,13 +199,21 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.
+- **The message box.** One line: **+**, the text and Send. **+** holds the
+  files, web pages, knowledge, notes, chats and saved prompts to add, the
+  switches for web search, images and the code interpreter, and the tools. Its
+  badge counts only what differs from what the chat's model starts with. Under
+  the box are the context meter, the model (with Add another model and Make
+  default in its list) and the reasoning effort. A new chat shows the box in
+  the middle under a greeting, with the model's suggested prompts, if it has
+  any, or else the ones in Admin > Settings > Models.
 - **The chat on a phone.** The message box is one pill: **+**, the text and
   Send. **+** opens a sheet with Camera, Files, Web page and Library, the
   switches for web search, images and the code interpreter, the tools and the
-  reasoning effort; its badge counts the tools that are on. The top bar
+  reasoning effort; its badge counts as the wide one does. The top bar
   holds the chat's title over its model (tap to change the model), the
   context circle and the chat's menu, where New chat and Activity are.
-- **Reasoning effort.** The brain icon in the message box (on a phone, a row behind **+**) sets how much the
+- **Reasoning effort.** The button after the model, under the message box (on a phone, a row behind **+**), sets how much the
   model thinks: Default, Off, or a level. It is the chat's own
   `reasoning_effort`, kept with the chat, and the same value as in
   Activity's Controls. Default leaves the chat without one, so your own
@@ -213,13 +221,13 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   server; the menu names the level when one of the first two sets it. For a local model the choices are what the served model
   supports, read from llama-server's `GET /props` (`GET
   /api/v1/models/model/reasoning`), so a model that only thinks or does not
-  offers Default and Off, and one with no control shows no icon. A cloud
+  offers Default and Off, and one with no control shows no button. A cloud
   model is offered Off, Low, Medium and High, whether or not its provider
   honours them. With several models chosen, the menu holds the levels they
   share. A level the model does not offer (kept from another model,
   or your own default) stays visible, in the warning colour with an alert
   icon.
-- **The context meter.** Beside Send, a ring and a percentage show how much
+- **The context meter.** Under the message box, a ring and a percentage show how much
   context the reply's latest request used. 100% is where compaction starts
   summarizing earlier steps, which is always before the end of a known window,
   or the whole window when compaction is off (since 2026-12-31; it was a

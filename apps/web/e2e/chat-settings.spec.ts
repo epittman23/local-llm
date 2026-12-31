@@ -37,8 +37,8 @@ test('web search confirmation: asked once per chat before a prompt with search o
 	await withSettings(page, {});
 	await page.goto('/');
 	await chat.socket.connected;
-	await page.getByRole('button', { name: 'Tools' }).click();
-	await page.getByRole('switch', { name: 'Web search' }).click();
+	await page.getByRole('button', { name: 'Add to message' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Web search' }).click();
 	await page.keyboard.press('Escape');
 	const box = page.getByRole('textbox', { name: 'Message' });
 
@@ -71,7 +71,12 @@ test('Web Search in Chat: Always starts a new chat with search on', async ({ pag
 	await withSettings(page, { webSearch: 'always' });
 	await page.goto('/');
 	await chat.socket.connected;
-	await expect(page.getByRole('button', { name: 'Web search (on)' })).toBeVisible();
+	// On from the start, so it is this chat's default and not counted.
+	const add = page.getByRole('button', { name: /^Add to message/ });
+	await add.click();
+	await expect(page.getByRole('menuitemcheckbox', { name: 'Web search' })).toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(add).toHaveAccessibleName('Add to message');
 	await page.getByRole('textbox', { name: 'Message' }).fill('Latest news');
 	await page.keyboard.press('Enter');
 	await expect.poll(() => chat.seen.completions.length).toBe(1);

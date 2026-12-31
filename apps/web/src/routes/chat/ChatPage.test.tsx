@@ -393,8 +393,8 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 	const open = async (title: string) =>
 		screen.findByRole('button', { name: `Chat title: ${title}. Rename` }, { timeout: 3000 });
 	const codeSwitch = async () => {
-		fireEvent.keyDown(await screen.findByRole('button', { name: /^Tools/ }), { key: 'Enter' });
-		return screen.findByRole('switch', { name: 'Code interpreter' });
+		fireEvent.keyDown(await screen.findByRole('button', { name: /^Add to message/ }), { key: 'Enter' });
+		return screen.findByRole('menuitemcheckbox', { name: 'Code interpreter' });
 	};
 	const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 
@@ -438,7 +438,7 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'to c2' }));
 		await open('c2');
 		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
-		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('true');
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Web search' }).getAttribute('aria-checked')).toBe('true');
 		expect(stored.c2).toBeUndefined();
 	});
 
@@ -452,7 +452,7 @@ describe('ChatPage: a chat keeps its own Tools switches', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'to c3' }));
 		await open('c3');
 		await waitFor(async () => expect((await codeSwitch()).getAttribute('aria-checked')).toBe('false'));
-		expect(screen.getByRole('switch', { name: 'Web search' }).getAttribute('aria-checked')).toBe('false');
+		expect(screen.getByRole('menuitemcheckbox', { name: 'Web search' }).getAttribute('aria-checked')).toBe('false');
 		expect(stored.c3).toBeUndefined();
 	});
 

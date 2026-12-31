@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getPrompts } from '@/lib/apis/prompts';
-import { AttachMenu, IntegrationsMenu } from './InputMenus';
+import { AddMenu, type AttachAllowed, type ToolsProps, useAttach } from './InputMenus';
 
 vi.mock('@/lib/apis/knowledge', () => ({
 	searchKnowledgeBases: vi.fn(async () => ({ items: [{ id: 'kb1', name: 'Handbook' }] })),
@@ -26,6 +26,33 @@ const wrap = (ui: React.ReactNode) =>
 			</MemoryRouter>
 		</QueryClientProvider>
 	);
+
+const OFF = { webSearch: false, imageGeneration: false, codeInterpreter: false };
+const NO_TOOLS: ToolsProps = {
+	tools: [],
+	toolIds: [],
+	onToolIds: () => {},
+	buttons: OFF,
+	toggles: OFF,
+	onToggles: () => {},
+	defaults: { toggles: OFF, toolIds: [] }
+};
+/** The + menu with what it attaches, as the page puts them together. */
+function AttachMenu({
+	tools = NO_TOOLS,
+	canUpload,
+	canWeb,
+	notesEnabled,
+	...on
+}: Parameters<typeof useAttach>[0] & AttachAllowed & { tools?: ToolsProps }) {
+	const attach = useAttach({ canUpload, canWeb, notesEnabled, ...on });
+	return (
+		<>
+			{attach.elements}
+			<AddMenu attach={attach} allowed={{ canUpload, canWeb, notesEnabled }} tools={tools} />
+		</>
+	);
+}
 
 const openMenu = (name: string) => fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' });
 
@@ -49,7 +76,7 @@ describe('AttachMenu knowledge picker', () => {
 	it('lists the matching knowledge bases and attaches the one pressed', async () => {
 		const onItem = vi.fn();
 		wrap(<AttachMenu onFiles={vi.fn()} onWeb={vi.fn()} onItem={onItem} canUpload canWeb notesEnabled={false} />);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Attach knowledge/ }));
 		const option = await screen.findByRole('option', { name: /Handbook/ });
 		fireEvent.click(option);
@@ -59,7 +86,7 @@ describe('AttachMenu knowledge picker', () => {
 
 	it('says so when nothing matches', async () => {
 		wrap(<AttachMenu onFiles={vi.fn()} onWeb={vi.fn()} onItem={vi.fn()} canUpload canWeb notesEnabled />);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Reference chats/ }));
 		expect(await screen.findByText('No results found')).toBeTruthy();
 		expect(screen.queryByRole('option')).toBeNull();
@@ -75,7 +102,7 @@ describe('AttachMenu Take photo', () => {
 		}));
 	const show = (onFiles = vi.fn()) => {
 		wrap(<AttachMenu onFiles={onFiles} onWeb={vi.fn()} onItem={vi.fn()} canUpload canWeb notesEnabled={false} />);
-		openMenu('Attach');
+		openMenu('Add to message');
 	};
 
 	it('on a touch device opens the camera and marks what it took as a photo', async () => {
@@ -100,35 +127,73 @@ describe('AttachMenu Take photo', () => {
 	});
 });
 
-describe('IntegrationsMenu (the Tools menu, #1083)', () => {
-	const props = {
-		tools: [],
-		toolIds: [],
-		onToolIds: vi.fn(),
-		buttons: { webSearch: true, imageGeneration: false, codeInterpreter: false },
-		toggles: { webSearch: true, imageGeneration: false, codeInterpreter: false }
-	};
+describe('The + menu’s switches and its count', () => {
+	const add = (tools: Partial<ToolsProps>) =>
+		wrap(
+			<AttachMenu
+				onFiles={vi.fn()}
+				onWeb={vi.fn()}
+				onItem={vi.fn()}
+				canUpload
+				canWeb
+				notesEnabled={false}
+				tools={{
+					...NO_TOOLS,
+					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
+					toggles: { ...OFF, webSearch: true, codeInterpreter: true },
+					defaults: { toggles: { ...OFF, webSearch: true, codeInterpreter: true }, toolIds: [] },
+					...tools
+				}}
+			/>
+		);
+	const plus = () => screen.getByRole('button', { name: /^Add to message/, hidden: true });
 
-	it('shows a button for each feature that is on, which turns it off', () => {
+	it('checks the features that are on, and switches one with the menu left open', async () => {
 		const onToggles = vi.fn();
-		wrap(<IntegrationsMenu {...props} onToggles={onToggles} />);
-		fireEvent.click(screen.getByRole('button', { name: 'Web search (on)' }));
-		expect(onToggles).toHaveBeenCalledExactlyOnceWith({
-			webSearch: false,
-			imageGeneration: false,
-			codeInterpreter: false
+		add({ onToggles });
+		openMenu('Add to message');
+		const web = await screen.findByRole('menuitemcheckbox', { name: 'Web search' });
+		expect(web).toHaveAttribute('aria-checked', 'true');
+		expect(screen.queryByRole('menuitemcheckbox', { name: 'Image' })).toBeNull();
+		fireEvent.click(web);
+		expect(onToggles).toHaveBeenCalledExactlyOnceWith({ ...OFF, codeInterpreter: true });
+		expect(screen.getByRole('menu')).toBeInTheDocument();
+	});
+
+	it('shows no count while everything is as the chat’s model starts it', () => {
+		add({ tools: [{ id: 't1', name: 'Calc' }] });
+		expect(plus()).toHaveAccessibleName('Add to message');
+		expect(plus().textContent).toBe('');
+	});
+
+	it('counts what differs from the default, on or off, tools included', () => {
+		add({
+			tools: [
+				{ id: 't1', name: 'Calc' },
+				{ id: 't2', name: 'Units' }
+			],
+			toolIds: ['t2'],
+			toggles: { ...OFF, codeInterpreter: true },
+			defaults: { toggles: { ...OFF, webSearch: true, codeInterpreter: true }, toolIds: ['t1'] }
 		});
+		// Web search off, Calc off, Units on.
+		expect(plus()).toHaveAccessibleName('Add to message, 3 changed from the default');
+		expect(plus().textContent).toBe('3');
 	});
 
-	it('shows no such button for a feature that is off', () => {
-		wrap(<IntegrationsMenu {...props} toggles={{ ...props.toggles, webSearch: false }} onToggles={vi.fn()} />);
-		expect(screen.queryByRole('button', { name: 'Web search (on)' })).toBeNull();
-		expect(screen.getByRole('button', { name: 'Tools' })).toBeTruthy();
+	it('does not count a feature that is not offered, which goes with no message', () => {
+		add({ buttons: OFF, toggles: OFF });
+		expect(plus()).toHaveAccessibleName('Add to message');
 	});
 
-	it('counts what is on, tools and switched-on features, on the Tools button', () => {
-		wrap(<IntegrationsMenu {...props} tools={[{ id: 't1', name: 'Calc' }]} toolIds={['t1']} onToggles={vi.fn()} />);
-		expect(screen.getByRole('button', { name: 'Tools (2 on)' }).textContent).toBe('2');
+	it('holds the tools in a submenu that the keyboard reaches', async () => {
+		const onToolIds = vi.fn();
+		add({ tools: [{ id: 't1', name: 'Calc' }], onToolIds });
+		openMenu('Add to message');
+		fireEvent.keyDown(await screen.findByRole('menuitem', { name: 'Tools' }), { key: 'ArrowRight' });
+		const calc = await screen.findByRole('menuitemcheckbox', { name: 'Calc' });
+		fireEvent.keyDown(calc, { key: 'Enter' });
+		expect(onToolIds).toHaveBeenCalledExactlyOnceWith(['t1']);
 	});
 });
 
@@ -137,7 +202,7 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 
 	it('is left out when nothing takes a prompt', async () => {
 		wrap(<AttachMenu onFiles={vi.fn()} onWeb={vi.fn()} onItem={vi.fn()} canUpload canWeb notesEnabled={false} />);
-		openMenu('Attach');
+		openMenu('Add to message');
 		await screen.findByRole('menuitem', { name: /Attach knowledge/ });
 		expect(screen.queryByRole('menuitem', { name: /Insert prompt/ })).toBeNull();
 	});
@@ -159,7 +224,7 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 				onPrompt={onPrompt}
 			/>
 		);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
 		expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
 			'/summarySummary',
@@ -185,7 +250,7 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 				onPrompt={vi.fn()}
 			/>
 		);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
 		expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load your prompts.");
 		expect(screen.queryByText(/No saved prompts yet/)).toBeNull();
@@ -205,7 +270,7 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 				onPrompt={vi.fn()}
 			/>
 		);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
 		const link = await screen.findByRole('link', { name: 'Create one in Workspace > Prompts' });
 		expect(link.getAttribute('href')).toBe('/workspace/prompts');
@@ -222,7 +287,7 @@ describe('AttachMenu Insert prompt (docs/plans/skills.md, Phase 1)', () => {
 				onPrompt={vi.fn()}
 			/>
 		);
-		openMenu('Attach');
+		openMenu('Add to message');
 		fireEvent.click(await screen.findByRole('menuitem', { name: /Insert prompt/ }));
 		await screen.findByRole('option');
 		fireEvent.change(screen.getByRole('textbox', { name: 'Search prompts' }), { target: { value: 'zzz' } });

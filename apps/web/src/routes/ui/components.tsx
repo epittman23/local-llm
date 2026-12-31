@@ -87,11 +87,12 @@ import { THEMES, type ThemeId } from '@/lib/theme';
 import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
 import { SubTabs } from '@/routes/admin/AdminLayout';
 import { AgentsList } from '@/routes/chat/AgentsList';
+import { ChatInput } from '@/routes/chat/ChatInput';
 import { ResponseMessage } from '@/routes/chat/ChatMessages';
 import { ComposerSheet } from '@/routes/chat/ComposerSheet';
 import { EffortMenuView } from '@/routes/chat/EffortMenu';
 import { ErrorReply } from '@/routes/chat/ErrorReply';
-import { useAttach } from '@/routes/chat/InputMenus';
+import { AddMenu, useAttach } from '@/routes/chat/InputMenus';
 import { ModelList } from '@/routes/chat/ModelSelector';
 import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
@@ -155,9 +156,51 @@ function ComposerSheetDemo() {
 					onToolIds: setToolIds,
 					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
 					toggles,
-					onToggles: setToggles
+					onToggles: setToggles,
+					defaults: { toolIds: [], toggles: { webSearch: true, imageGeneration: false, codeInterpreter: false } }
 				}}
 				effort={{ models: [], value: undefined, onChange: NOTHING }}
+			/>
+		</>
+	);
+}
+
+/** The real box with a sample model; nothing is sent. */
+function MessageBoxDemo() {
+	const allowed = { canUpload: true, canWeb: true, notesEnabled: true };
+	const attach = useAttach({ ...allowed, onFiles: NOTHING, onWeb: NOTHING, onItem: NOTHING });
+	const [toggles, setToggles] = useState({ webSearch: true, imageGeneration: false, codeInterpreter: true });
+	const [toolIds, setToolIds] = useState<string[]>([]);
+	return (
+		<>
+			{attach.elements}
+			<ChatInput
+				onSubmit={() => false}
+				onStop={NOTHING}
+				generating={false}
+				queued={[]}
+				onRemoveQueued={NOTHING}
+				add={
+					<AddMenu
+						attach={attach}
+						allowed={allowed}
+						tools={{
+							tools: [{ id: 'calc', name: 'Calculator' }],
+							toolIds,
+							onToolIds: setToolIds,
+							buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
+							toggles,
+							onToggles: setToggles,
+							defaults: { toolIds: [], toggles: { webSearch: true, imageGeneration: false, codeInterpreter: true } }
+						}}
+					/>
+				}
+				below={
+					<>
+						<ContextMeter reading={SAMPLE_CONTEXT[0] ?? null} onOpen={NOTHING} />
+						<EffortDemo choices={['low', 'medium', 'high']} start="medium" />
+					</>
+				}
 			/>
 		</>
 	);
@@ -1528,8 +1571,14 @@ export function ContentSection() {
 				</div>
 			</Example>
 			<Example
-				title="How much the model thinks, in the message box"
-				note="An icon alone while the model's default applies, named in its tooltip (ACT-4); a chosen level is written beside it. The menu lists only what the served model supports. A level the model does not offer, kept from another model, turns the warning colour with an alert icon, and its name, tooltip and menu say so in words (COL-3)."
+				title="The message box"
+				note="One line (LAY-10): + at its start, the text, Send at its end. It grows with the text and the buttons stay at its foot. What changes how the message is answered sits under it, at the end, in quiet buttons. Everything that is added or switched is behind +, whose badge counts only what differs from how the chat's model starts: web search is on by default here, so turning it off counts 1."
+			>
+				<MessageBoxDemo />
+			</Example>
+			<Example
+				title="How much the model thinks, under the message box"
+				note="The level in words: what the default stands for when something sets it, else Default effort. The menu lists only what the served model supports. A level the model does not offer, kept from another model, turns the warning colour with an alert icon, and its name, tooltip and menu say so in words (COL-3)."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					<EffortDemo choices={['none', 'low', 'medium', 'high']} />
@@ -1539,13 +1588,13 @@ export function ContentSection() {
 			</Example>
 			<Example
 				title="Behind + on a phone"
-				note="The phone's message box is one pill: this button, the text and Send (LAY-9). The sheet holds what the wide toolbar does; the badge, and the button's name, count the tools that are on. A dialog opened from it gives the focus back to +."
+				note="The phone's message box is one pill: this button, the text and Send (LAY-9). The sheet holds what the wide + menu does; the badge, and the button's name, count only what differs from how the chat's model starts. A dialog opened from it gives the focus back to +."
 			>
 				<ComposerSheetDemo />
 			</Example>
 			<Example
-				title="How much context is used, beside Send"
-				note="The latest request as a ring, where 100% is where earlier steps start to be summarized, or the end of the model's window when compaction is off. From 100% (90% with compaction off) it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. Beside Send it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
+				title="How much context is used, under the message box"
+				note="The latest request as a ring, where 100% is where earlier steps start to be summarized, or the end of the model's window when compaction is off. From 100% (90% with compaction off) it turns the warning colour and says so; at the window, the danger colour. With no known window it shows the tokens alone. There it opens Activity on Context; in a sub-agent's row it is only a picture with a name. Second row: the phone's, in the app bar, with the percentage inside the ring."
 			>
 				<div className="flex flex-wrap items-center gap-4">
 					{SAMPLE_CONTEXT.map((reading) => (

@@ -1,5 +1,5 @@
-import { AlertCircle, ArrowLeft, Check, ChevronDown, Minus, Plus, Star } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, ChevronDown, Minus, Plus, Star } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Tip } from '@/components/common/Tip';
 import { ProfileAvatar } from '@/components/ui/avatar';
@@ -196,15 +196,13 @@ export function ModelSelector({
 	selected,
 	onChange,
 	disabled,
-	compact = false,
 	heading
 }: {
 	models: ChatModel[];
 	selected: string[];
 	onChange: (ids: string[]) => void;
 	disabled?: boolean;
-	compact?: boolean;
-	/** Compact, in the phone's bar: the chat's name, shown over the model's in the one button. */
+	/** In the phone's bar: the chat's name, shown over the model's in the one button. */
 	heading?: string;
 }) {
 	const user = useAuthStore((s) => s.user);
@@ -224,19 +222,17 @@ export function ModelSelector({
 	);
 
 	const [adding, setAdding] = useState(false);
-	/** The slot whose list is open (compact: the slot being changed while the popover is open). */
+	/** The slot being changed while the popover is open. */
 	const [openSlot, setOpenSlot] = useState<number | null>(null);
-	const [compactOpen, setCompactOpen] = useState(false);
+	const [open, setOpen] = useState(false);
 	const slots = adding ? [...selected, ''] : selected;
 	const root = useRef<HTMLDivElement>(null);
-	const addButton = useRef<HTMLButtonElement>(null);
-	const helpId = useId();
 
 	const chosen = selected.filter(Boolean);
 	const isDefault = sameIds(chosen, storedDefault(settings, serverDefault));
 	const makeDefault = () => {
 		setOpenSlot(null);
-		setCompactOpen(false);
+		setOpen(false);
 		update({ models: chosen }).then(
 			() => toast.success('Default model saved'),
 			(e) => toast.error(`${e?.message ?? e}`)
@@ -251,7 +247,7 @@ export function ModelSelector({
 		else onChange(selected.map((s, i) => (i === slot ? id : s)));
 		setAdding(false);
 		setOpenSlot(null);
-		setCompactOpen(false);
+		setOpen(false);
 	};
 	/** A local model that is not served, chosen in a slot: the dialog offers to serve it (#1240). */
 	const [serving, setServing] = useState<{ model: ChatModel; slot: number } | null>(null);
@@ -264,7 +260,7 @@ export function ModelSelector({
 		serveOpener.current = list ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(list.id)}"]`) : null;
 		setAdding(false);
 		setOpenSlot(null);
-		setCompactOpen(false);
+		setOpen(false);
 		setServing({ model, slot });
 		setServeOpen(true);
 	};
@@ -292,8 +288,8 @@ export function ModelSelector({
 		else onChange(selected.filter((_, i) => i !== slot));
 	};
 	const extrasFor = (slot: number): Extra[] => [
-		...(compact && multiple && !adding && selected.length === 1
-			? [{ id: 'add', label: 'Add model', icon: <Plus aria-hidden />, onSelect: startAdding }]
+		...(multiple && !adding && selected.length === 1
+			? [{ id: 'add', label: 'Add another model', icon: <Plus aria-hidden />, onSelect: startAdding }]
 			: []),
 		...(!isDefault && chosen.length > 0 && slot < selected.length
 			? [{ id: 'default', label: 'Make default', icon: <Star aria-hidden />, onSelect: makeDefault }]
@@ -303,233 +299,145 @@ export function ModelSelector({
 	// Opened from elsewhere (the shortcut, "Try another model"); only a picker on screen answers.
 	const request = useModelPickerStore((s) => s.request);
 	const seen = useRef(useModelPickerStore.getState().request?.n ?? 0);
-	const latest = useRef({ disabled, compact, count: selected.length });
-	latest.current = { disabled, compact, count: selected.length };
+	const latest = useRef({ disabled, count: selected.length });
+	latest.current = { disabled, count: selected.length };
 	useEffect(() => {
 		if (!request || request.n <= seen.current) return;
 		seen.current = request.n;
 		const l = latest.current;
 		if (l.disabled || !onScreen(root.current)) return;
 		setOpenSlot(Math.max(0, Math.min(request.index, l.count - 1)));
-		if (l.compact) setCompactOpen(true);
+		setOpen(true);
 	}, [request]);
 
 	const nameOf = (id: string) => visible.find((m) => m.id === id)?.name ?? (id || 'Choose a model');
 	const tip = chord ? `Choose a model (${chord})` : 'Choose a model';
 
-	if (compact) {
-		const label = chosen.length > 1 ? `${chosen.length} models` : nameOf(selected[0] ?? '');
-		// One slot: its list at once. Several: the slots first, until one is being changed.
-		const editing = slots.length === 1 ? 0 : openSlot;
-		return (
-			<div ref={root} className="flex min-w-0">
-				<Popover
-					open={compactOpen}
-					onOpenChange={(o) => {
-						setCompactOpen(o);
-						setOpenSlot(null);
-						if (!o) setAdding(false);
-					}}
-				>
-					{/* The chip's name may be cut short: the tooltip and the open list give it whole (TYP-7). */}
-					<Tip content={`${label}. ${tip}`}>
-						<PopoverTrigger asChild>
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								disabled={disabled}
-								className={cn(
-									'min-w-0 shrink',
-									heading === undefined
-										? 'max-w-40'
-										: 'h-11 max-w-full flex-col items-start justify-center gap-0 px-2 disabled:opacity-100'
-								)}
-								aria-label={heading === undefined ? `Model: ${label}` : `Model: ${label}. ${heading}`}
-								aria-invalid={selected.includes('') || undefined}
-							>
-								{heading !== undefined && (
-									<span className="text-body text-foreground-strong font-title max-w-full truncate" title={heading}>
-										{heading}
-									</span>
-								)}
-								<span
-									className={cn(
-										'flex max-w-full min-w-0 items-center gap-1',
-										heading !== undefined && (disabled ? 'text-foreground-disabled' : 'text-foreground-muted')
-									)}
-								>
-									<span className="truncate">{label}</span>
-									<ChevronDown aria-hidden className="size-4 shrink-0" />
-								</span>
-							</Button>
-						</PopoverTrigger>
-					</Tip>
-					<PopoverContent
-						side={heading === undefined ? 'top' : 'bottom'}
-						align="start"
-						className="w-80 max-w-[calc(100vw-2rem)] gap-1 p-1.5"
-					>
-						{editing !== null ? (
-							<>
-								{slots.length > 1 && (
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										className="self-start"
-										onClick={() => {
-											setAdding(false);
-											setOpenSlot(null);
-										}}
-									>
-										<ArrowLeft aria-hidden /> All models
-									</Button>
-								)}
-								<ModelList
-									models={visible}
-									value={slots[editing] ?? ''}
-									onPick={(id) => pick(editing, id)}
-									onServe={(m) => serve(editing, m)}
-									extras={extrasFor(editing)}
-								/>
-							</>
-						) : (
-							<div className="flex flex-col gap-1">
-								<ul aria-label="Models in this chat" className="flex flex-col gap-1">
-									{withKeys(selected).map(({ id, i, key }) => {
-										const m = visible.find((x) => x.id === id);
-										return (
-											<li key={key} className="flex items-center gap-1">
-												<RowButton
-													className="flex items-center gap-2 px-2 py-1.5"
-													aria-label={`Change model ${i + 1}: ${nameOf(id)}`}
-													onClick={() => setOpenSlot(i)}
-												>
-													{m ? <ModelRow model={m} /> : <span className="flex-1 text-danger">{nameOf(id)}</span>}
-												</RowButton>
-												{i > 0 && (
-													<Button
-														type="button"
-														variant="ghost"
-														size="icon-sm"
-														aria-label={`Remove model ${i + 1}`}
-														onClick={() => remove(i)}
-													>
-														<Minus aria-hidden />
-													</Button>
-												)}
-											</li>
-										);
-									})}
-								</ul>
-								<div className="flex flex-wrap gap-1 border-t border-border-divider pt-1">
-									{multiple && (
-										<Button type="button" variant="ghost" size="sm" onClick={startAdding}>
-											<Plus aria-hidden /> Add model
-										</Button>
-									)}
-									{!isDefault && chosen.length > 0 && (
-										<Button type="button" variant="ghost" size="sm" onClick={makeDefault}>
-											<Star aria-hidden /> Make default
-										</Button>
-									)}
-								</div>
-							</div>
-						)}
-					</PopoverContent>
-				</Popover>
-				{serveDialog}
-			</div>
-		);
-	}
-
+	// A slot with no model is an error the button says in words (FRM-2).
+	const label =
+		selected.includes('') || chosen.length < 2
+			? nameOf(selected.includes('') ? '' : (selected[0] ?? ''))
+			: `${chosen.length} models`;
+	// One slot: its list at once. Several: the slots first, until one is being changed.
+	const editing = slots.length === 1 ? 0 : openSlot;
 	return (
-		// The start inset keeps the first row clear of the shell's floating menu
-		// button on a short phone screen (AppShell, A11Y-5).
-		<div ref={root} className="flex min-w-0 flex-col items-start gap-0.5 ps-[var(--shell-menu-inset,0px)]">
-			{slots.map((id, idx) => {
-				const stored = idx < selected.length;
-				const invalid = stored && !id && openSlot !== idx;
-				return (
-					// Keyed by position: choosing another model keeps the row, and focus returns to its picker.
-					<div key={idx} className="flex max-w-full flex-col items-start">
-						<div className="flex max-w-full items-center gap-1">
-							<Popover
-								open={openSlot === idx}
-								onOpenChange={(o) => {
-									setOpenSlot(o ? idx : null);
-									if (o || stored) return;
-									// The added row goes: focus returns to what added it (NAV-4), once the list has closed.
-									setAdding(false);
-									setTimeout(() => addButton.current?.focus(), 0);
-								}}
+		<div ref={root} className="flex min-w-0">
+			<Popover
+				open={open}
+				onOpenChange={(o) => {
+					setOpen(o);
+					setOpenSlot(null);
+					if (!o) setAdding(false);
+				}}
+			>
+				{/* The chip's name may be cut short: the tooltip and the open list give it whole (TYP-7). */}
+				<Tip content={`${label}. ${tip}`}>
+					<PopoverTrigger asChild>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={disabled}
+							className={cn(
+								'min-w-0 shrink',
+								heading === undefined
+									? 'max-w-64 font-normal'
+									: 'h-11 max-w-full flex-col items-start justify-center gap-0 px-2 disabled:opacity-100'
+							)}
+							aria-label={heading === undefined ? `Model: ${label}` : `Model: ${label}. ${heading}`}
+							aria-invalid={selected.includes('') || undefined}
+						>
+							{heading !== undefined && (
+								<span className="text-body text-foreground-strong font-title max-w-full truncate" title={heading}>
+									{heading}
+								</span>
+							)}
+							<span
+								className={cn(
+									'flex max-w-full min-w-0 items-center gap-1',
+									heading !== undefined && (disabled ? 'text-foreground-disabled' : 'text-foreground-muted')
+								)}
 							>
-								<Tip content={idx === 0 ? tip : undefined}>
-									<PopoverTrigger asChild>
-										<Button
-											type="button"
-											id={idx === 0 ? 'model-selector-model-button' : undefined}
-											disabled={disabled}
-											variant="ghost"
-											className="text-title min-w-0 shrink"
-											aria-label={`Model: ${nameOf(id)}`}
-											aria-invalid={invalid || undefined}
-											aria-describedby={invalid ? `${helpId}-${idx}` : undefined}
-										>
-											<span className="truncate">{nameOf(id)}</span>
-											<ChevronDown aria-hidden className="size-4 shrink-0" />
-										</Button>
-									</PopoverTrigger>
-								</Tip>
-								<PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-1.5">
-									<ModelList
-										models={visible}
-										value={id}
-										onPick={(m) => pick(idx, m)}
-										onServe={(m) => serve(idx, m)}
-										extras={extrasFor(idx)}
-									/>
-								</PopoverContent>
-							</Popover>
-							{idx === 0 && multiple && (
-								<Tip content="Add model">
-									<Button
-										ref={addButton}
-										type="button"
-										aria-label="Add model"
-										variant="ghost"
-										size="icon-xs"
-										disabled={disabled}
-										onClick={startAdding}
-									>
-										<Plus aria-hidden className="size-3.5" />
-									</Button>
-								</Tip>
+								<span className="truncate">{label}</span>
+								<ChevronDown aria-hidden className="size-4 shrink-0" />
+							</span>
+						</Button>
+					</PopoverTrigger>
+				</Tip>
+				<PopoverContent
+					side={heading === undefined ? 'top' : 'bottom'}
+					align={heading === undefined ? 'end' : 'start'}
+					className="w-80 max-w-[calc(100vw-2rem)] gap-1 p-1.5"
+				>
+					{editing !== null ? (
+						<>
+							{slots.length > 1 && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="self-start"
+									onClick={() => {
+										setAdding(false);
+										setOpenSlot(null);
+									}}
+								>
+									<ArrowLeft aria-hidden /> All models
+								</Button>
 							)}
-							{idx > 0 && (
-								<Tip content="Remove model">
-									<Button
-										type="button"
-										aria-label="Remove model"
-										variant="ghost"
-										size="icon-xs"
-										disabled={disabled}
-										onClick={() => remove(idx)}
-									>
-										<Minus aria-hidden className="size-3.5" />
+							<ModelList
+								models={visible}
+								value={slots[editing] ?? ''}
+								onPick={(id) => pick(editing, id)}
+								onServe={(m) => serve(editing, m)}
+								extras={extrasFor(editing)}
+							/>
+						</>
+					) : (
+						<div className="flex flex-col gap-1">
+							<ul aria-label="Models in this chat" className="flex flex-col gap-1">
+								{withKeys(selected).map(({ id, i, key }) => {
+									const m = visible.find((x) => x.id === id);
+									return (
+										<li key={key} className="flex items-center gap-1">
+											<RowButton
+												className="flex items-center gap-2 px-2 py-1.5"
+												aria-label={`Change model ${i + 1}: ${nameOf(id)}`}
+												onClick={() => setOpenSlot(i)}
+											>
+												{m ? <ModelRow model={m} /> : <span className="flex-1 text-danger">{nameOf(id)}</span>}
+											</RowButton>
+											{i > 0 && (
+												<Button
+													type="button"
+													variant="ghost"
+													size="icon-sm"
+													aria-label={`Remove model ${i + 1}`}
+													onClick={() => remove(i)}
+												>
+													<Minus aria-hidden />
+												</Button>
+											)}
+										</li>
+									);
+								})}
+							</ul>
+							<div className="flex flex-wrap gap-1 border-t border-border-divider pt-1">
+								{multiple && (
+									<Button type="button" variant="ghost" size="sm" onClick={startAdding}>
+										<Plus aria-hidden /> Add another model
 									</Button>
-								</Tip>
-							)}
+								)}
+								{!isDefault && chosen.length > 0 && (
+									<Button type="button" variant="ghost" size="sm" onClick={makeDefault}>
+										<Star aria-hidden /> Make default
+									</Button>
+								)}
+							</div>
 						</div>
-						{invalid && (
-							<p id={`${helpId}-${idx}`} className="flex items-center gap-1 px-3 text-caption text-danger">
-								<AlertCircle aria-hidden className="size-3.5" /> Choose a model or remove this one
-							</p>
-						)}
-					</div>
-				);
-			})}
+					)}
+				</PopoverContent>
+			</Popover>
 			{serveDialog}
 		</div>
 	);

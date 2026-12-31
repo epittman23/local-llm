@@ -10,11 +10,12 @@ import { EffortMenu, useForeignEffort } from './EffortMenu';
 import {
 	type Attach,
 	type AttachAllowed,
-	type IntegrationsMenu,
+	addName,
 	LibraryItems,
 	offeredFeatures,
+	switchesChanged,
 	ToolSwitches,
-	toolsOn
+	type ToolsProps
 } from './InputMenus';
 
 const TILE = 'h-auto min-h-18 flex-col gap-1 rounded-2xl px-1 py-2';
@@ -30,8 +31,8 @@ function Tile({ Icon, label, ...props }: { Icon: LucideIcon; label: string } & C
 
 /**
  * The phone's one button beside the message (LAY-9): what the wide composer's
- * toolbar holds, in a sheet from the bottom. Its badge counts the tools that
- * are on, so what goes with a message still shows with the sheet closed.
+ * toolbar holds, in a sheet from the bottom. Its badge counts what
+ * differs from how the chat's model starts, as the wide + does.
  */
 export function ComposerSheet({
 	attach,
@@ -42,14 +43,14 @@ export function ComposerSheet({
 	/** `useAttach`, with its elements rendered by the page: they outlive this sheet, and a turn of the phone. */
 	attach: Attach;
 	allowed: AttachAllowed;
-	tools: ComponentProps<typeof IntegrationsMenu>;
+	tools: ToolsProps;
 	effort: ComponentProps<typeof EffortMenu>;
 }) {
 	const [open, setOpen] = useState(false);
 	const ids = useId();
 	const { tools, toolIds, onToolIds, buttons, toggles, onToggles } = toolsProps;
 	const features = offeredFeatures(buttons);
-	const on = toolsOn(toolsProps);
+	const changed = switchesChanged(toolsProps);
 	const foreign = useForeignEffort(effort);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const afterClose = useRef<(() => void) | null>(null);
@@ -63,7 +64,6 @@ export function ComposerSheet({
 		afterClose.current = act;
 		setOpen(false);
 	};
-	const name = ['Add to message', on > 0 && `${on} ${on === 1 ? 'tool' : 'tools'} on`, foreign].filter(Boolean);
 	return (
 		<>
 			<Sheet open={open} onOpenChange={setOpen}>
@@ -74,7 +74,7 @@ export function ComposerSheet({
 						variant="secondary"
 						size="icon"
 						className="relative rounded-full"
-						aria-label={name.join(', ')}
+						aria-label={addName(changed, foreign)}
 					>
 						<Plus aria-hidden className="size-5" />
 						{foreign ? (
@@ -83,9 +83,9 @@ export function ComposerSheet({
 								className="text-warning bg-surface-1 absolute -top-0.5 -right-0.5 size-4 rounded-full"
 							/>
 						) : (
-							on > 0 && (
+							changed > 0 && (
 								<Badge data-numeric className="absolute -top-0.5 -right-0.5 h-4 min-w-4 justify-center px-1">
-									{on}
+									{changed}
 								</Badge>
 							)
 						)}

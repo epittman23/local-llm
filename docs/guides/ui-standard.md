@@ -354,16 +354,30 @@ that edge's token to its offset.
 **LAY-9. On a phone the chat gives its height to the messages.** The message
 box is one pill, about 54 px tall while empty: a round **+**, the text, a round
 Send. It grows with the text, the buttons staying at its foot, and shrinks
-after sending. Everything the wide toolbar holds is behind **+**, in a sheet
+after sending. Everything the wide **+** menu holds is behind **+**, in a sheet
 from the bottom (`ComposerSheet`): tiles for what is attached, a switch per
 feature, and rows for Tools and Reasoning effort. Its badge, and its name,
-say how many tools are on; when the chosen effort is not offered (CNT-8) a
+say how many of the switches and tools differ from the chat's default (LAY-10); when the chosen effort is not offered (CNT-8) a
 warning icon takes the badge's place and the name says both. The app bar
 names the chat over its model in one button that opens the model picker
 (`ShellBarHeading`), then holds the context circle (CNT-7) and the chat's
 menu, whose first items are New chat and Activity; a dot on it, and its
 description, say that the chat's parameters differ from the defaults.
 Activity has its own button only while sub-agents run, to count them. The bar's buttons are round and outlined.
+
+**LAY-10. From 768 px the message box is one line, and a new chat has it in the
+middle.** **+** at its start, the text, Send at its end; it grows with the
+text, the buttons staying at its foot. **+** opens one menu: what to attach, a
+check item per feature, and the tools in a submenu (`AddMenu`). Its badge
+counts only the switches and tools that differ, on or off, from what the
+chat's model starts with, so an untouched chat shows none; the button's name
+says it in words. Under the box, at its end, a quiet row holds the context
+meter (CNT-7), the model and the effort (CNT-8). The top bar holds the chat's
+title and menu at the start, and Activity at the end. A new chat shows
+"Welcome, <name>", the box and the model's suggested prompts, if any, in the
+middle; the first message moves the box to the bottom. It stays one mounted
+element, so its text and focus are kept. A folder's page keeps the box at the
+bottom, below its chats.
 
 **SHP-1. A corner says what kind of thing something is.** 4 px (`rounded`):
 checkboxes, inline code. 8 px (`rounded-lg`): buttons, fields, menu items.
@@ -1036,8 +1050,8 @@ state as a word before each step, and the step in progress carries
 (LAY-3). It starts collapsed at phone width and once the plan is finished,
 and keeps the person's choice per chat.
 
-**CNT-7. How much context is used sits beside Send.** A ghost button
-at the end of the composer's toolbar: a 20 px ring whose arc is the latest
+**CNT-7. How much context is used sits under the message box.** A ghost button
+at the start of the row there (LAY-10): a 20 px ring whose arc is the latest
 request's share, from the top, over a `--border-divider` track, then the
 percentage in tabular figures. **100% is where compaction starts**, not the
 end of the model's window, which it always comes before; with compaction off,
@@ -1052,10 +1066,10 @@ known window there is no ring, only the tokens used (short on a phone:
 parts as a stacked bar in the series colours in order (COL-8) with a list
 naming each, the model's full window, and whether the size was measured or estimated (the parts are always estimates).
 
-**CNT-8. How much the model thinks is an icon in the composer's toolbar**, and
+**CNT-8. How much the model thinks is written under the message box**, and in
 a row of the **+** sheet on a phone (LAY-9). A
-ghost button after the integrations: the `Brain` icon alone while the default
-applies, with the chosen level written beside it otherwise. Its menu lists
+ghost button after the model: the level, or the one the default stands for
+when something sets one, or else "Default effort"; its name says which. Its menu lists
 Default, naming the level it stands for when something sets one, then only
 what the model offers; with nothing to offer there is no button. A level the
 model does not offer is kept and shown, never changed silently: in

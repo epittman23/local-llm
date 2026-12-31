@@ -50,7 +50,11 @@ function Composer({ effort, allowed }: { effort?: string; allowed?: Partial<Prop
 					onToolIds,
 					buttons: { webSearch: true, imageGeneration: false, codeInterpreter: true },
 					toggles,
-					onToggles
+					onToggles,
+					defaults: {
+						toolIds: [],
+						toggles: { webSearch: true, imageGeneration: false, codeInterpreter: false }
+					}
 				}}
 				effort={{ models: [{ id: 'm', name: 'M' }], value, onChange }}
 			/>
@@ -74,10 +78,10 @@ const open = () => {
 };
 
 describe('ComposerSheet', () => {
-	it('counts what is on, in its badge and its name, and switches it in the sheet', async () => {
+	it('counts what differs from the default, in its badge and its name, and switches it in the sheet', async () => {
 		show();
-		expect(plus()).toHaveAccessibleName('Add to message, 1 tool on');
-		expect(plus()).toHaveTextContent('1');
+		expect(plus()).toHaveAccessibleName('Add to message');
+		expect(plus()).toHaveTextContent('');
 		const sheet = open();
 		// Only what the model and the server offer.
 		expect(sheet.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual([
@@ -85,10 +89,10 @@ describe('ComposerSheet', () => {
 			'Code interpreter'
 		]);
 		fireEvent.click(sheet.getByRole('switch', { name: 'Code interpreter' }));
-		expect(plus()).toHaveAccessibleName('Add to message, 2 tools on');
+		expect(plus()).toHaveAccessibleName('Add to message, 1 changed from the default');
 		fireEvent.keyDown(sheet.getByRole('button', { name: 'Tools: none on' }), { key: 'Enter' });
-		fireEvent.click(await screen.findByRole('switch', { name: 'Calculator' }));
-		expect(plus()).toHaveAccessibleName('Add to message, 3 tools on');
+		fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Calculator' }));
+		expect(plus()).toHaveAccessibleName('Add to message, 2 changed from the default');
 	});
 
 	it('closes itself for what opens elsewhere, and disables what is not allowed', async () => {
@@ -127,6 +131,6 @@ describe('ComposerSheet', () => {
 		const row = open().getByRole('button', { name: /^Reasoning effort: Max, not offered for this model/ });
 		fireEvent.keyDown(row, { key: 'Enter' });
 		fireEvent.click(await screen.findByRole('menuitemradio', { name: 'High' }));
-		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message, 1 tool on'));
+		await waitFor(() => expect(plus()).toHaveAccessibleName('Add to message'));
 	});
 });

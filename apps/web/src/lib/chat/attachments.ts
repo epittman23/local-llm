@@ -70,6 +70,29 @@ export function modelDefaults(
 	};
 }
 
+/**
+ * What a new chat with this model starts with, every switch decided: the
+ * model's own defaults, web search always on where the person asked for that,
+ * and off where nothing says. The + button counts what differs from it.
+ */
+export function defaultSwitches(
+	model: ModelLike | undefined,
+	knownToolIds: string[],
+	savedTools: string[] | undefined,
+	buttons: FeatureButtons,
+	webSearchAlways: boolean
+) {
+	const d = modelDefaults(model, knownToolIds, savedTools, buttons);
+	return {
+		toolIds: d.toolIds,
+		toggles: {
+			webSearch: (webSearchAlways && buttons.webSearch) || Boolean(d.webSearch),
+			imageGeneration: Boolean(d.imageGeneration),
+			codeInterpreter: Boolean(d.codeInterpreter)
+		}
+	};
+}
+
 export const isImageFile = (f: Pick<ChatFile, 'type' | 'content_type'>) =>
 	f.type === 'image' || (f.content_type ?? '').startsWith('image/');
 
