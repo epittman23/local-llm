@@ -907,25 +907,27 @@ conversation (`metadata['files']`, then the uploaded images in its messages,
 where the model's prompt says they are.
 
 Which files: the files on the current message path that the calling user
-may read (`has_access_to_file`, or their own), checked again on every call
-because the list comes from the request; only uploaded files count
-(knowledge bases, web results and images given by address are not files on
-disk), each file id once. Images are listed apart because `files` is also what
-document search reads, and an image has no text to search: the server takes
-their ids from the messages (`_message_image_files` in `utils/middleware.py`)
-before older ones are compacted away. A saved chat's sandbox is usable only by its owner, and by an
-admin while admin chat access is on (Q14); an admin's call copies only the
-files the chat's owner may read too, so none of the admin's own files
-lands in the owner's workspace, and when the owner cannot be looked up
-nothing is copied. An unsaved chat's sandbox belongs to the chat and the
-user together (Q12). At most 100 files, from the first 200 distinct ids
-listed (so a long list costs a bounded number of lookups), 50 MiB each and
-200 MiB together; every file left out gets a note in the `bash` result's
-stderr, repeated on every call while it applies (`view` returns only the
-file). Each file keeps its base name, with control and format characters
-removed, `.` and `..` replaced by the file's id, cut to 255 bytes of
-UTF-8, and made unique as `name (n).ext`, so no name can make the copy
-fail.
+may read (`has_access_to_file`, or their own), checked again on every
+call because the list comes from the request; only uploaded files count
+(knowledge bases, web results and images given by address are not files
+on disk), each file id once. Images are listed apart because `files` is
+also what document search reads, and an image has no text to search: the
+server takes their ids from the messages (`_message_image_files` in
+`utils/middleware.py`) before older ones are compacted away. A temporary
+chat's attachments are inside its messages, with no stored file, so none
+are copied. A saved chat's sandbox is usable only by its owner, and by
+an admin while admin chat access is on (Q14); an admin's call copies
+only the files the chat's owner may read too, so none of the admin's own
+files lands in the owner's workspace, and when the owner cannot be
+looked up nothing is copied. An unsaved chat's sandbox belongs to the
+chat and the user together (Q12). At most 100 files, from the first 200
+distinct ids listed (so a long list costs a bounded number of lookups),
+50 MiB each and 200 MiB together; every file left out gets a note in the
+`bash` result's stderr, repeated on every call while it applies (`view`
+returns only the file). Each file keeps its base name, with control and
+format characters removed, `.` and `..` replaced by the file's id, cut
+to 255 bytes of UTF-8, and made unique as `name (n).ext`, so no name can
+make the copy fail.
 
 How: `/workspace/uploads` is a read-only bind mount of
 `DATA_DIR/sandbox/uploads/<key>`, outside the workspace volume, which the

@@ -2606,10 +2606,11 @@ _FILE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 def _message_image_files(messages: list[dict]) -> list[dict]:
     """The uploaded images in the user messages, as file items for the sandbox's upload sync, each id once.
 
-    An uploaded image travels as an image_url part whose url is its file id,
-    from the stored history and from the page alike. The page leaves images
+    In a saved chat an attached image is an image_url part whose url is its
+    file id. A temporary chat uploads nothing: its images are data URLs in the
+    message, with no file to copy, so its sandbox does not get them. The page leaves images
     out of `files`, which is what document search reads, so this is where
-    the sandbox learns of them. A data URL or a web address is no file here.
+    the sandbox learns of them. A web address is no file here either.
     Whether the user may read each one is checked at the sync.
     """
     ids: dict[str, None] = {}

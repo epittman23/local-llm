@@ -1041,7 +1041,7 @@ def test_uploaded_images_in_the_stored_history_reach_the_sandbox_but_not_documen
     assert not observed['metadata']['files']
 
 
-def test_uploaded_images_a_temporary_chat_sends_reach_the_sandbox(monkeypatch):
+def test_only_file_ids_in_the_requests_own_messages_count_each_once(monkeypatch):
     content = [
         {'type': 'text', 'text': 'Look'},
         _image_part(PICTURE),
