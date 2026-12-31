@@ -80,7 +80,7 @@ test('/compact says why it did nothing', async ({ page }) => {
 	const box = page.getByRole('textbox', { name: 'Message' });
 	for (const said of [
 		'There is nothing to compact yet.',
-		'Context compaction is turned off. An admin can turn it on in Admin > Settings > Chats.',
+		'Context compaction is off. Turn it on in Admin > Settings > Tasks & prompts.',
 		'The chat could not be compacted'
 	]) {
 		await box.fill('/compact');

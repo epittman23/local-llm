@@ -242,8 +242,12 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
 
     summary, new_steps_summary = await asyncio.gather(summarize_history(), summarize_reply())
 
-    # The reply may have been edited meanwhile: its steps are then left as they are now stored.
-    stored = (await Chats.get_messages_map_by_chat_id(chat.id) or messages_map).get(reply['id']) if reply else None
+    # The chat may have changed meanwhile. Storing on a deleted message would make a new, empty one.
+    now = await Chats.get_messages_map_by_chat_id(chat.id) or {}
+    if recent_messages[0]['id'] not in now:
+        raise ValueError('the last question was deleted while the chat was compacted')
+    # An edited reply's steps are left as they are now stored.
+    stored = now.get(reply['id']) if reply else None
     context = None
     if reply and stored and all(stored.get(key) == reply.get(key) for key in ('content', 'output')):
         update = {'content': reply.get('content')}

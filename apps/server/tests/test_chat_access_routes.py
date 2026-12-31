@@ -555,5 +555,8 @@ def test_a_compaction_that_fails_is_a_502_and_leaves_the_chat(client, monkeypatc
 
     r = client.post(f'/chats/{chat_id}/compact', json={'model': 'm'}, headers=people.owner.headers)
 
-    assert (r.status_code, r.json()['detail']) == (502, 'The chat was not compacted: no summary could be written.')
+    assert (r.status_code, r.json()['detail']) == (
+        502,
+        'The chat was not compacted: no summary could be written or stored.',
+    )
     assert _run(Chats.get_chat_by_id(chat_id)).chat == before

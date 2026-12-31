@@ -733,4 +733,31 @@ describe('ChatInput: "/" lists and runs the page’s commands', () => {
 		input({ busy: 'Summarizing earlier messages…' });
 		expect(screen.getByRole('status').textContent).toBe('Summarizing earlier messages…');
 	});
+
+	it('does not run for Enter on a bare "/", until an arrow key picks it', async () => {
+		const { run, view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/');
+		await screen.findByRole('status');
+		expect(screen.getByRole('option').getAttribute('aria-selected')).toBe('false');
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(run).not.toHaveBeenCalled();
+		expect(view.onSubmit).toHaveBeenCalledWith('/', []);
+
+		type(view.box(), '/');
+		fireEvent.keyDown(view.box(), { key: 'ArrowDown' });
+		fireEvent.keyDown(view.box(), { key: 'Enter' });
+		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it('comes after a skill whose own name starts with what is typed', async () => {
+		vi.mocked(getSkills).mockResolvedValue([
+			{ id: 'code-review', name: 'Code Review', description: 'Review' }
+		] as never);
+		const { view } = withCompact();
+		view.box().focus();
+		type(view.box(), '/c');
+		await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+		expect(screen.getAllByRole('option')[0].textContent).toContain('/code-review');
+	});
 });

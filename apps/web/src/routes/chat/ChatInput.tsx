@@ -233,7 +233,7 @@ export const ChatInput = forwardRef<
 		sent.current = null;
 	}, [generating, signedOut]);
 	const [cursor, setCursor] = useState(0);
-	const [selected, setSelected] = useState(0);
+	const [selected, setSelected] = useState<number | null>(null);
 	const [dismissed, setDismissed] = useState<string | null>(null);
 	const [variables, setVariables] = useState<{ vars: Record<string, any>; text: string } | null>(null);
 	const [picked, setPicked] = useState<PickedSkill[]>([]);
@@ -316,7 +316,7 @@ export const ChatInput = forwardRef<
 		if (!active) return [];
 		const query = active.query.toLowerCase();
 		if (active.trigger === '/') {
-			// A command being typed by its name comes first; after a bare "/" the skills do.
+			// Skills come first, unless only a command's name starts with what is typed, or is it.
 			const named: Suggestion[] = commands
 				.filter((c) => c.name.startsWith(query))
 				.map((c) => ({ kind: 'command', key: `/${c.name}`, label: `/${c.name}`, detail: c.detail, command: c }));
@@ -334,7 +334,9 @@ export const ChatInput = forwardRef<
 					detail: (s.description ?? '').split('\n')[0] || s.name,
 					skill: { id: s.id, name: s.name }
 				}));
-			return query ? [...named, ...found] : [...found, ...named];
+			const exact = commands.some((c) => c.name === query);
+			const skillNamed = found.some((s) => s.key.toLowerCase().startsWith(query));
+			return exact || !skillNamed ? [...named, ...found] : [...found, ...named];
 		}
 		if (active.trigger === '@')
 			return models
@@ -366,12 +368,14 @@ export const ChatInput = forwardRef<
 		}));
 	}, [active, skills.data, picked, models, knowledge.data, commands]);
 
-	useEffect(() => setSelected(0), [active?.trigger, active?.query]);
+	useEffect(() => setSelected(null), [active?.trigger, active?.query]);
 	// The list can shrink without the query changing (the knowledge search
 	// answering after its debounce, the models list changing), so the selection
 	// is kept within it (#623), as the channel composer's is (#256), and the
 	// arrow keys step from what is highlighted.
-	const highlighted = Math.min(selected, suggestions.length - 1);
+	// A command is not highlighted for a bare "/": Enter would then run it unasked.
+	const first = suggestions[0]?.kind === 'command' && !active?.query ? -1 : 0;
+	const highlighted = Math.min(selected ?? first, suggestions.length - 1);
 
 	// A trigger with nothing to offer says so in one row, once its list has loaded (STA-2), and
 	// tells "none yet" from "none match" (STA-3, #1083). Escape closes it; Enter still sends.
@@ -730,7 +734,7 @@ export const ChatInput = forwardRef<
 										);
 										return;
 									}
-									if (e.key === 'Enter' || e.key === 'Tab') {
+									if ((e.key === 'Enter' || e.key === 'Tab') && highlighted >= 0 && !e.nativeEvent.isComposing) {
 										e.preventDefault();
 										pick(suggestions[highlighted]);
 										return;

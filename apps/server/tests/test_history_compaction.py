@@ -372,7 +372,7 @@ def test_a_failed_summary_keeps_the_messages_and_the_last_summary_and_says_so(co
 def compact_now(monkeypatch):
     """Runs compact_chat_branch on a chat of `messages`; returns its result and the messages as then stored."""
 
-    def run(messages, *, enable=True, edited=None, summary='S', context=None):
+    def run(messages, *, enable=True, edited=None, deleted=False, summary='S', context=None):
         ids = [f'm{i}' for i in range(len(messages))]
         stored = {
             i: {**m, 'id': i, 'parentId': ids[n - 1] if n else None, 'childrenIds': ids[n + 1 : n + 2]}
@@ -394,6 +394,8 @@ def compact_now(monkeypatch):
             return 8000
 
         async def completion(*args):
+            if deleted:
+                stored.clear()
             if edited:
                 stored[ids[-1]] = {**stored[ids[-1]], 'content': edited}
             return summary
@@ -402,13 +404,14 @@ def compact_now(monkeypatch):
             return dict(stored)
 
         async def upsert(chat_id, message_id, data, touch=True):
-            stored[message_id] = {**stored[message_id], **data}
+            stored[message_id] = {**stored.get(message_id, {}), **data}  # makes a missing one, as the real one does
 
         monkeypatch.setattr(cc, '_load_config', config)
         monkeypatch.setattr(cc, 'context_window', window)
         monkeypatch.setattr(cc, '_summary_completion', completion)
         monkeypatch.setattr(cc.Chats, 'get_messages_map_by_chat_id', messages_map)
         monkeypatch.setattr(cc.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
+        run.stored = stored
         return asyncio.run(cc.compact_chat_branch(None, None, chat, 'm', MODELS)), list(stored.values())
 
     return run
@@ -508,3 +511,9 @@ def test_an_edited_answers_old_reading_does_not_count_after_the_summary(compact_
     _, stored = compact_now(chat, edited='my edit')
 
     assert (stored[2]['contextSummary'], stored[3].get('context')) == ('S', None)
+
+
+def test_a_question_deleted_meanwhile_is_not_made_again(compact_now):
+    with pytest.raises(ValueError, match='deleted'):
+        compact_now([user('a'), reply(), user('b'), reply()], deleted=True)
+    assert compact_now.stored == {}

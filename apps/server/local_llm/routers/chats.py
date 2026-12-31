@@ -1083,7 +1083,7 @@ async def compact_chat_by_id(
         log.exception('Compacting chat %s failed', id)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail='The chat was not compacted: no summary could be written.',
+            detail='The chat was not compacted: no summary could be written or stored.',
         ) from e
     result['context_usage'] = await get_chat_context_usage(chat, model_id)
     if result.get('compacted'):
