@@ -178,8 +178,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   reply running no step shows as in progress: one a Stop, a failure or a
   stopped sub-agent left so reads as to do (display only; the stored plan
   keeps it, so a reply that goes on shows it in progress again). The whole
-  plan is also Activity's Plan tab, which says when a chat has
-  none. In the reply the calls are one line
+  plan is also Activity's first section, which a chat
+  without one does not have. In the reply the calls are one line
   each ("Made a plan of 7 steps", "Step 3 done"). A sub-agent keeps its own
   plan, with the same tools and note, in its own chat, never the parent's. The model is told when and how to plan by
   the tools' descriptions and a short system-message note sent only when
@@ -240,29 +240,29 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   model entry's Context window; with neither, the meter shows the tokens
   alone and no ring. On a phone it is a circle at the top right, with the
   percentage inside, beside the chat's menu. From 100% (from 90% with compaction off) it turns the warning colour and says
-  so; at the window, the danger colour. Clicking it opens the chat
-  sidebar on its Context tab, which shows the numbers and the request's
+  so; at the window, the danger colour. Clicking it opens Activity
+  at its Context section, which shows the numbers and the request's
   parts (system prompt, tool definitions, earlier messages, this reply's
   steps, the summary of earlier steps). The latest reading is
   stored on a reply that finishes, so a chat opened later shows it (a
   stopped, failed or paused reply keeps none); a sub-agent's chat
   shows its own.
 - **Activity, the chat's side panel.** One button on the right of the chat header, on
-  every chat, opens a side panel with everything about the chat, a tab
-  each: Plan, Agents, Files, Context and Controls
-  (docs/plans/chat-sidebar.md). Its badge counts the running sub-agents,
-  and its name and tooltip then say so ("2 agents running"), else
-  "Activity" (named "Chat sidebar" until 2026-12-19; #1238); a dot on it says the chat's parameters differ from the
-  defaults. It opens on the tab last shown in this browser; the first time,
-  on Agents while a sub-agent runs, else on Plan. It shares the side panel
-  with the canvas (CNV-2): opening a document closes it, and it closes on
-  a chat switch. Controls is the chat's system prompt, files and
-  parameters; the Controls shortcut (Settings > Keyboard, unbound by
-  default) opens Activity on Controls, or closes it when it is already
-  there. On a phone it is a full-screen sheet whose
-  tab row scrolls sideways if it must.
-- **Sub-agents in the Agents tab.** Activity's Agents tab lists
-  the chat's sub-agents, and says so when it has none. Each row is one
+  every chat, opens a side panel with everything about the chat as one
+  scrolling summary: Plan, Agents, Files and Context, each shown only when the
+  chat has it (or while it loads, or when it could not be loaded), and a
+  Controls row at the end (docs/plans/app-layout.md). Its badge counts the
+  running sub-agents, and its name and tooltip then say so ("2 agents
+  running"), else "Activity"; a dot on it says the chat's parameters differ
+  from the defaults, and the Controls row says how many. It opens at the top.
+  It shares the side panel with the canvas (CNV-2): opening a document closes
+  it, and it closes on a chat switch. Controls is the chat's system prompt,
+  files and parameters, with a way back to the summary; the Controls shortcut
+  (Settings > Keyboard, unbound by default) opens Activity on Controls, or
+  closes it when it is already there. On a phone it is a full-screen sheet.
+- **Sub-agents.** Activity's Agents section lists
+  the chat's sub-agents: the first four and every running one, and the rest
+  on Show all. Each row is one
   sub-agent: its task, foreground or background, its state in words
   (running, done, failed, cancelled), when it started and for how long,
   its context meter (a glance; it opens nothing) and its last step. The list follows `chat:subagents` events and, while
@@ -291,18 +291,17 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   ends, its chat takes messages as any chat does, working in the parent
   chat's sandbox where its files are; the parent is not told about that
   later conversation.
-- **The Files tab.** Activity's Files tab, on every saved chat,
-  browses the chat's sandbox, its `/workspace` folder (a sub-agent's chat shows its parent's): one folder at a
+- **The sandbox's files.** Activity's Files section, on every saved chat where
+  the code interpreter or code execution is on, first offers Show files, since
+  listing starts a stopped sandbox. Then it browses the chat's sandbox, its `/workspace` folder (a sub-agent's chat shows its parent's): one folder at a
   time, each opened on its first expand, with Refresh. A file opens read
   only in the canvas with Back to files; one over 10 MiB, a PDF, a link
   or a special file is offered as a download or not at all. Each file has
   Download and each folder, and the root, Download as zip. The app's own
   `/workspace/.lllm` folder (PDF previews, zip scratch) is not listed. A stopped
-  sandbox is started for it; while a reply holds the sandbox the tab says
+  sandbox is started for it; while a reply holds the sandbox the section says
   the agent is using the sandbox, with Try again. A chat that never had
-  a sandbox shows an empty sandbox rather than starting one. Where
-  neither the code interpreter nor code execution is on, the tab says the
-  chat has no sandbox and lists nothing. Uploading, deleting and renaming
+  a sandbox shows an empty sandbox rather than starting one. Uploading, deleting and renaming
   are not built. (The chat calls this folder the sandbox, so "Workspace"
   means only the left sidebar's page; #1238.) The routes,
   scripts and caps are in sandbox.md, "Browsing the workspace".

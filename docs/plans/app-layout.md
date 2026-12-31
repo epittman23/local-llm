@@ -1,6 +1,6 @@
 # A new app layout: sidebar, message box, Activity and greys
 
-Status: phases 1 to 4 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
+Status: built (2026-12-31), all five phases. The owner approved the plan and its mockup on
 2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
 #1328, with one sub-issue per phase (#1329 to #1333).
 
@@ -134,6 +134,9 @@ stands for the arrangement; the rules below settle what it does not show.
 - **What opened a tab now opens a section** and moves to it: the context meter,
   the Controls shortcut, and Back to files.
 - The Files section keeps its folders, downloads and refresh.
+- **Files lists only when asked.** Listing starts a stopped sandbox, and nothing
+  cheaper says whether there are files, so the section offers Show files
+  (settled while building). The plan is always shown whole.
 
 ## Decisions
 
@@ -179,7 +182,7 @@ One pull request each, in this order.
    and `/ui`.
 4. **Message box and new chat** (built 2026-12-31). The centred new chat, the + menu, the row
    under the box and the top bar. CNT-7, CNT-8 and `/ui`.
-5. **Activity.** Sections in place of tabs, and everything that opens them.
+5. **Activity** (built 2026-12-31). Sections in place of tabs, and everything that opens them.
    CNV-2, STA-3 and `/ui`.
 
 Each phase has Vitest and Playwright tests, dark-first screenshots at 1440×810

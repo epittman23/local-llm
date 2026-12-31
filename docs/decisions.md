@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (Activity): **Activity is one scrolling summary in place of
+  five tabs** (owner decision; phase 5 of [the plan](plans/app-layout.md)).
+  Plan, Agents, Files and Context are sections, and one the chat has nothing
+  for is left out, an exception the standard now records under STA-3. Controls
+  is a row that opens the parameters in the same panel. The panel no longer
+  remembers a tab: it opens at the top. The files are listed only on Show
+  files, because listing starts a stopped sandbox.
 - **2026-12-31** (message box): **The message box is one line, and a new chat
   has it in the middle** (owner decision; phase 4 of
   [the plan](plans/app-layout.md)). **+** is one menu in place of Attach, Tools

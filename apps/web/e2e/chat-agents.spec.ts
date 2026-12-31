@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { json, mockChat, savedChat } from './chat-helpers';
 import { expect, test } from './test';
 
-// The Agents tab of the chat sidebar and a sub-agent's own chat
+// The Agents section of Activity and a sub-agent's own chat
 // (docs/plans/chat-visibility.md, Phase 3; docs/plans/chat-sidebar.md), on the mocked backend.
 
 type Rec = Record<string, unknown>;

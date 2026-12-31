@@ -915,7 +915,10 @@ fresh install never says "Try adjusting your search". Implemented by
 filtered it shows 'No <things> yet', one line saying what a thing is, and the
 first step (`action`). With a search it shows 'Nothing matches "<q>"' and
 Clear search; with only filters, 'Nothing matches these filters' and Clear
-filters. Either one clears the search and the filters.
+filters. Either one clears the search and the filters. A section inside a summary (Activity) is the
+exception: one that is known to be empty is left out, one that is loading or
+failed stays, and when every section is out the summary itself says what will
+be there ("Nothing here yet").
 
 **STA-4. Failed is shown in place, with a way to try again.** A failure is
 never shown as an empty list, a `0` or a spinner that does not end. Use
@@ -1128,13 +1131,19 @@ minimum width, remembered per occupant: the preview 28 rem (minimum
 20 rem), Activity 24 rem (minimum 20 rem). There are two occupants
 and one panel, so one shows at a time: the canvas, or Activity, the chat's
 side panel (docs/plans/chat-sidebar.md, named "Chat sidebar" until
-2026-12-19), whose tabs are the chat's Plan, Agents, Files
-(a saved chat), Context and Controls, opened from one button in the chat
-header. Opening one closes the other, and Activity also closes on a
+2026-12-19), opened from one button in the chat header. It is one scrolling
+summary with a section for each thing the chat has, in this order: Plan,
+Agents, Files (a saved chat, where code can run) and Context. Long lists show
+their first rows and Show all; a running sub-agent is always shown. Controls
+is the row at its end, which opens the chat's parameters in the same panel
+with a Back to Activity button; the focus goes to the heading, and back to the
+row (NAV-4). It opens at the top; the context meter opens it at Context and
+the Controls shortcut on Controls. Listing the files may start a stopped
+sandbox, so Files offers Show files and lists only when that is pressed.
+Opening one occupant closes the other, and Activity also closes on a
 chat switch. A sandbox file opens in the canvas read only, with a Back to
-files bar above it that reopens the sidebar on Files where it was. Its tabs are at
-least 44 px tall on a touch screen (LAY-3), and where they do not fit the
-panel their row scrolls sideways, never the page (LAY-4). The separator takes a pointer drag,
+files bar above it that reopens Activity at Files where it was. Its rows are at
+least 44 px tall on a touch screen (LAY-3). The separator takes a pointer drag,
 ArrowLeft and ArrowRight (16 px, 64 px with Shift), Home for the widest and
 End for the narrowest, and states its width. The canvas starts at half the space (`SidePanel`'s `defaultWidth`
 takes a function of the space), and its Expand button gives it all the space
