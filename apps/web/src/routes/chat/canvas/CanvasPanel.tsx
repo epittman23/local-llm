@@ -205,9 +205,9 @@ function FilesMenu({ canvas, trigger }: { canvas: CanvasState; trigger?: ReactNo
  * is from: no Edit, no versions, no Reload. Its cited passages and the Note for a file the server refuses
  * are part of its view (`KnowledgeFrame`).
  *
- * A file of the chat's workspace (`ws:<path>`, opened from the chat sidebar's Files tab) is shown read-only
+ * A file of the chat's workspace (`ws:<path>`, opened from the chat sidebar's Files section) is shown read-only
  * the same way, with a bar above it naming its path and offering Back to files (`onBackToFiles`), which reopens
- * the Files tab where it was. Its bytes come from the workspace routes, Download included.
+ * the Files section where it was. Its bytes come from the workspace routes, Download included.
  */
 export function CanvasPanel({
 	canvas,

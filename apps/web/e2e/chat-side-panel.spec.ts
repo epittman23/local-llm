@@ -32,8 +32,8 @@ test('at 390 px the chat sidebar is a full-screen sheet over the chat, and close
 	await expect(page.getByRole('complementary', { name: 'Activity' })).toHaveCount(0);
 	await expect(sheet.getByRole('button', { name: /close/i })).toHaveCount(1);
 	await expect(sheet.getByRole('separator')).toHaveCount(0);
-	// Its five tabs fit or scroll in their own row; the page never scrolls sideways (LAY-4).
-	await expect(sheet.getByRole('tab')).toHaveCount(5);
+	await expect(sheet.getByRole('button', { name: /^Controls/ })).toBeVisible();
+	// The page never scrolls sideways (LAY-4).
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
 	await sheet.getByRole('button', { name: 'Close activity' }).click();
@@ -80,7 +80,7 @@ test('at 1440 px the chat sidebar is a column beside the chat; the arrows resize
 	await page.getByRole('textbox', { name: 'Message' }).focus();
 	await page.keyboard.press('Escape');
 	await expect(panel).toBeVisible();
-	await panel.getByRole('tab', { name: 'Controls' }).click();
+	await panel.getByRole('button', { name: /^Controls/ }).click();
 	await panel.getByLabel('System prompt').focus();
 	await page.keyboard.press('Escape');
 	await expect(panel).toHaveCount(0);
@@ -232,4 +232,39 @@ test('on a short phone a page without messages starts below the floating buttons
 	const menu = await page.getByRole('button', { name: 'Open navigation menu' }).boundingBox();
 	const top = (await heading.boundingBox())?.y ?? 0;
 	expect(slot && menu && top >= Math.max(slot.y + slot.height, menu.y + menu.height)).toBe(true);
+});
+
+test('the meter moves Activity to Context, from the summary or from Controls, and a long summary scrolls inside it', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1440, height: 480 });
+	const context = { used: 20_000, window: 65_536, threshold: 52_000, breakdown: { messages: 20_000 }, measured: true };
+	const tasks = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, content: `Step ${i + 1}`, status: 'pending' }));
+	const messages = [
+		{ id: 'u1', role: 'user', content: 'What is 2+2?' },
+		{ id: 'a1', role: 'assistant', content: 'It is 4', model: 'qwen', done: true, context }
+	];
+	const chat = await mockChat(page, { chats: [savedChat('c1', 'Arithmetic', messages, { tasks })] });
+	await page.goto('/c/c1');
+	await chat.socket.connected;
+	await sidebar(page).click();
+	const panel = page.getByRole('complementary', { name: 'Activity' });
+	const section = panel.getByRole('region', { name: 'Context' });
+	await expect(panel.getByRole('region', { name: 'Plan' })).toBeInViewport();
+	await expect(section).not.toBeInViewport();
+	const meter = page.getByTestId('context-meter');
+	await meter.click();
+	await expect(section).toBeInViewport();
+	// Scrolled away, asking again moves there again.
+	await panel.getByTestId('activity-summary').evaluate((el) => el.scrollTo(0, 0));
+	await expect(section).not.toBeInViewport();
+	await meter.click();
+	await expect(section).toBeInViewport();
+
+	await panel.getByRole('button', { name: /^Controls/ }).click();
+	await expect(panel.getByRole('heading', { name: 'Controls', level: 2 })).toBeFocused();
+	await meter.click();
+	await expect(section).toBeInViewport();
+	await expect(panel.getByRole('heading', { name: 'Activity', level: 2 })).toBeVisible();
+	expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0);
 });

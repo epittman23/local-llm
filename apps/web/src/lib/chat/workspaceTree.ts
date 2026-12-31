@@ -1,7 +1,7 @@
 import { type CanvasDocument, documentKind } from './documents';
 
 /**
- * A chat's workspace as the Files tab shows it (docs/plans/chat-visibility.md,
+ * A chat's workspace as the Files section shows it (docs/plans/chat-visibility.md,
  * Phase 4): one folder per listing, folders first. Pure: what the server sent
  * in, what the tab and the canvas need out. Names are free text from the
  * guest, read defensively and only ever shown as text.
@@ -52,7 +52,7 @@ export function baseName(path: string): string {
 const byName = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
 
 /**
- * A listing as the Files tab reads it. A body that is not one, or an entry
+ * A listing as the Files section reads it. A body that is not one, or an entry
  * without a usable name, is left out rather than shown wrong; an unknown kind
  * is `other`. Folders come first, then names, as the server sorts them, kept
  * here too so a listing is never shown in another order.

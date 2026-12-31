@@ -33,11 +33,11 @@ describe('ContextMeter', () => {
 		const button = screen.getByRole('button', { name: 'Context: 76% used' });
 		expect(button).toHaveAttribute('data-level', 'ok');
 		// Where it leads, for a screen reader: the numbers are no longer behind it but in the sidebar.
-		expect(button).toHaveAccessibleDescription('Opens the Context tab in Activity');
+		expect(button).toHaveAccessibleDescription('Opens the Context section in Activity');
 		expect(screen.getByTestId('context-ring')).toBeInTheDocument();
 		fireEvent.click(button);
 		expect(onOpen).toHaveBeenCalledTimes(1);
-		// The popover went: the breakdown is the chat sidebar's Context tab.
+		// The popover went: the breakdown is the chat sidebar's Context section.
 		expect(screen.queryByTestId('context-breakdown')).toBeNull();
 	});
 	it('on a phone is a round button with the percentage inside the ring', () => {
@@ -117,7 +117,6 @@ describe('ContextMeter', () => {
 			/>
 		);
 		const breakdown = screen.getByTestId('context-breakdown');
-		expect(screen.getByRole('heading', { name: 'Context' })).toBeInTheDocument();
 		expect(breakdown).toHaveTextContent('40,000 of 52,000 tokens (76%)');
 		expect(breakdown).toHaveTextContent(
 			"Earlier steps are summarized at 100%. The model's full window is 65,536 tokens."

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -32,8 +32,6 @@ function show() {
 	return screen.getByRole('button', { name: '1 agent running' });
 }
 
-const tab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 });
-
 describe('ChatSidebarDemo', () => {
 	it('opens by itself where it is a column, without taking the focus, beside both kinds of button', () => {
 		const button = show();
@@ -41,7 +39,7 @@ describe('ChatSidebarDemo', () => {
 		expect(button).toHaveAttribute('aria-pressed', 'true');
 		expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument();
 		expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 2, name: 'Activity' }));
-		expect(screen.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true');
+		expect(screen.getByRole('region', { name: 'Agents' })).toHaveTextContent('1 running');
 	});
 
 	it('closes from its button or its Close, and opened by hand takes the focus to its heading', () => {
@@ -64,7 +62,7 @@ describe('ChatSidebarDemo', () => {
 
 	it('opens and closes folders on Files, refreshes, and opens a file', () => {
 		show();
-		tab('Files');
+		fireEvent.click(screen.getByRole('button', { name: /^Show files/ }));
 		const data = screen.getByRole('button', { name: 'data' });
 		expect(data).toHaveAttribute('aria-expanded', 'true');
 		fireEvent.click(data);
@@ -77,13 +75,13 @@ describe('ChatSidebarDemo', () => {
 		expect(toast.success).toHaveBeenCalledWith('Opened report.html in the canvas');
 	});
 
-	it('shows the plan, the breakdown and a stand-in for Controls on their tabs', () => {
+	it('shows the plan, the breakdown and a stand-in for Controls', () => {
 		show();
-		tab('Plan');
-		expect(screen.getByRole('listitem')).toHaveTextContent('Done: Load the data');
-		tab('Context');
+		expect(within(screen.getByRole('region', { name: 'Plan' })).getByRole('listitem')).toHaveTextContent(
+			'Done: Load the data'
+		);
 		expect(screen.getByTestId('context-breakdown')).toHaveTextContent('20,000 of 52,000 tokens (38%)');
-		tab('Controls');
+		fireEvent.click(screen.getByRole('button', { name: /^Controls/ }));
 		expect(screen.getByText("The chat's Controls: its system prompt, files and parameters.")).toBeInTheDocument();
 	});
 });

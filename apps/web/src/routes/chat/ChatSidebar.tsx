@@ -180,8 +180,9 @@ function Summary({
 	const contextSection = useRef<HTMLElement>(null);
 	// `asked` is read so that each ask scrolls, also one for the place it is at.
 	useEffect(() => {
+		if (!asked) return;
 		const box = scroller.current;
-		const section = asked && at === 'files' ? filesSection.current : at === 'context' ? contextSection.current : null;
+		const section = at === 'files' ? filesSection.current : at === 'context' ? contextSection.current : null;
 		// Only this list scrolls: `scrollIntoView` could also move a sheet that is still sliding in.
 		if (box && section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
 	}, [at, asked]);

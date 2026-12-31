@@ -1,4 +1,4 @@
-// The Agents tab (docs/plans/chat-visibility.md, Phase 3): a chat's sub-agents
+// The Agents section (docs/plans/chat-visibility.md, Phase 3): a chat's sub-agents
 // as `GET /api/v1/chats/{id}/subagents` lists them, kept current by the
 // `chat:subagents` events on the parent chat's channel.
 

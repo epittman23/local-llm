@@ -45,10 +45,10 @@ test.describe('the context meter, wide', () => {
 		chat.event('chat:context', reading(53500, { measured: true }));
 		await expect(meter).toHaveAccessibleName('Context: 100% used. Past where earlier steps are summarized');
 
-		// The meter opens the chat sidebar on its Context tab, which holds the breakdown.
+		// The meter opens the chat sidebar at its Context section, which holds the breakdown.
 		await meter.click();
 		const panel = page.getByRole('complementary', { name: 'Activity' });
-		await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+		await expect(panel.getByRole('region', { name: 'Context' })).toBeInViewport();
 		const breakdown = panel.getByTestId('context-breakdown');
 		await expect(breakdown).toContainText('53,500 of 52,000 tokens (100%)');
 		await expect(breakdown).toContainText(
@@ -100,7 +100,7 @@ test.describe('the context meter, phone', () => {
 		expect(box && menu && menu.x - (box.x + box.width)).toBeLessThanOrEqual(8);
 		await meter.tap();
 		const sheet = page.getByRole('dialog', { name: 'Activity' });
-		await expect(sheet.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+		await expect(sheet.getByRole('region', { name: 'Context' })).toBeInViewport();
 		await expect(sheet.getByTestId('context-breakdown')).toContainText('20,000 of 52,000 tokens (38%)');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	});

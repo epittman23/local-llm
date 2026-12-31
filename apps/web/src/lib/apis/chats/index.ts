@@ -1595,7 +1595,7 @@ export const archiveAllChats = async (token: string) => {
 	return res;
 };
 
-/** The chat's sub-agents, newest first (the Agents tab): the server's rows, for `parseSubagents`. */
+/** The chat's sub-agents, newest first (the Agents section): the server's rows, for `parseSubagents`. */
 export const getChatSubagents = async (token: string, id: string): Promise<unknown> => {
 	let error = null;
 

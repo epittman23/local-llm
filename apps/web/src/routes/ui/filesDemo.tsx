@@ -6,7 +6,7 @@ import { FilesList } from '@/routes/chat/FilesList';
 import type { FolderState } from '@/routes/chat/useWorkspaceFiles';
 import { Panel } from './parts';
 
-/** An invented workspace, as the Files tab lists it: a folder of data, a script, a page, a file too large to view, a link. */
+/** An invented workspace, as the Files section lists it: a folder of data, a script, a page, a file too large to view, a link. */
 const listed = (body: unknown, path: string): FolderState => ({
 	status: 'done',
 	listing: parseWorkspaceListing(body, path),
@@ -46,7 +46,7 @@ export const SAMPLE_FOLDERS: Record<string, FolderState> = {
 const noop = () => {};
 const quiet = async () => {};
 
-/** The Files tab with a folder open: its rows open, download and expand here, as they do in a chat. */
+/** The Files section with a folder open: its rows open, download and expand here, as they do in a chat. */
 function FilesTreeDemo() {
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set(['/workspace/data']));
 	return (
@@ -74,7 +74,7 @@ function FilesTreeDemo() {
 	);
 }
 
-/** One state of the Files tab, in a panel of its width. */
+/** One state of the Files section, in a panel of its width. */
 function FilesState({ root }: { root: FolderState }) {
 	return (
 		<Panel className="max-w-sm p-3">

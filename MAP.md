@@ -339,7 +339,7 @@ fork's pre-import history is kept read-only at
   message, renders PDF previews, and puts the policy in front of an HTML
   output for `routers/sandbox.py`'s `/outputs/{id}/html`, and writes a saved
   version back over its file in the workspace (`write_back`, behind
-  `/outputs/{id}/write-back`); `browse.py`, the Files tab's fixed listing
+  `/outputs/{id}/write-back`); `browse.py`, the Files section's fixed listing
   and zip scripts and path checks behind `routers/sandbox.py`'s
   `/chats/{id}/tree`, `/file` and `/zip`; and `runs.py`,
   where the tag path's `<code_interpreter>` blocks and the Run endpoint's
@@ -646,7 +646,7 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   `src/lib/chat/replySteps.ts`.
   `src/components/chat/PlanList.tsx` is the model's plan pinned above the
   message box (the `create_tasks` checklist) and its steps (`PlanSteps`,
-  also Activity's Plan tab), its state in `src/lib/chat/tasks.ts`.
+  also Activity's Plan section), its state in `src/lib/chat/tasks.ts`.
   `src/components/chat/ContextMeter.tsx` is the context meter under the message box
   and the breakdown behind it (`ContextBreakdown`, Activity's
   Context tab), its arithmetic in `src/lib/chat/contextMeter.ts`.

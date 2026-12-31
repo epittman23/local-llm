@@ -22,7 +22,7 @@ export type DocumentSource =
 	// A file of a knowledge base a reply cited: read-only, outside `chatDocuments`, opened as `file:<uuid>`.
 	// `page` is the first cited page, from 1; `passages` are the excerpts the retrieval gave that reply.
 	| { type: 'knowledge'; fileId: string; page?: number; passages: string[] }
-	// A file in the chat's sandbox workspace, opened from the Files tab: read-only, outside `chatDocuments`,
+	// A file in the chat's sandbox workspace, opened from the Files section: read-only, outside `chatDocuments`,
 	// opened as `ws:<path>` (lib/chat/workspaceTree.ts). Its bytes come from the workspace routes, never /files.
 	| { type: 'workspace'; chatId: string; path: string };
 

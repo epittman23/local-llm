@@ -409,7 +409,7 @@ function summaryStep(item: OutputItem): Step {
 }
 
 /**
- * A message the owner sent a sub-agent while it ran (the Agents tab's steer):
+ * A message the owner sent a sub-agent while it ran (the Agents section's steer):
  * it read it before its next step. Titled with the message's first line; it
  * opens to the whole message.
  */

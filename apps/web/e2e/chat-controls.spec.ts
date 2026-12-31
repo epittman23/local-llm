@@ -2,11 +2,11 @@ import type { Page } from '@playwright/test';
 import { mockChat, savedChat } from './chat-helpers';
 import { expect, test } from './test';
 
-/** Controls is the chat sidebar's last tab (docs/plans/chat-sidebar.md): open the sidebar, then the tab. */
+/** Controls is the last row of Activity (docs/plans/app-layout.md): open the panel, then the row. */
 async function openControls(page: Page) {
 	await page.getByTestId('chat-sidebar-button').click();
 	const panel = page.getByRole('complementary', { name: 'Activity' });
-	await panel.getByRole('tab', { name: 'Controls' }).click();
+	await panel.getByRole('button', { name: /^Controls/ }).click();
 	return panel;
 }
 

@@ -192,7 +192,7 @@ export function ChatPage() {
 		onResolved: () => void session.reload()
 	});
 	const input = useRef<ChatInputHandle>(null);
-	/** The chat sidebar (docs/plans/chat-sidebar.md): open or not, and its tab, kept in the store for the Controls shortcut. */
+	/** The chat sidebar (docs/plans/app-layout.md): open or not, and where, kept in the store for the Controls shortcut. */
 	const chatPanel = useUIStore((s) => s.chatPanel);
 	const openChatPanel = useUIStore((s) => s.openChatPanel);
 	const closeChatPanel = useUIStore((s) => s.closeChatPanel);

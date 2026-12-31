@@ -1506,7 +1506,7 @@ including the `.runs` listing against the real script.
 
 ## Browsing the workspace
 
-The chat's Files tab (docs/plans/chat-visibility.md, Phase 4) reads the
+Activity's Files section (docs/plans/chat-visibility.md, Phase 4) reads the
 chat's `/workspace` through three routes in `routers/sandbox.py`, which run
 `apps/server/local_llm/sandbox/browse.py`:
 
