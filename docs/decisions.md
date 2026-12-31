@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31**: **A new app layout is planned, after the Claude desktop
+  app's** (owner request; planned, not built). The sidebar gets named rows
+  that each person can hide and reorder, with New chat fixed first; a new chat
+  centres its message box, with the tools behind + and the model and effort
+  under it; Activity becomes one summary in place of the five tabs chosen on
+  2026-12-12; and the dark theme's green-grey becomes neutral grey. The font
+  and the light theme stay. Context use will read 100% where compaction
+  starts, instead of marking that point on the ring. The owner approved a
+  clickable mockup first. Five phases in
+  [the plan](plans/app-layout.md).
 - **2026-12-30** (phone chat layout): **On a phone the message box is one pill,
   and the rest of its toolbar is behind +** (owner decision). Empty, the box
   was about 200 px tall at 390 px wide, because its toolbar wrapped to three
