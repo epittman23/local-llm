@@ -8,12 +8,14 @@ import { contentUrl, fileIdOf, formatSize, kindIcon, kindLabel } from './present
 /**
  * CNV-1: what the model provides is a card in the reply that opens the canvas:
  * an icon for its kind (a thumbnail for an image), its name, its kind and
- * size. The card of the open document is marked with `aria-current`. A fenced
+ * size. The card of the open document is marked with `aria-current`, also when
+ * an earlier copy of its file is the one open. A fenced
  * block still being written says "Writing…"; the canvas shows it filling in.
  */
 export function DocumentCard({ document: doc }: { document: CanvasDocument }) {
 	const canvas = useContext(CanvasContext);
-	const open = canvas?.openId === doc.id;
+	const openId = canvas?.openId;
+	const open = openId === doc.id || Boolean(doc.earlier?.some((d) => d.id === openId));
 	const Icon = kindIcon(doc);
 	const writing = doc.source.type === 'block' && !doc.source.closed;
 	const fileId = fileIdOf(doc);

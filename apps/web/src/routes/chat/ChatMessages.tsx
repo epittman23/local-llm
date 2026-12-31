@@ -438,7 +438,10 @@ export function ResponseMessage({
 				{/* The reply's spinner, below everything shown so far, while it is written. */}
 				{!edit && message.done === false && !message.error && <ReplyOrb output={message.output} />}
 				{!edit &&
-					documents.filter((d) => d.source.type !== 'block').map((d) => <DocumentCard key={d.id} document={d} />)}
+					documents
+						.filter((d) => d.source.type !== 'block')
+						// Keyed by the first copy, so an edit updates the card in place and it keeps the focus.
+						.map((d) => <DocumentCard key={d.earlier?.[0]?.id ?? d.id} document={d} />)}
 				{message.error ? (
 					<ErrorReply
 						message={message}
