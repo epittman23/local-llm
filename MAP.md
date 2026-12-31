@@ -134,7 +134,7 @@ Start here for "how do I run/use this."
   backend, uploads, outputs and call sites).
 - **`plans/`** — implementation plans awaiting or under execution:
   `app-layout.md` (named sidebar rows each person can reorder, a centred new
-  chat, Activity as one summary, neutral greys; phases 1 and 2 of 5 built,
+  chat, Activity as one summary, neutral greys; phases 1 to 3 of 5 built,
   2026-12-31),
   `mobile-app.md` (a phone app: `apps/web` made installable and reached over
   Tailscale, with reply notifications, then a React Native experiment;
@@ -472,7 +472,8 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   sidebar, mobile Sheet, the boot splash, and the auth gate for everything
   beneath it), `Sidebar` (the Main nav; it also exports `UserMenu`, the
   account menu with the theme, and `SidebarRail`, the 48 px rail a closed
-  sidebar becomes), `SectionTabs` (the tab strip of
+  sidebar becomes), `sidebarRows` (which rows it shows, in the account's
+  order), `CustomizeSidebarDialog`, `SidebarSection` (its lists that close), `SectionTabs` (the tab strip of
   Benchmarks, Workspace, Admin and Playground), `BootSplash`,
   `ConnectionBanner` (the lost-connection pill, FBK-1), `UpdateNotice` (the
   desktop app's "Update available", FBK-5; its bridge is `src/lib/desktop/updates.ts`), `SidePanel` (the

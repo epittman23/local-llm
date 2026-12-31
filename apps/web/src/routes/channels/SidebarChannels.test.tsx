@@ -93,7 +93,7 @@ describe('the Channels header', () => {
 		expect(toggle).toHaveAttribute('aria-expanded');
 		expect(toggle.parentElement).toHaveClass('flex', 'items-center');
 		expect(toggle.parentElement).not.toHaveClass('px-2');
-		expect(screen.getByRole('button', { name: 'New channel' })).toHaveClass('mr-1');
+		expect(screen.getByRole('button', { name: 'New channel' }).parentElement).toHaveClass('mr-1');
 	});
 
 	it('opens New channel on the channels page and closes the phone sheet first (#967)', () => {

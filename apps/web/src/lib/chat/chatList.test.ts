@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	chatAsMarkdown,
-	chatAsText,
-	descendantIds,
-	fileSafe,
-	folderTree,
-	groupByTimeRange,
-	isUnread
-} from './chatList';
+import { chatAsMarkdown, chatAsText, descendantIds, fileSafe, folderTree, isUnread } from './chatList';
 
 describe('chat list', () => {
 	it('is unread when updated after it was last read, never for the open chat', () => {
@@ -16,17 +8,6 @@ describe('chat list', () => {
 		expect(isUnread({ id: 'a', title: '', updated_at: 10 }, null)).toBe(true);
 		expect(isUnread({ id: 'a', title: '', updated_at: 10 }, 'a')).toBe(false);
 		expect(isUnread({ id: 'a', title: '', updated_at: 10, last_read_at: 1 }, null, 12)).toBe(false);
-	});
-	it('groups consecutive chats by time range', () => {
-		const g = groupByTimeRange([
-			{ id: '1', title: '', time_range: 'Today' },
-			{ id: '2', title: '', time_range: 'Today' },
-			{ id: '3', title: '', time_range: 'Yesterday' }
-		]);
-		expect(g.map((x) => [x.label, x.chats.length])).toEqual([
-			['Today', 2],
-			['Yesterday', 1]
-		]);
 	});
 });
 

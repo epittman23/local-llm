@@ -1,6 +1,6 @@
 # A new app layout: sidebar, message box, Activity and greys
 
-Status: phases 1 and 2 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
+Status: phases 1 to 3 of 5 built (2026-12-31), the rest planned. The owner approved the plan and its mockup on
 2026-12-31, with changes the same day (decisions 5, 8, 9 and 10). Tracked by
 #1328, with one sub-issue per phase (#1329 to #1333).
 
@@ -72,6 +72,8 @@ stands for the arrangement; the rules below settle what it does not show.
   browser. Recents is one list, newest first: the time groups go. Channels and
   pinned notes keep their sections. Each keeps its own loading, empty and
   failed states (STA-3, STA-4).
+- **On touch and on a short screen** the rows scroll with the lists, so many
+  tall rows cannot squeeze the chats out.
 - **Closed**, the rail shows the same rows as icons, in the same order.
 - **Phone:** the drawer has the same rows and lists.
 
@@ -173,7 +175,7 @@ One pull request each, in this order.
    paragraph on the visual identity, which called dark a green-grey blackboard.
 2. **Context use** (built 2026-12-31). The scale, the ring without its tick,
    and Activity's numbers and note. CNT-7 and `/ui`.
-3. **Sidebar.** Rows, More, Customize sidebar, the lists and the rail. LAY-7
+3. **Sidebar** (built 2026-12-31). Rows, More, Customize sidebar, the lists and the rail. LAY-7
    and `/ui`.
 4. **Message box and new chat.** The centred new chat, the + menu, the row
    under the box and the top bar. CNT-7, CNT-8 and `/ui`.

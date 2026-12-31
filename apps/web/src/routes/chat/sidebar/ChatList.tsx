@@ -17,6 +17,7 @@ import { InfiniteLoader } from '@/components/common/InfiniteLoader';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { Spinner } from '@/components/common/Spinner';
 import { Tip } from '@/components/common/Tip';
+import { SidebarSection, useSectionOpen } from '@/components/layout/SidebarSection';
 import { Button } from '@/components/ui/button';
 import {
 	DropdownMenu,
@@ -33,7 +34,7 @@ import {
 	updateFolderById,
 	updateFolderIsExpandedById
 } from '@/lib/apis/folders';
-import { type Folder, type FolderNode, folderTree, groupByTimeRange } from '@/lib/chat/chatList';
+import { type Folder, type FolderNode, folderTree } from '@/lib/chat/chatList';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
 import { cn } from '@/lib/utils';
@@ -42,8 +43,7 @@ import { ChatItem, rowClass, rowMenuButtonClass } from './ChatItem';
 import { useChatPages, useFolderChats, useFolders, usePinnedChats } from './useChatList';
 
 /** A show/hide toggle is not a menu trigger: open, it keeps the ghost button's resting look. */
-export const DISCLOSURE = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
-const sectionHeader = 'text-foreground-muted text-caption font-strong flex w-full items-center gap-1 px-2 py-1';
+const DISCLOSURE = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
 
 /** A part of the sidebar that failed to load, said where it would be, with Try again (STA-4). */
 function InlineFailed({ what, onRetry, retrying }: { what: string; onRetry: () => void; retrying: boolean }) {
@@ -59,8 +59,8 @@ function InlineFailed({ what, onRetry, retrying }: { what: string; onRetry: () =
 
 /**
  * The chat half of layout/Sidebar.svelte: Pinned chats, the folder tree, and
- * every other chat grouped by when it was last updated, loading more as the
- * list scrolls. Empty, it says what will appear (STA-3); a failed load is
+ * Recents, every other chat with the newest first, loading more as the list
+ * scrolls. Each can be closed. Empty, it says what will appear (STA-3); a failed load is
  * shown in place with Try again (STA-4), never as an empty list: only the
  * main list failing outright takes the whole list's place, while pinned
  * chats, the folders or a further page fail where they would be. Folders are
@@ -77,7 +77,9 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
 	const foldersOn = canUseFeature('folders', user, config);
 	const folders = useFolders(foldersOn);
 	const [creating, setCreating] = useState(false);
-	const [showFolders, setShowFolders] = useState(true);
+	const [showPinned, setShowPinned] = useSectionOpen('pinned');
+	const [showFolders, setShowFolders] = useSectionOpen('folders');
+	const [showRecents, setShowRecents] = useSectionOpen('recents');
 	const list = (pages.data?.pages ?? []).flat();
 	const allFolders = folders.data ?? [];
 
@@ -118,90 +120,71 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
 	const nextFailed = pages.isFetchNextPageError;
 
 	return (
-		<section className="mt-2 flex flex-col gap-1" aria-label="Chats">
-			{pinned.isError ? (
-				<section>
-					<div className={sectionHeader}>Pinned</div>
-					<InlineFailed what="pinned chats" onRetry={() => void pinned.refetch()} retrying={pinned.isFetching} />
-				</section>
-			) : (
-				(pinned.data?.length ?? 0) > 0 && (
-					<section>
-						<div className={sectionHeader}>Pinned</div>
-						{(pinned.data ?? []).map((c) => (
+		<section aria-label="Chats">
+			{(pinned.isError || (pinned.data?.length ?? 0) > 0) && (
+				<SidebarSection label="Pinned" open={showPinned} onOpenChange={setShowPinned}>
+					{pinned.isError ? (
+						<InlineFailed what="pinned chats" onRetry={() => void pinned.refetch()} retrying={pinned.isFetching} />
+					) : (
+						(pinned.data ?? []).map((c) => (
 							<ChatItem key={c.id} chat={c} folders={allFolders} onNavigate={onNavigate} />
-						))}
-					</section>
-				)
+						))
+					)}
+				</SidebarSection>
 			)}
 
 			{foldersOn && (
-				<section>
-					<div className="group flex items-center">
-						<Button
-							type="button"
-							variant="ghost"
-							size="xs"
-							className={cn('w-full min-w-0 shrink justify-start', DISCLOSURE)}
-							aria-expanded={showFolders}
-							onClick={() => setShowFolders((s) => !s)}
-						>
-							{showFolders ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-							Folders
-						</Button>
+				<SidebarSection
+					label="Folders"
+					open={showFolders}
+					onOpenChange={setShowFolders}
+					actions={
 						<Tip content="New folder">
 							<Button
 								type="button"
 								aria-label="New folder"
 								variant="ghost"
 								size="icon-xs"
-								className="mr-1"
 								onClick={() => setCreating(true)}
 							>
 								<Plus className="size-3.5" />
 							</Button>
 						</Tip>
-					</div>
-					{showFolders && folders.isError && (
+					}
+				>
+					{folders.isError && (
 						<InlineFailed what="folders" onRetry={() => void folders.refetch()} retrying={folders.isFetching} />
 					)}
-					{showFolders && !folders.isLoading && !folders.isError && allFolders.length === 0 && (
+					{!folders.isLoading && !folders.isError && allFolders.length === 0 && (
 						<p className="text-foreground-muted text-caption px-2 pb-1">
 							Group chats and give them shared instructions.
 						</p>
 					)}
-					{showFolders && (
-						<ul aria-label="Folders">
-							{folderTree(allFolders).map((f) => (
-								<FolderItem
-									key={f.id}
-									node={f}
-									folders={allFolders}
-									depth={0}
-									onNavigate={onNavigate}
-									onCreateChild={createFolder}
-								/>
-							))}
-						</ul>
-					)}
-					<FolderDialog open={creating} onOpenChange={setCreating} onSave={(v) => createFolder(v)} />
-				</section>
+					<ul aria-label="Folders">
+						{folderTree(allFolders).map((f) => (
+							<FolderItem
+								key={f.id}
+								node={f}
+								folders={allFolders}
+								depth={0}
+								onNavigate={onNavigate}
+								onCreateChild={createFolder}
+							/>
+						))}
+					</ul>
+				</SidebarSection>
 			)}
+			<FolderDialog open={creating} onOpenChange={setCreating} onSave={(v) => createFolder(v)} />
 
-			<section aria-label="Chat list">
+			<SidebarSection label="Recents" open={showRecents} onOpenChange={setShowRecents}>
 				{empty && <p className="text-foreground-muted text-dense px-2 py-1">{emptyText}</p>}
 				{pages.isLoading && (
 					<div className="flex justify-center py-3">
 						<Spinner className="size-4" />
 					</div>
 				)}
-				{groupByTimeRange(list).map((g) => (
-					<div key={g.label} className="mb-1">
-						<div className={sectionHeader}>{g.label}</div>
-						{g.chats.map((c) => (
-							<ChatItem key={c.id} chat={c} folders={allFolders} onNavigate={onNavigate} />
-						))}
-					</div>
+				{list.map((c) => (
+					<ChatItem key={c.id} chat={c} folders={allFolders} onNavigate={onNavigate} />
 				))}
 				{nextFailed && (
 					<InlineFailed
@@ -217,7 +200,7 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
 						</div>
 					</InfiniteLoader>
 				)}
-			</section>
+			</SidebarSection>
 		</section>
 	);
 }

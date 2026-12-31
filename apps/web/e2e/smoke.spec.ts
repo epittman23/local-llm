@@ -37,12 +37,12 @@ test('the app shell renders the home route with a working sidebar link', async (
 	await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
 
 	// The sidebar starts open in a browser that has never closed it (#930);
-	// closed, it is a rail with Open sidebar, New chat, Search and the account menu.
+	// closed, it is a rail with the same rows as icons, and the account menu.
 	await page.getByRole('button', { name: 'Close sidebar' }).click();
 	const rail = page.getByRole('complementary', { name: 'Sidebar' });
 	await expect(rail.getByRole('link', { name: 'New chat' })).toBeVisible();
 	await expect(rail.getByRole('button', { name: 'Search' })).toBeVisible();
-	await expect(rail.getByRole('link', { name: /notes/i })).toHaveCount(0);
+	await expect(rail.getByRole('link', { name: /notes/i })).toBeVisible();
 	await rail.getByRole('button', { name: 'Open sidebar' }).click();
 	await expect(rail.getByRole('link', { name: /new chat/i })).toBeVisible();
 

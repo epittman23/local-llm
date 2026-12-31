@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2026-12-31** (sidebar): **The sidebar has named rows that each person
+  chooses** (owner decision; phase 3 of [the plan](plans/app-layout.md)). The
+  pages were icons without names at its foot. They are now rows under New
+  chat, which stays first: Search, Workspace, Notes, Automations and
+  Benchmarks to start with, and the rest in More. Customize sidebar hides,
+  shows and reorders them, saved with the account as `ui.sidebarRows`; a row
+  added to the app later appears in More. The chats under time groups are now
+  one list, Recents. New chat keeps its pencil icon, which it has everywhere
+  else, where the mockup showed a plus. Settings are now saved one request at
+  a time, since each request sends them all.
 - **2026-12-31** (context use): **100% of the context meter is where
   compaction starts** (owner decision; phase 2 of
   [the plan](plans/app-layout.md)). The ring, the phone's circle, a

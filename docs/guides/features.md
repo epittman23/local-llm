@@ -190,6 +190,12 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   sentence as its title ("Count the rows in the survey"), with the command
   itself inside the step. A call without one is titled by the command's
   first line, as code.
+- **The sidebar.** New chat, then named rows for Search and the app's pages,
+  then **More**, which holds the rest. **More > Customize sidebar** hides,
+  shows and reorders the rows, by dragging or with buttons; the choice is
+  saved with the account, so every device has it. Below them are Pinned,
+  Folders and Recents (every other chat, newest first), each of which can be
+  closed. Closed, the sidebar is a rail with the same rows as icons.
 - **Organising.** Folders, pins, archive, temporary chats
   (`?temporary-chat=true`, nothing saved) and read-only share links at
   `/s/<share-id>`.

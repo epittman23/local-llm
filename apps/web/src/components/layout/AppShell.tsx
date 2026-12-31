@@ -135,7 +135,7 @@ export function AppShell() {
 			</a>
 			<aside
 				aria-label="Sidebar"
-				className={cn('hidden h-full shrink-0 border-r md:block', sidebarOpen ? 'w-64' : 'w-12')}
+				className={cn('bg-surface-1 hidden h-full shrink-0 border-r md:block', sidebarOpen ? 'w-64' : 'w-12')}
 			>
 				{/* Closed, the sidebar is a 48 px rail (#930), and its content is
 				    unmounted, not just clipped: a flex child's default min-width
@@ -170,11 +170,10 @@ export function AppShell() {
 							</Button>
 						</SheetTrigger>
 						{/*
-						 * 320 px, or 85% of a narrower screen, so that on touch every destination's
-						 * name fits beside its icon in two columns (TYP-7, OVL-4); the variant's own
-						 * width is `data-[side=left]:w-3/4`.
+						 * 320 px, or 85% of a narrower screen; the variant's own width is
+						 * `data-[side=left]:w-3/4`.
 						 */}
-						<SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(20rem,85vw)]">
+						<SheetContent side="left" className="bg-surface-1 gap-0 p-0 data-[side=left]:w-[min(20rem,85vw)]">
 							<SheetTitle className="sr-only">Navigation</SheetTitle>
 							<SidebarContent onNavigate={closeDrawer} />
 						</SheetContent>

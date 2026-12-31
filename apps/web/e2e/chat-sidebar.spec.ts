@@ -31,13 +31,17 @@ async function open(page: Page, user: { role?: 'admin' | 'user' } = {}) {
 	await page.goto('/');
 	return chat;
 }
+const ADMIN = {
+	role: 'admin' as const,
+	features: { enable_notes: true, enable_calendar: true, enable_automations: true, enable_benchmarks: true }
+};
 const item = (page: Page, title: string) => page.getByTestId('chat-item').filter({ hasText: title });
 
-test('lists pinned chats, folders and chats by time, with unread marks', async ({ page }) => {
+test('lists pinned chats, folders and recent chats, with unread marks', async ({ page }) => {
 	await open(page);
-	const list = page.locator('[aria-label="Chat list"]');
-	await expect(list.getByText('Today')).toBeVisible();
-	await expect(list.getByText('Yesterday')).toBeVisible();
+	const list = page.getByRole('region', { name: 'Recents' });
+	await expect(list.getByRole('link', { name: /Trip planning/ })).toBeVisible();
+	await expect(list.getByRole('link', { name: /Recipe ideas/ })).toBeVisible();
 	await expect(item(page, 'Trip planning').getByLabel('Unread')).toBeVisible();
 	await expect(item(page, 'Recipe ideas').getByLabel('Unread')).toHaveCount(0);
 	await expect(page.getByText('Pinned', { exact: true })).toBeVisible();
@@ -119,7 +123,7 @@ test('share asks who can open the link, then copies it, and move puts a chat in 
 	await page.getByRole('menuitem', { name: 'Move' }).click();
 	await page.getByRole('menuitem', { name: 'Work' }).click();
 	await expect.poll(() => chat.seen.actions).toContain('folder:c2');
-	await expect(page.locator('[aria-label="Chat list"]').getByText('Recipe ideas')).toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Recents' }).getByText('Recipe ideas')).toHaveCount(0);
 });
 
 test('archiving the open chat goes home', async ({ page }) => {
@@ -174,31 +178,85 @@ test('folders: create, edit with a system prompt, and delete', async ({ page }) 
 test.describe('on a touch phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-	test('the drawer shows every destination name whole, since touch has no tooltips (TYP-7, OVL-4)', async ({
-		page
-	}) => {
-		const features = {
-			enable_notes: true,
-			enable_calendar: true,
-			enable_automations: true,
-			enable_benchmarks: true
-		};
-		await mockChat(page, { chats: chats(), folders, user: { role: 'admin', features } });
+	test('the drawer names every row whole, and its rows scroll with the chats (TYP-7, LAY-7)', async ({ page }) => {
+		await mockChat(page, { chats: chats(), folders, user: ADMIN });
 		await page.goto('/');
 		await page.getByRole('button', { name: 'Open navigation menu' }).click();
-		const destinations = page.getByRole('dialog', { name: 'Navigation' }).getByRole('list', { name: 'Destinations' });
-		const links = destinations.getByRole('link');
-		await expect(links.filter({ hasText: 'Automations' })).toBeVisible();
-		await expect(links.filter({ hasText: 'Benchmarks' })).toBeVisible();
-		for (const link of await links.all()) {
-			const label = link.locator('span');
-			const { name, fits, oneLine } = await label.evaluate((el) => ({
-				name: el.textContent,
-				fits: el.scrollWidth <= el.clientWidth,
-				oneLine: el.getClientRects().length === 1 && el.getBoundingClientRect().height < 24
-			}));
-			expect(fits, `${name} fits its column`).toBe(true);
-			expect(oneLine, `${name} sits on one line`).toBe(true);
+		const drawer = page.getByRole('dialog', { name: 'Navigation' });
+		const rows = drawer.getByRole('list', { name: 'Pages' }).getByRole('listitem');
+		await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+		for (const row of await rows.all()) {
+			expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+			// Every box in the row, since a name is cut off inside its own.
+			expect(
+				await row.evaluate((el) =>
+					[el, ...el.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth || !e.clientWidth)
+				)
+			).toBe(true);
 		}
+		// The last chat is reached by scrolling the drawer, with the user row still in place.
+		const last = drawer.getByRole('link', { name: 'Recipe ideas' });
+		await last.scrollIntoViewIfNeeded();
+		await expect(last).toBeInViewport();
+		await expect(drawer.getByRole('navigation', { name: 'Main' }).getByRole('button').last()).toBeInViewport();
+		// More opens inside the screen, and an item closes the drawer.
+		await drawer.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Calendar' }).click();
+		await expect(page).toHaveURL(/\/calendar/);
+		await expect(drawer).toHaveCount(0);
 	});
+});
+
+test('a row is hidden, moved and dragged in Customize sidebar, and saved with the account', async ({ page }) => {
+	await page.context().addInitScript(() => window.localStorage.setItem('sidebar', 'true'));
+	await mockChat(page, { chats: chats(), folders, user: ADMIN });
+	let ui: Record<string, unknown> = { theme: 'dark' };
+	await page.route('**/api/v1/users/user/settings**', (route) => {
+		if (route.request().method() !== 'GET') ui = route.request().postDataJSON().ui;
+		return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ui }) });
+	});
+	await page.goto('/');
+	const rows = page.getByRole('list', { name: 'Pages' }).getByRole('listitem');
+	await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+
+	const more = page.getByRole('button', { name: 'More', exact: true });
+	await more.click();
+	await page.getByRole('menuitem', { name: 'Customize sidebar' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Customize sidebar' });
+	await dialog.getByRole('switch', { name: 'Show Notes in the sidebar' }).click();
+	// From the keyboard: focus stays with the row while it moves.
+	await dialog.getByRole('button', { name: 'Move Benchmarks up' }).focus();
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+	// At the top its Up is disabled, so focus is on its Down.
+	await expect(dialog.getByRole('list', { name: 'Sidebar rows' }).getByRole('listitem').first()).toHaveText(
+		'Benchmarks'
+	);
+	await expect(dialog.getByRole('button', { name: 'Move Benchmarks down' })).toBeFocused();
+	// By dragging, in steps, as a hand does.
+	const middle = async (name: string) => {
+		const box = await dialog.getByRole('listitem').filter({ hasText: name }).boundingBox();
+		if (!box) throw new Error(`${name} has no box`);
+		return { x: box.x + 90, y: box.y + box.height / 2 };
+	};
+	const [from, to] = [await middle('Search'), await middle('Workspace')];
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 15 });
+	await page.mouse.up();
+	const order = ['Benchmarks', 'Workspace', 'Search'];
+	await expect(dialog.getByRole('listitem').first()).toHaveText('Benchmarks');
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(more).toBeFocused();
+	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'More']);
+	// Saved whole, beside the settings it does not touch, and there after a reload and on the rail.
+	await expect
+		.poll(() => (ui.sidebarRows as { id: string }[] | undefined)?.map((c) => c.id).slice(0, 3))
+		.toEqual(order.map((name) => name.toLowerCase()));
+	expect(ui.theme).toBe('dark');
+	await page.reload();
+	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'More']);
+	await page.getByRole('button', { name: 'Close sidebar' }).click();
+	const rail = page.getByRole('complementary', { name: 'Sidebar' });
+	await expect(rail.getByRole('link', { name: 'Benchmarks' })).toBeVisible();
+	await expect(rail.getByRole('link', { name: 'Notes' })).toHaveCount(0);
 });
