@@ -196,6 +196,8 @@ export function ChatPage() {
 	const chatPanel = useUIStore((s) => s.chatPanel);
 	const openChatPanel = useUIStore((s) => s.openChatPanel);
 	const closeChatPanel = useUIStore((s) => s.closeChatPanel);
+	// The files are listed only once asked for in this chat: the first listing may start a stopped sandbox.
+	const [filesAskedIn, setFilesAskedIn] = useState<string | null>(null);
 	// The workspace file that was open in the canvas, focused once on the way back to Files.
 	const [filesFocus, setFilesFocus] = useState<string | null>(null);
 	const clearFilesFocus = useCallback(() => setFilesFocus(null), []);
@@ -226,6 +228,8 @@ export function ChatPage() {
 		// The chat sidebar shows the chat it was opened for: on a phone it would cover the chat a row opened.
 		closeChatPanel();
 		setFilesFocus(null);
+		// Asked for again on coming back: by then listing may start the sandbox anew.
+		setFilesAskedIn(null);
 	});
 
 	// The Tools switches belong to the chat on screen. A saved chat brings the
@@ -639,8 +643,6 @@ export function ChatPage() {
 	};
 	// The model or Run can write a workspace only where the code interpreter or code execution is on.
 	const codeOn = Boolean(config?.features?.enable_code_interpreter || config?.features?.enable_code_execution);
-	// The files are listed only once asked for in this chat: the first listing may start a stopped sandbox.
-	const [filesAskedIn, setFilesAskedIn] = useState<string | null>(null);
 	const filesAsked = filesAskedIn !== null && filesAskedIn === session.chatId;
 	const files = useWorkspaceFiles(session.chatId, sidebarOpen && filesAsked && codeOn);
 	// Back to files: the canvas closes and the panel reopens at Files, with its folders as they were.
@@ -1104,6 +1106,7 @@ export function ChatPage() {
 					open={sidebarOpen}
 					onClose={closeChatPanel}
 					chatId={session.chatId}
+					loading={session.loading}
 					at={chatPanel.at}
 					asked={chatPanel.asked}
 					onGo={openChatPanel}

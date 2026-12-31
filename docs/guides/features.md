@@ -249,8 +249,9 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   shows its own.
 - **Activity, the chat's side panel.** One button on the right of the chat header, on
   every chat, opens a side panel with everything about the chat as one
-  scrolling summary: Plan, Agents, Files and Context, each shown only when the
-  chat has it (or while it loads, or when it could not be loaded), and a
+  scrolling summary: Plan, Agents, Files and Context, each left out when
+  the chat is known to have nothing for it (Files stays on every saved chat
+  where code can run), and a
   Controls row at the end (docs/plans/app-layout.md). Its badge counts the
   running sub-agents, and its name and tooltip then say so ("2 agents
   running"), else "Activity"; a dot on it says the chat's parameters differ

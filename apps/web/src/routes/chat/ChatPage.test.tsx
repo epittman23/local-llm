@@ -965,8 +965,33 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 			entries: [{ name: 'fit.py', kind: 'file', size: 120, mtime: 0 }],
 			truncated: false
 		});
-		vi.mocked(getChatById).mockResolvedValue(SAVED as never);
-		showAt('/c/c1');
+		vi.mocked(getChatById).mockImplementation(async (_t, chatId) =>
+			chatId === 'c2'
+				? ({ ...SAVED, id: 'c2', title: 'Other', chat: { ...SAVED.chat, title: 'Other' } } as never)
+				: (SAVED as never)
+		);
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider>
+					<RouterProvider
+						router={createMemoryRouter(
+							[
+								{
+									element: (
+										<>
+											<Go />
+											<Outlet />
+										</>
+									),
+									children: [{ path: '/c/:id', element: <ChatPage /> }]
+								}
+							],
+							{ initialEntries: ['/c/c1'] }
+						)}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>
+		);
 		await screen.findByRole('button', { name: 'Chat title: Arithmetic. Rename' });
 		const button = screen.getByRole('button', { name: 'Activity' });
 		fireEvent.click(button);
@@ -979,6 +1004,17 @@ describe('ChatPage: the chat sidebar (docs/plans/chat-sidebar.md)', () => {
 		fireEvent.click(button);
 		expect(screen.getByRole('button', { name: /^fit\.py/ })).toBeInTheDocument();
 		expect(sandbox.tree).toHaveBeenCalledTimes(1);
+		// Another chat asks for itself, and so does this one on coming back.
+		for (const [to, title] of [
+			['to c2', 'Other'],
+			['to c1', 'Arithmetic']
+		] as const) {
+			fireEvent.click(screen.getByRole('button', { name: to }));
+			await screen.findByRole('button', { name: `Chat title: ${title}. Rename` });
+			fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+			expect(screen.getByRole('button', { name: /^Show files/ })).toBeInTheDocument();
+			expect(sandbox.tree).toHaveBeenCalledTimes(1);
+		}
 	});
 
 	it("keeps Controls' changes on the chat: the button's dot then says so", async () => {

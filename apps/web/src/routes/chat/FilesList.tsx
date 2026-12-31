@@ -404,7 +404,13 @@ export function FilesList({
 	};
 	const root = folders[ROOT_PATH] ?? { status: 'loading' };
 	const rootDone = root.status === 'done';
-	const [all, setAll] = useState(false);
+	// Opened again with a folder open past the first rows, it starts whole.
+	const [all, setAll] = useState(
+		() =>
+			limit !== undefined &&
+			root.status === 'done' &&
+			root.listing.entries.slice(limit).some((e) => expanded.has(e.path))
+	);
 	const total = root.status === 'done' ? root.listing.entries.length : 0;
 	const long = limit !== undefined && total > limit;
 	// A row to come back to is never one of those left out.
@@ -412,9 +418,7 @@ export function FilesList({
 		long &&
 		!all &&
 		root.status === 'done' &&
-		root.listing.entries
-			.slice(limit)
-			.some((e) => focusPath === e.path || focusPath?.startsWith(`${e.path}/`) || expanded.has(e.path));
+		root.listing.entries.slice(limit).some((e) => focusPath === e.path || focusPath?.startsWith(`${e.path}/`));
 	useEffect(() => {
 		if (hidden) setAll(true);
 	}, [hidden]);

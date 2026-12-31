@@ -52,6 +52,7 @@ export function ChatSidebarDemo({
 						phone={false}
 						onClick={() => {
 							setByHand(true);
+							setPlace((p) => ({ at: null, asked: p.asked + 1 }));
 							setOpen(!open);
 						}}
 					/>

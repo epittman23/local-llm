@@ -12,7 +12,7 @@ const convo = () => [
 	])
 ];
 
-/** The chat sidebar's one button, which holds Controls on a tab (docs/plans/chat-sidebar.md). */
+/** The chat sidebar's one button, which opens Activity (docs/plans/app-layout.md). */
 const sidebar = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Activity', exact: true });
 
 test('at 390 px the chat sidebar is a full-screen sheet over the chat, and closes back to it (#901)', async ({

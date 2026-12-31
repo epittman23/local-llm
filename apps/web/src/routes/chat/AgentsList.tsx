@@ -142,10 +142,14 @@ export function AgentsList({
 	onOpen: (id: string) => void;
 	/** Settles when the stop has been asked for; a failure is reported by the caller. */
 	onStop: (id: string) => Promise<void>;
-	/** Show this many rows, and every running one, with Show more for the rest; all of them without it. */
+	/** Show this many rows, and every one that runs or ran while it was shown, with Show all for the rest. */
 	limit?: number;
 }) {
 	const [all, setAll] = useState(false);
+	// A row shown because it ran stays when it ends: its outcome is read there, and the focus may be in it.
+	const [ran, setRan] = useState<ReadonlySet<string>>(new Set());
+	const started = rows.filter((row) => row.state === 'running' && !ran.has(row.id));
+	if (started.length) setRan(new Set([...ran, ...started.map((row) => row.id)]));
 	if (loading)
 		return (
 			<div className="flex flex-col gap-2 py-2" data-testid="agents-loading">
@@ -163,7 +167,7 @@ export function AgentsList({
 				description="A model can hand part of a task to a sub-agent, which works in a chat of its own. Each one shows here as it starts."
 			/>
 		);
-	const shown = all || !limit ? rows : rows.filter((row, i) => i < limit || row.state === 'running');
+	const shown = all || !limit ? rows : rows.filter((row, i) => i < limit || ran.has(row.id));
 	return (
 		<div className="flex flex-col">
 			<ul className="flex flex-col" aria-label="Sub-agents">

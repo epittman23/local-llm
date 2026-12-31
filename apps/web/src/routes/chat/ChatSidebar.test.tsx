@@ -159,6 +159,48 @@ describe('ChatSidebar', () => {
 		expect(screen.getAllByTestId('subagent-row')).toHaveLength(5);
 	});
 
+	it('keeps a sub-agent shown while it ran, so its end is seen and the focus stays', () => {
+		const list = (last: string) =>
+			agents(
+				parseSubagents(
+					[0, 1, 2, 3, 4, 5].map((i) => ({
+						id: `s${i}`,
+						task: `Task ${i}`,
+						mode: 'background',
+						state: i === 5 ? last : 'done',
+						started_at: now - i,
+						duration: 1
+					}))
+				)
+			);
+		const { again } = show({ agents: list('running') });
+		const row = screen.getByRole('button', { name: /^Task 5/ });
+		row.focus();
+		again({ agents: list('cancelled') });
+		expect(screen.getAllByTestId('subagent-row')).toHaveLength(5);
+		expect(row).toHaveFocus();
+	});
+
+	it('does not say a chat that is loading has nothing', () => {
+		const empty = { plan: [], agents: agents([]), files: files(false), context: null };
+		const { again } = show({ ...empty, loading: true });
+		expect(screen.queryByRole('heading', { name: 'Nothing here yet' })).toBeNull();
+		expect(screen.getByTestId('activity-loading')).toBeInTheDocument();
+		again({ loading: false });
+		expect(screen.getByRole('heading', { name: 'Nothing here yet' })).toBeInTheDocument();
+	});
+
+	it('shortens the files again with a folder open past the first ones, and starts whole when opened so', () => {
+		const names = Array.from({ length: 10 }, (_, i) => `f${i}`);
+		const open = { ...listed(names), expanded: new Set(['/workspace/f9']) };
+		show({ filesAsked: true, files: open });
+		expect(screen.getAllByTestId('workspace-entry')).toHaveLength(10);
+		fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+		expect(screen.getAllByTestId('workspace-entry')).toHaveLength(8);
+		fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }));
+		expect(screen.getAllByTestId('workspace-entry')).toHaveLength(10);
+	});
+
 	it('asks before it lists the files, which may start the sandbox, and keeps the focus in the section', () => {
 		const { onAskFiles, again } = show();
 		expect(screen.queryByTestId('files-loading')).toBeNull();

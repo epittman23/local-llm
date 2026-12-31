@@ -109,6 +109,8 @@ type Props = {
 	open: boolean;
 	onClose: () => void;
 	chatId: string | null;
+	/** The chat is still loading, so an empty plan or context is not known to be empty. */
+	loading?: boolean;
 	/** Where it was opened: at a section, on Controls, or (null) at the top of the summary. */
 	at: ChatPanelPlace | null;
 	/** Changes with each ask, so asking again for the same section moves there again. */
@@ -151,6 +153,7 @@ type Props = {
  */
 function Summary({
 	chatId,
+	loading,
 	at,
 	asked,
 	onGo,
@@ -198,10 +201,19 @@ function Summary({
 		>
 			{nothing && (
 				<div className="border-border-divider border-b px-3 py-3">
-					<ListEmptyState
-						title="Nothing here yet"
-						description="As the chat goes on, its plan, sub-agents, files and context use show here."
-					/>
+					{loading ? (
+						<div className="flex flex-col gap-2" data-testid="activity-loading" role="status">
+							<span className="sr-only">Loading the chat…</span>
+							{['a', 'b', 'c'].map((k) => (
+								<div key={k} aria-hidden className="bg-surface-3 h-9 animate-pulse rounded-lg" />
+							))}
+						</div>
+					) : (
+						<ListEmptyState
+							title="Nothing here yet"
+							description="As the chat goes on, its plan, sub-agents, files and context use show here."
+						/>
+					)}
 				</div>
 			)}
 			{shownPlan.length > 0 && (

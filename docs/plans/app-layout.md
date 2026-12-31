@@ -124,7 +124,7 @@ stands for the arrangement; the rules below settle what it does not show.
 ### Activity
 
 - **One scrolling panel** with sections in this order: Plan, Agents, Files,
-  Context, Controls. A long list shows its first rows and Show more.
+  Context, Controls. A long list shows its first rows and Show all.
 - **A section is hidden only when it is known to be empty.** One that is
   loading or failed still shows, with Try again. With nothing to show but
   Controls, the panel says what will appear there. STA-3 asks every empty view
