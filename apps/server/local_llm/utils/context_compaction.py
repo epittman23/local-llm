@@ -99,6 +99,8 @@ async def compact_messages_for_request(
 
     messages, previous_summary = _apply_latest_summary_checkpoint(messages)
     unchanged = [*system_messages, *messages], previous_summary, False
+    # Kept with the reply's context reading: which summary the request it measures started from.
+    metadata['context_summary_at'] = messages[0].get('id') if previous_summary else None
     if len(messages) < 3:
         return unchanged
     model = (models or {}).get(model_id)
@@ -159,7 +161,7 @@ async def compact_messages_for_request(
         await Chats.upsert_message_to_chat_by_id_and_message_id(
             chat_id,
             checkpoint_message_id,
-            {'contextSummary': summary, 'contextSummaryBy': metadata.get('message_id')},
+            {'contextSummary': summary},
             touch=False,
         )
 
@@ -172,6 +174,7 @@ async def compact_messages_for_request(
         len(recent_messages),
         len(summary),
     )
+    metadata['context_summary_at'] = checkpoint_message_id
     await compaction_status(event_emitter, 'Earlier messages summarized', done=True)
 
     return [*system_messages, *recent_messages], summary, True
@@ -676,23 +679,20 @@ async def _request_tokens(chat_id: str | None, messages: list[dict], system_prom
     """The size of the chat's next request, from the reading its context meter shows when there is one.
 
     A reply stores the size of its last request (`context`), tools and files
-    included. With a summary, only a reading taken since counts: from the
-    reply that request was for (`contextSummaryBy`, beside the summary) on.
-    Without one the messages are estimated, and the last reading gives the
+    included. It counts when that request started where this one does: from
+    the same summary (`summary_at`, the message that holds it), or from none.
+    Otherwise the messages are estimated, and the last reading gives the
     system prompt's and the tools' share.
     """
     chat = await Chats.get_chat_by_id(chat_id) if chat_id and is_saved_chat_id(chat_id) else None
     history = (chat.chat or {}).get('history') if chat else None
     stored = (history or {}).get('messages') or {}
-    since = 0
-    if summary:
-        by = (stored.get(messages[0].get('id')) or {}).get('contextSummaryBy')
-        since = next((idx for idx, message in enumerate(messages) if by and message.get('id') == by), len(messages))
+    start = messages[0].get('id') if summary else None
     for idx in range(len(messages) - 1, -1, -1):
         reading = (stored.get(messages[idx].get('id')) or {}).get('context')
         if not isinstance(reading, dict) or not isinstance(reading.get('used'), int) or reading['used'] <= 0:
             continue
-        if idx >= since:
+        if reading.get('summary_at') == start:
             answer = _estimate_tokens(get_content_from_message(messages[idx]))
             return reading['used'] + answer + _estimate_history_tokens(messages[idx + 1 :])
         parts = reading.get('breakdown') or {}
@@ -1053,7 +1053,8 @@ async def context_snapshot(
     `used` is `measured` (the size the provider reported for the request,
     llama-server's prompt plus cache, or `prompt_tokens`) when given, else the
     estimate. `window` is the served window, else the entry's Context window,
-    else None; `threshold` is where compaction starts, None when it is off.
+    else None; `threshold` is where compaction starts, None when it is off;
+    `summary_at` is the message whose summary the request started from.
     """
     breakdown = request_breakdown(form_data, reply_messages, summary)
     estimated = sum(breakdown.values())
@@ -1066,6 +1067,7 @@ async def context_snapshot(
         'window': window,
         'threshold': settings[0] if settings else None,
         'breakdown': breakdown,
+        'summary_at': metadata.get('context_summary_at'),
     }
 
 

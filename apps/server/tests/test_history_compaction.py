@@ -163,14 +163,14 @@ def test_a_usage_that_may_be_from_before_a_compaction_is_not_the_size_after_it()
 
 @pytest.fixture
 def size(monkeypatch):
-    """_request_tokens of a saved chat whose stored messages also hold `readings` and the summary's `by`."""
+    """_request_tokens of a saved chat whose replies hold `readings`: (tokens, the summary they started from)."""
 
-    def run(messages, readings, *, summary=None, by=None):
+    def run(messages, readings, *, summary=None):
+        parts = {'system': 100, 'tools': 900}
         stored = {
-            m['id']: {**m, 'context': {'used': used, 'breakdown': {'system': 100, 'tools': 900}} if used else None}
-            for m, used in zip(messages, readings, strict=True)
+            message_id: {'context': {'used': used, 'breakdown': parts, 'summary_at': at}}
+            for message_id, (used, at) in readings.items()
         }
-        stored[messages[0]['id']]['contextSummaryBy'] = by
 
         async def get(chat_id):
             return SimpleNamespace(chat={'history': {'messages': stored}})
@@ -184,16 +184,18 @@ def size(monkeypatch):
 def test_the_meters_reading_is_the_size_even_for_a_reply_with_steps(size):
     chat = [user('a'), reply('one', output=steps(3, 100), usage={'prompt_tokens': 300_000}), user('b')]
 
-    assert 29_000 <= size(chat, [0, 29_000, 0]) < 29_100
+    assert 29_000 <= size(chat, {'aone': (29_000, None)}) < 29_100
 
 
-def test_after_a_compaction_only_a_reading_taken_since_counts(size):
+def test_after_a_compaction_only_a_reading_that_started_from_its_summary_counts(size):
     chat = [user('a'), reply('one'), user('b'), reply('two'), user('c')]
+    first, one, _, two, _ = (m['id'] for m in chat)
 
-    # The reply that was being written then, and those after it.
-    assert 29_000 <= size(chat, [0, 120_000, 0, 29_000, 0], summary='S', by='atwo') < 29_100
-    # Regenerated: the reply kept whole measured the chat before the summary, so only its fixed part is taken.
-    assert 1000 <= size(chat[:3], [0, 120_000, 0], summary='S', by='atwo') < 1100
+    # Which reply the summary was written for does not matter: it may have been regenerated or deleted since.
+    assert 29_000 <= size(chat, {one: (120_000, None), two: (29_000, first)}, summary='S') < 29_100
+    # A reply kept whole measured the chat before the summary, or from an older one: only its fixed part is taken.
+    assert 1000 <= size(chat[:3], {one: (120_000, None)}, summary='S') < 1100
+    assert 1000 <= size(chat[:3], {one: (120_000, 'older')}, summary='S') < 1100
 
 
 def test_a_plain_reply_counts_once_and_without_its_thinking():
@@ -296,7 +298,7 @@ def compact(monkeypatch):
         monkeypatch.setattr(cc.Chats, 'upsert_message_to_chat_by_id_and_message_id', upsert)
         monkeypatch.setattr('local_llm.socket.main.get_event_emitter', emitter)
         monkeypatch.setattr(cc.Chats, 'get_chat_by_id', no_chat)
-        metadata = {'chat_id': 'c1', 'message_id': 'a9'}
+        metadata = run.metadata = {'chat_id': 'c1', 'message_id': 'a9'}
         return asyncio.run(cc.compact_messages_for_request(None, None, messages, metadata, 'm', MODELS)), seen
 
     return run
@@ -309,7 +311,8 @@ def test_one_huge_reply_and_the_next_question_compact(compact):
 
     assert messages == [chat[2]]
     assert (summary, now) == ('S', True)
-    assert seen.stored == [('usecond', {'contextSummary': 'S', 'contextSummaryBy': 'a9'})]
+    assert seen.stored == [('usecond', {'contextSummary': 'S'})]
+    assert compact.metadata['context_summary_at'] == 'usecond'
     assert seen.events == [('status', False, False), ('status', True, False)]
 
 
