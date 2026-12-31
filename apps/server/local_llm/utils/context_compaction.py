@@ -1057,8 +1057,10 @@ async def context_snapshot(
     llama-server's prompt plus cache, or `prompt_tokens`) when given, else the
     estimate. `window` is the served window, else the entry's Context window,
     else None; `threshold` is where compaction starts, None when it is off;
-    `summary_at` is the message whose summary the request started from.
+    `summary_at`, only with a summary, is the message that holds the one the
+    request started from.
     """
+    summary_at = metadata.get('context_summary_at')
     breakdown = request_breakdown(form_data, reply_messages, summary)
     estimated = sum(breakdown.values())
     window = await context_window(request, model)
@@ -1070,7 +1072,7 @@ async def context_snapshot(
         'window': window,
         'threshold': settings[0] if settings else None,
         'breakdown': breakdown,
-        'summary_at': metadata.get('context_summary_at'),
+        **({'summary_at': summary_at} if summary_at else {}),
     }
 
 
