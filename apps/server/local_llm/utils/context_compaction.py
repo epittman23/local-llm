@@ -17,10 +17,12 @@ from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.misc import (
     STEPS_SUMMARY_TYPE,
+    convert_output_to_messages,
     get_content_from_message,
     get_last_user_message,
     get_message_list,
     get_output_text,
+    steps_since_summary,
 )
 from local_llm.utils.payload import apply_params_to_form_data
 from local_llm.utils.task import fill_task_template
@@ -47,6 +49,30 @@ Summarize the conversation history that will be compacted out of the active chat
 {{RECENT_MESSAGES}}"""
 
 
+#: Compaction summarizes only what is worth at least this fraction (1/N) of the threshold.
+MIN_COMPACTED_SHARE = 8
+
+
+async def compaction_status(event_emitter, description: str, *, done: bool, error: bool = False) -> None:
+    """A line on the reply's status (shown by the chat and stored with the reply), best-effort."""
+    if not event_emitter:
+        return
+    try:
+        await event_emitter(
+            {
+                'type': 'status',
+                'data': {
+                    'action': 'context_compaction',
+                    'description': description,
+                    'done': done,
+                    **({'error': True} if error else {}),
+                },
+            }
+        )
+    except Exception:
+        log.exception('could not emit the compaction status')
+
+
 async def compact_messages_for_request(
     request,
     user,
@@ -56,6 +82,13 @@ async def compact_messages_for_request(
     models: dict,
     system_prompt: str = '',
 ) -> tuple[list[dict], str | None, bool]:
+    """The chat's messages to send, the summary of those left out (None without one), and whether it was written now.
+
+    Past the threshold, the messages before the cut (_find_compaction_boundary)
+    are summarized, and the summary is stored on the first one kept, where the
+    next request starts from. A summary that fails leaves the messages as they
+    were, still starting from the last summary.
+    """
     config = await _load_config()
     if not config['enable']:
         return messages, None, False
@@ -64,8 +97,9 @@ async def compact_messages_for_request(
     messages = messages[1:] if system_messages else messages
 
     messages, previous_summary = _apply_latest_summary_checkpoint(messages)
-    if len(messages) <= 3:
-        return [*system_messages, *messages], previous_summary, False
+    unchanged = [*system_messages, *messages], previous_summary, False
+    if len(messages) < 3:
+        return unchanged
     model = (models or {}).get(model_id)
     window = await context_window(request, model)
     token_threshold = _resolve_token_threshold(
@@ -76,13 +110,16 @@ async def compact_messages_for_request(
         reserve=answer_reserve(model, metadata.get('params') or {}, window) if window else None,
     )
     if not _exceeds_token_threshold(messages, system_prompt, previous_summary, token_threshold):
-        return [*system_messages, *messages], previous_summary, False
+        return unchanged
 
     boundary = _find_compaction_boundary(messages, config['retention_percentage'])
     compacted_messages = messages[:boundary]
     recent_messages = messages[boundary:]
     if not compacted_messages or not recent_messages:
-        return [*system_messages, *messages], previous_summary, False
+        return unchanged
+    if _estimate_history_tokens(compacted_messages) < token_threshold // MIN_COMPACTED_SHARE:
+        # What fills the request is in the part kept: a summary would cost a request and free nothing.
+        return unchanged
 
     event_emitter = None
     if metadata.get('chat_id') and metadata.get('message_id'):
@@ -90,18 +127,7 @@ async def compact_messages_for_request(
 
         event_emitter = await get_event_emitter(metadata)
 
-    if event_emitter:
-        await event_emitter(
-            {
-                'type': 'context_compaction',
-                'data': {
-                    'action': 'context_compaction',
-                    'description': 'Compacting context',
-                    'done': False,
-                },
-            }
-        )
-
+    await compaction_status(event_emitter, 'Summarizing earlier messages', done=False)
     try:
         summary = await _generate_summary(
             request,
@@ -112,21 +138,14 @@ async def compact_messages_for_request(
             recent_messages,
             previous_summary,
             config['prompt_template'],
+            char_budget=token_threshold * 2,
         )
     except Exception:
-        if event_emitter:
-            await event_emitter(
-                {
-                    'type': 'context_compaction',
-                    'data': {
-                        'action': 'context_compaction',
-                        'description': 'Context compaction failed',
-                        'done': True,
-                        'error': True,
-                    },
-                }
-            )
-        raise
+        log.exception(
+            'Context compaction failed for chat=%s; sending the messages as they are', metadata.get('chat_id')
+        )
+        await compaction_status(event_emitter, 'Earlier messages not summarized', done=True, error=True)
+        return unchanged
 
     chat_id = metadata.get('chat_id')
     checkpoint_message_id = (
@@ -149,18 +168,7 @@ async def compact_messages_for_request(
         len(recent_messages),
         len(summary),
     )
-
-    if event_emitter:
-        await event_emitter(
-            {
-                'type': 'context_compaction',
-                'data': {
-                    'action': 'context_compaction',
-                    'description': 'Context compacted',
-                    'done': True,
-                },
-            }
-        )
+    await compaction_status(event_emitter, 'Earlier messages summarized', done=True)
 
     return [*system_messages, *recent_messages], summary, True
 
@@ -190,6 +198,7 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
     if not compacted_messages or not recent_messages:
         return {'ok': True, 'compacted': False, 'reason': 'too_short'}
 
+    window = await context_window(request, (models or {}).get(model_id))
     summary = await _generate_summary(
         request,
         user,
@@ -199,6 +208,7 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
         recent_messages,
         previous_summary,
         config['prompt_template'],
+        char_budget=min(config['token_threshold'], window or config['token_threshold']) * 2,
     )
     await Chats.upsert_message_to_chat_by_id_and_message_id(
         chat.id, current_id, {'contextSummary': summary}, touch=False
@@ -537,14 +547,7 @@ async def get_chat_context_usage(chat: Any, model_id: str | None = None) -> dict
     threshold = _resolve_token_threshold(config['token_threshold'], config['token_cap'], {'params': params})
     messages, previous_summary = _apply_latest_summary_checkpoint(messages)
 
-    for idx in range(len(messages) - 1, -1, -1):
-        usage = messages[idx].get('usage') or (messages[idx].get('info') or {}).get('usage')
-        if isinstance(usage, dict) and (tokens := _usage_token_count(usage)):
-            tokens += _estimate_messages_tokens(messages[idx + 1 :])
-            return _build_context_usage(tokens, threshold)
-
-    tokens = _estimate_tokens(previous_summary or '') + _estimate_messages_tokens(messages)
-    return _build_context_usage(tokens, threshold)
+    return _build_context_usage(_history_tokens(messages, '', previous_summary), threshold)
 
 
 def _build_context_usage(tokens: int, threshold: int) -> dict:
@@ -573,24 +576,80 @@ def _apply_latest_summary_checkpoint(messages: list[dict]) -> tuple[list[dict], 
 
 
 def _exceeds_token_threshold(messages: list[dict], system_prompt: str, summary: str | None, threshold: int) -> bool:
-    if threshold <= 0:
-        return False
+    return threshold > 0 and _history_tokens(messages, system_prompt, summary) > threshold
 
+
+def _history_tokens(messages: list[dict], system_prompt: str, summary: str | None) -> int:
+    """The size of a request holding `messages`: from the last reply whose usage measured one, else estimated.
+
+    A reply that ran tools made a request per round, and its stored usage is
+    their sum: ten rounds of 30,000 tokens read as 300,000. Such a reply is
+    estimated from the messages it is sent as. A reply kept whole by a
+    compaction may have measured the request before it, so with a summary a
+    reading over twice the estimate is not taken either.
+    """
+    estimate = _estimate_tokens(system_prompt) + _estimate_tokens(summary or '') + _estimate_history_tokens(messages)
     for idx in range(len(messages) - 1, -1, -1):
         usage = messages[idx].get('usage') or (messages[idx].get('info') or {}).get('usage')
-        if isinstance(usage, dict) and (tokens := _usage_token_count(usage)):
-            return tokens + _estimate_messages_tokens(messages[idx + 1 :]) > threshold
+        if _ran_steps(messages[idx]) or not isinstance(usage, dict):
+            continue
+        if tokens := _usage_token_count(usage):
+            measured = tokens + _estimate_history_tokens(messages[idx + 1 :])
+            return estimate if summary and measured > 2 * estimate else measured
+    return estimate
 
-    estimated = _estimate_tokens(system_prompt) + _estimate_tokens(summary or '') + _estimate_messages_tokens(messages)
-    return estimated > threshold
+
+def _ran_steps(message: dict) -> bool:
+    output = message.get('output')
+    return isinstance(output, list) and any(
+        isinstance(item, dict) and item.get('type') in _ROUND_END_TYPES for item in output
+    )
+
+
+def _estimate_history_tokens(messages: list[dict]) -> int:
+    """Stored messages' size as they are sent: a reply as its text, calls and results, from its last steps summary
+    on, not as its stored items (its thinking too) beside their text."""
+    sent = []
+    for message in messages:
+        output = message.get('output')
+        replayed = convert_output_to_messages(output, flatten_tool_images=True) if isinstance(output, list) else []
+        sent += replayed or [{key: value for key, value in message.items() if key != 'output'}]
+    return _estimate_messages_tokens(sent)
 
 
 def _find_compaction_boundary(messages: list[dict], retention_percentage: int = 40) -> int:
+    """Where to cut the chat: at the last user message that leaves the newest part (at least two messages) whole.
+
+    A short chat may have none so early: one long reply and the next question,
+    say. It is then cut at the first user message after the opening one.
+    0 when there is none.
+    """
     retention_percentage = _clamp_retention_percentage(retention_percentage)
     keep_count = max(2, len(messages) * retention_percentage // 100)
     target = max(1, len(messages) - keep_count)
-    boundaries = [idx for idx, message in enumerate(messages) if message.get('role') == 'user'][1:]
-    return next((idx for idx in reversed(boundaries) if idx <= target), 0)
+    boundaries = [idx for idx, message in enumerate(messages) if message.get('role') == 'user' and idx > 0]
+    return next((idx for idx in reversed(boundaries) if idx <= target), boundaries[0] if boundaries else 0)
+
+
+def _summary_view(messages: list[dict], char_budget: int | None) -> list[dict]:
+    """Messages as the summary prompt shows them: a reply with its steps (calls, paths, results), not only its text.
+
+    With `char_budget` they fit in it together: the longest are cut in the
+    middle, and what the short ones leave goes to them.
+    """
+    view = []
+    for message in messages:
+        if _ran_steps(message):
+            content = _steps_text(steps_since_summary(message['output']), char_budget or 40_000)
+        else:
+            content = get_content_from_message(message) or ''
+        view.append({'role': message.get('role', 'unknown'), 'content': content})
+    if char_budget:
+        left = char_budget
+        for rest, item in enumerate(sorted(view, key=lambda m: len(m['content']))):
+            item['content'] = _clip_middle(item['content'], max(200, left // (len(view) - rest)))
+            left -= len(item['content'])
+    return view
 
 
 async def _generate_summary(
@@ -602,47 +661,46 @@ async def _generate_summary(
     recent_messages: list[dict],
     previous_summary: str | None,
     summary_prompt_template: str,
+    char_budget: int | None = None,
 ) -> str:
+    """A summary of `compacted_messages`, written by the compaction model; raises when it writes none.
+
+    `char_budget` bounds the messages summarized, so the request stays inside
+    the window it is meant to protect; the recent ones get an eighth of it.
+    """
     summary_prompt_template = summary_prompt_template.strip() or DEFAULT_CONTEXT_COMPACTION_PROMPT
-    all_messages = [*compacted_messages, *recent_messages]
+    compacted = _summary_view(compacted_messages, char_budget)
+    recent = _summary_view(recent_messages, char_budget // 8 if char_budget else None)
+    all_messages = [*compacted, *recent]
     prompt = await fill_task_template(
         summary_prompt_template,
         user,
         get_last_user_message(all_messages),
         all_messages,
         literals={'{{PREVIOUS_SUMMARY}}': previous_summary or ''},
-        message_variables={'COMPACTED_MESSAGES': compacted_messages, 'RECENT_MESSAGES': recent_messages},
+        message_variables={'COMPACTED_MESSAGES': compacted, 'RECENT_MESSAGES': recent},
     )
     summary = await _summary_completion(request, user, model_id, models, prompt)
-    if summary:
-        return summary
-
-    parts = [previous_summary] if previous_summary else []
-    for message in compacted_messages:
-        content = get_content_from_message(message)
-        if content:
-            parts.append(f'- {message.get("role", "unknown")}: {content[:500]}')
-    return '\n'.join(parts)[:4000]
+    if not summary:
+        raise ValueError('The compaction model wrote no summary')
+    return summary
 
 
-async def _summary_completion(
-    request,
-    user,
-    model_id: str,
-    models: dict,
-    prompt: str,
-    default_max_tokens: int | None = None,
-    *,
-    answer_only: bool = False,
-) -> str:
-    """One non-streamed request to the compaction model (else the chat's), returning its text ('' when empty).
+#: The answer room for a summary written without thinking, when the task model sets none.
+SUMMARY_MAX_TOKENS = 4096
+#: The room for a summary by a model that thinks first: its thinking counts too.
+THINKING_SUMMARY_MAX_TOKENS = 16_384
 
-    The task model's params apply when set; otherwise `default_max_tokens`, else the entry's `max_tokens` or 1000.
-    With `answer_only`, a thinking model's reasoning never stands in for the answer, and an answer cut off by
-    its length counts as none.
+
+async def _summary_completion(request, user, model_id: str, models: dict, prompt: str) -> str:
+    """A summary by the compaction model (else the chat's): its finished answer, or '' when it wrote none.
+
+    A thinking model can spend the whole answer on its thinking and write
+    nothing (qwen3.8-flash did, at 4,096 tokens), so it is asked first with
+    thinking off, or at its lowest level when it cannot go without. When that
+    is refused or gives no answer it is asked once more its usual way, with
+    room to think. Task model params set by the admin apply to both.
     """
-    from local_llm.utils.chat import generate_chat_completion
-
     task_config = await Config.get_many(
         'task.model.params',
         'chat.context_compaction.model',
@@ -651,18 +709,55 @@ async def _summary_completion(
     task_model_id = context_compaction_model if context_compaction_model in models else model_id
     if task_model_id not in models:
         raise ValueError('No available model for context compaction')
+    model = models[task_model_id]
 
-    task_model_params = task_config.get('task.model.params') or {}
-    if not isinstance(task_model_params, dict):
-        task_model_params = {}
-    task_model_params = {key: value for key, value in task_model_params.items() if value is not None and value != ''}
-    task_model_params = task_model_params or {
-        'max_tokens': default_max_tokens
-        or models[task_model_id].get('info', {}).get('params', {}).get('max_tokens', 1000)
-    }
+    task_params = task_config.get('task.model.params') or {}
+    if not isinstance(task_params, dict):
+        task_params = {}
+    task_params = {key: value for key, value in task_params.items() if value is not None and value != ''}
+
+    window = await context_window(request, model)
+    room = min(THINKING_SUMMARY_MAX_TOKENS, window // 4) if window else THINKING_SUMMARY_MAX_TOKENS
+    usual = task_params or {'max_tokens': room}
+    attempts = [usual]
+    if 'reasoning_effort' not in task_params and (effort := await _least_effort(request, model)):
+        attempts.insert(
+            0, {**(task_params or {'max_tokens': min(SUMMARY_MAX_TOKENS, room)}), 'reasoning_effort': effort}
+        )
+
+    for number, params in enumerate(attempts, start=1):
+        last = number == len(attempts)
+        try:
+            summary, problem = _read_summary(
+                await _summary_request(request, user, model, task_model_id, prompt, params)
+            )
+        except Exception as e:
+            if last:
+                raise
+            summary, problem = '', str(e)
+        if summary:
+            return summary
+        log.warning('Summary attempt %d of %d by %s gave no answer: %s', number, len(attempts), task_model_id, problem)
+    return ''
+
+
+async def _least_effort(request, model: dict) -> str | None:
+    """The `reasoning_effort` that makes the model think least: `none`, or the lowest level of one that must think.
+
+    None when its server says it has no control. A cloud connection reports
+    nothing and is asked for `none`; one that refuses it is asked again without.
+    """
+    controls = await served_reasoning(request, model)
+    if controls is None or controls.off:
+        return 'none'
+    return controls.levels[0] if controls.levels else None
+
+
+async def _summary_request(request, user, model: dict, model_id: str | None, prompt: str, params: dict) -> Any:
+    from local_llm.utils.chat import generate_chat_completion
 
     payload = {
-        'model': task_model_id,
+        'model': model_id,
         'messages': [{'role': 'user', 'content': prompt}],
         'stream': False,
         'metadata': {
@@ -670,14 +765,12 @@ async def _summary_completion(
             'task': 'context_compaction',
         },
     }
-
-    payload = apply_params_to_form_data(payload, models[task_model_id], task_model_params)
-    response = await generate_chat_completion(request, form_data=payload, user=user)
-    return _response_text(response, answer_only=answer_only).strip()
+    payload = apply_params_to_form_data(payload, model, params)
+    return await generate_chat_completion(request, form_data=payload, user=user)
 
 
-def _response_text(response: Any, *, answer_only: bool = False) -> str:
-    """The text of a completion. `answer_only` ignores reasoning and refuses an answer cut off by its length."""
+def _read_summary(response: Any) -> tuple[str, str]:
+    """(the finished answer of a completion or '', why there is none). Thinking is never taken for the answer."""
     if isinstance(response, list) and len(response) == 1:
         response = response[0]
 
@@ -685,24 +778,25 @@ def _response_text(response: Any, *, answer_only: bool = False) -> str:
         try:
             response = JSONCodec.loads(response.body.decode('utf-8', 'replace'))
         except Exception:
-            return ''
+            return '', 'the answer could not be read'
 
     if not isinstance(response, dict):
-        return ''
+        return '', 'the answer could not be read'
+    if response.get('error') or response.get('detail'):
+        return '', f'the model server refused: {str(response.get("error") or response.get("detail"))[:300]}'
 
     choices = response.get('choices') or []
     if choices:
-        message = choices[0].get('message') or {}
-        if answer_only:
-            return '' if choices[0].get('finish_reason') == 'length' else message.get('content') or ''
-        return message.get('content') or message.get('reasoning_content') or ''
+        if choices[0].get('finish_reason') == 'length':
+            return '', 'it was cut off by its length'
+        text = str((choices[0].get('message') or {}).get('content') or '').strip()
+        return text, '' if text else 'the answer was empty'
 
-    parts = []
-    for item in response.get('output') or []:
-        for content in item.get('content') or []:
-            if isinstance(content, dict):
-                parts.append(content.get('text') or content.get('content') or '')
-    return '\n'.join(part for part in parts if part)
+    # The Responses API: the text of its messages, not of its reasoning items.
+    if response.get('status') == 'incomplete':
+        return '', 'it was cut off'
+    text = get_output_text(response.get('output')).strip()
+    return text, '' if text else 'the answer was empty'
 
 
 def _estimate_messages_tokens(messages: list[dict]) -> int:
@@ -745,8 +839,6 @@ def _estimate_tokens(value: Any) -> int:
 
 # --- compaction inside one reply (docs/plans/in-reply-compaction.md) -------------
 
-#: The answer room for a steps summary when the task model sets none.
-STEPS_SUMMARY_MAX_TOKENS = 4096
 #: Item types after which a reply's step round is complete: a cut there never parts a call from its result.
 _ROUND_END_TYPES = {'function_call_output', 'open_webui:code_interpreter'}
 
@@ -914,6 +1006,8 @@ def _step_line(item: dict, limit: int) -> str:
         result = item.get('output')
         stdout = result.get('stdout', '') if isinstance(result, dict) else str(result or '')
         return f'Ran code: {_clip(str(item.get("code", "")), limit)}\nIts output: {_clip(stdout, limit)}'
+    if item_type == STEPS_SUMMARY_TYPE:
+        return f'Summary of earlier steps: {_clip(str(item.get("text", "")), limit)}'
     return ''
 
 
@@ -958,9 +1052,7 @@ async def summarize_steps(
             'STEPS': _steps_text(steps, char_budget),
         },
     )
-    summary = await _summary_completion(
-        request, user, model_id, models, prompt, default_max_tokens=STEPS_SUMMARY_MAX_TOKENS, answer_only=True
-    )
+    summary = await _summary_completion(request, user, model_id, models, prompt)
     if not summary:
         raise ValueError('The compaction model wrote no summary')
     return summary

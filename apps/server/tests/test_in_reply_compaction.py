@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
+from fastapi.responses import JSONResponse
 
 from local_llm.routers import openai as openai_router
 from local_llm.utils import context_compaction as cc
@@ -308,18 +309,16 @@ def test_the_steps_text_cuts_long_results_to_the_budget():
 def test_summarize_steps_fills_the_prompt(monkeypatch):
     prompts = []
 
-    async def completion(request, user, model_id, models, prompt, default_max_tokens=None, answer_only=False):
-        prompts.append((prompt, default_max_tokens))
-        assert answer_only
+    async def completion(request, user, model_id, models, prompt):
+        prompts.append(prompt)
         return 'the summary'
 
     monkeypatch.setattr(cc, '_summary_completion', completion)
     text = asyncio.run(cc.summarize_steps(None, None, 'm', {}, 'the task', rounds(1), 'before', 4000))
 
     assert text == 'the summary'
-    prompt, max_tokens = prompts[0]
+    prompt = prompts[0]
     assert 'the task' in prompt and 'before' in prompt and 'Called lookup' in prompt
-    assert max_tokens == cc.STEPS_SUMMARY_MAX_TOKENS
 
 
 def test_an_empty_summary_is_a_failure(monkeypatch):
@@ -437,7 +436,7 @@ def test_code_and_text_steps_are_described():
 def _capture_prompts(monkeypatch):
     prompts = []
 
-    async def completion(request, user, model_id, models, prompt, default_max_tokens=None, answer_only=False):
+    async def completion(request, user, model_id, models, prompt):
         prompts.append(prompt)
         return 'ok'
 
@@ -468,10 +467,20 @@ def test_a_huge_task_is_cut_for_the_summary(monkeypatch):
     ],
 )
 def test_only_a_finished_answer_counts_as_a_summary(choice, text):
-    assert cc._response_text({'choices': [choice]}, answer_only=True) == text
+    assert cc._read_summary({'choices': [choice]})[0] == text
 
 
-def test_chat_summaries_still_fall_back_to_reasoning():
-    response = {'choices': [{'message': {'content': '', 'reasoning_content': 'thinking'}}]}
+def test_a_refusal_is_read_with_its_reason():
+    refused = JSONResponse({'error': {'message': 'unsupported reasoning_effort'}}, status_code=400)
 
-    assert cc._response_text(response) == 'thinking'
+    text, problem = cc._read_summary(refused)
+    assert text == ''
+    assert 'unsupported reasoning_effort' in problem
+
+
+def test_the_text_of_a_responses_api_answer_is_read_without_its_reasoning():
+    reasoning = {'type': 'reasoning', 'content': [{'type': 'output_text', 'text': 'thinking'}]}
+
+    assert cc._read_summary({'output': [reasoning, message('notes')]})[0] == 'notes'
+    assert cc._read_summary({'output': [reasoning], 'status': 'completed'})[0] == ''
+    assert cc._read_summary({'output': [message('no')], 'status': 'incomplete'})[0] == ''
