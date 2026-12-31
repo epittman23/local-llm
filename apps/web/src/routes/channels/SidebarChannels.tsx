@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Hash, List, Lock, Plus, Settings, User, X } from 'lucide-react';
+import { Hash, List, Lock, Plus, Settings, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { toastFailure } from '@/components/common/failureToast';
 import { Tip } from '@/components/common/Tip';
+import { SidebarSection, useSectionOpen } from '@/components/layout/SidebarSection';
 import { ProfileAvatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { updateChannelById } from '@/lib/apis/channels';
@@ -12,7 +13,6 @@ import { WEBUI_API_BASE_URL } from '@/lib/constants';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { cn } from '@/lib/utils';
 import { rowClass, rowMenuButtonClass } from '@/routes/chat/sidebar/ChatItem';
-import { DISCLOSURE } from '@/routes/chat/sidebar/ChatList';
 import { routePaths } from '@/routes/routePaths';
 import { ChannelFormDialog } from './ChannelDialogs';
 import { type Channel, channelTitle, formatUnread, isPublicChannel } from './channelModel';
@@ -32,63 +32,54 @@ export function SidebarChannels({ onNavigate }: { onNavigate?: () => void }) {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const channels = useChannelList();
-	const [open, setOpen] = useState(true);
+	const [open, setOpen] = useSectionOpen('channels');
 
 	if (!enabled) return null;
 	const list = channels.data ?? [];
 	const refresh = () => queryClient.invalidateQueries({ queryKey: CHANNELS_KEY });
 
 	return (
-		<div className="mt-3">
-			{/* The same row as the chat list's Folders header: no inset of its own beyond the list's (LAY-1). */}
-			<div className="flex items-center">
-				<Button
-					type="button"
-					variant="ghost"
-					size="xs"
-					className={cn('min-w-0 flex-1 shrink justify-start', DISCLOSURE)}
-					aria-expanded={open}
-					onClick={() => setOpen((o) => !o)}
-				>
-					{open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-					Channels
-				</Button>
-				<Tip content="Channels">
-					<Button asChild variant="ghost" size="icon-xs" aria-label="All channels" className="mr-0.5">
-						<NavLink to={routePaths.channels} end onClick={onNavigate}>
-							<List className="size-3.5" />
-						</NavLink>
-					</Button>
-				</Tip>
-				<Tip content="New channel">
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-xs"
-						aria-label="New channel"
-						className="mr-1"
-						onClick={() => {
-							// The new-channel dialog opens on the channels page, so on a
-							// phone the navigation sheet closes first, not behind it (#967).
-							navigate(`${routePaths.channels}?new=1`);
-							onNavigate?.();
-						}}
-					>
-						<Plus className="size-3.5" />
-					</Button>
-				</Tip>
-			</div>
-			{open && (
-				<ul className="flex flex-col gap-0.5" aria-label="Channels">
-					{list.map((c, i) => (
-						<li key={c.id}>
-							<ChannelItem channel={c} onNavigate={onNavigate} onChanged={refresh} />
-							{i < list.length - 1 && (c.type ?? '') !== (list[i + 1]?.type ?? '') && <hr className="mx-2 my-1.5" />}
-						</li>
-					))}
-				</ul>
-			)}
-		</div>
+		<SidebarSection
+			label="Channels"
+			open={open}
+			onOpenChange={setOpen}
+			actions={
+				<>
+					<Tip content="Channels">
+						<Button asChild variant="ghost" size="icon-xs" aria-label="All channels">
+							<NavLink to={routePaths.channels} end onClick={onNavigate}>
+								<List className="size-3.5" />
+							</NavLink>
+						</Button>
+					</Tip>
+					<Tip content="New channel">
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							aria-label="New channel"
+							onClick={() => {
+								// The new-channel dialog opens on the channels page, so on a
+								// phone the navigation sheet closes first, not behind it (#967).
+								navigate(`${routePaths.channels}?new=1`);
+								onNavigate?.();
+							}}
+						>
+							<Plus className="size-3.5" />
+						</Button>
+					</Tip>
+				</>
+			}
+		>
+			<ul className="flex flex-col gap-0.5" aria-label="Channels">
+				{list.map((c, i) => (
+					<li key={c.id}>
+						<ChannelItem channel={c} onNavigate={onNavigate} onChanged={refresh} />
+						{i < list.length - 1 && (c.type ?? '') !== (list[i + 1]?.type ?? '') && <hr className="mx-2 my-1.5" />}
+					</li>
+				))}
+			</ul>
+		</SidebarSection>
 	);
 }
 

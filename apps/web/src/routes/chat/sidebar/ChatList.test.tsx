@@ -163,6 +163,27 @@ describe('ChatList when part of it fails or folders are off', () => {
 		expect(await screen.findByRole('link', { name: /Pinned one/ })).toBeInTheDocument();
 	});
 
+	it('lists the other chats under Recents, newest first with no time groups, and remembers a closed list', async () => {
+		vi.mocked(getChatList).mockResolvedValue([
+			{ id: 'n1', title: 'New one', updated_at: 20, time_range: 'Today' },
+			{ id: 'o1', title: 'Old one', updated_at: 10, time_range: 'Yesterday' }
+		] as never);
+		show();
+		const recents = await screen.findByRole('region', { name: 'Recents' });
+		await screen.findByRole('link', { name: /New one/ });
+		expect([...recents.querySelectorAll('[data-chat-link]')].map((a) => a.getAttribute('href'))).toEqual([
+			'/c/n1',
+			'/c/o1'
+		]);
+		expect(screen.queryByText('Yesterday')).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Recents' }));
+		expect(screen.queryByRole('link', { name: /New one/ })).toBeNull();
+		cleanup();
+		show();
+		expect(await screen.findByRole('button', { name: 'Recents' })).toHaveAttribute('aria-expanded', 'false');
+		localStorage.removeItem('sidebar.section.recents');
+	});
+
 	it('hides Folders and asks for none while the server has folders off', async () => {
 		useConfigStore.setState({ config: { name: 'local-llm', version: '1', features: { enable_folders: false } } });
 		show();

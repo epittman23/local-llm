@@ -1,22 +1,16 @@
 import {
 	Archive,
-	Calendar,
-	ChartBar,
-	Clock,
-	FlaskConical,
-	House,
-	LayoutGrid,
+	ChevronDown,
 	LogOut,
-	type LucideIcon,
-	NotebookText,
+	MoreHorizontal,
 	PanelLeft,
-	Search,
 	Settings,
-	ShieldCheck,
+	Settings2,
 	SquarePen,
 	SunMoon
 } from 'lucide-react';
-import { Link, NavLink } from 'react-router';
+import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router';
 import { Tip } from '@/components/common/Tip';
 import { implementedTabIds } from '@/components/settings/adminTabComponents';
 import { availableTabs } from '@/components/settings/settingsTabs';
@@ -39,7 +33,6 @@ import {
 import { ImageButton } from '@/components/ui/image-button';
 import { RowButton } from '@/components/ui/row-button';
 import { Separator } from '@/components/ui/separator';
-import { canUseFeature } from '@/lib/access/features';
 import { signOut } from '@/lib/auth/session';
 import { useThemeChoice } from '@/lib/settings/useThemeChoice';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -47,10 +40,13 @@ import { useConfigStore, useWebUIName } from '@/lib/stores/configStore';
 import { useSettingsModalStore } from '@/lib/stores/settingsModalStore';
 import { useUIStore } from '@/lib/stores/uiStore';
 import { isThemeId, THEMES } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { SidebarChannels } from '@/routes/channels/SidebarChannels';
 import { ChatList } from '@/routes/chat/sidebar/ChatList';
 import { SidebarPinnedNotes } from '@/routes/notes/SidebarPinnedNotes';
 import { routePaths } from '@/routes/routePaths';
+import { CustomizeSidebarDialog } from './CustomizeSidebarDialog';
+import { useSidebarRows } from './sidebarRows';
 
 /**
  * Opens or closes the desktop sidebar from its own toggle, then moves focus
@@ -85,7 +81,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 	) : (
 		<RowButton className="flex items-center justify-start gap-2 px-2 py-1.5">
 			<ProfileAvatar src={user?.profile_image_url} name={user?.name} size="sm" />
-			<span className="truncate text-sm">{name}</span>
+			<span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+			<ChevronDown aria-hidden className="text-foreground-muted size-4 shrink-0" />
 		</RowButton>
 	);
 
@@ -144,14 +141,79 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 	);
 }
 
+/** A row at the top of the sidebar: an icon and its name; the open page's row is filled. */
+const ROW =
+	'text-body text-foreground-strong hover:bg-surface-3 aria-[current=page]:bg-surface-3 flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-2 transition-colors pointer-coarse:h-11';
+
+/** The rows this person hid, and the dialog that changes them. Its trigger is filled while one of them is the open page. */
+function MoreMenu({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
+	const { rows, choices, save } = useSidebarRows();
+	const [customizing, setCustomizing] = useState(false);
+	const setSearchOpen = useUIStore((state) => state.setSearchOpen);
+	const { pathname } = useLocation();
+	const hidden = rows.filter((r) => !r.shown);
+	const here = hidden.some((r) => r.to && (pathname === r.to || pathname.startsWith(`${r.to}/`)));
+	const trigger = rail ? (
+		<Button variant="ghost" size="icon" aria-label="More" className={cn(here && 'bg-surface-3')}>
+			<MoreHorizontal aria-hidden className="size-4" />
+		</Button>
+	) : (
+		<RowButton className={cn(ROW, here && 'bg-surface-3')}>
+			<MoreHorizontal aria-hidden className="size-4 shrink-0" />
+			More
+		</RowButton>
+	);
+	return (
+		<>
+			<DropdownMenu>
+				{rail ? (
+					<Tip content="More" side="right">
+						<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+					</Tip>
+				) : (
+					<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+				)}
+				<DropdownMenuContent side={onNavigate ? 'bottom' : 'right'} align="start" className="w-52">
+					{hidden.map(({ id, to, icon: Icon, label }) =>
+						to ? (
+							<DropdownMenuItem key={id} asChild>
+								<NavLink to={to} onClick={onNavigate}>
+									<Icon /> {label}
+								</NavLink>
+							</DropdownMenuItem>
+						) : (
+							<DropdownMenuItem key={id} onSelect={() => setSearchOpen(true)}>
+								<Icon /> {label}
+							</DropdownMenuItem>
+						)
+					)}
+					{hidden.length > 0 && <DropdownMenuSeparator />}
+					<DropdownMenuItem onSelect={() => setCustomizing(true)}>
+						<Settings2 /> Customize sidebar
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<CustomizeSidebarDialog
+				open={customizing}
+				onOpenChange={setCustomizing}
+				rows={rows}
+				choices={choices}
+				onSave={save}
+			/>
+		</>
+	);
+}
+
 /**
- * The closed desktop sidebar (#930): a 48 px rail with Open sidebar, New chat
- * and Search at the top and the account menu at the foot, each an icon named
- * by its tooltip (ACT-4, OVL-4), so closing the sidebar loses none of them.
- * Phones have the drawer instead.
+ * The closed desktop sidebar (#930): a 48 px rail with Open sidebar, New chat,
+ * the same rows as the open one and More, and the account menu at the foot,
+ * each an icon named by its tooltip (ACT-4, OVL-4), so closing the sidebar
+ * loses none of them. Phones have the drawer instead.
  */
 export function SidebarRail() {
 	const setSearchOpen = useUIStore((state) => state.setSearchOpen);
+	const { rows } = useSidebarRows();
+	const item = 'aria-[current=page]:bg-surface-3 shrink-0';
 	return (
 		<nav aria-label="Main" className="flex h-full flex-col items-center gap-1 py-3">
 			<Tip content="Open sidebar" side="right">
@@ -165,58 +227,41 @@ export function SidebarRail() {
 					<PanelLeft aria-hidden className="size-4" />
 				</Button>
 			</Tip>
-			<Tip content="New chat" side="right">
-				<Button asChild variant="ghost" size="icon" aria-label="New chat">
-					<Link to={routePaths.home}>
-						<SquarePen aria-hidden className="size-4" />
-					</Link>
-				</Button>
-			</Tip>
-			<Tip content="Search" side="right">
-				<Button variant="ghost" size="icon" aria-label="Search" onClick={() => setSearchOpen(true)}>
-					<Search aria-hidden className="size-4" />
-				</Button>
-			</Tip>
-			<div className="mt-auto">
-				<UserMenu compact />
+			<div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto">
+				<Tip content="New chat" side="right">
+					<Button asChild variant="ghost" size="icon" aria-label="New chat" className={item}>
+						<NavLink to={routePaths.home} end>
+							<SquarePen aria-hidden className="size-4" />
+						</NavLink>
+					</Button>
+				</Tip>
+				{rows
+					.filter((r) => r.shown)
+					.map(({ id, to, icon: Icon, label }) => (
+						<Tip key={id} content={label} side="right">
+							{to ? (
+								<Button asChild variant="ghost" size="icon" aria-label={label} className={item}>
+									<NavLink to={to}>
+										<Icon aria-hidden className="size-4" />
+									</NavLink>
+								</Button>
+							) : (
+								<Button
+									variant="ghost"
+									size="icon"
+									aria-label={label}
+									className={item}
+									onClick={() => setSearchOpen(true)}
+								>
+									<Icon aria-hidden className="size-4" />
+								</Button>
+							)}
+						</Tip>
+					))}
+				<MoreMenu rail />
 			</div>
+			<UserMenu compact />
 		</nav>
-	);
-}
-
-/**
- * A destination at the foot of the sidebar (#931). With a pointer it is an
- * icon whose name is its tooltip (ACT-4); on touch, where there are no
- * tooltips (OVL-4), the name shows beside the icon in a two-column grid. The
- * drawer is wide enough for every name on one line; a name that still does
- * not fit (a narrow touch screen's sidebar) wraps rather than being cut off,
- * since there is no tooltip to show the rest (TYP-7).
- */
-function Destination({
-	to,
-	icon: Icon,
-	label,
-	onNavigate
-}: {
-	to: string;
-	icon: LucideIcon;
-	label: string;
-	onNavigate?: () => void;
-}) {
-	return (
-		<Tip content={label} side="top">
-			<NavLink
-				to={to}
-				onClick={onNavigate}
-				// A string, not NavLink's function form: the tooltip's trigger (a Slot)
-				// joins class names as strings and would print the function. NavLink
-				// marks the open destination with aria-current="page".
-				className="text-body text-foreground-strong hover:bg-surface-3 aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground flex h-8 min-w-0 items-center justify-center gap-2 rounded-lg transition-colors pointer-coarse:min-h-11 pointer-coarse:justify-start pointer-coarse:px-2"
-			>
-				<Icon aria-hidden className="size-4 shrink-0" />
-				<span className="min-w-0 leading-tight wrap-break-word hyphens-auto pointer-fine:sr-only">{label}</span>
-			</NavLink>
-		</Tip>
 	);
 }
 
@@ -225,9 +270,10 @@ function Destination({
  * Sheet (see AppShell.tsx) -- one component, two containers, so the two
  * can't silently drift apart the way a hand-duplicated copy would.
  *
- * Exactly as tall as its container (LAY-7): the header, New chat and Search
- * at the top and the destinations and user row at the foot stay put; only
- * the chat list between them scrolls, and never sideways (#903, #904).
+ * Exactly as tall as its container (LAY-7): the header, the rows and the user
+ * row stay put, and only the lists between them scroll, never sideways (#903,
+ * #904). On touch, whose rows are 44 px, and on a short screen the rows
+ * scroll with the lists, so many rows cannot squeeze the chats out.
  */
 export function SidebarContent({
 	onNavigate,
@@ -236,33 +282,13 @@ export function SidebarContent({
 	onNavigate?: () => void;
 	showCollapseToggle?: boolean;
 }) {
-	const user = useAuthStore((state) => state.user);
-	const config = useConfigStore((state) => state.config);
-	const isAdmin = user?.role === 'admin';
-	const benchmarksEnabled = isAdmin && config?.features?.enable_benchmarks !== false;
 	const setSearchOpen = useUIStore((state) => state.setSearchOpen);
 	const appName = useWebUIName();
-
-	const destinations: { to: string; icon: LucideIcon; label: string }[] = [
-		{ to: routePaths.homePage, icon: House, label: 'Home' },
-		{ to: routePaths.workspace, icon: LayoutGrid, label: 'Workspace' },
-		...(canUseFeature('notes', user, config) ? [{ to: routePaths.notes, icon: NotebookText, label: 'Notes' }] : []),
-		...(canUseFeature('automations', user, config)
-			? [{ to: routePaths.automations, icon: Clock, label: 'Automations' }]
-			: []),
-		...(canUseFeature('calendar', user, config)
-			? [{ to: routePaths.calendar, icon: Calendar, label: 'Calendar' }]
-			: []),
-		...(canUseFeature('playground', user, config)
-			? [{ to: routePaths.playground, icon: FlaskConical, label: 'Playground' }]
-			: []),
-		...(benchmarksEnabled ? [{ to: routePaths.benchmarks, icon: ChartBar, label: 'Benchmarks' }] : []),
-		...(isAdmin ? [{ to: routePaths.admin, icon: ShieldCheck, label: 'Admin' }] : [])
-	];
+	const { rows } = useSidebarRows();
 
 	return (
 		<nav aria-label="Main" className="flex h-full min-h-0 w-full flex-col">
-			<div className="flex items-center gap-2 px-3 py-3">
+			<div className="flex items-center gap-2 px-4 py-3">
 				<AppMark size={24} />
 				<span className="text-body font-title min-w-0 flex-1 truncate">{appName}</span>
 				{showCollapseToggle && (
@@ -280,38 +306,47 @@ export function SidebarContent({
 				)}
 			</div>
 
-			<div className="flex flex-col gap-1 px-2">
-				<Link
-					to={routePaths.home}
-					onClick={onNavigate}
-					className="text-body font-strong text-foreground-strong hover:bg-surface-3 flex h-9 items-center gap-2 rounded-lg px-3 transition-colors pointer-coarse:min-h-11"
+			<div className="flex min-h-0 flex-1 flex-col pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto [@media(max-height:600px)]:overflow-x-hidden [@media(max-height:600px)]:overflow-y-auto">
+				<ul aria-label="Pages" className="flex shrink-0 flex-col gap-0.5 px-2">
+					<li>
+						<NavLink to={routePaths.home} end onClick={onNavigate} className={ROW}>
+							<SquarePen aria-hidden className="size-4 shrink-0" />
+							New chat
+						</NavLink>
+					</li>
+					{rows
+						.filter((r) => r.shown)
+						.map(({ id, to, icon: Icon, label }) => (
+							<li key={id}>
+								{to ? (
+									<NavLink to={to} onClick={onNavigate} className={ROW}>
+										<Icon aria-hidden className="size-4 shrink-0" />
+										<span className="truncate">{label}</span>
+									</NavLink>
+								) : (
+									<RowButton onClick={() => setSearchOpen(true)} className={ROW}>
+										<Icon aria-hidden className="size-4 shrink-0" />
+										{label}
+									</RowButton>
+								)}
+							</li>
+						))}
+					<li>
+						<MoreMenu onNavigate={onNavigate} />
+					</li>
+				</ul>
+
+				<div
+					data-slot="sidebar-list"
+					className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2 pointer-coarse:flex-none pointer-coarse:overflow-visible [@media(max-height:600px)]:flex-none [@media(max-height:600px)]:overflow-visible"
 				>
-					<SquarePen aria-hidden className="h-4 w-4" />
-					New chat
-				</Link>
-				<Button type="button" onClick={() => setSearchOpen(true)} variant="ghost" className="w-full justify-start">
-					<Search aria-hidden className="h-4 w-4" />
-					Search
-				</Button>
-			</div>
-
-			<Separator className="mt-2" />
-
-			<div data-slot="sidebar-list" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2">
-				<SidebarChannels onNavigate={onNavigate} />
-				<SidebarPinnedNotes onNavigate={onNavigate} />
-				<ChatList onNavigate={onNavigate} />
+					<SidebarChannels onNavigate={onNavigate} />
+					<SidebarPinnedNotes onNavigate={onNavigate} />
+					<ChatList onNavigate={onNavigate} />
+				</div>
 			</div>
 
 			<Separator />
-
-			<ul aria-label="Destinations" className="grid grid-cols-8 gap-1 px-2 pt-2 pointer-coarse:grid-cols-2">
-				{destinations.map((d) => (
-					<li key={d.to} className="flex min-w-0 flex-col">
-						<Destination {...d} onNavigate={onNavigate} />
-					</li>
-				))}
-			</ul>
 
 			<div className="p-2">
 				<UserMenu />

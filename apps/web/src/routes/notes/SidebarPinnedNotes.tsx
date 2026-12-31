@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { NotebookText } from 'lucide-react';
 import { NavLink } from 'react-router';
+import { SidebarSection, useSectionOpen } from '@/components/layout/SidebarSection';
 import { Button } from '@/components/ui/button';
 import { canUseFeature } from '@/lib/access/features';
 import { getPinnedNoteList } from '@/lib/apis/notes';
@@ -19,6 +20,7 @@ export function SidebarPinnedNotes({ onNavigate }: { onNavigate?: () => void }) 
 	const token = useAuthStore((s) => s.token) ?? '';
 	const user = useAuthStore((s) => s.user);
 	const config = useConfigStore((s) => s.config);
+	const [open, setOpen] = useSectionOpen('notes');
 	const enabled = canUseFeature('notes', user, config) && Boolean(token);
 	const pinned = useQuery({
 		queryKey: PINNED_NOTES_KEY,
@@ -26,11 +28,9 @@ export function SidebarPinnedNotes({ onNavigate }: { onNavigate?: () => void }) 
 		enabled
 	});
 	if (!enabled) return null;
-	const header = <div className="text-foreground-muted text-caption font-strong px-2 py-1">Pinned notes</div>;
 	if (pinned.isError)
 		return (
-			<section aria-label="Pinned notes" className="mt-3">
-				{header}
+			<SidebarSection label="Pinned notes" open={open} onOpenChange={setOpen}>
 				<div role="alert" className="text-dense text-foreground-muted flex items-center gap-2 px-2 py-1">
 					Couldn't load pinned notes.
 					<Button
@@ -43,13 +43,12 @@ export function SidebarPinnedNotes({ onNavigate }: { onNavigate?: () => void }) 
 						{pinned.isFetching ? 'Trying again…' : 'Try again'}
 					</Button>
 				</div>
-			</section>
+			</SidebarSection>
 		);
 	const notes = pinned.data ?? [];
 	if (notes.length === 0) return null;
 	return (
-		<section aria-label="Pinned notes" className="mt-3">
-			{header}
+		<SidebarSection label="Pinned notes" open={open} onOpenChange={setOpen}>
 			<ul className="flex flex-col gap-0.5">
 				{notes.map((n) => (
 					<li key={n.id}>
@@ -69,6 +68,6 @@ export function SidebarPinnedNotes({ onNavigate }: { onNavigate?: () => void }) 
 					</li>
 				))}
 			</ul>
-		</section>
+		</SidebarSection>
 	);
 }

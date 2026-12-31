@@ -315,9 +315,15 @@ control sits beside its label and wraps under it when narrow.
 **LAY-7. Regions scroll, the page does not move sideways.** A list inside a
 panel scrolls inside the panel, so what sits below it (the user menu, a save
 bar) stays reachable. A table's header stays visible while its body scrolls.
-The sidebar is exactly as tall as the window: its header, New chat and
-Search, the destinations and the user row stay put, and only the chat list
-between them scrolls, never sideways. Nothing in a scrolling region is wider
+The sidebar is exactly as tall as the window: its header, its rows and the
+user row stay put, and only the lists between them scroll, never sideways. On
+touch, where a row is 44 px, and on a screen under 600 px tall, the rows
+scroll with the lists. The rows are New chat, always first, then the ones the
+person chose, in their order, then **More**, which holds the rest and
+Customize sidebar (`components/layout/sidebarRows.ts`, saved with the
+account). The lists are Pinned, Folders and Recents, with Channels and Pinned
+notes when there are any, each under a quiet heading that closes it
+(`SidebarSection`, remembered per browser). Nothing in a scrolling region is wider
 than the region, since focus can scroll even an `overflow-x: hidden` box.
 Nor does anything in it stretch the page past its end: an absolutely placed
 element (an `sr-only` line, KaTeX's hidden MathML) belongs inside a
@@ -326,7 +332,7 @@ box grows. Rendered Markdown is positioned for this, and so is the chat's
 message list (#1149, #1239); `e2e/scroll-helpers.ts` checks a page for it.
 From 768 px the sidebar starts open and is remembered per browser once opened
 or closed. Closed, it is a 48 px rail (`SidebarRail` in
-`components/layout/Sidebar.tsx`): Open sidebar, New chat and Search at the top
+`components/layout/Sidebar.tsx`): Open sidebar and the same rows at the top
 and the account menu at the foot, each an icon named by its tooltip, so
 closing the sidebar loses none of them. Close sidebar and Open sidebar hand
 focus to each other. Phones have the drawer instead, wide enough (20 rem, or

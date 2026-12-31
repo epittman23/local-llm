@@ -20,9 +20,6 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
-import { ComposerSheet } from '@/routes/chat/ComposerSheet';
-import { EffortMenuView } from '@/routes/chat/EffortMenu';
-import { useAttach } from '@/routes/chat/InputMenus';
 import { ContextBreakdown, ContextMeter } from '@/components/chat/ContextMeter';
 import { Markdown } from '@/components/chat/markdown/Markdown';
 import { PlanList } from '@/components/chat/PlanList';
@@ -91,7 +88,10 @@ import { useUnsavedChanges } from '@/lib/ui/useUnsavedChanges';
 import { SubTabs } from '@/routes/admin/AdminLayout';
 import { AgentsList } from '@/routes/chat/AgentsList';
 import { ResponseMessage } from '@/routes/chat/ChatMessages';
+import { ComposerSheet } from '@/routes/chat/ComposerSheet';
+import { EffortMenuView } from '@/routes/chat/EffortMenu';
 import { ErrorReply } from '@/routes/chat/ErrorReply';
+import { useAttach } from '@/routes/chat/InputMenus';
 import { ModelList } from '@/routes/chat/ModelSelector';
 import { SubagentBanner } from '@/routes/chat/SubagentBanner';
 import type { ChatModel } from '@/routes/chat/useModels';
@@ -107,6 +107,7 @@ import {
 } from './adminDemos';
 import { OutcomeBadgesDemo, SparklineTileDemo, StickyTableDemo, WorkflowTabsDemo } from './benchmarksDemos';
 import { ChatSidebarDemo } from './chatSidebarDemo';
+import { CustomizeSidebarDemo } from './customizeSidebarDemo';
 import { FilesTabDemo } from './filesDemo';
 import { DayGridDemo, HighlightDemo, TimeGridDemo, ToolbarDemo, WeekdayTogglesDemo } from './notesDemos';
 import { Example, Field, PageHeader, Panel, Section } from './parts';
@@ -862,6 +863,12 @@ export function NavigationSection() {
 						<span className="text-body font-title">local-llm</span>
 					</span>
 				</div>
+			</Example>
+			<Example
+				title="Customize sidebar"
+				note="A list a person puts in their own order: each row can be dragged, and its two buttons move it from the keyboard and on touch (NAV-5), keeping focus on them. A switch applies at once. What cannot change says so in words."
+			>
+				<CustomizeSidebarDemo />
 			</Example>
 			<Example
 				title="Page header and tabs"

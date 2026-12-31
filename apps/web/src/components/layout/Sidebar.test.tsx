@@ -11,8 +11,13 @@ import { SidebarContent, SidebarRail } from './Sidebar';
 vi.mock('@/routes/chat/sidebar/ChatList', () => ({ ChatList: () => <div /> }));
 vi.mock('@/routes/channels/SidebarChannels', () => ({ SidebarChannels: () => <div /> }));
 vi.mock('@/routes/notes/SidebarPinnedNotes', () => ({ SidebarPinnedNotes: () => <div /> }));
-const account = vi.hoisted(() => ({ update: vi.fn() }));
-vi.mock('@/lib/settings/userSettings', () => ({ useUserSettings: () => ({ update: account.update }) }));
+const account = vi.hoisted(() => ({
+	update: vi.fn(),
+	settings: null as Record<string, unknown> | null
+}));
+vi.mock('@/lib/settings/userSettings', () => ({
+	useUserSettings: () => ({ settings: account.settings, update: account.update })
+}));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
@@ -25,8 +30,24 @@ beforeEach(() => {
 	useUIStore.setState({ searchOpen: false } as never);
 	account.update.mockReset().mockResolvedValue({});
 	toastError.mockReset();
+	account.settings = null;
+	localStorage.removeItem('sidebarRows');
 });
 afterEach(cleanup);
+
+const ALL = {
+	name: 'local-llm',
+	version: '0',
+	features: { enable_notes: true, enable_calendar: true, enable_automations: true }
+} as never;
+const asAdmin = () => {
+	useAuthStore.setState({ user: { id: 'u1', name: 'Ada', role: 'admin' } } as never);
+	useConfigStore.setState({ config: ALL });
+};
+const rowNames = () =>
+	within(screen.getByRole('list', { name: 'Pages' }))
+		.getAllByRole('listitem')
+		.map((li) => li.textContent);
 
 function show(props: { showCollapseToggle?: boolean; onNavigate?: () => void } = {}, path = '/') {
 	return render(
@@ -76,10 +97,14 @@ describe('SidebarContent layout', () => {
 		expect(list.className).toContain('flex-1');
 		expect(list.className).toContain('overflow-y-auto');
 		expect(list.className).toContain('overflow-x-hidden');
-		// The user row and the destinations sit after the list, outside it.
-		const destinations = screen.getByRole('list', { name: 'Destinations' });
-		expect(list.compareDocumentPosition(destinations) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(list.contains(destinations)).toBe(false);
+		// The rows sit before the lists and the user row after them, outside what scrolls.
+		const rows = screen.getByRole('list', { name: 'Pages' });
+		expect(list.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+		expect(list.contains(rows)).toBe(false);
+		expect(list.contains(screen.getByRole('button', { name: /Ada/ }))).toBe(false);
+		// On touch and on a short screen the rows scroll with the lists instead.
+		expect(list.className).toContain('pointer-coarse:overflow-visible');
+		expect(list.parentElement?.className).toContain('pointer-coarse:overflow-y-auto');
 	});
 
 	it('puts New chat and Search first, in sentence case (TYP-7)', () => {
@@ -89,71 +114,69 @@ describe('SidebarContent layout', () => {
 		expect(screen.queryByText('New Chat')).toBeNull();
 	});
 
-	it('lists the destinations an admin may open, each named, below the chats (#931)', () => {
-		useAuthStore.setState({ user: { id: 'u1', name: 'Ada', role: 'admin' } } as never);
-		useConfigStore.setState({
-			config: { name: 'local-llm', version: '0', features: { enable_notes: true } } as never
-		});
+	it('starts with the default rows, the rest in More with Customize sidebar', async () => {
+		asAdmin();
 		show();
-		const group = within(screen.getByRole('list', { name: 'Destinations' }));
-		for (const name of ['Home', 'Workspace', 'Benchmarks', 'Admin'])
-			expect(group.getByRole('link', { name })).toBeTruthy();
-		// Eight columns, one per destination; two on touch.
-		expect(screen.getByRole('list', { name: 'Destinations' }).className).toContain('grid-cols-8');
-		// The name is hidden with a pointer, where the tooltip shows it, and shown on touch (OVL-4).
-		expect(group.getByText('Workspace').className).toContain('pointer-fine:sr-only');
-		// On touch nothing cuts a name off without a tooltip to show the rest: it wraps instead (TYP-7).
-		expect(group.getByText('Benchmarks')).not.toHaveClass('truncate');
-		expect(group.getByText('Benchmarks')).toHaveClass('wrap-break-word');
-		expect(screen.getByRole('list', { name: 'Destinations' }).className).toContain('pointer-coarse:grid-cols-2');
-		useConfigStore.setState({ config: null });
-	});
-
-	it('offers every feature the server turns on, and closes the drawer when one is chosen', () => {
-		useAuthStore.setState({ user: { id: 'u1', name: 'Ada', role: 'admin' } } as never);
-		useConfigStore.setState({
-			config: {
-				name: 'local-llm',
-				version: '0',
-				features: { enable_notes: true, enable_calendar: true, enable_automations: true }
-			} as never
-		});
-		const onNavigate = vi.fn();
-		show({ onNavigate });
-		const group = within(screen.getByRole('list', { name: 'Destinations' }));
-		expect(group.getAllByRole('link').map((a) => a.textContent)).toEqual([
+		expect(rowNames()).toEqual(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+		press(screen.getByRole('button', { name: 'More' }));
+		expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent?.trim())).toEqual([
 			'Home',
-			'Workspace',
-			'Notes',
-			'Automations',
 			'Calendar',
 			'Playground',
-			'Benchmarks',
-			'Admin'
+			'Admin',
+			'Customize sidebar'
 		]);
-		fireEvent.click(group.getByRole('link', { name: 'Calendar' }));
-		expect(onNavigate).toHaveBeenCalled();
 		useConfigStore.setState({ config: null });
 	});
 
-	it('leads with Home, the start page, marked when it is open (#1093)', () => {
-		show({}, '/home');
-		const group = within(screen.getByRole('list', { name: 'Destinations' }));
-		const home = group.getAllByRole('link')[0];
-		expect(home).toHaveAccessibleName('Home');
-		expect(home.getAttribute('href')).toBe('/home');
-		expect(home).toHaveAttribute('aria-current', 'page');
+	it('leaves out what the account may not open, and closes the drawer when a row or an item of More is chosen', async () => {
+		show();
+		expect(rowNames()).not.toContain('Benchmarks');
+		cleanup();
+		asAdmin();
+		const onNavigate = vi.fn();
+		show({ onNavigate });
+		fireEvent.click(screen.getByRole('link', { name: 'Notes' }));
+		expect(onNavigate).toHaveBeenCalledTimes(1);
+		press(screen.getByRole('button', { name: 'More' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'Calendar' }));
+		expect(onNavigate).toHaveBeenCalledTimes(2);
+		useConfigStore.setState({ config: null });
 	});
 
-	it('marks the destination that is open', () => {
+	it("shows the account's own rows in its order, and the last ones seen until the settings load", () => {
+		asAdmin();
+		account.settings = {
+			sidebarRows: [
+				{ id: 'home', shown: true },
+				{ id: 'search', shown: false },
+				{ id: 'notes', shown: true }
+			]
+		};
+		show();
+		expect(rowNames()).toEqual(['New chat', 'Home', 'Notes', 'More']);
+		cleanup();
+		account.settings = null;
+		show();
+		expect(rowNames()).toEqual(['New chat', 'Home', 'Notes', 'More']);
+		// Another account in the same browser does not get them.
+		cleanup();
+		useAuthStore.setState({ user: { id: 'u2', name: 'Bo', role: 'admin' } } as never);
+		show();
+		expect(rowNames()).toContain('Search');
+		useConfigStore.setState({ config: null });
+	});
+
+	it('marks the row that is open, or More when it is in there', () => {
 		show({}, '/workspace/models');
-		const link = within(screen.getByRole('list', { name: 'Destinations' })).getByRole('link', { name: 'Workspace' });
+		const link = screen.getByRole('link', { name: 'Workspace' });
 		expect(link).toHaveAttribute('aria-current', 'page');
-		expect(link.className).toContain('aria-[current=page]:bg-accent');
-		// Real classes: the tooltip's trigger joins class names as strings, so a
-		// function className would arrive as its own source text.
-		expect(link.className).not.toContain('=>');
-		expect(link.className.split(' ')).toContain('h-8');
+		expect(link.className.split(' ')).toContain('aria-[current=page]:bg-surface-3');
+		expect(screen.getByRole('link', { name: 'New chat' })).not.toHaveAttribute('aria-current');
+		expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).not.toContain('bg-surface-3');
+		cleanup();
+		show({}, '/home');
+		expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).toContain('bg-surface-3');
 	});
 
 	it('closes the sidebar from its header when asked to offer that, remembering it', () => {
@@ -230,12 +253,12 @@ describe('SidebarRail', () => {
 		);
 	}
 
-	it('offers Open sidebar, New chat, Search and the account menu, each named (#930, ACT-4)', () => {
+	it('offers the same rows as the open sidebar and the account menu, each named (#930, ACT-4)', () => {
 		rail();
 		const nav = screen.getByRole('navigation', { name: 'Main' });
 		const named = [...nav.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label'));
-		// Home is a destination of the open sidebar, not of the rail.
-		expect(named).toEqual(['Open sidebar', 'New chat', 'Search', 'Ada']);
+		expect(named.slice(0, 4)).toEqual(['Open sidebar', 'New chat', 'Search', 'Workspace']);
+		expect(named.slice(-2)).toEqual(['More', 'Ada']);
 		expect(screen.getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe('/');
 		fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 		expect(useUIStore.getState().searchOpen).toBe(true);

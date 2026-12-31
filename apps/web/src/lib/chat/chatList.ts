@@ -36,18 +36,6 @@ export function isUnread(chat: ChatListItem, openId: string | null, viewedAt?: n
 	return readAt === null || (chat.updated_at != null && chat.updated_at > readAt);
 }
 
-/** Consecutive chats grouped under their time-range label ("Today", "Previous 7 days", a month...), in list order. */
-export function groupByTimeRange(chats: ChatListItem[]): { label: string; chats: ChatListItem[] }[] {
-	const groups: { label: string; chats: ChatListItem[] }[] = [];
-	for (const c of chats) {
-		const label = c.time_range ?? '';
-		const last = groups.at(-1);
-		if (last && last.label === label) last.chats.push(c);
-		else groups.push({ label, chats: [c] });
-	}
-	return groups;
-}
-
 /** Folders as a tree, siblings by name; a folder whose parent is missing is shown at the top level. */
 export function folderTree(folders: Folder[]): FolderNode[] {
 	const nodes = new Map(folders.map((f) => [f.id, { ...f, children: [] as FolderNode[] }]));
