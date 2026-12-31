@@ -93,6 +93,13 @@ def test_the_page_answering_for_a_missing_hashed_file_is_not_kept(client: TestCl
     assert 'cache-control' not in missing.headers
 
 
+def test_a_builds_own_404_page_is_not_kept(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / '404.html').write_text('missing')
+    response = client.get('/_astro/gone.FYMGqAf1.js')
+    assert response.status_code == 404
+    assert response.headers['cache-control'] == 'no-cache'
+
+
 def test_real_routes_still_answer(client: TestClient) -> None:
     assert client.get('/api/v1/chats-like/chats/').json() == []
     assert client.get('/ollama/api/version').json() == {'version': '0'}
