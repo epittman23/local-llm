@@ -1290,7 +1290,11 @@ lists a message's documents: the files whose `meta.source` is
 each under its `name`, which the server cleaned of control and format
 characters (never the raw `sandbox_path`), with a download link
 (`/content?attachment=true`). An entry of the wrong shape (from a plugin's
-event or an imported chat) is skipped. A document's view is picked by the
+event or an imported chat) is skipped. Every edit of a file is stored as a
+file of its own, so files of one reply with the same `sandbox_path` are one
+document and one card, showing the newest (since 2026-12-31); the canvas's
+file menu lists the earlier copies under it, and a link to one still opens
+it. A document's view is picked by the
 name's extension, then by `content_type` (the file's own, then
 `meta.content_type`):
 - PNG, JPEG, GIF, WebP and SVG: an `<img>` of `/content`, never inline SVG.

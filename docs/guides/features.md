@@ -138,7 +138,8 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   HTML or SVG it writes (complete, or over 15 lines), a file you upload, and
   a long code block you open are cards in the reply. A file the model edits
   several times in one reply is one card, for its newest content (since
-  2026-12-31; each edit added a card before). A card opens the canvas
+  2026-12-31; each edit added a card before); the canvas's file menu lists
+  its earlier copies. A card opens the canvas
   beside the chat (a sheet below `md`), which previews the document, shows
   its source, copies or downloads it and, for HTML, runs it in a sandboxed
   frame that loads nothing from the network. The open document is in the

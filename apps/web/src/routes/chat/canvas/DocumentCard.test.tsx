@@ -35,6 +35,12 @@ describe('DocumentCard', () => {
 		expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true');
 	});
 
+	it('marks the card of a file whose earlier copy is open', () => {
+		const earlier = docOf(output('d', 'report.html'));
+		card({ ...docOf(output('e', 'report.html')), earlier: [earlier] }, { openId: earlier.id, open: vi.fn() });
+		expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true');
+	});
+
 	it('keeps a thumbnail for an image, as an <img> and never inline', () => {
 		const { container } = card(docOf(output('a', 'chart.svg')), null);
 		expect(container.querySelector('img')).toHaveAttribute('src', content('a'));

@@ -113,6 +113,23 @@ describe('CanvasPanel header', () => {
 		expect(canvas.open).toHaveBeenCalledWith(b.id);
 	});
 
+	it('lists the earlier copies of an edited file, even when it is the only document', async () => {
+		const [first, second] = [docOf(output('a', 'report.md')), docOf(output('b', 'report.md'))];
+		const doc = { ...docOf(output('c', 'report.md')), earlier: [first, second] };
+		const canvas = state(first, { documents: [doc] });
+		renderWithRouter(panel(canvas));
+		const menu = await openMenu('1 document in this chat');
+		const items = within(menu).getAllByRole('menuitem');
+		expect(items.map((i) => i.textContent)).toEqual([
+			'report.md',
+			'report.md, earlier copy 2',
+			'report.md, earlier copy 1'
+		]);
+		expect(items[2]).toHaveAttribute('aria-current', 'true');
+		fireEvent.click(items[0]);
+		expect(canvas.open).toHaveBeenCalledWith(doc.id);
+	});
+
 	it('closes from Close, and from Escape inside it', () => {
 		const canvas = state(docOf(output('a', 'plot.png')));
 		renderWithRouter(panel(canvas));

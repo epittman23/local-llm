@@ -116,8 +116,16 @@ function DownloadItem({ doc, draft }: { doc: CanvasDocument; draft?: string }) {
 	);
 }
 
+/** The menu's entries: each document, then the earlier copies of a file its reply edited, newest first. */
+function fileEntries(documents: CanvasDocument[]): { d: CanvasDocument; label: string }[] {
+	return documents.flatMap((doc) => [
+		{ d: doc, label: doc.name },
+		...(doc.earlier ?? []).map((d, i) => ({ d, label: `${d.name}, earlier copy ${i + 1}` })).reverse()
+	]);
+}
+
 function FileItems({ canvas }: { canvas: CanvasState }) {
-	return canvas.documents.map((d) => {
+	return fileEntries(canvas.documents).map(({ d, label }) => {
 		const Icon = kindIcon(d);
 		return (
 			<DropdownMenuItem
@@ -126,7 +134,7 @@ function FileItems({ canvas }: { canvas: CanvasState }) {
 				onSelect={() => canvas.open(d.id)}
 			>
 				<Icon aria-hidden />
-				{d.name}
+				{label}
 			</DropdownMenuItem>
 		);
 	});
@@ -163,13 +171,17 @@ function FilesMenu({ canvas, trigger }: { canvas: CanvasState; trigger?: ReactNo
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				{trigger ?? (
-					<Button variant="ghost" size="sm" aria-label={`${canvas.documents.length} documents in this chat`}>
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-label={`${canvas.documents.length} ${canvas.documents.length === 1 ? 'document' : 'documents'} in this chat`}
+					>
 						<FilesIcon aria-hidden />
 						{canvas.documents.length}
 					</Button>
 				)}
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end">
+			<DropdownMenuContent className="w-max max-w-80" align="end">
 				<FileItems canvas={canvas} />
 			</DropdownMenuContent>
 		</DropdownMenu>
@@ -448,7 +460,7 @@ export function CanvasPanel({
 		const downloadFile = fileIdOf(shown);
 		actions = smUp ? (
 			<>
-				{canvas.documents.length > 1 && <FilesMenu canvas={canvas} />}
+				{fileEntries(canvas.documents).length > 1 && <FilesMenu canvas={canvas} />}
 				{canEdit && (
 					<Button
 						variant="outline"
@@ -559,7 +571,7 @@ export function CanvasPanel({
 							/>
 						</>
 					)}
-					{canvas.documents.length > 1 && (
+					{fileEntries(canvas.documents).length > 1 && (
 						<>
 							<DropdownMenuSeparator />
 							<FileItems canvas={canvas} />

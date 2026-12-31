@@ -316,6 +316,33 @@ describe('documents in the chat (canvas)', () => {
 		expect(open).toHaveBeenCalledWith(fileId(2));
 	});
 
+	it('keeps the card, and the focus on it, when the reply edits its file', () => {
+		const copy = (n: number, size: number) => ({
+			type: 'file',
+			id: fileId(n),
+			name: 'report.md',
+			size,
+			meta: { source: 'sandbox_output', sandbox_path: '/workspace/outputs/report.md' }
+		});
+		const h = handlers();
+		const view = (files: ReturnType<typeof copy>[]) => {
+			const message: Message = { ...reply, sources: undefined, followUps: undefined, files };
+			return wrap(
+				<CanvasContext.Provider value={{ openId: fileId(1), open }}>
+					<ChatMessages history={{ messages: { [message.id]: message }, currentId: message.id }} h={h} chatId="c1" />
+				</CanvasContext.Provider>
+			);
+		};
+		const { rerender } = render(view([copy(1, 1024)]));
+		const card = screen.getByTestId('document-card');
+		card.focus();
+		rerender(view([copy(1, 1024), copy(2, 2048)]));
+		expect(screen.getByTestId('document-card')).toBe(card);
+		expect(card).toHaveFocus();
+		expect(card).toHaveTextContent('2.0 kB');
+		expect(card).toHaveAttribute('aria-current', 'true');
+	});
+
 	it('makes an attachment the chat has as a document open the canvas, and leaves a pasted picture alone', () => {
 		open.mockClear();
 		const ask: Message = {

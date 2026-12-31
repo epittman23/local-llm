@@ -206,6 +206,14 @@ describe('files as documents', () => {
 		expect(docs[0].source).toMatchObject({ previews: [{ id: id(4), page: 1 }] });
 	});
 
+	it('never takes a preview whose PDF is missing for an edit of the PDF', () => {
+		const path = { sandbox_path: '/workspace/outputs/r.pdf' };
+		const docs = messageDocuments(
+			msg({ files: [out(1, 'r.pdf', {}, path), out(2, 'r-1.png', {}, { ...path, preview_of: id(9) })] })
+		);
+		expect(docs.map((d) => d.id)).toEqual([id(1), id(2)]);
+	});
+
 	it('does not attach previews to a file that is not a PDF', () => {
 		const docs = messageDocuments(msg({ files: [out(1, 'a.csv'), out(2, 'p.png', {}, { preview_of: id(1) })] }));
 		expect(docs.map((d) => d.name)).toEqual(['a.csv', 'p.png']);
