@@ -3084,8 +3084,8 @@ async def get_manifest_json():
             'display': 'standalone',
             # The dark theme's page colour (--page), and the mark (decision D1, 2026-11-14),
             # which apps/web/public holds and the frontend build serves at the root.
-            'background_color': '#121916',
-            'theme_color': '#121916',
+            'background_color': '#1f1f1f',
+            'theme_color': '#1f1f1f',
             'icons': [
                 {
                     'src': '/icon-512.png',

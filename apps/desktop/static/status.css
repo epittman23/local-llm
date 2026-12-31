@@ -9,11 +9,11 @@
    would reflow the log after it has scrolled to its end. */
 :root {
 	color-scheme: dark;
-	--bg: #121916;
-	--fg: #f1efe6;
-	--muted: #b1bab3;
-	--line: #414a46;
-	--panel: #19211e;
+	--bg: #1f1f1f;
+	--fg: #eeeeee;
+	--muted: #b7b7b7;
+	--line: #424242;
+	--panel: #242424;
 	--accent: #82c7f0;
 	--accent-fg: #05161f;
 	--ok: #7cd591;

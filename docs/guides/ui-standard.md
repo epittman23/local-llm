@@ -78,10 +78,10 @@ shape every rule:
 - **There is one owner.** No rule or copy assumes other users, roles or an
   administrator who is someone else.
 
-The visual identity follows from the subject: a blackboard in dark (green-grey
-slate, chalk-coloured text, one chalk blue) and a whiteboard in light (warm
-paper, marker ink). It is deliberately not the stock shadcn neutral theme and
-carries nothing of Open WebUI's.
+Dark is neutral grey with near-white text and one chalk blue; light is a
+whiteboard (warm paper, marker ink). Dark was a green-grey blackboard until
+2026-12-31, when the owner chose neutral greys. It carries nothing of Open
+WebUI's.
 
 ## Colour
 

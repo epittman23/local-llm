@@ -57,7 +57,7 @@ describe('generateInitialsImage', () => {
 
 	it('uses the dark theme’s values where the page has no tokens, never the old orange', () => {
 		generateInitialsImage('grace');
-		expect(recorded.drawn.map((d) => d.fill)).toEqual(['#2c3532', '#f1efe6']);
+		expect(recorded.drawn.map((d) => d.fill)).toEqual(['#3a3a3a', '#eeeeee']);
 		expect(recorded.drawn[1].text).toBe('G');
 	});
 

@@ -142,16 +142,16 @@
 }
 
 .dark {
-	/* "Blackboard": green-grey slate, chalk. */
-	--page: oklch(0.205 0.012 170);
-	--surface-1: oklch(0.24 0.013 170);
-	--surface-2: oklch(0.275 0.014 170);
-	--surface-3: oklch(0.32 0.015 170);
-	--border-divider: oklch(0.4 0.014 170);
-	--border-control: oklch(0.62 0.016 170);
-	--foreground-strong: oklch(0.95 0.012 95);
-	--foreground-muted: oklch(0.78 0.014 150);
-	--foreground-disabled: oklch(0.64 0.014 160);
+	/* Neutral greys: the page darkest, each raised surface a step lighter. */
+	--page: oklch(0.239 0 0);
+	--surface-1: oklch(0.26 0 0);
+	--surface-2: oklch(0.302 0 0);
+	--surface-3: oklch(0.35 0 0);
+	--border-divider: oklch(0.38 0 0);
+	--border-control: oklch(0.63 0 0);
+	--foreground-strong: oklch(0.95 0 0);
+	--foreground-muted: oklch(0.78 0 0);
+	--foreground-disabled: oklch(0.66 0 0);
 	--brand: oklch(0.8 0.09 235);
 	--brand-foreground: oklch(0.19 0.03 235);
 	--success: oklch(0.8 0.13 150);
@@ -166,7 +166,7 @@
 	--series-4: oklch(0.8 0.12 150);
 	--series-5: oklch(0.76 0.11 45);
 	--series-6: oklch(0.76 0.1 295);
-	--scrim: oklch(0.1 0.01 170 / 65%);
+	--scrim: oklch(0.1 0 0 / 65%);
 	--important: oklch(0.76 0.1 295);
 	--canvas: oklch(1 0 0);
 	--on-scrim: oklch(0.98 0.005 95);
@@ -217,9 +217,9 @@
 /* OLED keeps true black under the page only; raised surfaces stay on the ladder. */
 .oled {
 	--page: oklch(0 0 0);
-	--surface-1: oklch(0.17 0.01 170);
-	--surface-2: oklch(0.22 0.012 170);
-	--surface-3: oklch(0.27 0.014 170);
+	--surface-1: oklch(0.17 0 0);
+	--surface-2: oklch(0.22 0 0);
+	--surface-3: oklch(0.27 0 0);
 }
 
 /* ---- 3. The conformance layer ------------------------------------------- */

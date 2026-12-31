@@ -228,7 +228,7 @@ function openStatus(view: StatusView): void {
 		statusWindow = new BrowserWindow({
 			// The page colour of the dark theme (static/status.css), so the window
 			// is never white before its page paints.
-			backgroundColor: '#121916',
+			backgroundColor: '#1f1f1f',
 			// A fixed size (minimum = maximum) is what tiling compositors such
 			// as Hyprland and sway take as "float this", so the dialog opens
 			// floating and centred instead of being tiled like the app window.
@@ -323,7 +323,7 @@ function openApp(url: string): Promise<void> {
 		...savedBounds(),
 		// The app's default theme is dark (apps/web/src/lib/theme.ts): no white
 		// window while the server's page loads.
-		backgroundColor: '#121916',
+		backgroundColor: '#1f1f1f',
 		minWidth: 480,
 		minHeight: 400,
 		title: 'local-llm',

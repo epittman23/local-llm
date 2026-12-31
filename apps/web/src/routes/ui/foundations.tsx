@@ -105,7 +105,7 @@ export function ColourSection() {
 		<Section
 			id="colour"
 			title="Colour"
-			lead="Blackboard in dark, whiteboard in light: a green-grey slate with chalk-coloured text, one chalk blue for anything you can act on, and three status colours that mean one thing each. Dark is the primary theme and is checked first."
+			lead="Neutral grey in dark, whiteboard in light: near-white text on dark grey, one chalk blue for anything you can act on, and three status colours that mean one thing each. Dark is the primary theme and is checked first."
 			rules={['COL-1', 'COL-2', 'COL-3', 'COL-4', 'COL-5', 'COL-6', 'COL-8']}
 		>
 			<Example

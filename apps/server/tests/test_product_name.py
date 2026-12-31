@@ -50,7 +50,7 @@ def test_the_manifest_shows_the_mark_on_the_page_colour(monkeypatch):
     monkeypatch.setattr(main.app.state, 'LLLM_NAME', 'local-llm', raising=False)
     monkeypatch.setattr(main.app.state, 'EXTERNAL_PWA_MANIFEST_URL', None, raising=False)
     manifest = asyncio.run(main.get_manifest_json())
-    assert manifest['background_color'] == '#121916'
+    assert manifest['background_color'] == '#1f1f1f'
     assert [(icon['src'], icon['sizes']) for icon in manifest['icons']] == [
         ('/icon-512.png', '512x512'),
         ('/apple-touch-icon.png', '180x180'),
@@ -68,7 +68,7 @@ def test_the_manifest_makes_an_app_that_opens_without_the_browser(monkeypatch):
     manifest = asyncio.run(main.get_manifest_json())
     assert manifest['display'] == 'standalone'
     assert manifest['id'] == manifest['start_url'] == manifest['scope'] == '/'
-    assert manifest['theme_color'] == '#121916'
+    assert manifest['theme_color'] == '#1f1f1f'
 
 
 def test_opensearch_names_the_mark(monkeypatch):
