@@ -94,3 +94,53 @@ it('goes back to what the server holds when every save fails', async () => {
 	await act(async () => finish[1](false));
 	await waitFor(() => expect(result.current.settings).toEqual({ theme: 'dark' }));
 });
+
+it("keeps one account's saves out of the next account's settings, and the other way round", async () => {
+	const held: Record<string, Record<string, unknown>> = { a: { of: 'alice' }, b: { of: 'bob' } };
+	api.get.mockImplementation(async (token: string) => ({ ui: held[token] }));
+	useAuthStore.setState({ token: 'a', user: { id: 'alice' } } as never);
+	const client = new QueryClient();
+	const wrapper = ({ children }: { children: ReactNode }) => (
+		<QueryClientProvider client={client}>{children}</QueryClientProvider>
+	);
+	const alice = renderHook(() => useUserSettings(), { wrapper });
+	await waitFor(() => expect(alice.result.current.settings).toEqual({ of: 'alice' }));
+	// Two saves: one on its way when Alice signs out, one waiting for it.
+	await act(async () => {
+		void alice.result.current.update({ n: 1 });
+		void alice.result.current.update({ m: 1 });
+	});
+	alice.unmount();
+	useAuthStore.setState({ token: null, user: null } as never);
+	client.getQueryCache().clear();
+	useAuthStore.setState({ token: 'b', user: { id: 'bob' } } as never);
+	const bob = renderHook(() => useUserSettings(), { wrapper });
+	await waitFor(() => expect(bob.result.current.settings).toEqual({ of: 'bob' }));
+	await act(async () => void bob.result.current.update({ k: 1 }));
+
+	const seen: unknown[] = [];
+	client.getQueryCache().subscribe(() => seen.push(client.getQueryData(['user-settings'])));
+	for (let i = 0; i < 3; i++) {
+		await waitFor(() => expect(finish.length).toBeGreaterThan(i));
+		await act(async () => finish[i]());
+	}
+	const sent = (token: string) => api.update.mock.calls.filter(([t]) => t === token).map(([, body]) => body.ui);
+	expect(sent('a')).toEqual([
+		{ of: 'alice', n: 1 },
+		{ of: 'alice', n: 1, m: 1 }
+	]);
+	expect(sent('b')).toEqual([{ of: 'bob', k: 1 }]);
+	expect(seen.filter((ui) => (ui as { of?: string } | undefined)?.of === 'alice')).toEqual([]);
+});
+
+it('saves nothing when the settings it would build on are gone', async () => {
+	const client = new QueryClient();
+	const { result } = renderHook(() => useUserSettings(), {
+		wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+	});
+	await waitFor(() => expect(result.current.settings).toEqual({ theme: 'dark' }));
+	const { update } = result.current;
+	client.getQueryCache().clear();
+	await expect(update({ n: 1 })).rejects.toThrow('nothing was saved');
+	expect(api.update).not.toHaveBeenCalled();
+});

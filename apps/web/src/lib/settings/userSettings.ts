@@ -28,19 +28,24 @@ export function resolvePinnedModels(
 }
 
 const KEY = ['user-settings'];
+const NOT_LOADED = 'Your settings have not loaded yet; nothing was saved.';
 
-type Change = { patch: SettingsPatch };
 /**
  * What the server last held, and the changes not yet saved. A change waits as
  * itself, not as a copy of every setting: when one fails, only that one is
  * undone, and the ones after it neither bring it back nor are lost with it.
+ * It belongs to one account: a save still under way when another signs in goes
+ * on with its own, and leaves the settings then on screen alone.
  */
-type Queue = { confirmed: UserUiSettings; waiting: Change[] };
+type Queue = { owner: string | undefined; confirmed: UserUiSettings; waiting: Change[] };
+type Change = { patch: SettingsPatch; queue: Queue };
+const signedIn = () => useAuthStore.getState().user?.id;
 const queues = new WeakMap<QueryClient, Queue>();
 function queueOf(client: QueryClient): Queue {
 	let queue = queues.get(client);
-	if (!queue) {
-		queue = { confirmed: {}, waiting: [] };
+	const owner = signedIn();
+	if (!queue || queue.owner !== owner) {
+		queue = { owner, confirmed: {}, waiting: [] };
 		queues.set(client, queue);
 	}
 	return queue;
@@ -50,8 +55,8 @@ const applied = (ui: UserUiSettings, patch: SettingsPatch): UserUiSettings => ({
 	...(typeof patch === 'function' ? patch(ui) : patch)
 });
 /** Shows the settings with every waiting change made, so several quick ones add up. */
-function showChanges(client: QueryClient) {
-	const { confirmed, waiting } = queueOf(client);
+function showChanges(client: QueryClient, { owner, confirmed, waiting }: Queue) {
+	if (owner !== signedIn()) return;
 	client.setQueryData(
 		KEY,
 		waiting.reduce((ui, { patch }) => applied(ui, patch), confirmed)
@@ -77,25 +82,27 @@ export function useUserSettings() {
 		// could land in the wrong order (several quick moves of a sidebar row).
 		mutationKey: KEY,
 		scope: { id: 'user-settings' },
-		mutationFn: async ({ patch }: Change) => {
-			const queue = queueOf(queryClient);
+		mutationFn: async ({ patch, queue }: Change) => {
 			const ui = applied(queue.confirmed, patch);
 			await updateUserSettings(token, { ui });
 			queue.confirmed = ui;
 		},
 		// Optimistic: `saveWith` has shown it already. Stopping a load that was
 		// under way can undo that, so it is shown again.
-		onMutate: async () => {
+		onMutate: async ({ queue }) => {
+			if (queue.owner !== signedIn()) return;
 			await queryClient.cancelQueries({ queryKey: KEY });
-			showChanges(queryClient);
+			showChanges(queryClient, queue);
 		},
 		onSettled: (_d, _e, change) => {
-			const queue = queueOf(queryClient);
+			const { queue } = change;
 			queue.waiting = queue.waiting.filter((c) => c !== change);
-			showChanges(queryClient);
+			showChanges(queryClient, queue);
 			// Only the last of several reloads them: an earlier one would bring back
 			// what the next save is about to change.
-			return queue.waiting.length ? undefined : queryClient.invalidateQueries({ queryKey: KEY });
+			return queue.waiting.length || queue.owner !== signedIn()
+				? undefined
+				: queryClient.invalidateQueries({ queryKey: KEY });
 		}
 	});
 
@@ -104,11 +111,13 @@ export function useUserSettings() {
 	const loaded = query.isSuccess;
 
 	const saveWith = (patch: SettingsPatch) => {
+		const held = queryClient.getQueryData<UserUiSettings>(KEY);
+		if (!held) return Promise.reject(new Error(NOT_LOADED));
 		const queue = queueOf(queryClient);
-		if (!queue.waiting.length) queue.confirmed = queryClient.getQueryData<UserUiSettings>(KEY) ?? {};
-		const change = { patch };
+		if (!queue.waiting.length) queue.confirmed = held;
+		const change = { patch, queue };
 		queue.waiting.push(change);
-		showChanges(queryClient);
+		showChanges(queryClient, queue);
 		return save.mutateAsync(change);
 	};
 
@@ -127,8 +136,7 @@ export function useUserSettings() {
 	 * the API requires). A patch that changes a saved value rather than
 	 * replacing it is a function of the settings as they are now.
 	 */
-	const update = (patch: SettingsPatch) =>
-		loaded ? saveWith(patch) : Promise.reject(new Error('Your settings have not loaded yet; nothing was saved.'));
+	const update = (patch: SettingsPatch) => (loaded ? saveWith(patch) : Promise.reject(new Error(NOT_LOADED)));
 
 	return { settings: query.data ?? null, pinnedModels, togglePinned, update };
 }

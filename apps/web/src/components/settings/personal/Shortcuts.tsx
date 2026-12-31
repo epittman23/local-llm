@@ -63,10 +63,12 @@ export default function Shortcuts() {
 			await queryClient.cancelQueries({ queryKey: KEYBINDINGS_KEY });
 			const previous = queryClient.getQueryData(KEYBINDINGS_KEY);
 			queryClient.setQueryData(KEYBINDINGS_KEY, next);
-			return { previous };
+			return { previous, owner: useAuthStore.getState().user?.id };
 		},
 		onError: (e, _next, ctx) => {
-			queryClient.setQueryData(KEYBINDINGS_KEY, ctx?.previous);
+			// Refused after another account signed in: the keys now shown are not this one's to undo.
+			if (ctx && ctx.owner === useAuthStore.getState().user?.id)
+				queryClient.setQueryData(KEYBINDINGS_KEY, ctx.previous);
 			toast.error(`${e}`);
 		},
 		// Several saves can overlap, and a rollback to an older snapshot would

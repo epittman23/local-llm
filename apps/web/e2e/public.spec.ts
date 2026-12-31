@@ -433,3 +433,46 @@ test('/ui shows the interface standard to a signed-out visitor, with its colour 
 	await expect(page.locator('html')).toHaveClass(/light/);
 	await expect(page.getByText(/^All \d+ colour promises hold in this theme\.$/)).toBeVisible();
 });
+
+test("the next account to sign in sees none of the last one's chats, also while its own load", async ({ page }) => {
+	const reply = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+	const chat = (title: string) => [{ id: title, title, updated_at: 1, created_at: 1, time_range: 'Today' }];
+	await mockConfig(page, baseConfig);
+	await page.route('**/api/v1/**', (route) => route.fulfill(reply(null)));
+	await page.route('**/api/v1/auths/signin', (route) => {
+		const { email } = route.request().postDataJSON() as { email: string };
+		const id = email.split('@')[0];
+		return route.fulfill(reply({ ...sessionUser, id, email, name: id, token: id }));
+	});
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(/\/api\/v1\/chats\/(\?|$)/, async (route) => {
+		const bob = route.request().headers().authorization === 'Bearer bob';
+		if (bob) await held;
+		const first = new URL(route.request().url()).searchParams.get('page') !== '2';
+		await route.fulfill(reply(first ? chat(bob ? 'Chat of Bob' : 'Chat of Alice') : []));
+	});
+	const signIn = async (email: string) => {
+		await page.getByLabel('Email').fill(email);
+		await page.getByLabel('Password', { exact: true }).fill('hunter2');
+		await page.getByRole('button', { name: 'Sign in' }).click();
+	};
+
+	await page.goto('/auth?redirect=%2Fnotes');
+	await signIn('alice@example.com');
+	await expect(page.getByText('Chat of Alice')).toBeVisible();
+	await page.getByRole('button', { name: /alice/ }).click();
+	await page.getByRole('menuitem', { name: 'Sign out' }).click();
+	const asked = page.waitForRequest(
+		(r) => /\/chats\/(\?|$)/.test(r.url()) && r.headers().authorization === 'Bearer bob'
+	);
+	await signIn('bob@example.com');
+	await asked;
+	await expect(page.getByRole('button', { name: /bob/ })).toBeVisible();
+	await expect(page.getByText('Chat of Alice')).toHaveCount(0);
+	release();
+	await expect(page.getByText('Chat of Bob')).toBeVisible();
+	await expect(page.getByText('Chat of Alice')).toHaveCount(0);
+});

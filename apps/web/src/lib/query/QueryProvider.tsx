@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 /**
  * The app's QueryClient. networkMode 'always' because the server is on this
@@ -30,9 +31,23 @@ export function createQueryClient() {
  * module singleton -- useState's lazy initializer keeps it stable across
  * re-renders without surviving a real remount, matching TanStack Query's own
  * SSR/StrictMode guidance even though this app has no SSR yet.
+ *
+ * Signing out and in again does not reload the page, and the keys carry no
+ * account, so the cache is emptied when a different account signs in. A request
+ * the last one still had under way then answers a query that is no longer in it.
+ * The same account keeps what it loaded, as it keeps its drafts (#1061).
  */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
 	const [client] = useState(createQueryClient);
+	useEffect(() => {
+		let last = useAuthStore.getState().user?.id;
+		// Runs as the session is set, before anything draws for the new account.
+		return useAuthStore.subscribe(({ user }) => {
+			if (!user || user.id === last) return;
+			if (last !== undefined) client.getQueryCache().clear();
+			last = user.id;
+		});
+	}, [client]);
 
 	return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
