@@ -697,7 +697,7 @@ class BenchmarkHarnessTable:
             return {}
         async with get_async_db_context(db) as db:
             rows = await db.execute(select(BenchmarkHarness).filter(BenchmarkHarness.harness_sha.in_(shas)))
-            return {row.harness_sha: row.spec for row in rows.scalars().all() if isinstance(row.spec, dict)}
+            return {str(row.harness_sha): dict(row.spec) for row in rows.scalars().all() if isinstance(row.spec, dict)}
 
 
 BenchmarkHarnesses = BenchmarkHarnessTable()

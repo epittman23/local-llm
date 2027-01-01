@@ -1,6 +1,6 @@
 {
 	"_comment": "basedpyright findings allowed per file and rule; may only shrink. See .github/scripts/lint_ratchet.py.",
-	"total": 2098,
+	"total": 2096,
 	"counts": {
 		"apps/server/local_llm/benchmarks/analysis/compare.py": {
 			"reportArgumentType": 9,
@@ -12,7 +12,7 @@
 			"reportOptionalOperand": 3
 		},
 		"apps/server/local_llm/benchmarks/analysis/report.py": {
-			"reportArgumentType": 6,
+			"reportArgumentType": 5,
 			"reportAssignmentType": 1,
 			"reportCallIssue": 1,
 			"reportOperatorIssue": 1,
@@ -516,7 +516,7 @@
 			"reportReturnType": 2
 		},
 		"apps/server/local_llm/tools/builtin.py": {
-			"reportArgumentType": 203,
+			"reportArgumentType": 202,
 			"reportAssignmentType": 1,
 			"reportAttributeAccessIssue": 9,
 			"reportGeneralTypeIssues": 5,
