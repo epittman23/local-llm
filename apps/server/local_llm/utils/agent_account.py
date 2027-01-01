@@ -34,10 +34,16 @@ def is_agent(user_id: str | None) -> bool:
 
 
 def token_allowed_for_user(decoded: dict) -> bool:
-    """False for an agent token without an expiry, or living longer than AGENT_TOKEN_MAX.
+    """False for an agent token without an expiry, or living longer than AGENT_TOKEN_MAX, and for any benchmark token.
 
+    Nobody signs in as the benchmark account (utils/benchmark_account.py): the
+    harness calls the chat pipeline in this process, which checks no token.
     Every other user's token passes: the global `auth.jwt_expiry` governs them.
     """
+    from local_llm.utils.benchmark_account import is_benchmark_user
+
+    if is_benchmark_user(decoded.get('id')):
+        return False
     if not is_agent(decoded.get('id')):
         return True
     exp = decoded.get('exp')

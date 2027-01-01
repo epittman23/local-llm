@@ -33,6 +33,7 @@ from local_llm.models.users import Users
 from local_llm.utils.access_control import has_permission
 from local_llm.utils.agent_account import AGENT_TOKEN_MAX, is_agent, refuse_agent_request, token_allowed_for_user
 from local_llm.utils.background import run_in_background
+from local_llm.utils.benchmark_account import is_benchmark_user
 from local_llm.utils.misc import parse_duration
 
 log = logging.getLogger(__name__)
@@ -369,7 +370,8 @@ async def get_current_user_by_api_key(request, api_key: str):
     user = await Users.get_user_by_api_key(api_key)
 
     # The agent account's credentials expire within an hour; an API key never does.
-    if user is None or is_agent(user.id):
+    # The benchmark account signs in by no means at all.
+    if user is None or is_agent(user.id) or is_benchmark_user(user.id):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.INVALID_TOKEN,

@@ -120,7 +120,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   release-date window the run gives), against whatever is being served, either straight to
   `llama-server` or, with `harness_model` (a Workspace model entry; API only
   so far), through the app's own chat pipeline with the entry's prompt and
-  the code interpreter on the sandbox (`benchmarks/evaluation/harness.py`).
+  the tools a chat offers, the web left out, as an account that owns nothing
+  (`benchmarks/evaluation/harness.py`; since 2027-01-01).
   An answer may use the whole served context window (no `max_tokens`, since
   2026-12-10), and the run sets a time limit per item; an answer that runs
   out of either is recorded as `context_limit` or `timeout`, both failures,

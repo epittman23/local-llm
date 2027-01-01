@@ -108,6 +108,7 @@ from local_llm.tools.builtin import (
     write_note,
 )
 from local_llm.utils.access_control import has_connection_access, has_permission
+from local_llm.utils.benchmark_account import is_benchmark_user
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.headers import (
     bearer_auth_header,
@@ -588,6 +589,30 @@ def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
     return knowledge
 
 
+#: What a benchmark item is not offered, of the tools a chat has (docs/plans/benchmarks.md, phase 2): the web, whose
+#: answers change and may hold the item's solution; what waits for a person; and what reaches past the item, by
+#: writing to a schedule or a calendar or sending a message. `timer` is one of those: it fires later, outside the
+#: item and the check on where its requests go.
+BENCHMARK_EXCLUDED_TOOLS = frozenset(
+    {
+        'search_web',
+        'fetch_url',
+        'ask_user',
+        'timer',
+        'notify',
+        'create_automation',
+        'update_automation',
+        'toggle_automation',
+        'delete_automation',
+        'list_automations',
+        'search_calendar_events',
+        'create_calendar_event',
+        'update_calendar_event',
+        'delete_calendar_event',
+    }
+)
+
+
 class _BuiltinToolContext:
     """What decides a chat's built-in tools: the model, its features, global config and the user's permissions."""
 
@@ -613,14 +638,25 @@ class _BuiltinToolContext:
         return builtin_tools.get(category, default)
 
     async def permitted(self, permission: str) -> bool:
-        """The user's permission for features.<permission> or a chat.<...> key; admins always pass."""
-        if self.user.get('role') == 'admin':
+        """The user's permission for features.<permission> or a chat.<...> key; admins always pass.
+
+        So does the benchmark account, which stands in for an admin's chat.
+        """
+        if self.user.get('role') == 'admin' or is_benchmark_user(self.user.get('id')):
             return True
         return await has_permission(
             self.user.get('id', ''),
             permission,
             await Config.get('user.permissions'),
         )
+
+    def is_benchmark_chat(self) -> bool:
+        """A benchmark item's own request: a chat in all but name. Its sub-agents' requests are not."""
+        return getattr(getattr(self.request, 'state', None), 'benchmark_chat', False) is True
+
+    def is_benchmark(self) -> bool:
+        """A benchmark item's request, or one of its sub-agents'."""
+        return getattr(getattr(self.request, 'state', None), 'benchmark_harness', False) is True
 
     def is_internal(self) -> bool:
         return getattr(self.request.state, 'internal', False) is True
@@ -718,7 +754,7 @@ async def _subagent_tools(ctx: _BuiltinToolContext) -> list[Callable]:
     if (
         ctx.enabled('subagents')
         and ctx.config.get('subagents.enable')
-        and not ctx.is_internal()
+        and (not ctx.is_internal() or ctx.is_benchmark_chat())
         and not ctx.is_direct()
     ):
         return [delegate_task, timer]
@@ -889,7 +925,10 @@ async def get_builtin_tools(
     for select in _BUILTIN_TOOL_SELECTORS:
         builtin_functions.extend(await select(ctx))
 
-    if ctx.is_internal():
+    if ctx.is_benchmark():
+        builtin_functions = [func for func in builtin_functions if func.__name__ not in BENCHMARK_EXCLUDED_TOOLS]
+
+    if ctx.is_internal() and not ctx.is_benchmark_chat():
         from local_llm.utils.subagents import MUTATING_MEMORY_TOOLS
 
         builtin_functions = [func for func in builtin_functions if func.__name__ not in MUTATING_MEMORY_TOOLS]

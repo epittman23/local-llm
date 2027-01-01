@@ -356,6 +356,17 @@ def _share_parent_sandbox(child: Request, source: Request, parent_chat_id: str) 
     child.state.sandbox_chat_id = outer if type(outer) is str and outer else parent_chat_id
 
 
+def _inherit_benchmark(child: Request, source: Request) -> None:
+    """A benchmark item's sub-agent is held to the item's rules: its excluded tools, and outputs listed, not stored.
+
+    Not `benchmark_chat`, which marks the item's own request: with it the
+    sub-agent would be offered `delegate_task` again.
+    """
+    if getattr(getattr(source, 'state', None), 'benchmark_harness', False) is True:
+        child.state.benchmark_harness = True
+        child.state.harness_run_id = getattr(source.state, 'harness_run_id', None)
+
+
 def _select_files(metadata: dict, file_ids: list[str] | None) -> tuple[list, str | None]:
     """The parent's attached files the sub-agent asked for (by id, url or nested file id), or an error."""
     if not file_ids:
@@ -602,6 +613,7 @@ class _SubagentRun:
             child_request.state.subagent_inbox = self.chat_id
             child_request.state.subagent_parent = self.parent_chat_id
             _share_parent_sandbox(child_request, self.request, self.parent_chat_id)
+            _inherit_benchmark(child_request, self.request)
             try:
                 await mark_running(redis, self.chat_id)
                 await open_inbox(redis, self.chat_id)

@@ -1,9 +1,9 @@
-"""A benchmark's sandbox calls always run on the `data` image (tools/builtin.py's _sandbox_session).
+"""A benchmark's sandbox calls run on the image the model asks for, as a chat's do (tools/builtin.py).
 
-The harness spec (benchmarks/evaluation/harness.py) names the `data` image's
-digest, so a harness request must never reach another image, whatever the
-model passes. These run the real tools on a SandboxManager over a FakeBackend,
-and record the image each session was opened with.
+The harness spec (benchmarks/evaluation/harness.py) names both images'
+digests. Until 2027-01-01 every call was held to the `data` image. These run
+the real tools on a SandboxManager over a FakeBackend, and record the image
+each session was opened with.
 """
 
 from __future__ import annotations
@@ -84,25 +84,27 @@ class _Rig:
         return asyncio.run(self.acall(tool, **kwargs))
 
 
-def test_a_harness_bash_call_asking_for_web_runs_on_data(monkeypatch):
+def test_a_harness_bash_call_asking_for_web_runs_on_web(monkeypatch):
     rig = _Rig(monkeypatch, harness=True)
     rig.call(builtin.bash, command='printf hi', image='web')
 
-    assert rig.images == ['data']
+    assert rig.images == ['web']
 
 
-def test_a_harness_write_file_call_opens_its_session_on_data(monkeypatch):
+def test_a_harness_write_file_call_names_no_image(monkeypatch):
     rig = _Rig(monkeypatch, harness=True)
     rig.call(builtin.write_file, path='a.txt', content='x')
 
-    assert rig.images == ['data']
+    assert rig.images == [None]
 
 
-def test_a_harness_view_call_opens_its_session_on_data(monkeypatch):
+def test_a_harness_view_call_keeps_the_image_the_last_call_ran_on(monkeypatch):
     rig = _Rig(monkeypatch, harness=True)
+    rig.call(builtin.bash, command='printf hi', image='web')
     rig.call(builtin.view, path='.')
 
-    assert rig.images == ['data']
+    assert rig.images == ['web', None]
+    assert [tracked.image for tracked in rig.manager._tracked.values()] == ['web']
 
 
 @pytest.mark.parametrize('harness', [False, None])
@@ -129,39 +131,46 @@ def test_a_harness_call_with_an_invalid_image_is_still_refused_before_a_session_
     assert rig.images == []
 
 
-NOTE = "This benchmark run uses the 'data' image; image 'web' was not used."
-
-
 @pytest.mark.parametrize('image', [None, 'data', 'web'])
-def test_outside_a_benchmark_the_image_is_unchanged_and_there_is_no_note(image):
-    request = SimpleNamespace(state=SimpleNamespace(benchmark_harness=False))
+def test_a_benchmark_opens_the_same_image_as_a_chat(monkeypatch, image):
+    images = []
+    for harness_request in (True, False):
+        rig = _Rig(monkeypatch, harness=harness_request)
+        rig.call(builtin.bash, command='printf hi', image=image)
+        images.append(rig.images)
 
-    assert builtin._harness_image(request, image) == (image, None)
-
-
-def test_a_request_with_no_state_is_not_a_benchmark():
-    assert builtin._harness_image(SimpleNamespace(), 'web') == ('web', None)
-    assert builtin._harness_image(None, None) == (None, None)
-
-
-@pytest.mark.parametrize('image', [None, 'data'])
-def test_in_a_benchmark_no_image_or_data_runs_on_data_without_a_note(image):
-    request = SimpleNamespace(state=SimpleNamespace(benchmark_harness=True))
-
-    assert builtin._harness_image(request, image) == ('data', None)
+    assert images[0] == images[1]
 
 
-def test_in_a_benchmark_web_runs_on_data_with_a_note():
-    request = SimpleNamespace(state=SimpleNamespace(benchmark_harness=True))
+@pytest.mark.parametrize('order', [('data', 'web', 'data'), ('web', 'data', 'web')])
+def test_switching_images_keeps_one_sandbox_so_the_item_is_not_refused(monkeypatch, order):
+    # harness.ask refuses an item whose calls ran in two sandboxes: a switch must not look like one.
+    rig = _Rig(monkeypatch, harness=True)
 
-    assert builtin._harness_image(request, 'web') == ('data', NOTE)
+    async def go():
+        with upstream_trace.tracing() as trace:
+            for image in order:
+                await rig.acall(builtin.bash, command='printf hi', image=image)
+        return trace.sandbox_keys
+
+    assert len(asyncio.run(go())) == 1
+    assert rig.images == list(order)
 
 
-def test_a_harness_bash_call_asking_for_web_is_told_it_ran_on_data(monkeypatch):
+def test_a_file_written_on_one_image_is_there_on_the_other(monkeypatch):
+    rig = _Rig(monkeypatch, harness=True)
+    rig.call(builtin.bash, command='printf hi', image='data')
+    rig.call(builtin.write_file, path='a.txt', content='kept')
+    rig.call(builtin.bash, command='printf hi', image='web')
+
+    assert 'kept' in json.dumps(rig.call(builtin.view, path='a.txt'))
+
+
+def test_a_harness_bash_call_asking_for_web_gets_no_note(monkeypatch):
     rig = _Rig(monkeypatch, harness=True)
     result = rig.call(builtin.bash, command='printf hi', image='web')
 
-    assert isinstance(result, dict) and NOTE in result['stderr']
+    assert isinstance(result, dict) and 'benchmark run' not in result['stderr']
 
 
 def test_a_harness_bash_call_asking_for_data_gets_no_note(monkeypatch):

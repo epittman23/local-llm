@@ -95,9 +95,10 @@ _NO_SANDBOX = object()
 class FakeSandbox:
     """The manager's surface the harness uses: ready(), image_digest() and release()."""
 
-    def __init__(self, *, reason=None, digest='sha256:data-1', release=None):
+    def __init__(self, *, reason=None, digest='sha256:data-1', web='sha256:web-1', release=None):
         self.reason = reason
         self.digest = digest
+        self.web = web
         self.released: list[str] = []
         self.ready_calls = 0
         self._release = release
@@ -107,8 +108,7 @@ class FakeSandbox:
         return self.reason
 
     def image_digest(self, image):
-        assert image == 'data'
-        return self.digest
+        return {'data': self.digest, 'web': self.web}[image]
 
     async def release(self, chat_id):
         self.released.append(chat_id)
@@ -168,7 +168,12 @@ def app_with(monkeypatch):
     monkeypatch.setattr(openai_router, 'get_openai_connection', connection)
     monkeypatch.setattr(Config, 'get_many', get_many)
     monkeypatch.setattr(Config, 'get', get)
+
+    async def account():
+        return SimpleNamespace(id='lllm-benchmark', role='user')
+
     monkeypatch.setattr(harness, '_request_for', lambda source, user: source)
+    monkeypatch.setattr(harness, 'ensure_benchmark_user', account)
     monkeypatch.setattr(models_util, 'get_all_models', refresh)
     monkeypatch.setattr(Models, 'get_model_by_id', stored)
 
@@ -187,6 +192,8 @@ def test_a_local_entry_is_accepted(app_with):
     hctx = prepare()
 
     assert (hctx['model_entry'], hctx['base_model'], hctx['port']) == ('coder', 'qwen25c', PORT)
+    # Items run as the account that owns nothing, and are offered the skills of the admin who started the run.
+    assert (hctx['user'].id, hctx['started_by']) == ('lllm-benchmark', 'u1')
 
 
 def _listed(*ids, base='qwen25c'):
@@ -610,7 +617,7 @@ def _hctx():
     }
 
 
-def test_the_steps_run_in_order_with_only_the_sandbox_tools_and_a_capturing_emitter(pipeline_steps):
+def test_the_steps_run_in_order_with_every_tool_offered_and_a_capturing_emitter(pipeline_steps):
     calls, _ = pipeline_steps
     errors: list[str] = []
     assistant = asyncio.run(harness._run_pipeline(_hctx(), 'item', errors))
@@ -618,8 +625,8 @@ def test_the_steps_run_in_order_with_only_the_sandbox_tools_and_a_capturing_emit
     assert calls == [
         'merge_params',
         ('payload', 'temporary:', True, {'code_interpreter': True}),
-        ('generate', list(SANDBOX_TOOLS), 0),
-        ('context', sorted(SANDBOX_TOOLS)),
+        ('generate', [*SANDBOX_TOOLS, 'search_notes'], 0),
+        ('context', sorted([*SANDBOX_TOOLS, 'search_notes'])),
         ('respond', True, True),
         'cleanup',
         'cleanup',
@@ -628,8 +635,8 @@ def test_the_steps_run_in_order_with_only_the_sandbox_tools_and_a_capturing_emit
     assert assistant == {'output': [_message('done')]}
 
 
-def test_a_harness_request_opts_out_of_the_wide_skill_set(pipeline_steps, monkeypatch):
-    # A run must not depend on the user's skill library, and view_skill is cut from its tools (skills Phase 3).
+def test_a_harness_request_is_offered_every_skill_and_reports_which(pipeline_steps, monkeypatch):
+    # As a chat is: the spec names them, so a changed library is a different harness.
     from local_llm.utils import middleware
 
     seen = []
@@ -637,11 +644,13 @@ def test_a_harness_request_opts_out_of_the_wide_skill_set(pipeline_steps, monkey
 
     async def payload(request, form_data, user, metadata, model):
         seen.append(metadata.get('offer_all_skills'))
+        metadata['skill_ids'] = ['charts', 'sql']
         return await fake_payload(request, form_data, user, metadata, model)
 
     monkeypatch.setattr(middleware, 'process_chat_payload', payload)
-    asyncio.run(harness._run_pipeline(_hctx(), 'item', []))
-    assert seen == [False]
+    offered: list[str] = []
+    asyncio.run(harness._run_pipeline({**_hctx(), 'offered_skills': offered}, 'item', []))
+    assert seen == [None] and offered == ['charts', 'sql']
 
 
 def test_a_model_not_offered_a_sandbox_tool_is_refused_and_cleaned_up(pipeline_steps):
@@ -994,6 +1003,7 @@ def test_a_ready_sandbox_is_accepted_with_its_tools_manager_and_digest(app_with)
         (None, 'this server has no sandbox running'),
         (FakeSandbox(reason='the runtime is not installed'), 'the sandbox is not ready: the runtime is not installed'),
         (FakeSandbox(digest=''), 'the sandbox.s data image has no known digest'),
+        (FakeSandbox(web=''), 'the sandbox.s web image has no known digest'),
     ],
 )
 def test_a_sandbox_that_cannot_run_the_harness_is_refused(app_with, sandbox, message):
@@ -1094,22 +1104,27 @@ def _sandbox_offered(pipeline_steps, names):
     offered.update({name: {'spec': {'name': name}} for name in names})
 
 
-def test_the_sandbox_engine_offers_the_model_exactly_its_four_tools(pipeline_steps):
+def test_the_tools_a_chat_offers_beside_the_code_tools_are_kept(pipeline_steps):
     calls, _ = pipeline_steps
     _sandbox_offered(pipeline_steps, (*SANDBOX_TOOLS, 'execute_code', 'search_notes'))
     hctx = {**_hctx(), 'engine': 'sandbox', 'tools': SANDBOX_TOOLS}
     asyncio.run(harness._run_pipeline(hctx, 'item', []))
 
-    assert ('generate', list(SANDBOX_TOOLS), 0) in calls
-    assert ('context', sorted(SANDBOX_TOOLS)) in calls
+    everything = [*SANDBOX_TOOLS, 'execute_code', 'search_notes']
+    assert ('generate', everything, 0) in calls
+    assert ('context', sorted(everything)) in calls
 
 
-def test_the_tools_default_to_the_engines_when_the_context_names_none(pipeline_steps):
+def test_the_required_tools_default_to_the_engines_when_the_context_names_none(pipeline_steps):
     calls, _ = pipeline_steps
     _sandbox_offered(pipeline_steps, (*SANDBOX_TOOLS, 'search_notes'))
-    asyncio.run(harness._run_pipeline({**_hctx(), 'engine': 'sandbox'}, 'item', []))
+    hctx = {**_hctx(), 'engine': 'sandbox', 'tools': None}
+    asyncio.run(harness._run_pipeline(hctx, 'item', []))
 
-    assert ('generate', list(SANDBOX_TOOLS), 0) in calls
+    assert ('generate', [*SANDBOX_TOOLS, 'search_notes'], 0) in calls
+    _sandbox_offered(pipeline_steps, ('search_notes',))
+    with pytest.raises(harness.HarnessRefused, match='bash, view, write_file, str_replace'):
+        asyncio.run(harness._run_pipeline(hctx, 'item', []))
 
 
 @pytest.mark.parametrize('missing', SANDBOX_TOOLS)

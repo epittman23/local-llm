@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.env import DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
 from local_llm.internal.db import Base, get_async_db_context
+from local_llm.utils.benchmark_account import BENCHMARK_USER_ID
 from local_llm.utils.misc import throttle
 from local_llm.utils.sql_like import LIKE_ESCAPE, like_contains
 from local_llm.utils.validate import validate_profile_image_url
@@ -587,16 +588,16 @@ class UsersTable:
             users = result.scalars().all()
             return [UserModel.model_validate(user) for user in users]
 
-    # count registered accounts
+    # count registered accounts: the benchmark account is no person's, and must not keep the owner from being the first
     async def get_num_users(self, db: AsyncSession | None = None) -> int | None:
         async with get_async_db_context(db) as session:
-            result = await session.execute(select(func.count()).select_from(User))
+            result = await session.execute(select(func.count()).select_from(User).where(User.id != BENCHMARK_USER_ID))
             return result.scalar()
 
     # check user existence
     async def has_users(self, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as session:
-            result = await session.execute(select(exists(select(User))))
+            result = await session.execute(select(exists(select(User).where(User.id != BENCHMARK_USER_ID))))
             return result.scalar()
 
     async def get_first_user(self, db: AsyncSession | None = None) -> UserModel | None:
@@ -605,11 +606,13 @@ class UsersTable:
         Never the test agents' account: created in the same second as an
         admin from the environment, it could otherwise tie with the owner,
         and the primary-admin guard would then protect the agent instead.
+        Nor the benchmark account, which is no person's.
         """
         from local_llm.utils.agent_account import AGENT_USER_ID
 
         async with get_async_db_context(db) as session:
-            stmt = select(User).where(User.id != AGENT_USER_ID).order_by(User.created_at, User.id).limit(1)
+            people = User.id.not_in((AGENT_USER_ID, BENCHMARK_USER_ID))
+            stmt = select(User).where(people).order_by(User.created_at, User.id).limit(1)
             row = (await session.execute(stmt)).scalars().first()
             return UserModel.model_validate(row) if row else None
 

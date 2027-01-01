@@ -1,7 +1,7 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
-> **Status: phase 1, the mockup, approved 2027-01-01; phases 2 to 15 are
-> planned, not built.** Written 2026-12-18 from the owner's answers of the
+> **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
+> harness, built 2027-01-01; phases 3 to 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -179,7 +179,21 @@ is free except where a phase names a dependency.
    both sandbox images, the `delegate_task` check under a `temporary:`
    parent, each entry's file-context setting (whole file or retrieval)
    recorded in the harness spec for phase 15, and a schema note. (Chat
-   mode phase 1.)
+   mode phase 1.) **Built 2027-01-01**, with these differences from the design:
+   - The account is created by the first harness run, not by a migration: the
+     first account on a fresh install becomes the admin.
+   - `timer` is left out too. It writes a chat and calls the model later,
+     outside the item and the check on where its requests go.
+   - `delegate_task` stays: a test runs one through the real pipeline. A
+     sub-agent asked for in the background runs while the item waits, and no
+     sub-agent can delegate further.
+   - The account is emptied before and after every item, not once per run: a
+     saved memory would change the system prompt and stop the run, and a saved
+     note could give a later item an earlier one's work.
+   - Model access goes by the account's id, not a grant: the served model
+     usually has no Workspace row, and only admins may use such a model. What
+     the entry attaches is readable through grants that last for the item.
+   - Skills are those the admin who started the run can read.
 3. **Targets and result keys.** A `cloud` target for OpenRouter entries
    with its own routing check; Compare and Report group by `harness_sha`,
    target, Workspace entry and the reasoning effort a run used, so none of

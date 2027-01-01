@@ -447,7 +447,9 @@ async def check_model_access(
     """
     from fastapi import HTTPException
 
-    if bypass_filter:
+    from local_llm.utils.benchmark_account import is_benchmark_user
+
+    if bypass_filter or is_benchmark_user(user.id):
         return
 
     if model_info:

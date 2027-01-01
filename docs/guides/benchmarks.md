@@ -342,21 +342,60 @@ bare model. With `harness_model` set on a Tests run (`POST
 each item is answered the way a chat answers it instead:
 
 - through that model entry, with its system prompt and params;
-- with the code interpreter on the sandbox, the only engine, and only its
-  code tools offered: `bash`, `view`, `write_file` and `str_replace` (the
-  builtin tools that browse notes, chats and knowledge are cut);
+- with the tools a chat with that entry offers, its skills, memory and
+  sub-agents included, but for the few below (until 2027-01-01 only the
+  sandbox's `bash`, `view`, `write_file` and `str_replace`);
+- as an account of its own that owns nothing (below);
 - through the app's own chat pipeline (`benchmarks/evaluation/harness.py`),
   with a `temporary:` chat id of its own for each item
-  (`temporary:benchmark-<hex>`), so no chat row, title or memory is
-  written. Nothing printed is captured as an image, and files written
+  (`temporary:benchmark-<hex>`), so the item itself writes no chat row or
+  title. Nothing printed is captured as an image, and files written
   to `/workspace/outputs` are listed in the tool result but not stored in
   the owner's Files.
 
-Every item runs on the `data` image: a harness
-request's sandbox calls are pinned to it (`_sandbox_session` in
-`tools/builtin.py`), so a `bash` call asking for `web` runs on `data` too,
-and its `stderr` tells the model so ("This benchmark run uses the 'data'
-image; image 'web' was not used."). Each item that runs code starts a fresh
+**The tools left out** are `BENCHMARK_EXCLUDED_TOOLS` in `utils/tools.py`:
+
+- `search_web` and `fetch_url`: their answers change from day to day, and can
+  hold the item's solution;
+- `ask_user`: it waits for a person;
+- `timer`, `notify`, the automation tools and the calendar tools: they reach
+  past the item. A timer would call the model later, outside the item and
+  outside the check on where its requests go.
+
+`create_tasks` and `update_task` are not offered either, as in any chat that is
+not saved. A test holds the list of every builtin tool, so a new one has to be
+reviewed before it can reach an item. Memory and image generation are on where
+a chat with the entry has them on.
+
+**The account.** Those tools read the user's own notes, chats, memories and
+knowledge, so an item runs as `lllm-benchmark` (`utils/benchmark_account.py`),
+which owns nothing. The first harness run creates it, not a migration: on a
+fresh install the first account becomes the admin. It has no password, every
+token and API key for it is refused, and it is not counted as a user when the
+app decides who is first. Admin > Users lists it as "Benchmark"; leave its role
+as `user`, or the next run refuses to start.
+Code in this process that acts as it may use any model and feature, as the
+admin whose chat it stands in for may, but it is not an admin, so its tools
+cannot open anyone else's data. It reads:
+
+- the skills that the admin who started the run can read, private ones included;
+- the entry and the knowledge bases, files and notes attached to it, through
+  read grants given for the item.
+
+It is emptied before and after every item: what one item saved must not reach
+the next, and a saved memory would change the system prompt. That removes the
+grants and the sub-agents' chats too.
+
+**Sub-agents.** `delegate_task` works as in a chat, with two differences. A
+sub-agent asked for in the background runs while the item waits, since the
+item has no saved chat to post a later result into. And a sub-agent is held to
+the item's rules: the same tools left out, outputs listed and not stored, and
+every request to the measured server alone. An item out of time ends its
+sub-agents before the next item starts. Their requests count in
+`harness_stats.rounds`.
+
+An item may use both sandbox images, as a chat does; switching keeps its files.
+Each item that runs code starts a fresh
 ephemeral sandbox of its own (its chat id); that cold start (about 1.4 s
 median on the laptop's 12th Gen Intel Core i9-12900H, measured at T29 on
 2026-11-13, Kata 4.3.1 runtime-rs with Cloud Hypervisor v54.0, images
@@ -404,10 +443,11 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   defaults);
 - this server has no sandbox manager running, the
   manager's `ready()` gives a reason it cannot run sandboxes (named in the
-  refusal), or the `data` image's digest is unknown, so the spec could not
-  name the image. The digest is read again for every item (the `data`
+  refusal), or either image's digest is unknown, so the spec could not
+  name the image. The digests are read again for every item (each
   image's id as the backend last saw it), and an unknown one stops the run
   on any item, the first included;
+- the entry is not offered the sandbox's code tools;
 - a code run fails in the interpreter itself rather than in the code: on
   the sandbox, a sandbox that is unavailable, refuses the chat or fails in
   its backend, never the model's command failing or timing out;
@@ -433,7 +473,7 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   It is stopped before it is sent, so the item never reaches that host;
 - no upstream request is seen at all;
 - the request changes between items: the system prompt, the tools, any
-  param, or, on the sandbox engine, the `data` image's digest. That digest
+  param, a skill, or either sandbox image's digest. That digest
   is the image's id as the backend last saw it (refreshed by its readiness
   check and by every sandbox create, never cleared), not one read from the
   item's own container: after the image is rebuilt during a run, the next
@@ -446,12 +486,17 @@ for where it came from. The run stops, with `not recorded: ...`, when:
 **What is recorded.**
 
 - **`harness_sha`.** A sha of what every item shares, read back from the
-  first request actually sent upstream: the model entry, the system
-  message, the tools offered, every other key of the request body (the
+  item's first request actually sent upstream: the model entry, the system
+  message, every tool offered, every other key of the request body (the
   sampling params, whatever their source), and the limits (at most 8 tool
   rounds, no tool approval), plus `code_interpreter_engine` from the
-  configuration and, on the sandbox engine only, `sandbox_image`: the
-  `data` image's id as the backend last saw it, read again for every item.
+  configuration. Since 2027-01-01 it also holds `features`, `skills` (each
+  offered skill's id with a sha of its text and files), `sandbox_images`
+  (both images' ids as the backend last saw them, read again for every item),
+  `user` (`lllm-benchmark`) and `file_context` (how the entry reads an attached
+  file: `whole_file`, `retrieval` or `none`; no item attaches one yet).
+  Earlier sandbox specs had `sandbox_image`, the `data` image alone, and keep
+  their shas; none equals a new one (migration `7c3e5a9d1f46`).
   The harness can no longer start a Jupyter run, but a stored Jupyter spec
   keeps exactly the keys it had before the sandbox engine, so Jupyter-era
   shas still name their runs, and a sandbox-engine sha never equals one of

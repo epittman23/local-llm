@@ -22,6 +22,7 @@ from local_llm.models.users import UserModel
 from local_llm.routers import ollama, openai
 from local_llm.socket.utils import RedisDict
 from local_llm.utils.access_control import has_access, has_base_model_access
+from local_llm.utils.benchmark_account import is_benchmark_user
 from local_llm.utils.chat_variables import get_chat_variables_schema
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.plugin import (
@@ -441,6 +442,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
 
 
 async def check_model_access(user, model, model_info=None, db=None):
+    if is_benchmark_user(user.id):
+        return
     if model.get('arena'):
         meta = model.get('info', {}).get('meta', {})
         access_grants = meta.get('access_grants', [])

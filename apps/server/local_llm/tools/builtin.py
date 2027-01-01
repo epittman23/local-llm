@@ -90,6 +90,7 @@ from local_llm.socket.main import sio
 from local_llm.tasks import stop_item_tasks
 from local_llm.tools.knowledge_fs import kb_exec, split_lines  # noqa: F401 — re-exported
 from local_llm.utils.access_control.files import is_folder_entry
+from local_llm.utils.benchmark_account import reader_id
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.misc import find_in_lowered
@@ -755,9 +756,6 @@ async def _sandbox_session(
     A sync that fails never refuses the call: a full workspace must still run
     `rm`. Its failure becomes one more note, with the reason only when it was
     written for the model; the details are logged.
-    For a benchmark run every call runs on the `data` image (_harness_image),
-    and when that overrides the image the call named, `upload_notes`, if
-    given, gets a note saying so.
 
     Raises:
         SandboxUnavailable: The app has no sandbox manager.
@@ -771,9 +769,6 @@ async def _sandbox_session(
         raise SandboxUnavailable('this server has no sandbox running')
     if image is not None and image not in get_args(ImageKey):
         raise WorkspaceError(f"image must be 'data' or 'web', not {image!r}")
-    image, image_note = _harness_image(request, image)
-    if image_note is not None and upload_notes is not None:
-        upload_notes.append(image_note)
     from local_llm.models.users import Users
 
     account = await Users.get_user_by_id(user['id']) if user and user.get('id') else None
@@ -844,20 +839,6 @@ async def _sandbox_session(
         if waited and not entered and event_emitter is not None:
             await event_emitter({'type': 'status', 'data': {'description': 'No sandbox could start', 'done': True}})
         raise
-
-
-def _harness_image(request: Request | None, image: str | None) -> tuple[str | None, str | None]:
-    """The image a call runs on, and a note for the model when a benchmark run overrides the one it asked for.
-
-    A benchmark run (benchmarks/evaluation/harness.py) always runs on the `data` image, whose digest its spec names:
-    `bash(image='web')` runs on `data` too, and the file tools, which pass None, never keep `web`. Only a call that
-    named another image gets the note.
-    """
-    if getattr(getattr(request, 'state', None), 'benchmark_harness', False) is not True:
-        return image, None
-    if image is None or image == 'data':
-        return 'data', None
-    return 'data', f"This benchmark run uses the 'data' image; image '{image}' was not used."
 
 
 @contextmanager
@@ -2317,15 +2298,18 @@ async def delegate_task(
     """
     if __request__ is None:
         return 'Error: request context not available.'
-    if getattr(__request__.state, 'internal', False) is True:
+    benchmark_chat = getattr(__request__.state, 'benchmark_chat', False) is True
+    if getattr(__request__.state, 'internal', False) is True and not benchmark_chat:
         return 'Error: sub-agents cannot delegate recursively.'
 
     from local_llm.utils.subagents import delegate
 
+    # A benchmark item ends with its reply and has no saved chat to post a later result into, so its sub-agents
+    # always run while it waits; the tool reads the same as in a chat.
     return await delegate(
         task,
         context,
-        background,
+        background and not benchmark_chat,
         file_ids=file_ids,
         request=__request__,
         user_data=__user__ or {},
@@ -4318,8 +4302,9 @@ async def view_skill(
         if not skill or not skill.is_active:
             return JSONCodec.dumps({'error': f"Skill '{id}' not found"})
 
-        # Check user access
+        # Check user access (a benchmark item reads the skills of the admin who started the run)
         user_role = __user__.get('role', 'user')
+        user_id = reader_id(user_id)
         if user_role != 'admin' and skill.user_id != user_id:
             user_group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id)]
             if not await AccessGrants.has_access(

@@ -465,6 +465,10 @@ async def review_memory_after_turn(
     assistant_message: dict,
     messages: list[dict],
 ) -> None:
+    # It would call the model after a benchmark item has ended, while the next one is being timed.
+    if getattr(request.state, 'benchmark_harness', False) is True:
+        return
+
     if not model_allows_memory(model):
         return
 
