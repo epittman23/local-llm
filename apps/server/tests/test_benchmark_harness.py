@@ -121,6 +121,7 @@ def app_with(monkeypatch):
     """prepare() against a fake app: models, one connection URL, the code interpreter settings, a ready sandbox."""
     from local_llm import main
     from local_llm.models.config import Config
+    from local_llm.models.models import Models
     from local_llm.routers import openai as openai_router
     from local_llm.utils import models as models_util
 
@@ -146,6 +147,9 @@ def app_with(monkeypatch):
         if state['fresh'] is not None:
             request.app.state.MODELS = state['fresh']
 
+    async def stored(model_id):
+        return state['entry'] if model_id == 'coder' else None
+
     async def resolve(request, model_id, model_item, user):
         models = request.app.state.MODELS
         base = state['entry'].base_model_id if state['entry'] else None
@@ -166,6 +170,7 @@ def app_with(monkeypatch):
     monkeypatch.setattr(Config, 'get', get)
     monkeypatch.setattr(harness, '_request_for', lambda source, user: source)
     monkeypatch.setattr(models_util, 'get_all_models', refresh)
+    monkeypatch.setattr(Models, 'get_model_by_id', stored)
 
     def prepare(model='coder', time_limit_s=None):
         app_state = SimpleNamespace(MODELS=state['models'])
@@ -194,6 +199,15 @@ def test_a_stale_model_list_is_read_again_before_an_entry_is_refused(app_with, s
     # A serve swapped the model since the app last read its connections.
     state, prepare = app_with
     state.update(models=stale, fresh=_listed('qwen25c'))
+
+    assert prepare()['base_model'] == 'qwen25c'
+    assert state['refreshes'] == 1
+
+
+def test_an_entry_moved_to_another_base_is_looked_up_by_its_stored_base(app_with):
+    # The list still shows the entry on `old`, which it also still holds.
+    state, prepare = app_with
+    state.update(models=_listed('old', base='old'), fresh=_listed('qwen25c'))
 
     assert prepare()['base_model'] == 'qwen25c'
     assert state['refreshes'] == 1
