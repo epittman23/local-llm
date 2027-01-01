@@ -524,7 +524,9 @@ class _Llama:
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 outer.bodies.append(body)
                 reply = script(body)
-                self.send_response(200)
+                # A script may refuse a request: (status, body).
+                status, reply = reply if isinstance(reply, tuple) else (200, reply)
+                self.send_response(status)
                 self.send_header('Content-Type', 'text/event-stream')
                 self.end_headers()
                 # The app hung up on a request it cancelled.
@@ -557,7 +559,7 @@ def pipeline(monkeypatch, everything_on):
     from local_llm.routers import openai as openai_router
     from local_llm.utils import session_pool
 
-    def run(script, prompts, timeout=30.0):
+    def run(script, prompts, timeout=30.0, target='local', alter=None):
         server = _Llama(script)
         entry_id = f'entry-{uuid.uuid4().hex[:8]}'
         served = {'id': 'served', 'name': 'served', 'object': 'model', 'owned_by': 'openai', 'urlIdx': 0}
@@ -587,7 +589,11 @@ def pipeline(monkeypatch, everything_on):
                 ('redis', None),
             ):
                 monkeypatch.setattr(state, name, value, raising=False)
-            hctx = await harness.prepare(SimpleNamespace(app=main.app), starter, entry_id, server.port, timeout)
+            # A cloud entry's connection is this same server, and no llama-server is on the port the run is given.
+            port = server.port if target == 'local' else 1
+            hctx = await harness.prepare(SimpleNamespace(app=main.app), starter, entry_id, port, timeout, target)
+            if alter:
+                alter(hctx)
             try:
                 answers = [await harness.ask(hctx, prompt) for prompt in prompts]
             finally:

@@ -70,6 +70,7 @@ import aiohttp
 from local_llm.benchmarks.evaluation import harness
 from local_llm.benchmarks.evaluation.adapters import item_cluster, load_adapters, render_prompt
 from local_llm.benchmarks.evaluation.datasets import DatasetError, dataset_identity, item_id, read_items
+from local_llm.benchmarks.evaluation.effort import PROVIDER_DEFAULT, server_effort, with_effort
 from local_llm.benchmarks.evaluation.grading import NOT_CALIBRATABLE, calibration_stale, grade, ungradeable
 from local_llm.benchmarks.evaluation.suites import (
     build_suite,
@@ -80,7 +81,7 @@ from local_llm.benchmarks.evaluation.suites import (
 )
 from local_llm.benchmarks.paths import PROMPTS_DIR
 from local_llm.benchmarks.serving import env_profile
-from local_llm.models.benchmarks.configs import BenchmarkRuns
+from local_llm.models.benchmarks.configs import BenchmarkConfigs, BenchmarkRuns
 from local_llm.models.benchmarks.tests import BenchmarkHarnesses, BenchmarkResults, BenchmarkSuiteExclusions
 
 log = logging.getLogger(__name__)
@@ -198,7 +199,16 @@ def build_body(prompt: str, model: str, prof: dict, stream: bool, system: dict |
     return body
 
 
-PARAM_KEYS = ('temperature', 'top_p', 'top_k', 'max_tokens', 'cache_prompt', 'stream', 'chat_template_kwargs')
+PARAM_KEYS = (
+    'temperature',
+    'top_p',
+    'top_k',
+    'max_tokens',
+    'cache_prompt',
+    'stream',
+    'reasoning_effort',
+    'chat_template_kwargs',
+)
 
 
 def system_of(body: dict) -> str:
@@ -523,11 +533,14 @@ async def _run_harness_item(row: dict, ctx: dict, prompt: str) -> dict:
         'timings': {},
         # Read back from the request actually sent upstream, plus the
         # budget marker and time limit params_of() adds to a bare run's.
-        'params': {
-            'max_tokens': harness.FULL_CONTEXT,
-            **ans.spec.get('params', {}),
-            'time_limit_s': harness.time_limit(ctx.get('time_limit_s')),
-        },
+        'params': with_effort(
+            {
+                'max_tokens': harness.FULL_CONTEXT,
+                **ans.spec.get('params', {}),
+                'time_limit_s': harness.time_limit(ctx.get('time_limit_s')),
+            },
+            ctx.get('default_effort'),
+        ),
         # The system prompt is the model entry's, named by the harness spec;
         # these columns name the benchmark's own prompt files.
         'system_name': '',
@@ -568,6 +581,7 @@ async def run_one(
     profile_name: str | None = None,
     system_name: str | None = None,
     harness_entry: str | None = None,
+    target: str = harness.LOCAL,
     source_request=None,
     user=None,
     time_limit_s: float | None = None,
@@ -589,6 +603,7 @@ async def run_one(
         benches=[benchmark],
         system_name=system_name,
         harness_entry=harness_entry,
+        target=target,
         source_request=source_request,
         user=user,
         time_limit_s=time_limit_s,
@@ -690,6 +705,7 @@ async def context(
     system_name: str | None = None,
     suite_run_id: str | None = None,
     harness_entry: str | None = None,
+    target: str = harness.LOCAL,
     source_request=None,
     user=None,
     time_limit_s: float | None = None,
@@ -704,8 +720,19 @@ async def context(
     """
     prof = await env_profile.profile(profile_name)
     port = env_profile.port(prof)
-    model = await env_profile.served_model(session, port, prof)
-    active = await BenchmarkRuns.get_active_run(port)
+    cloud = target == harness.CLOUD
+    if cloud and not harness_entry:
+        raise SuiteLoadError('a cloud run needs a model entry to answer through')
+    if cloud:
+        # Nothing served here answers it, so neither the profile nor the running server describes it.
+        prof, model, active = {}, '', None
+    else:
+        model = await env_profile.served_model(session, port, prof)
+        active = await BenchmarkRuns.get_active_run(port)
+    config = await BenchmarkConfigs.get_by_id(active.config_id) if active and active.config_id else None
+    # What the server does when a request names no effort: read from the configuration it was recorded under, not
+    # from `prof`, which is only the profile the caller named.
+    default_effort = server_effort(config.config_text) if config else PROVIDER_DEFAULT if cloud else None
     stream = os.environ.get('LLAMA_TEST_STREAM', '1') != '0'
     hctx = None
     if harness_entry:
@@ -717,7 +744,8 @@ async def context(
             )
         if source_request is None or user is None:
             raise SuiteLoadError('a run through the app needs the request and user that started it')
-        hctx = await harness.prepare(source_request, user, harness_entry, port, time_limit_s)
+        hctx = await harness.prepare(source_request, user, harness_entry, port, time_limit_s, target)
+        model = hctx['base_model'] if cloud else model
     system = load_system(system_name)
     body = build_body('', model, prof, stream, system)
 
@@ -751,7 +779,8 @@ async def context(
         # is not one of them: Compare and Report do not group by it, since a
         # `timeout` outcome already says it was hit.
         'time_limit_s': harness.time_limit(time_limit_s),
-        'params': {**params_of(body), 'time_limit_s': harness.time_limit(time_limit_s)},
+        'params': with_effort({**params_of(body), 'time_limit_s': harness.time_limit(time_limit_s)}, default_effort),
+        'default_effort': default_effort,
         # None for a bare run. For a harness run, the spec and its sha are
         # fixed by the first item (_harness_sha).
         'harness': hctx,
@@ -823,6 +852,7 @@ async def prepare_suite(
     resume: bool = False,
     suite_run_id: str | None = None,
     harness_entry: str | None = None,
+    target: str = harness.LOCAL,
     source_request=None,
     user=None,
     window: tuple | None = None,
@@ -853,6 +883,7 @@ async def prepare_suite(
         system_name=system_name,
         suite_run_id=suite_run_id,
         harness_entry=harness_entry,
+        target=target,
         source_request=source_request,
         user=user,
         time_limit_s=time_limit_s,
@@ -860,7 +891,7 @@ async def prepare_suite(
 
     if resume:
         prior = await BenchmarkResults.latest_suite_run(
-            model=ctx['model'], tier=suite['id'], harness=ctx['harness'] is not None
+            model=ctx['model'], tier=suite['id'], harness=ctx['harness'] is not None, cloud=target == harness.CLOUD
         )
         if prior:
             ctx['suite_run_id'] = prior

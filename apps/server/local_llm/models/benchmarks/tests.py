@@ -483,6 +483,7 @@ class BenchmarkResultTable:
         model: str | None = None,
         tier: str | None = None,
         harness: bool = False,
+        cloud: bool = False,
         db: AsyncSession | None = None,
     ) -> str | None:
         """The newest suite run of this model and tier, in the same mode (harness or bare).
@@ -490,6 +491,7 @@ class BenchmarkResultTable:
         The mode is part of the match because a harness run records the same
         served model and tier as a bare one: without it, a resume of one could
         continue the other and file the rest of its items under the wrong mode.
+        So is whether it was a cloud run: one model id can be served both ways.
         """
         async with get_async_db_context(db) as db:
             query = select(BenchmarkResult.suite_run_id)
@@ -500,6 +502,11 @@ class BenchmarkResultTable:
             query = query.filter(
                 BenchmarkResult.harness_sha.is_not(None) if harness else BenchmarkResult.harness_sha.is_(None)
             )
+            if harness:
+                on_cloud = func.coalesce(BenchmarkHarness.spec['target'].as_string(), 'local') == 'cloud'
+                # Outer: a result whose harness row is missing was recorded before targets, so it is local.
+                query = query.outerjoin(BenchmarkHarness, BenchmarkHarness.harness_sha == BenchmarkResult.harness_sha)
+                query = query.filter(on_cloud if cloud else ~on_cloud)
             query = query.order_by(BenchmarkResult.at.desc(), BenchmarkResult.result_id.desc()).limit(1)
             result = await db.execute(query)
             row = result.scalars().first()

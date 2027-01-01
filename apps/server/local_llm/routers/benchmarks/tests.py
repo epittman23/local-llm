@@ -14,11 +14,12 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from typing import Literal
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from local_llm.benchmarks.evaluation import grading, harness, livecodebench_data, runner
 from local_llm.benchmarks.evaluation.adapters import ADAPTERS_DIR, load_adapters
@@ -112,28 +113,44 @@ class SelfcheckForm(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 
-class ItemForm(BaseModel):
-    benchmark: str
-    item_id: str
-    profile: str | None = None
-    system: str | None = None
+#: Where the items go: the llama-server being measured, or a cloud model entry's own connection, which sends them to
+#: that provider and is paid for. Stated by the caller, never inferred from the entry.
+Target = Literal['local', 'cloud']
+
+
+class _Targeted(BaseModel):
+    """What both forms say about where the items go."""
+
     # A Workspace model entry to answer through the app's chat pipeline
     # (benchmarks/evaluation/harness.py); None sends the item straight to
     # llama-server.
     harness_model: str | None = None
+    target: Target = 'local'
+
+    @model_validator(mode='after')
+    def _a_cloud_run_names_its_entry(self):
+        if self.target == 'cloud' and not self.harness_model:
+            raise ValueError('a cloud run needs harness_model, the model entry to answer through')
+        return self
+
+
+class ItemForm(_Targeted):
+    benchmark: str
+    item_id: str
+    profile: str | None = None
+    system: str | None = None
     time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     model_config = ConfigDict(extra='forbid')
 
 
-class TestsRunForm(BaseModel):
+class TestsRunForm(_Targeted):
     suite: str
     profile: str | None = None
     benchmark: str | None = None
     system: str | None = None
     slice: str | None = None
     resume: bool = False
-    harness_model: str | None = None
     # The release-date window a windowed benchmark (LiveCodeBench) draws its
     # problems from, as YYYY-MM-DD. Without window_min it is left out of a
     # tier; window_max None means no upper bound.
@@ -200,6 +217,7 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                 system_name=form.system,
                 resume=form.resume,
                 harness_entry=form.harness_model,
+                target=form.target,
                 source_request=request,
                 user=user,
                 window=window,
@@ -542,6 +560,7 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
                     profile_name=form_data.profile,
                     system_name=form_data.system,
                     harness_entry=form_data.harness_model,
+                    target=form_data.target,
                     source_request=request,
                     user=user,
                     time_limit_s=form_data.time_limit_s,
