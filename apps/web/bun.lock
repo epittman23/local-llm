@@ -14,7 +14,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.5",
         "@fontsource-variable/atkinson-hyperlegible-mono": "6.0.0",
-        "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+        "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
         "@joplin/turndown-plugin-gfm": "^1",
         "@lezer/highlight": "^1.2.5",
         "@tailwindcss/vite": "^4.3.5",
@@ -354,7 +354,7 @@
 
     "@fontsource-variable/atkinson-hyperlegible-mono": ["@fontsource-variable/atkinson-hyperlegible-mono@6.0.0", "", {}, "sha512-APQCMD2UqhVzEke3OT5FBdYo6h3C9mfXcpWxZlZ0dwOe3fIOPl2Y77xS02H9oMhhkV7PHRhaEMSRj3icUCbWiQ=="],
 
-    "@fontsource-variable/atkinson-hyperlegible-next": ["@fontsource-variable/atkinson-hyperlegible-next@5.3.1", "", {}, "sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA=="],
+    "@fontsource-variable/atkinson-hyperlegible-next": ["@fontsource-variable/atkinson-hyperlegible-next@6.0.0", "", {}, "sha512-M9xWukv2Kd9AdsxTAsU7DlKJxhOz2qFlGgrinkBxEWAD/IO0YUWUo3rHmQfWO+YWwPiNgd3YN9NsVs6/+NvN4w=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
