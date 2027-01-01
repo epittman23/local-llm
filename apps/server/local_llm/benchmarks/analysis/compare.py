@@ -682,7 +682,7 @@ def rows_for(
         out_blocks.append(block)
         ordered = sorted(members, key=_sort_key)
         base = next((g for g in ordered if baseline and g.level == baseline), None) or next(
-            (g for g in ordered if baseline and g.config_id == baseline), None
+            (g for g in ordered if baseline and g.config_id == baseline and g.target != CLOUD), None
         )
         base_mean = base.summary().rate.mean if base is not None else None
         for g in ordered:
@@ -742,6 +742,22 @@ def _answered_by(g: Group) -> dict:
     }
 
 
+def _benchmark_row(g: Group) -> tuple:
+    return (g.model, g.config_id, g.tier, g.system, g.level, g.target)
+
+
+def older_results_note(groups: list[Group]) -> list[str]:
+    """A note when the benchmark view leaves results out, because one cell cannot hold two kinds of question."""
+    left_out = len(groups) - len({(*_benchmark_row(g), g.benchmark) for g in groups})
+    if not left_out:
+        return []
+    return [
+        f'{left_out} older set(s) of results are not shown: the same setup and benchmark measured under another '
+        'answer budget, adapter, dataset revision or release-date window. Each cell shows the newest; '
+        'Compare by Config shows them all.'
+    ]
+
+
 def benchmark_rows(groups: list[Group]) -> tuple[list[str], list[dict]]:
     """The pass rate per benchmark, flattened: (column names, one row per configuration).
 
@@ -749,11 +765,14 @@ def benchmark_rows(groups: list[Group]) -> tuple[list[str], list[dict]]:
     per benchmark -- `<benchmark>_passed` ("passed/attempted", never a bare
     rate) and `<benchmark>_pass_rate` -- at the top level of the row, which
     is what the page's generic table renders (#130).
+
+    A cell holds one group: the newest, when a benchmark was measured under
+    more than one budget, adapter, revision or window (older_results_note).
     """
     names = sorted({g.benchmark for g in groups if g.benchmark})
     by_config: dict[tuple, dict[str, Group]] = {}
-    for g in groups:
-        by_config.setdefault((g.model, g.config_id, g.tier, g.system, g.level, g.target), {})[g.benchmark] = g
+    for g in sorted(groups, key=Group.when):
+        by_config.setdefault(_benchmark_row(g), {})[g.benchmark] = g
     columns = ['model', 'config_id', 'target', 'model_entry', 'harness_sha', 'effort', 'tier', 'system']
     for name in names:
         columns += [f'{name}_passed', f'{name}_pass_rate']

@@ -38,7 +38,7 @@ async def get_compare(
 
     if by == 'benchmark':
         columns, rows = compare_logic.benchmark_rows(groups)
-        return {'columns': columns, 'rows': rows, 'notes': notes}
+        return {'columns': columns, 'rows': rows, 'notes': notes + compare_logic.older_results_note(groups)}
     if by == 'failures':
         return {'rows': compare_logic.failure_rows(groups), 'notes': notes}
 

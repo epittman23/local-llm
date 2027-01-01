@@ -169,3 +169,24 @@ def test_compare_reads_app_and_cloud_results_from_the_database():
         ('local', '', ''),
     ]
     assert len([row for row in table['rows'] if row['model'] == f'm-{mark}']) == 2
+
+
+def test_the_benchmark_view_shows_the_newest_results_and_says_what_it_leaves_out():
+    old = {'params': {'max_tokens': '8192', 'temperature': 0}}
+    records = [{**r, 'at': 100} for r in _rows(4, run='old', **old)] + [{**r, 'at': 200} for r in _rows(1)]
+    for order in (records, records[::-1]):
+        groups = compare.group_records(setups.label(order, CONFIGS, {}))
+        assert [row['b_passed'] for row in compare.benchmark_rows(groups)[1]] == ['1/4']
+        assert ['1 older set' in note for note in compare.older_results_note(groups)] == [True]
+    assert compare.older_results_note(groups[:1]) == []
+
+
+def test_a_cloud_row_is_never_the_baseline_an_unrecorded_configuration_names():
+    rows, _ = compare.rows_for(compare.group_records(_every_setup()), {}, baseline='unrecorded')
+    assert {row['vs_baseline'] for row in rows} == {None}
+
+
+def test_one_configuration_beside_one_cloud_entry_is_not_a_confound():
+    records = setups.label([*_rows(1), *_through('sha-cloud', 4, config_id=None)], CONFIGS, SPECS)
+    text, _ = report.audit_design(records, report.blocks_of(records), report.Regimes({}))
+    assert '`config_id` and `target`' not in text

@@ -227,6 +227,10 @@ describe('compareFormat', () => {
 		// A link from before setups names the configuration: its first row, as the server picks.
 		expect(baselineRow(rows, 'aaa')).toBe(rows[0]);
 		expect(baselineRow(rows, 'gone')).toBeUndefined();
+		// A cloud row has no configuration or flags: an id never names it, and no flag is listed as unset.
+		const cloud = { ...rows[2], config_id: 'unrecorded', flags: {} };
+		expect(baselineRow([cloud], 'unrecorded')).toBeUndefined();
+		expect(configLabel(cloud, ['ngl'])).toBe(cloud.setup);
 		expect(rows.map(ranOn)).toEqual(['aaa', 'aaa', 'openrouter.ai']);
 	});
 

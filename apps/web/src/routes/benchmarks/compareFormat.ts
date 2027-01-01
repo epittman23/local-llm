@@ -292,31 +292,34 @@ export const flagsText = (flags: Record<string, string> | undefined): string =>
 
 /** A configuration in a sentence or an option: "qwen3.8-27b @ bd04a851 · ngl 18, batch 1024". */
 export function configLabel(
-	row: Pick<CompareRow, 'model' | 'config_id' | 'setup' | 'flags'>,
+	row: Pick<CompareRow, 'model' | 'config_id' | 'setup' | 'flags' | 'target'>,
 	varying: string[]
 ): string {
-	const differs = varying.map((key) => `${key} ${flagValue(row.flags, key)}`).join(', ');
+	const differs = (isCloud(row) ? [] : varying).map((key) => `${key} ${flagValue(row.flags, key)}`).join(', ');
 	return `${row.setup ?? `${row.model} @ ${row.config_id}`}${differs ? ` · ${differs}` : ''}`;
 }
 
 /** What names a row among all of a comparison's: one configuration can be measured through several entries. */
 export const setupId = (row: Pick<CompareRow, 'config_id' | 'setup'>): string => row.setup ?? row.config_id;
 
+/** A row a cloud connection answered: it has no serving configuration, so no flags either. */
+export const isCloud = (row: Pick<CompareRow, 'target'>): boolean => !!row.target && row.target !== 'local';
+
 /** What a row ran on, for its first cell: the configuration, or the cloud connection, which has none. */
 export const ranOn = (row: Pick<CompareRow, 'config_id' | 'target'>): string =>
-	row.target && row.target !== 'local' ? row.target : row.config_id;
+	isCloud(row) ? String(row.target) : row.config_id;
 
 /**
  * The row of a block a baseline names: a setup, or a configuration's first
  * row, which links from before setups (and Tune's) give. The server picks the
  * same one.
  */
-export const baselineRow = <T extends Pick<CompareRow, 'config_id' | 'setup'>>(
+export const baselineRow = <T extends Pick<CompareRow, 'config_id' | 'setup' | 'target'>>(
 	rows: T[],
 	baseline: string | null
 ): T | undefined =>
 	baseline
-		? (rows.find((row) => setupId(row) === baseline) ?? rows.find((row) => row.config_id === baseline))
+		? (rows.find((row) => setupId(row) === baseline) ?? rows.find((row) => row.config_id === baseline && !isCloud(row)))
 		: undefined;
 
 /** The setups in a config view, once each, in the order they first appear. */

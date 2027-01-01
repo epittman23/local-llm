@@ -17,6 +17,7 @@ import {
 	formatPpm,
 	formatRateWithCi,
 	formatTime,
+	isCloud,
 	isNumericFlag,
 	type PairVerdict,
 	pairSide,
@@ -150,16 +151,20 @@ export function CompareBlocks({
 											<TableCell>
 												<span className="inline-flex items-center gap-1.5">
 													{!oneModel && <span>{row.model} @</span>}
-													<Tip content={<span className="font-mono">{flagsText(row.flags)}</span>}>
-														<Button
-															variant="ghost"
-															size="xs"
-															className="-mx-2 font-mono"
-															aria-label={`${ranOn(row)}, every flag`}
-														>
-															{ranOn(row)}
-														</Button>
-													</Tip>
+													{isCloud(row) ? (
+														<span className="font-mono">{ranOn(row)}</span>
+													) : (
+														<Tip content={<span className="font-mono">{flagsText(row.flags)}</span>}>
+															<Button
+																variant="ghost"
+																size="xs"
+																className="-mx-2 font-mono"
+																aria-label={`${ranOn(row)}, every flag`}
+															>
+																{ranOn(row)}
+															</Button>
+														</Tip>
+													)}
 													{isBaseline && <Badge variant="secondary">Baseline</Badge>}
 												</span>
 												{/* With the configuration, so the two still name the row while the rest scrolls (DAT-6). */}

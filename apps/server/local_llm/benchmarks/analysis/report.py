@@ -463,6 +463,8 @@ STRUCTURAL = {
         *(('harness_sha', f) for f in ('target', 'model_entry', 'effort', 'system_sha')),
         *(('model_entry', f) for f in ('target', 'system_sha')),
         ('config_id', 'effort'),
+        # A cloud result has no configuration.
+        ('config_id', 'target'),
     )
 }
 

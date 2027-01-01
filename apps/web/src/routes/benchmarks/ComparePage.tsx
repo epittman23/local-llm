@@ -27,6 +27,7 @@ import {
 	baselineRow,
 	configLabel,
 	configurations,
+	isCloud,
 	type NoteParts,
 	parseNote,
 	setupId,
@@ -164,7 +165,7 @@ export function ComparePage() {
 	) as CompareConfigResponse | null;
 	const configRows = config?.rows ?? [];
 	const configs = configurations(configRows);
-	const configVarying = splitFlags(configs).varying;
+	const configVarying = splitFlags(configs.filter((row) => !isCloud(row))).varying;
 	const baselineSetup = baselineRow(configs, baseline);
 	const baselineKnown = !!baselineSetup;
 	const baselineUnknown = by === 'config' && !!baseline && !!data && !baselineKnown;
