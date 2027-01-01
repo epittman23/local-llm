@@ -170,7 +170,7 @@ import time
 
 import aiohttp
 
-from local_llm.benchmarks.analysis import report
+from local_llm.benchmarks.analysis import report, setups
 from local_llm.benchmarks.evaluation import grading, runner
 from local_llm.benchmarks.evaluation.adapters import load_adapters, render_prompt
 from local_llm.benchmarks.evaluation.datasets import DatasetError
@@ -1586,7 +1586,7 @@ class Sweep:
     async def sweep_records(self) -> list[dict]:
         runs = {self.suite_run_id(c) for c in self.candidates.values()}
         results = await BenchmarkResults.list_results()
-        return [r.model_dump() for r in results if r.suite_run_id in runs]
+        return await setups.described([r for r in results if r.suite_run_id in runs])
 
     async def audit(self) -> tuple[str, report.Audit, list]:
         """The refusal contract, borrowed whole from benchmarks.report.

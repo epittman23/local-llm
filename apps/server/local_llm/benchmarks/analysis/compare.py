@@ -47,6 +47,7 @@ import datetime as dt
 import re
 from typing import TYPE_CHECKING
 
+from local_llm.benchmarks.analysis import setups
 from local_llm.benchmarks.analysis.stats import (
     config_value,
     effective_bandwidth,
@@ -58,6 +59,7 @@ from local_llm.benchmarks.analysis.stats import (
 )
 from local_llm.benchmarks.evaluation.adapters import load_adapters
 from local_llm.benchmarks.evaluation.datasets import short_revision
+from local_llm.benchmarks.evaluation.harness import CLOUD, LOCAL
 from local_llm.models.benchmarks.configs import BenchmarkConfigs, BenchmarkRunLoadInfos, BenchmarkRuns
 from local_llm.models.benchmarks.telemetry import BenchmarkGpuSamples, BenchmarkMetricsScrapes
 from local_llm.models.benchmarks.tests import BenchmarkRequests, BenchmarkResults, BenchmarkSuiteExclusions
@@ -194,11 +196,14 @@ def _iso(ts: int | None) -> str:
 class Group:
     """One configuration's results on one block: the unit Compare reports.
 
-    The key is (model, config-id, tier, system prompt, adapter, benchmark,
-    release-date window, dataset revision, answer budget). Everything after the first two
-    is the *block*: the question the configuration was asked. Two groups are
-    compared only when their blocks are equal, because then the problems are
-    the same and the difference is the configuration.
+    The key has two parts. The *setup* is what was measured: model, config-id,
+    harness, model entry and reasoning effort. The *block* is the question it
+    was asked: tier, system prompt, adapter, benchmark, release-date window,
+    dataset revision, answer budget, whether the app's chat pipeline answered,
+    and whether a cloud connection did. Two groups are compared only when
+    their blocks are equal, because then the problems are the same and the
+    difference is the setup. Bare and app answers, and local and cloud ones,
+    are never in one block (docs/plans/benchmarks.md, phase 3).
     """
 
     def __init__(
@@ -212,6 +217,11 @@ class Group:
         item_window: str = '',
         revision: str = '',
         max_tokens: str = '',
+        harness_sha: str = '',
+        target: str = LOCAL,
+        model_entry: str = '',
+        effort: str = '',
+        connection: str = '',
     ):
         self.model = model
         self.config_id = config_id
@@ -238,6 +248,13 @@ class Group:
         # (docs/plans/math-stats-benchmarks.md); "" is unknown, labelled `?`
         # and never pooled with a known budget.
         self.max_tokens = max_tokens
+        # What answered (setups.py): the harness, '' for a bare result; the
+        # entry it names; the effort, '' when it was never recorded.
+        self.harness_sha = harness_sha
+        self.target = target
+        self.model_entry = model_entry
+        self.effort = effort
+        self.connection = connection
         self.records: list[dict] = []
         self._summary: Summary | None = None
 
@@ -253,6 +270,11 @@ class Group:
             self.item_window,
             self.revision_id,
             self.max_tokens,
+            self.harness_sha,
+            self.target,
+            self.model_entry,
+            self.effort,
+            self.connection,
         )
 
     @property
@@ -265,12 +287,21 @@ class Group:
             self.item_window,
             self.revision_id,
             self.max_tokens,
+            'app' if self.harness_sha else 'bare',
+            self.target,
         )
 
     @property
     def level(self) -> str:
-        """How this configuration is named inside its block."""
-        return f'{self.model} @ {self.config_id}'
+        """How this setup is named inside its block, where no other has the same name."""
+        return setups.name(
+            self.model,
+            self.config_id,
+            harness_sha=self.harness_sha,
+            model_entry=self.model_entry,
+            connection=self.connection,
+            effort=self.effort,
+        )
 
     def system_label(self) -> str:
         """name@sha for a prompt, "-" for none.
@@ -279,6 +310,8 @@ class Group:
         is the sha: two rows with the same name and different shas are a
         file that was edited between runs, and they must stay two rows.
         """
+        if self.harness_sha:
+            return "the entry's"
         if not self.system:
             return '-'
         names = {r.get('system_name') for r in self.records if r.get('system_name')}
@@ -392,6 +425,11 @@ def group_records(records: list[dict], by_benchmark: bool = False) -> list[Group
             r.get('item_window') or '',
             r.get('dataset_revision') or '',
             '' if budget is None else str(budget),
+            r.get('harness_sha') or '',
+            r.get('target') or LOCAL,
+            r.get('model_entry') or '',
+            r.get('effort') or '',
+            r.get('connection') or '',
         )
         groups.setdefault(key, Group(*key)).records.append(r)
     return list(groups.values())
@@ -406,7 +444,7 @@ def blocks_of(groups: list[Group]) -> dict[tuple, list[Group]]:
 
 
 def block_label(key: tuple) -> str:
-    tier, benchmark, adapter, system, window, revision, budget = key
+    tier, benchmark, adapter, system, window, revision, budget, mode, target = key
     parts = [
         f'tier {tier}',
         benchmark or '?',
@@ -418,6 +456,10 @@ def block_label(key: tuple) -> str:
         parts.append(f'window {window}')
     if revision:
         parts.append(f'revision {short_revision(revision)}')
+    if mode == 'app':
+        parts.append('through the app')
+    if target == CLOUD:
+        parts.append('cloud')
     return ' | '.join(parts)
 
 
@@ -429,7 +471,7 @@ def block_words(key: tuple, names: dict[str, str]) -> str:
     answer budget is named, because the same benchmark under two budgets is
     two blocks that would otherwise read as one.
     """
-    tier, benchmark, _adapter, system, window, revision, budget = key
+    tier, benchmark, _adapter, system, window, revision, budget, mode, target = key
     words = f'{names.get(benchmark, benchmark) or "an unnamed benchmark"} at the {tier} tier'
     if system:
         words += f', system prompt {system}'
@@ -438,6 +480,10 @@ def block_words(key: tuple, names: dict[str, str]) -> str:
     if revision:
         words += f', revision {short_revision(revision)}'
     words += f', answer budget {int(budget):,} tokens' if budget.isdigit() else ', answer budget unrecorded'
+    if mode == 'app':
+        words += ', answered through the app'
+    if target == CLOUD:
+        words += ' by a cloud model'
     return words
 
 
@@ -465,14 +511,8 @@ def _benchmark_names() -> dict[str, str]:
 # fetching -- the only functions here that touch the database
 # ---------------------------------------------------------------------------
 async def fetch_results(tier: str | None = None, model: str | None = None) -> list[dict]:
-    """Every bare result, shaped like the records group_records() understands.
-
-    Results answered through the app's chat pipeline (harness_sha) are left
-    out until Compare groups and labels them as their own rows
-    (docs/plans/benchmarks-through-the-app.md, PR 2).
-    """
-    rows = await BenchmarkResults.list_results(tier=tier, model=model, bare_only=True)
-    return [r.model_dump() for r in rows]
+    """Every result, labelled with its setup, as the records group_records() understands."""
+    return await setups.described(await BenchmarkResults.list_results(tier=tier, model=model))
 
 
 async def fetch_config_blocks() -> dict[str, list[str]]:
@@ -600,7 +640,7 @@ def compare_block(groups: list[Group]) -> dict:
         )
 
     key = ordered[0].block_key
-    tier, benchmark, adapter, system, window, revision, budget = key
+    tier, benchmark, adapter, system, window, revision, budget, mode, target = key
     return {
         'key': block_label(key),
         'tier': tier,
@@ -610,6 +650,8 @@ def compare_block(groups: list[Group]) -> dict:
         'item_window': window or None,
         'dataset_revision': short_revision(revision) if revision else None,
         'max_tokens': budget or None,
+        'mode': mode,
+        'target': target,
         'levels': [g.level for g in ordered],
         'letters': _est().letters([g.level for g in ordered], different),
         'holm_m': m,
@@ -628,7 +670,8 @@ def rows_for(
     window, dataset revision or answer budget), and a rate from one is not comparable with
     a rate from the other (#132).
 
-    `baseline`, when given, is a config-id; each row gets `vs_baseline`, its
+    `baseline`, when given, is a row's `setup`, or a config-id for its first
+    row in the block; each row gets `vs_baseline`, its
     pass rate minus the baseline's pass rate *in the same block*, or None
     with a note when the baseline was not measured on that block.
     """
@@ -638,7 +681,9 @@ def rows_for(
         block = compare_block(members)
         out_blocks.append(block)
         ordered = sorted(members, key=_sort_key)
-        base = next((g for g in ordered if g.config_id == baseline), None) if baseline else None
+        base = next((g for g in ordered if baseline and g.level == baseline), None) or next(
+            (g for g in ordered if baseline and g.config_id == baseline), None
+        )
         base_mean = base.summary().rate.mean if base is not None else None
         for g in ordered:
             s = g.summary()
@@ -647,6 +692,8 @@ def rows_for(
                 'block': block['key'],
                 'model': g.model,
                 'config_id': g.config_id,
+                'setup': g.level,
+                **_answered_by(g),
                 'tier': g.tier,
                 'benchmark': g.benchmark,
                 'system': g.system_label(),
@@ -684,10 +731,20 @@ def rows_for(
     return rows, out_blocks
 
 
+def _answered_by(g: Group) -> dict:
+    """The labels that tell two setups of one configuration apart, for a row of any table."""
+    return {
+        'target': g.connection or g.target,
+        'model_entry': g.model_entry or None,
+        'harness_sha': g.harness_sha or None,
+        'effort': g.effort or None,
+    }
+
+
 def benchmark_rows(groups: list[Group]) -> tuple[list[str], list[dict]]:
     """The pass rate per benchmark, flattened: (column names, one row per configuration).
 
-    One row per (model, config-id, tier, system prompt); one pair of columns
+    One row per (setup, tier, system prompt); one pair of columns
     per benchmark -- `<benchmark>_passed` ("passed/attempted", never a bare
     rate) and `<benchmark>_pass_rate` -- at the top level of the row, which
     is what the page's generic table renders (#130).
@@ -695,14 +752,20 @@ def benchmark_rows(groups: list[Group]) -> tuple[list[str], list[dict]]:
     names = sorted({g.benchmark for g in groups if g.benchmark})
     by_config: dict[tuple, dict[str, Group]] = {}
     for g in groups:
-        by_config.setdefault((g.model, g.config_id, g.tier, g.system), {})[g.benchmark] = g
-    columns = ['model', 'config_id', 'tier', 'system']
+        by_config.setdefault((g.model, g.config_id, g.tier, g.system, g.level, g.target), {})[g.benchmark] = g
+    columns = ['model', 'config_id', 'target', 'model_entry', 'harness_sha', 'effort', 'tier', 'system']
     for name in names:
         columns += [f'{name}_passed', f'{name}_pass_rate']
     rows = []
-    for (model, config_id, tier, _system), per in sorted(by_config.items()):
+    for (model, config_id, tier, *_), per in sorted(by_config.items()):
         first = next(iter(per.values()))
-        row: dict = {'model': model, 'config_id': config_id, 'tier': tier, 'system': first.system_label()}
+        row: dict = {
+            'model': model,
+            'config_id': config_id,
+            **_answered_by(first),
+            'tier': tier,
+            'system': first.system_label(),
+        }
         for name in names:
             g = per.get(name)
             if g is None:
@@ -734,6 +797,7 @@ def failure_rows(groups: list[Group]) -> list[dict]:
                 {
                     'config_id': g.config_id,
                     'model': g.model,
+                    **_answered_by(g),
                     'tier': g.tier,
                     'benchmark': r.get('benchmark', ''),
                     'item_id': str(r.get('item_id', '')),
@@ -756,7 +820,8 @@ def caveats(groups: list[Group], blocks: dict[str, list[str]]) -> list[str]:
     if len(grouped) > 1:
         out.append(
             f'> note: {len(grouped)} blocks. A block is one tier, benchmark, adapter, '
-            f'system prompt, release-date window and dataset revision; rates are '
+            f'system prompt, release-date window and dataset revision, answered '
+            f'directly or through the app, locally or in the cloud; rates are '
             f'compared only inside a block, because outside one the problems differ.'
         )
 
@@ -826,7 +891,7 @@ def caveats(groups: list[Group], blocks: dict[str, list[str]]) -> list[str]:
             f'columns are blank. The results are still valid; the flags '
             f'are simply not recorded in this database.'
         )
-    if any(g.config_id == 'unrecorded' for g in groups):
+    if any(g.config_id == 'unrecorded' and g.target != CLOUD for g in groups):
         out.append(
             '> note: `unrecorded` means the server was started by hand, '
             'outside llama-serve, so no telemetry run was active and the '

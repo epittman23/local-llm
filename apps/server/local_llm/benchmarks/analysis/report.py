@@ -89,7 +89,9 @@ import textwrap
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from local_llm.benchmarks.analysis import setups
 from local_llm.benchmarks.analysis import stats as lstats
+from local_llm.benchmarks.evaluation.harness import LOCAL
 from local_llm.models.benchmarks.configs import BenchmarkRuns
 from local_llm.models.benchmarks.telemetry import BenchmarkGpuSamples
 from local_llm.models.benchmarks.tests import BenchmarkResults, BenchmarkSchemaNotes
@@ -445,7 +447,24 @@ def detectable_effect(n: int, discordance: float, power: float = 0.80, alpha: fl
 # budget that cuts answers off changes the score, so it is a design factor and
 # a block boundary (docs/plans/math-stats-benchmarks.md); a row that recorded
 # none is `?`, unknown, never pooled with a known budget.
-FACTORS = ['model', 'config_id', 'tier', 'benchmark', 'adapter_sha', 'system_sha', 'max_tokens']
+#
+# The last four say what answered (setups.py).
+FACTORS = [
+    *('model', 'config_id', 'tier', 'benchmark', 'adapter_sha', 'system_sha', 'max_tokens'),
+    *('target', 'model_entry', 'harness_sha', 'effort'),
+]
+
+#: Pairs where one factor is part of the other's identity, so moving together
+#: is what they mean, not a confound: a harness names its entry, target and
+#: prompt, and a configuration includes the server's default effort.
+STRUCTURAL = {
+    frozenset(pair)
+    for pair in (
+        *(('harness_sha', f) for f in ('target', 'model_entry', 'effort', 'system_sha')),
+        *(('model_entry', f) for f in ('target', 'system_sha')),
+        ('config_id', 'effort'),
+    )
+}
 
 # system_sha NULL means no system prompt was sent -- a real level, per the
 # outer repo's migration 2 schema note. adapter_sha NULL means the adapter
@@ -454,6 +473,10 @@ FACTORS = ['model', 'config_id', 'tier', 'benchmark', 'adapter_sha', 'system_sha
 # apart.
 NONE_LEVEL = '(none)'
 UNKNOWN = '?'
+#: A result sent straight to llama-server, with no model entry; and the prompt of one that had an entry.
+BARE = '(bare)'
+ENTRYS_PROMPT = "(the entry's)"
+SERVER_DEFAULT = '(server default)'
 
 
 def level_of(record: dict, factor: str) -> str:
@@ -461,7 +484,17 @@ def level_of(record: dict, factor: str) -> str:
         budget = (record.get('params') or {}).get('max_tokens')
         return str(budget) if budget is not None else UNKNOWN
     value = record.get(factor)
+    if factor == 'target':
+        return record.get('connection') or value or LOCAL
+    if factor in ('harness_sha', 'model_entry'):
+        return value or BARE
+    if factor == 'effort':
+        return value or UNKNOWN
+    if factor == 'requested_effort':
+        return value or SERVER_DEFAULT
     if factor == 'system_sha':
+        if record.get('harness_sha'):
+            return ENTRYS_PROMPT
         if not value:
             return NONE_LEVEL
         return f'{record.get("system_name") or "?"}@{value[:12]}'
@@ -473,7 +506,7 @@ def level_of(record: dict, factor: str) -> str:
 
 
 class Block:
-    """One (tier, model, config, benchmark, adapter, budget) with its system levels.
+    """One (tier, model, config, benchmark, adapter, budget, harness, effort) with its system levels.
 
     The block is the unit the paired tests run on, because it is the largest
     set of rows inside which the only thing that differs is the system
@@ -484,16 +517,27 @@ class Block:
     at 2,048 differ by the cutoff, not the prompt.
     """
 
-    def __init__(self, key: tuple[str, str, str, str, str, str]):
-        self.tier, self.model, self.config, self.benchmark, self.adapter, self.max_tokens = key
+    def __init__(self, key: tuple[str, ...], factors: list[str] | None = None):
+        # Named by factor, because the key's factors depend on the level axis.
+        held = dict(zip(factors or BLOCK_KEY, key, strict=True))
+        self.key = key
+        self.tier = held.get('tier', UNKNOWN)
+        self.model = held.get('model', UNKNOWN)
+        self.benchmark = held.get('benchmark', UNKNOWN)
+        self.adapter = held.get('adapter_sha', UNKNOWN)
+        self.max_tokens = held.get('max_tokens', UNKNOWN)
+        self.harness = held.get('harness_sha', BARE)
+        self.effort = held.get('effort', held.get('requested_effort', UNKNOWN))
         self.cells: dict[tuple[str, str], list[dict]] = {}
 
-    @property
-    def key(self):
-        return (self.tier, self.model, self.config, self.benchmark, self.adapter, self.max_tokens)
-
     def label(self) -> str:
-        return f'{self.benchmark} x adapter {self.adapter} ({self.model}, tier {self.tier}, budget {self.max_tokens})'
+        through = '' if self.harness == BARE else f', harness {self.harness[:8]}'
+        if self.effort not in (UNKNOWN, SERVER_DEFAULT):
+            through += f', effort {self.effort}'
+        return (
+            f'{self.benchmark} x adapter {self.adapter} '
+            f'({self.model}, tier {self.tier}, budget {self.max_tokens}{through})'
+        )
 
     def slug(self) -> str:
         """A filename for this block's figures.
@@ -505,7 +549,9 @@ class Block:
         """
         adapter = 'unknown-adapter' if self.adapter == UNKNOWN else self.adapter
         budget = 'unknown-budget' if self.max_tokens == UNKNOWN else self.max_tokens
-        return f'{self.benchmark}-{adapter}-{self.tier}-{budget}'
+        through = '' if self.harness == BARE else f'-{self.harness[:8]}'
+        effort = '' if self.effort in (UNKNOWN, SERVER_DEFAULT) else f'-{self.effort.replace(" ", "-")}'
+        return f'{self.benchmark}-{adapter}-{self.tier}-{budget}{through}{effort}'
 
     def levels(self) -> list[str]:
         seen: dict[str, int] = {}
@@ -578,7 +624,8 @@ class Block:
 
 #: The block key when the levels are system prompts, which is what every
 #: caller wants by default: hold everything else fixed and vary the prompt.
-BLOCK_KEY = ['tier', 'model', 'config_id', 'benchmark', 'adapter_sha', 'max_tokens']
+#: The harness stands for its entry and target, which its spec names.
+BLOCK_KEY = ['tier', 'model', 'config_id', 'benchmark', 'adapter_sha', 'max_tokens', 'harness_sha', 'effort']
 
 
 def blocks_of(
@@ -600,12 +647,16 @@ def blocks_of(
         key_factors = [f for f in BLOCK_KEY if f != level_factor]
         if 'system_sha' not in key_factors and level_factor != 'system_sha':
             key_factors.append('system_sha')
+        if level_factor == 'config_id':
+            # A configuration includes its default effort: keyed by the effort
+            # used, two that differ only in it would never share a block.
+            key_factors = ['requested_effort' if f == 'effort' else f for f in key_factors]
     blocks: dict[tuple, Block] = {}
     for r in records:
         if r.get('outcome') not in GRADED:
             continue
         key = tuple(level_of(r, f) for f in key_factors)
-        block = blocks.setdefault(key, Block(key))
+        block = blocks.setdefault(key, Block(key, key_factors))
         cell = (str(r.get('item_id')), level_of(r, level_factor))
         block.cells.setdefault(cell, []).append(r)
     return sorted(blocks.values(), key=lambda b: b.key)
@@ -799,7 +850,7 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
     # --- aliasing ---------------------------------------------------------
     aliased = []
     for a, b in itertools.combinations(factors, 2):
-        if a in constant or b in constant:
+        if a in constant or b in constant or frozenset((a, b)) in STRUCTURAL:
             continue
         if determines(graded_records, a, b) and determines(graded_records, b, a):
             aliased.append((a, b))
@@ -873,7 +924,7 @@ def audit_design(records: list[dict], blocks: list[Block], regimes: Regimes) -> 
     out += [
         h(3, 'Blocks'),
         '',
-        'A *block* is one (tier, model, config, benchmark, adapter, answer budget): the largest',
+        'A *block* is one (tier, model, config, benchmark, adapter, answer budget, harness, effort): the largest',
         'set of rows inside which the only thing that differs is the system',
         'prompt. `holes` counts item x level cells with no graded result;',
         '`repl` counts cells measured more than once; `regimes` is how many',
@@ -1027,6 +1078,8 @@ def repeat_cells(records: list[dict]) -> dict[tuple, list[dict]]:
             level_of(r, 'system_sha'),
             level_of(r, 'adapter_sha'),
             level_of(r, 'max_tokens'),
+            level_of(r, 'harness_sha'),
+            level_of(r, 'effort'),
         )
         cells.setdefault(key, []).append(r)
     return {k: v for k, v in cells.items() if len(v) > 1}
@@ -1056,8 +1109,9 @@ def section_reliability(records: list[dict]) -> tuple[str, float | None]:
         '',
         'Before comparing conditions, measure the noise inside one. These are',
         'cells -- one (model, config, tier, benchmark, item, system prompt,',
-        'adapter, answer budget) -- that were measured more than once. Nothing distinguishes',
-        'the two measurements except the sampler, so a cell that changed its',
+        'adapter, answer budget, harness, reasoning effort) -- that were measured',
+        'more than once. Nothing distinguishes the two measurements except the',
+        'sampler, so a cell that changed its',
         "verdict is the instrument's own error rate.",
         '',
     ]
@@ -1069,6 +1123,7 @@ def section_reliability(records: list[dict]) -> tuple[str, float | None]:
             level_of(r, 'system_sha'),
             level_of(r, 'adapter_sha'),
             level_of(r, 'max_tokens'),
+            level_of(r, 'harness_sha'),
         )
         loose[key] = loose.get(key, 0) + 1
     loose_repeats = sum(1 for v in loose.values() if v > 1)
@@ -1509,8 +1564,9 @@ def section_configurations(records: list[dict]) -> tuple[str, list[dict]]:
         h(2, '5. Configuration comparison'),
         '',
         'Configurations are compared only inside a **block**: one tier, benchmark,',
-        'adapter, system prompt, release-date window and dataset revision, so the',
-        'problems are the same and the difference is the configuration. The methods',
+        'adapter, system prompt, release-date window and dataset revision, answered',
+        'directly or through the app, locally or in the cloud, so the problems are',
+        'the same and the difference is the configuration. The methods',
         'follow Miller, "Adding Error Bars to Evals" (arXiv:2411.00640):',
         '',
         "- **Pass rate** is the mean over problems of each problem's mean over its",
@@ -1563,7 +1619,7 @@ def section_configurations(records: list[dict]) -> tuple[str, list[dict]]:
             table_rows.append(
                 [
                     row['group'],
-                    f'{row["model"]} @ {row["config_id"]}',
+                    row['setup'],
                     f'{row["passed"]}/{row["attempted"]}',
                     str(row['n_problems']),
                     f'{_pct(row["pass_rate"])} {_span(row["pass_rate_ci"])}',
@@ -2375,10 +2431,7 @@ async def _fetch(tier: str | None, model: str | None, benchmark: str | None):
     which is what lets them stay synchronous (scipy and matplotlib have no
     async API to offer them anyway).
     """
-    # Bare results only, until the report groups by harness_sha
-    # (docs/plans/benchmarks-through-the-app.md, PR 2).
-    rows = await BenchmarkResults.list_results(tier=tier, model=model, bare_only=True)
-    records = [r.model_dump() for r in rows]
+    records = await setups.described(await BenchmarkResults.list_results(tier=tier, model=model))
     if benchmark:
         records = [r for r in records if r.get('benchmark') == benchmark]
 

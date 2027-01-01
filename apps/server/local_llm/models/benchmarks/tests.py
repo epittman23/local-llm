@@ -438,8 +438,7 @@ class BenchmarkResultTable:
         """Results in the order they were recorded.
 
         bare_only leaves out results answered through the app's chat pipeline
-        (harness_sha set): Compare and Report ask for it until they group and
-        label by harness_sha, so a harness run is never pooled with bare ones.
+        (harness_sha set).
         """
         async with get_async_db_context(db) as db:
             query = select(BenchmarkResult)
@@ -691,6 +690,14 @@ class BenchmarkHarnessTable:
             row = await db.get(BenchmarkHarness, harness_sha)
             spec = row.spec if row else None
             return spec if isinstance(spec, dict) else None
+
+    async def specs(self, shas: set[str], db: AsyncSession | None = None) -> dict[str, dict]:
+        """harness_sha -> spec, for those of `shas` that were recorded."""
+        if not shas:
+            return {}
+        async with get_async_db_context(db) as db:
+            rows = await db.execute(select(BenchmarkHarness).filter(BenchmarkHarness.harness_sha.in_(shas)))
+            return {row.harness_sha: row.spec for row in rows.scalars().all() if isinstance(row.spec, dict)}
 
 
 BenchmarkHarnesses = BenchmarkHarnessTable()

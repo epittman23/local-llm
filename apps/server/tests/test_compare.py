@@ -186,7 +186,7 @@ def test_benchmark_view_is_flat():
     # #130: per-benchmark values at the top level, as the page reads them.
     records = run('aaaa', [1, 0]) + run('aaaa', [1, 1], benchmark='humanevalplus')
     columns, rows = compare.benchmark_rows(compare.group_records(records))
-    assert columns == ['model', 'config_id', 'tier', 'system', 'ds1000_passed', 'ds1000_pass_rate'] + [
+    assert columns == SETUP_COLUMNS + ['ds1000_passed', 'ds1000_pass_rate'] + [
         'humanevalplus_passed',
         'humanevalplus_pass_rate',
     ]
@@ -223,12 +223,21 @@ def test_a_small_block_is_named_in_words_not_by_its_raw_key():
     assert ' | ' not in small and 'adapter' not in small
 
 
+#: What the per-benchmark table says about a setup, before its pass rates.
+SETUP_COLUMNS = ['model', 'config_id', 'target', 'model_entry', 'harness_sha', 'effort', 'tier', 'system']
+
+
+def test_block_words_say_who_answered():
+    words = compare.block_words(('full', 'b', '', '', '', '', '', 'app', 'cloud'), {})
+    assert words.endswith(', answered through the app by a cloud model')
+
+
 def test_block_words_fall_back_to_the_benchmark_id_and_name_the_prompt_and_revision():
-    key = ('full', 'newbench', 'sha1', 'terse', '', 'abcdef0123456789', '8192')
+    key = ('full', 'newbench', 'sha1', 'terse', '', 'abcdef0123456789', '8192', 'bare', 'local')
     words = compare.block_words(key, {})
     assert words.startswith('newbench at the full tier, system prompt terse, revision ')
     assert words.endswith(', answer budget 8,192 tokens')
-    assert compare.block_words(('smoke', '', '', '', '', '', ''), {}) == (
+    assert compare.block_words(('smoke', '', '', '', '', '', '', 'bare', 'local'), {}) == (
         'an unnamed benchmark at the smoke tier, answer budget unrecorded'
     )
 
@@ -312,7 +321,7 @@ def test_serving_response_puts_rows_under_rows(client):
 
 def test_benchmark_response_has_columns(client):
     body = client.get('/compare/', params={'by': 'benchmark'}).json()
-    assert body['columns'][:4] == ['model', 'config_id', 'tier', 'system']
+    assert body['columns'][:8] == SETUP_COLUMNS
     assert body['rows'][0]['ds1000_passed'] == '2/3'
 
 
