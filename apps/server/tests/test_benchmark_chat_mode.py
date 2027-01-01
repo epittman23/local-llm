@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import fcntl
 import json
 import threading
 import uuid
@@ -71,6 +72,14 @@ SWITCHES = (
     'memories.enable',
 )
 FEATURES = {'code_interpreter': True, 'memory': True, 'image_generation': True, 'web_search': True}
+
+
+@pytest.fixture(autouse=True)
+def _one_at_a_time(tmp_path_factory):
+    """There is one benchmark account, and the suite's workers share a database: a test would empty it under another."""
+    with (tmp_path_factory.getbasetemp().parent / 'benchmark-account.lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def _run(coro):
@@ -137,37 +146,39 @@ def test_an_address_taken_by_someone_else_is_reported():
     _run(go())
 
 
-def test_the_account_is_not_counted_as_a_person():
-    async def go():
-        from local_llm.utils.user_purge import purge_user
+async def _who_is_counted(monkeypatch, *user_ids: str) -> tuple:
+    """(has_users, get_num_users, first user's id) with exactly these users, oldest first.
 
-        await ensure_benchmark_user()
-        assert await purge_user(BENCHMARK_USER_ID)
-        before = await Users.get_num_users()
-        await ensure_benchmark_user()
-        return before, await Users.get_num_users()
+    In a database of its own: the suite's other workers add users to the shared one at any moment.
+    """
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-    before, after = _run(go())
-    assert before == after
+    from local_llm.internal import db as internal_db
+
+    # Without this the counts ignore the session they are given and read the shared database.
+    monkeypatch.setattr(internal_db, 'DATABASE_ENABLE_SESSION_SHARING', True)
+    engine = create_async_engine('sqlite+aiosqlite://')
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(User.__table__.create)
+        async with AsyncSession(engine) as db:
+            for age, user_id in enumerate(user_ids):
+                times = dict.fromkeys(('created_at', 'updated_at', 'last_active_at'), 1_000 + age)
+                db.add(User(id=user_id, name='x', email=f'{user_id}@example.invalid', role='user', **times))
+            await db.flush()
+            first = await Users.get_first_user(db=db)
+            return await Users.has_users(db=db), await Users.get_num_users(db=db), first and first.id
+    finally:
+        await engine.dispose()
+
+
+def test_the_account_is_not_counted_as_a_person(monkeypatch):
+    assert _run(_who_is_counted(monkeypatch, BENCHMARK_USER_ID, 'owner', 'guest')) == (True, 2, 'owner')
 
 
 def test_on_a_fresh_install_the_owner_is_still_the_first_user(monkeypatch):
     # The count behind "the first account becomes the admin", with only the benchmark account in the table.
-    async def go():
-        from sqlalchemy import delete
-
-        await ensure_benchmark_user()
-        async with get_async_db_context() as db:
-            await db.execute(delete(User).where(User.id != BENCHMARK_USER_ID))
-            answers = (
-                await Users.has_users(db=db),
-                await Users.get_num_users(db=db),
-                await Users.get_first_user(db=db),
-            )
-            await db.rollback()
-            return answers
-
-    assert _run(go()) == (False, 0, None)
+    assert _run(_who_is_counted(monkeypatch, BENCHMARK_USER_ID)) == (False, 0, None)
 
 
 def test_no_token_or_api_key_signs_in_as_it(monkeypatch):
