@@ -5,7 +5,7 @@ const JOB_WORDS: Record<ServeJob, (current: string | null) => string> = {
 	tests: (current) => `The Tests run${current ? ` on ${current}` : ''} will stop.`,
 	tune: () => 'The Tune sweep will stop; it can be resumed from the Tune page.',
 	prescreen: () => 'The pre-screen will stop.',
-	retrieval: () => 'The retrieval run will stop; the setups it has finished are kept.'
+	retrieval: () => 'The retrieval job will stop; the setups it has finished are kept.'
 };
 
 /**

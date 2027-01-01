@@ -683,6 +683,8 @@ class PgvectorClient(VectorDBBase):
             )
         except Exception as e:
             log.exception(f'Error during query: {e}')
+            if strict():
+                raise
             return None
         finally:
             self.session.rollback()  # read-only transaction
@@ -718,6 +720,8 @@ class PgvectorClient(VectorDBBase):
             return GetResult(ids=ids, documents=documents, metadatas=metadatas)
         except Exception as e:
             log.exception(f'Error during get: {e}')
+            if strict():
+                raise
             return None
         finally:
             self.session.rollback()  # read-only transaction
@@ -782,6 +786,16 @@ class PgvectorClient(VectorDBBase):
             self.session.rollback()
             log.exception(f'Error checking collection existence: {e}')
             return False
+
+    def collections_starting(self, prefix: str) -> list[str]:
+        """The collections whose names start with `prefix`."""
+        try:
+            names = select(DocumentChunk.collection_name).distinct()
+            return list(
+                self.session.scalars(names.where(DocumentChunk.collection_name.startswith(prefix, autoescape=True)))
+            )
+        finally:
+            self.session.rollback()  # read-only transaction
 
     def delete_collection(self, collection_name: str) -> None:
         self.delete(collection_name)

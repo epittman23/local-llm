@@ -578,6 +578,8 @@ async def query_doc_with_hybrid_search(
             or not hasattr(collection_result, 'documents')
             or not hasattr(collection_result, 'metadatas')
         ):
+            if strict():
+                raise ValueError(f'collection {collection_name} holds no documents')
             log.warning(f'query_doc_with_hybrid_search:no_docs {collection_name}')
             return {'documents': [], 'metadatas': [], 'distances': []}
 
@@ -587,6 +589,8 @@ async def query_doc_with_hybrid_search(
             or len(collection_result.documents) == 0
             or not collection_result.documents[0]
         ):
+            if strict():
+                raise ValueError(f'collection {collection_name} holds no documents')
             log.warning(f'query_doc_with_hybrid_search:no_docs {collection_name}')
             return {'documents': [], 'metadatas': [], 'distances': []}
 
@@ -965,6 +969,8 @@ async def query_collection_with_hybrid_search(
         try:
             return name, await ASYNC_VECTOR_DB_CLIENT.get(collection_name=name)
         except Exception as e:
+            if strict():
+                raise
             log.exception(f'Failed to fetch collection {name}: {e}')
             return name, None
 
@@ -1414,11 +1420,11 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
         )
 
 
-# UUIDs, SHA-256 digests, and prefixed variants thereof all fit [A-Za-z0-9_-].
-# Anything else cannot be a real Local LLM collection and is refused.
 #: Collections a retrieval benchmark makes and drops (benchmarks/retrieval/runner.py).
 BENCHMARK_COLLECTION_PREFIX = 'benchmark-retrieval-'
 
+# UUIDs, SHA-256 digests, and prefixed variants thereof all fit [A-Za-z0-9_-].
+# Anything else cannot be a real Local LLM collection and is refused.
 _SAFE_COLLECTION_NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,255}$')
 
 

@@ -26,10 +26,10 @@ from typing import Any
 
 from local_llm.benchmarks.retrieval import metrics
 from local_llm.benchmarks.retrieval.dataset import Question
-from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused
+from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused, cached_config
 
-#: Documents indexed between two looks at the cancel flag.
-BATCH = 16
+#: Documents indexed between two looks at the cancel flag: few, so a backend shutdown need not wait long.
+BATCH = 4
 
 Progress = Callable[[dict], Awaitable[None]]
 
@@ -62,14 +62,14 @@ def check_on_disk(model: str) -> None:
     """
     from pathlib import Path
 
-    from huggingface_hub import try_to_load_from_cache
-
-    if not Path(model).is_dir() and not isinstance(try_to_load_from_cache(model, 'config.json'), str):
+    if not Path(model).is_dir() and cached_config(model) is None:
         raise SetupRefused(f'{model} is not in the Hugging Face cache; docs/guides/model-downloads.md has the command')
 
 
 def _as_format(model: Any, number_format: str) -> tuple[Any, str]:
     """The model in the number format asked for, and the format it then has."""
+    if not hasattr(model, 'parameters'):
+        raise SetupRefused(f'{type(model).__name__} models cannot be measured: their number format is not known')
     if number_format == 'float32':
         import torch
 
@@ -118,6 +118,7 @@ async def build_index(
     """Put the question's documents into `collection` as an upload would."""
     from langchain_core.documents import Document
 
+    from local_llm.retrieval.strict import failures_raise
     from local_llm.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
     from local_llm.routers.retrieval import save_docs_to_vector_db
 
@@ -134,10 +135,12 @@ async def build_index(
             Document(page_content=question.documents[i], metadata={'source': i, 'name': i})
             for i in ids[first : first + BATCH]
         ]
-        await asyncio.to_thread(save_docs_to_vector_db, request, batch, collection, config, add=True)
+        with failures_raise():
+            await asyncio.to_thread(save_docs_to_vector_db, request, batch, collection, config, add=True)
         await progress({'type': 'indexed', 'done': first + len(batch), 'total': len(ids)})
     seconds = time.perf_counter() - started
-    stored = await ASYNC_VECTOR_DB_CLIENT.get(collection_name=collection)
+    with failures_raise():
+        stored = await ASYNC_VECTOR_DB_CLIENT.get(collection_name=collection)
     ids_stored = stored.ids[0] if stored and stored.ids else []
     sources = {m['source'] for m in stored.metadatas[0]} if stored and stored.metadatas else set()
     if sources != set(ids):

@@ -19,9 +19,10 @@ from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused
 from local_llm.config import run_migrations
 from local_llm.internal.db import get_async_db_context
 from local_llm.models.benchmarks.retrieval import BenchmarkRetrievalAnswer, BenchmarkRetrievalRun, BenchmarkRetrievals
+from local_llm.routers import benchmarks
 from local_llm.routers import retrieval as app_retrieval
 from local_llm.routers.benchmarks import prescreen, retrieval, serve, tests, tune
-from local_llm.utils.auth import get_admin_user
+from local_llm.utils.auth import get_admin_user, get_current_user
 
 __all__ = ['fresh_database', 'store']
 
@@ -162,22 +163,39 @@ def test_a_cancelled_job_records_it_and_leaves_no_collection_on_postgres(app_dat
     assert not any(store.has_collection(name) for name in stand_ins)
 
 
-def test_a_run_left_open_by_a_dead_backend_is_closed_and_its_collection_dropped_on_postgres(app_database, store):
+def test_startup_closes_dead_runs_and_drops_every_collection_left_behind_on_postgres(app_database, store, monkeypatch):
+    from local_llm.benchmarks.prescreen import sweep
+
     common = {'setup': {}, 'setup_sha': 's', 'question': {}, 'question_sha': 'q', 'depth': 3, 'batch_id': 'b'}
+    live = os.getpid() + 1
+    monkeypatch.setattr(sweep, '_still_the_backend', lambda pid, since: pid == live)
 
     async def go():
-        for run_id, pid in (('dead', 2**22 + 1), ('mine', os.getpid())):
+        for run_id, pid in (('dead', 2**22 + 1), ('reused', os.getpid()), ('live', live), ('unrecorded', None)):
             name = f'benchmark-retrieval-{run_id}'
-            await asyncio.to_thread(
-                store.insert, name, [{'id': run_id, 'text': 't', 'vector': [1.0, 0.0], 'metadata': {}}]
-            )
-            await BenchmarkRetrievals.open(run_id=run_id, pid=pid, collection=name, **common)
+            item = {'id': run_id, 'text': 't', 'vector': [1.0, 0.0], 'metadata': {}}
+            await asyncio.to_thread(store.insert, name, [item])
+            if pid:
+                await BenchmarkRetrievals.open(run_id=run_id, pid=pid, collection=name, **common)
+        await asyncio.to_thread(store.insert, 'file-someones', [{**item, 'id': 'kept'}])
         closed = await job.close_stale()
         return closed, {row.run_id: row.status for row in await BenchmarkRetrievals.runs()}
 
-    assert asyncio.run(go()) == (1, {'dead': 'stale', 'mine': 'running'})
-    assert not store.has_collection('benchmark-retrieval-dead')
-    assert store.has_collection('benchmark-retrieval-mine')
+    assert asyncio.run(go()) == (2, {'dead': 'stale', 'reused': 'stale', 'live': 'running'})
+    assert store.collections_starting('benchmark-retrieval-') == ['benchmark-retrieval-live']
+    assert store.has_collection('file-someones')
+
+
+def test_a_collection_that_will_not_drop_does_not_end_the_batch_on_postgres(
+    app_database, store, stand_ins, monkeypatch
+):
+    async def stuck(collection):
+        raise RuntimeError('the database went away')
+
+    monkeypatch.setattr(runner, 'drop', stuck)
+    work = _job(RetrievalSetup(label='one'), RetrievalSetup(label='two', chunk_size=60, chunk_overlap=0))
+    assert {row.status for row in asyncio.run(_done(work))} == {'done'}
+    assert work.finished == 2
 
 
 def test_two_setups_that_would_search_alike_are_refused(stand_ins):
@@ -274,7 +292,57 @@ def test_it_and_the_other_jobs_refuse_each_other(client, monkeypatch):
         assert caught.value.status_code == 409 and 'retrieval' in caught.value.detail
 
 
-def test_stopping_waits_for_the_job_to_clean_up(client, monkeypatch):
+def test_serve_and_a_retrieval_job_refuse_each_other(client, monkeypatch):
+    async def idle():
+        return None
+
+    monkeypatch.setattr(serve, '_job', None)
+    monkeypatch.setattr(serve.recorded_run, 'active_run', idle)
+    with monkeypatch.context() as patch:
+        patch.setattr(retrieval, 'running', lambda: True)
+        with pytest.raises(HTTPException) as caught:
+            asyncio.run(serve._start_serve_locked(serve.ServeStartForm(profile='any')))
+        assert caught.value.status_code == 409 and 'retrieval' in caught.value.detail
+    monkeypatch.setattr(serve, '_start_lock', SimpleNamespace(locked=lambda: True))
+    assert client.post('/start', json={}).status_code == 409
+
+
+def test_someone_who_is_not_an_admin_is_refused_everywhere(monkeypatch):
+    app = FastAPI()
+    app.include_router(retrieval.router)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id='u', role='user')
+    with TestClient(app) as anyone:
+        for route in retrieval.router.routes:
+            path = route.path.replace('{run_id}', 'x')
+            for method in route.methods:
+                assert anyone.request(method, path, json={}).status_code == 401, (method, path)
+
+
+def test_a_switch_during_the_checks_stops_the_run_before_it_starts(client, monkeypatch):
+    async def go():
+        checking, go_on = asyncio.Event(), asyncio.Event()
+
+        async def prepare(self):
+            checking.set()
+            await go_on.wait()
+
+        monkeypatch.setattr(job.RetrievalJob, 'prepare', prepare)
+        start = asyncio.create_task(retrieval.start_run(retrieval.RetrievalStartForm(), user=None))
+        await checking.wait()
+        stop = asyncio.create_task(retrieval.stop_job())
+        await asyncio.sleep(0)
+        assert retrieval.running() and not stop.done()
+        go_on.set()
+        await stop
+        with pytest.raises(HTTPException) as caught:
+            await start
+        return caught.value.status_code, retrieval.running(), retrieval._task
+
+    assert asyncio.run(go()) == (409, False, None)
+
+
+@pytest.mark.parametrize('stop', [benchmarks.stop_in_process_jobs, benchmarks.shutdown])
+def test_a_backend_shutdown_waits_for_the_job_to_clean_up(client, monkeypatch, stop):
     async def go():
         ended = []
 
@@ -285,7 +353,7 @@ def test_stopping_waits_for_the_job_to_clean_up(client, monkeypatch):
 
         monkeypatch.setattr(retrieval, '_stop_fetch', False)
         retrieval._spawn({'job': 'fetch'}, work)
-        await serve._stop_jobs(serve._running_jobs())
+        await stop()
         return ended, retrieval.running()
 
     assert asyncio.run(go()) == ([True], False)

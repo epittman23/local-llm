@@ -70,7 +70,9 @@ class Question:
         }
 
     def sha(self) -> str:
-        return hashlib.sha256(json.dumps(self.key(), sort_keys=True).encode()).hexdigest()[:16]
+        """Without the seed: two seeds that draw the same documents and queries ask the same question."""
+        asked = {k: v for k, v in self.key().items() if k != 'seed'}
+        return hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()[:16]
 
 
 @cache

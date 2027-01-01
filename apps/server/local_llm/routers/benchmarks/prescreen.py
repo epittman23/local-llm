@@ -89,10 +89,11 @@ async def _gpu_busy() -> str | None:
         return 'a tune sweep is running'
     if tests.active():
         return 'a test job is running'
-    if retrieval.running():
-        return 'a retrieval job is running'
     if await recorded_run.active_run() is not None:
         return 'a recorded run is active on another process'
+    # Last, after the only await: a retrieval job cannot start between this and /start's own mark.
+    if retrieval.running():
+        return 'a retrieval job is running'
     return None
 
 

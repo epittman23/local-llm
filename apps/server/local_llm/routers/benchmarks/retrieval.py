@@ -34,7 +34,7 @@ router = APIRouter()
 _job: RetrievalJob | None = None
 _task: asyncio.Task | None = None
 _state: dict | None = None
-# A fetch has no RetrievalJob to hold its flag.
+# Asked to stop: a fetch, or a run that is still being checked, has no RetrievalJob to hold the flag.
 _stop_fetch = False
 #: True while /start checks a request, which awaits files and the database.
 _starting = False
@@ -149,13 +149,13 @@ async def start_fetch(form_data: RetrievalFetchForm, user=Depends(get_admin_user
 
 @router.post('/start')
 async def start_run(form_data: RetrievalStartForm, user=Depends(get_admin_user)):
-    global _job, _starting
+    global _job, _starting, _stop_fetch
     from local_llm.routers.benchmarks import serve
     from local_llm.routers.retrieval import get_retrieval_config
 
     _spec_or_404(form_data.dataset)
     _refuse_alongside_other_jobs()
-    _starting = True
+    _starting, _stop_fetch = True, False
     try:
         job = RetrievalJob(
             name=form_data.dataset,
@@ -164,12 +164,14 @@ async def start_run(form_data: RetrievalStartForm, user=Depends(get_admin_user))
             documents=form_data.documents,
             seed=form_data.seed,
             config=await get_retrieval_config(),
-            served=serve.served(),
+            served=serve.served,
         )
         try:
             await job.prepare()
         except (SetupRefused, DatasetError) as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if _stop_fetch:
+            raise _conflict('the run was cancelled before it started')
         _job = job
         _spawn({'job': 'run', 'dataset': form_data.dataset}, job.run)
     finally:
@@ -186,7 +188,7 @@ def _ask_to_stop() -> None:
 
 @router.post('/cancel')
 async def cancel(user=Depends(get_admin_user)):
-    if _task is None or _task.done():
+    if not running():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     _ask_to_stop()
     return {'cancelling': True}
@@ -254,10 +256,13 @@ async def compare_runs(baseline: str, run_id: list[str] = Query(min_length=1), u
 
 async def stop_job() -> None:
     """Ask the running job to stop and wait for it; the caller bounds the wait."""
-    if _task is None or _task.done():
+    if not running():
         return
     _ask_to_stop()
-    await asyncio.wait({_task})
+    while _starting:
+        await asyncio.sleep(0.05)
+    if _task is not None and not _task.done():
+        await asyncio.wait({_task})
 
 
 async def startup() -> None:

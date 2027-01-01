@@ -20,6 +20,7 @@ import logging
 import os
 import platform
 import time
+from collections.abc import Callable
 from importlib.metadata import version
 from itertools import groupby
 
@@ -73,7 +74,7 @@ class RetrievalJob:
         documents: int | None,
         seed: int,
         config,
-        served: str | None = None,
+        served: Callable[[], str | None] = lambda: None,
     ) -> None:
         self.batch_id = BenchmarkRetrievals.new_id()
         self.name, self.queries, self.documents, self.seed = name, queries, documents, seed
@@ -156,7 +157,10 @@ class RetrievalJob:
                     return
                 runner.free_memory()
         finally:
-            await runner.drop(collection)
+            try:
+                await runner.drop(collection)
+            except Exception:  # the next startup drops it; the setups after it go on
+                log.exception('the collection %s could not be dropped', collection)
 
     async def _run_setup(
         self, setup: RetrievalSetup, embedder, embedding_dtype: str, collection: str, index: runner.Index | None
@@ -182,7 +186,7 @@ class RetrievalJob:
                 question_sha=question.sha(),
                 collection=collection,
                 depth=setup.depth(),
-                environment=await asyncio.to_thread(environment, self.served),
+                environment=await asyncio.to_thread(environment, self.served()),
                 cpu_turbo_off=power_cap.cpu_turbo_off(),
             )
             opened = True
@@ -239,16 +243,29 @@ def _words(exc: Exception) -> str:
 
 
 async def close_stale() -> int:
-    """Close the runs a backend that is gone left open, and drop their collections."""
+    """At backend startup: close the runs a backend that is gone left open, and drop every collection left behind.
+
+    Collections are found by name, not only by open runs: between two setups
+    that share one, no run is open. Those of a run whose backend still lives
+    are kept.
+    """
     from local_llm.benchmarks.prescreen.sweep import _still_the_backend
+    from local_llm.retrieval.utils import BENCHMARK_COLLECTION_PREFIX
+    from local_llm.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
+
+    def alive(row) -> bool:
+        # This backend has only just started, so a row with its pid is an earlier process's.
+        return bool(row.pid) and row.pid != os.getpid() and _still_the_backend(row.pid, row.started_at)
 
     closed = 0
     for row in await BenchmarkRetrievals.runs(limit=1000, status='running'):
-        if row.pid and (row.pid == os.getpid() or _still_the_backend(row.pid, row.started_at)):
-            continue
-        await runner.drop(row.collection)
-        await BenchmarkRetrievals.close(row.run_id, status='stale', reason='the backend running it is gone')
-        closed += 1
+        if not alive(row):
+            await BenchmarkRetrievals.close(row.run_id, status='stale', reason='the backend running it is gone')
+            closed += 1
+    kept = {row.collection for row in await BenchmarkRetrievals.runs(limit=100) if alive(row)}
+    for name in await ASYNC_VECTOR_DB_CLIENT.collections_starting(BENCHMARK_COLLECTION_PREFIX):
+        if name not in kept:
+            await runner.drop(name)
     return closed
 
 

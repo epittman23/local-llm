@@ -107,6 +107,40 @@ def test_the_fingerprint_holds_the_prefix_actually_sent():
     assert fingerprint(setup, embedding_dtype='float32', reranking_dtype=None)['query_prefix'].startswith('Instruct:')
 
 
+def test_what_a_token_splitter_counts_with_is_part_of_the_setup():
+    def of(encoding, splitter):
+        config = _config(TEXT_SPLITTER=splitter, TIKTOKEN_ENCODING_NAME=encoding)
+        setup = RetrievalSetup().filled(config)
+        setup.apply(config)
+        assert config.TIKTOKEN_ENCODING_NAME == encoding
+        return setup.index_key(), sha(fingerprint(setup, embedding_dtype='float32', reranking_dtype=None))
+
+    one, other = of('cl100k_base', 'token'), of('o200k_base', 'token')
+    assert one[0] != other[0] and one[1] != other[1]
+    assert of('cl100k_base', '') == of('o200k_base', '')
+
+
+def test_a_minimum_chunk_size_counts_only_with_the_splitter_that_uses_it():
+    def key(size, markdown):
+        setup = RetrievalSetup(chunk_min_size_target=size, markdown_headers=markdown)
+        return setup.filled(_config()).index_key()
+
+    assert key(0, False) == key(200, False)
+    assert key(0, True) != key(200, True)
+
+
+def test_a_setup_made_invalid_by_the_apps_own_settings_is_refused_with_the_reason():
+    with pytest.raises(SetupRefused, match='chunk_overlap must be smaller'):
+        RetrievalSetup(chunk_size=80).filled(_config())
+
+
+def test_a_reranking_service_matters_only_to_a_setup_that_reranks():
+    external = {'RAG_RERANKING_ENGINE': 'external', 'RAG_RERANKING_MODEL': 'served'}
+    assert RetrievalSetup(hybrid=False).filled(_config(**external)).hybrid is False
+    with pytest.raises(SetupRefused, match='external'):
+        RetrievalSetup(hybrid=True).filled(_config(**external, ENABLE_RAG_HYBRID_SEARCH=False))
+
+
 def test_a_service_engine_is_refused_unless_a_local_model_is_named():
     with pytest.raises(SetupRefused, match='openai'):
         RetrievalSetup().filled(_config(RAG_EMBEDDING_ENGINE='openai'))
@@ -204,6 +238,20 @@ def test_a_vector_search_that_fails_stops_the_run_on_postgres(store, monkeypatch
 
     with pytest.raises(RuntimeError, match='no vectors today'):
         _run(RetrievalSetup(hybrid=hybrid), before_asking=break_it)
+
+
+def test_a_read_that_fails_stops_an_enriched_search_on_postgres(store, monkeypatch):
+    def break_it():
+        # `get` reads through the session and answers None when that raises, as it does for a chat.
+        monkeypatch.setattr(type(store.session()), 'query', lambda *a: (_ for _ in ()).throw(RuntimeError('lost')))
+
+    with pytest.raises(RuntimeError, match='lost'):
+        _run(RetrievalSetup(enriched_texts=True), before_asking=break_it)
+
+
+def test_an_enriched_search_finds_its_documents_on_postgres(store):
+    _, answers = _run(RetrievalSetup(enriched_texts=True))
+    assert [a.documents[0] for a in answers] == ['d0', 'd1', 'd2', 'd3']
 
 
 def test_a_cancelled_run_stops_between_queries_on_postgres(store):

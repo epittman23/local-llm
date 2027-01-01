@@ -37,6 +37,10 @@ class VectorDBBase(ABC):
         """Check if the collection exists in the vector DB."""
         pass
 
+    def collections_starting(self, prefix: str) -> list[str]:
+        """The collections whose names start with `prefix`."""
+        raise NotImplementedError
+
     @abstractmethod
     def delete_collection(self, collection_name: str) -> None:
         """Delete a collection from the vector DB."""

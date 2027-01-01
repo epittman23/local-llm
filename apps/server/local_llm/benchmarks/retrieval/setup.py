@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 #: 'stored' loads a model as its weights were saved; Qwen3's are bfloat16, which this CPU runs slowly.
 NumberFormat = Literal['stored', 'float32']
@@ -42,11 +44,14 @@ INDEX_FIELDS = (
     'embedding_model',
     'embedding_format',
     'text_splitter',
+    'tokenizer',
     'markdown_headers',
     'chunk_size',
     'chunk_overlap',
     'chunk_min_size_target',
 )
+#: The setting that names what a token splitter counts with.
+TOKENIZER_KEYS = {'token': 'TIKTOKEN_ENCODING_NAME', 'token_transformers': 'RAG_TOKENIZER_MODEL'}
 
 
 class SetupRefused(Exception):
@@ -58,6 +63,8 @@ class RetrievalSetup(BaseModel):
     embedding_model: str | None = Field(default=None, min_length=1)
     embedding_format: NumberFormat = 'stored'
     text_splitter: Literal['', 'character', 'token', 'token_transformers'] | None = None
+    #: What a token splitter counts with: a tiktoken encoding, or a model ('' is the embedding model's own).
+    tokenizer: str | None = None
     markdown_headers: bool | None = None
     chunk_size: int | None = Field(default=None, ge=50, le=100_000)
     chunk_overlap: int | None = Field(default=None, ge=0)
@@ -89,7 +96,8 @@ class RetrievalSetup(BaseModel):
                 f'the configured embedding engine is {config.RAG_EMBEDDING_ENGINE!r}: name an embedding_model that '
                 'this backend can load itself'
             )
-        if config.RAG_RERANKING_ENGINE and self.reranking_model is None and config.ENABLE_RAG_HYBRID_SEARCH:
+        hybrid = config.ENABLE_RAG_HYBRID_SEARCH if self.hybrid is None else self.hybrid
+        if config.RAG_RERANKING_ENGINE and self.reranking_model is None and hybrid:
             raise SetupRefused(
                 f'the configured reranking engine is {config.RAG_RERANKING_ENGINE!r}: name a reranking_model that '
                 "this backend can load itself, or '' for none"
@@ -97,7 +105,21 @@ class RetrievalSetup(BaseModel):
         stored = {
             k: ('' if v is None else v) if k in ('reranking_model', 'text_splitter') else v for k, v in stored.items()
         }
-        filled = RetrievalSetup(**{**self.model_dump(), **stored})
+        splitter = self.text_splitter if self.text_splitter is not None else stored['text_splitter']
+        if splitter not in TOKENIZER_KEYS:
+            stored['tokenizer'] = ''
+        elif self.tokenizer is None:
+            stored['tokenizer'] = str(getattr(config, TOKENIZER_KEYS[splitter]) or '')
+        fields = {**self.model_dump(), **stored}
+        if not fields['markdown_headers']:
+            # Only the Markdown splitter merges chunks that are too small.
+            fields['chunk_min_size_target'] = 0
+        try:
+            filled = RetrievalSetup(**fields)
+        except ValidationError as exc:
+            # Possible only with the app's values filled in, such as its overlap beside a smaller chunk size.
+            why = '; '.join(f'{".".join(map(str, e["loc"]))} {e["msg"]}'.strip() for e in exc.errors())
+            raise SetupRefused(f"with the app's settings filled in, this setup is not valid: {why}") from exc
         if not filled.embedding_model:
             raise SetupRefused('no embedding model is configured')
         return filled
@@ -111,6 +133,8 @@ class RetrievalSetup(BaseModel):
         """Put this filled setup into `config`, a copy made for the run. Never saved."""
         for field, key in CONFIG_KEYS.items():
             setattr(config, key, getattr(self, field))
+        if self.text_splitter in TOKENIZER_KEYS:
+            setattr(config, TOKENIZER_KEYS[self.text_splitter], self.tokenizer)
         config.RAG_EMBEDDING_ENGINE = ''
         config.RAG_RERANKING_ENGINE = ''
 
@@ -118,9 +142,31 @@ class RetrievalSetup(BaseModel):
         return tuple(getattr(self, field) for field in INDEX_FIELDS)
 
 
+def cached_config(model: str) -> Path | None:
+    """The config.json of a model in the local cache, found as `get_model_path` looks for it; None without one."""
+    from huggingface_hub import try_to_load_from_cache
+
+    repo = model if '/' in model else f'sentence-transformers/{model}'
+    found = try_to_load_from_cache(repo, 'config.json', cache_dir=os.getenv('SENTENCE_TRANSFORMERS_HOME'))
+    return Path(found) if isinstance(found, str) else None
+
+
+def revision(model: str) -> str | None:
+    """The commit of a cached model; None for a folder of the user's own."""
+    if Path(model).exists() or (found := cached_config(model)) is None:
+        return None
+    return found.parent.name
+
+
 def fingerprint(setup: RetrievalSetup, *, embedding_dtype: str, reranking_dtype: str | None) -> dict:
     """Everything that decides a filled setup's results. What it does not use is left out, so it cannot split them."""
-    from local_llm.config import PGVECTOR_INDEX_METHOD, RAG_EMBEDDING_CONTENT_PREFIX, RAG_EMBEDDING_QUERY_PREFIX
+    from local_llm.config import (
+        PGVECTOR_INDEX_METHOD,
+        PGVECTOR_USE_HALFVEC,
+        RAG_EMBEDDING_CONTENT_PREFIX,
+        RAG_EMBEDDING_QUERY_PREFIX,
+    )
+    from local_llm.env import SENTENCE_TRANSFORMERS_CROSS_ENCODER_SIGMOID_ACTIVATION_FUNCTION
     from local_llm.retrieval.prefixes import resolve
 
     out = setup.model_dump(exclude={'label', 'embedding_format', 'reranking_format'})
@@ -131,10 +177,15 @@ def fingerprint(setup: RetrievalSetup, *, embedding_dtype: str, reranking_dtype:
         reranking_dtype = None
     out['text_splitter'] = out['text_splitter'] or 'character'
     out['embedding_dtype'] = embedding_dtype
+    out['embedding_revision'] = revision(setup.embedding_model or '')
     out['reranking_dtype'] = reranking_dtype
+    if setup.hybrid and setup.reranking_model:
+        out['reranking_revision'] = revision(setup.reranking_model)
+        out['reranking_sigmoid'] = SENTENCE_TRANSFORMERS_CROSS_ENCODER_SIGMOID_ACTIVATION_FUNCTION
     out['query_prefix'] = resolve(RAG_EMBEDDING_QUERY_PREFIX, setup.embedding_model) or ''
     out['content_prefix'] = RAG_EMBEDDING_CONTENT_PREFIX or ''
     out['vector_index'] = PGVECTOR_INDEX_METHOD or 'exact'
+    out['half_precision_vectors'] = PGVECTOR_USE_HALFVEC
     return out
 
 

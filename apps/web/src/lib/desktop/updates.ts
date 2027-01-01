@@ -45,7 +45,7 @@ const JOBS: Record<RunningWork['jobs'][number], string> = {
 	tests: 'A Tests run',
 	tune: 'A Tune sweep, which you can resume',
 	prescreen: 'A pre-screen',
-	retrieval: 'A retrieval run'
+	retrieval: 'A retrieval job'
 };
 
 /**

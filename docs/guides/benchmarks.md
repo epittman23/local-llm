@@ -221,7 +221,8 @@ fetch would change the datasets under a run, and each competes with a sweep for
 the server and the CPU it measures. A pre-screen runs alone too: it refuses to
 start while a model is served, a sweep or a Tests job runs, or another process
 records a run, and each of those refuses to start while it runs, since they
-share one GPU.
+share one GPU. A retrieval job (below) runs beside none of them either, though a
+served model may stay up.
 
 ## The pre-screen
 
@@ -1145,7 +1146,7 @@ none is a published SciFact score unless it used all 5,183 documents and 300 cla
 
 **A setup** is every setting that can change what comes back: the embedding
 model and its number format, the splitter and chunk sizes, hybrid search and its
-keyword weight, how many results, the threshold, and the reranker and its number
+keyword weight, how many results, the threshold, what a token splitter counts with, and the reranker and its number
 format. Unset fields take what Admin > Settings > Documents has, so an empty setup is
 the app as configured. `setup_sha` groups results. It covers the prefix actually
 sent with queries and the number format the models really loaded in, and
@@ -1155,8 +1156,10 @@ they are in a chat.
 
 **A run** uses the app's own code: documents are stored by
 `save_docs_to_vector_db`, and queries go through the search a chat calls, one at a
-time. It differs from a chat in three ways:
+time. It differs from a chat in four ways:
 
+- The claim is searched as written. By default a chat first has a model write its search
+  queries, which would put that model's quality into the score.
 - The models are its own, loaded in the backend on the CPU, so the ones chats use are not
   touched. A model that was never downloaded, a model service, or an embedder whose
   vectors are longer than the store's column is refused.
@@ -1182,7 +1185,8 @@ library versions, CPU turbo and whether a model was being served.
 
 A run, a Tests job, a Tune sweep and a pre-screen refuse to start beside each
 other, and Serve does not start a model during one. A model already up is left alone. Switching
-model lists the run among what it stops. The job ends with the backend. Results are in
+model lists the run among what it stops. The job ends with the backend, and the
+next start closes what a dead one left open and drops its collections. Results are in
 `benchmark_retrieval_run` and `benchmark_retrieval_answer`.
 
 ## Calibrating the graders — the Tests page's selfcheck action

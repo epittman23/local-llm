@@ -61,6 +61,10 @@ def test_a_smaller_corpus_keeps_every_judged_document_and_is_drawn_the_same_way_
     )
 
 
+def test_two_seeds_that_draw_everything_ask_one_question():
+    assert dataset.ask('scifact', DATA, seed=1).sha() == dataset.ask('scifact', DATA, seed=2).sha()
+
+
 def test_a_corpus_too_small_for_the_judged_documents_is_refused():
     with pytest.raises(DatasetError, match='too few'):
         dataset.ask('scifact', DATA, queries=4, documents=7)
