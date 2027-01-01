@@ -66,7 +66,7 @@ stands for the arrangement; the rules below settle what it does not show.
 - **Saved with the account**, in the `ui` settings (`useUserSettings`), so every
   device has the same order. It stores ids. A row the account may not use is
   skipped but kept; a destination added later, such as the planned Server page,
-  appears in More. Until the settings load, the last order this browser saw is
+  appears in More for an account that has arranged its rows. Until the settings load, the last order this browser saw is
   shown, so the rows do not jump.
 - **Lists.** Pinned, Folders and Recents, each collapsible, and remembered per
   browser. Recents is one list, newest first: the time groups go. Channels and

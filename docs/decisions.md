@@ -11,9 +11,10 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   and the Server page is approved** (owner decision; phase 1 of
   [the plan](plans/benchmarks.md)), from a clickable mockup with invented data
   that is not merged. Overview, Run, Tune, Retrieval and Results replace the
-  eight tabs, and Server is a sidebar row of its own. Approved with it: tests,
-  retrieval runs and searches wait for each other, so none skews another's
-  timings; a report may compare setups from different groups (local chat, local
+  eight tabs, and Server is a sidebar row of its own. Four points were put to
+  the owner as open beside the mockup, and the approval changed none of them:
+  Server is in the sidebar by default, not under More; tests, retrieval runs
+  and searches run one at a time, so none skews another's timings; a report may compare setups from different groups (local chat, local
   bare, OpenRouter) with a warning and without speed, though their results are
   never pooled; and starting a search asks to stop the served model, where a
   pre-screen is refused today. The pages are planned, not built.

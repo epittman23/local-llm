@@ -110,12 +110,13 @@ its progress and opens its page. What a page shows is in its address (NAV-1).
 
 **Tune** (phase 13)
 - New search: the profile, what to search for, the points to pre-screen and the
-  tier that scores the leaders; the grid, load checks, rounds and seed are under
-  Advanced.
+  tier that scores the leaders; the grid, load checks, how many candidates each
+  round keeps, and the seed are under Advanced.
 - A search is two steps, Pre-screen and then Tune. Pre-screen lists the
   candidates by raw speed and says which load at full context; its leaders go
   on to Tune, which lists each round's pass rate and verdict against the
-  profile. Starting the second step is a separate click.
+  profile. Starting the second step is a separate click. A paused one can be
+  resumed, and its best candidate saved as the profile's next version.
 - A list of past and running searches. Tune is always the bare model.
 
 **Retrieval** (phase 14)
@@ -132,16 +133,20 @@ its progress and opens its page. What a page shows is in its address (NAV-1).
   models answered as a chat, local models bare, and OpenRouter answered as a
   chat. Each setup shows its reasoning effort, and is judged against the leader
   of its own group.
-- Columns switch between Pass rate, Failures and Serving.
-- A row opens its answers beside the tables: failures first, each with its
-  prompt, thinking, tool calls, answer and why it failed.
+- Show narrows the page to one group. Columns switch between Pass rate,
+  Failures and Serving.
+- A row opens its answers beside the tables: the failures, or all of them, each
+  with its prompt, thinking, tool calls, answer and why it failed, rendered or
+  as raw text.
 - Two or more ticked rows can be written up as a report, which shows its design
   checks before it is written. Saved reports and exporting a run are at the foot.
 
 **Jobs share the machine.** Tests, a retrieval run and a search run one at a
-time, OpenRouter tests included, so that timings are not skewed. A page whose
-job has to wait says what it waits for, and for how long. Retrieval runs and
-OpenRouter tests need no served chat model, and leave one that is up alone.
+time, OpenRouter tests included, so that timings are not skewed. While one runs
+the others cannot be started, and their pages say what is running; nothing is
+queued. A chat model cannot be served while a search runs either, and Server
+says so. Retrieval runs and OpenRouter tests need no served chat model, and
+leave one that is up alone.
 
 ## Phases
 
@@ -207,21 +212,23 @@ is free except where a phase names a dependency.
 
 9. **Navigation and the Overview**, with redirects from the old URLs.
    (Rework phase 4.)
-10. **The Server page**, `/server` in the sidebar: Serve and Live as they
-    are today, and the embedding server's controls from phase 6; Benchmarks
+10. **The Server page**, `/server` in the sidebar: what Serve and Live do
+    today, arranged as in "The approved layout", and the embedding server's
+    controls from phase 6; Benchmarks
     keeps a one-line status of what is served. The row is shown by default,
     to the accounts that see Benchmarks. An account that has already arranged
     its sidebar finds it under More, as [app-layout.md](app-layout.md) settled
     for rows added later. (Chat mode phase 4.)
-11. **The Run page**: Tests and Run item, both with Answer as, the model
-    entry and the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
+11. **The Run page**: Tests and Run item, sharing one choice of what
+    answers: Answer as, and the model entry, which decides the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
     phase 5 and chat mode phase 3's form.)
 12. **The Results page**: Compare, Answers and Report, grouped and labelled
     by the keys of phase 3, and Answers showing a chat-mode item's tool
     steps. (Rework phase 6 and chat mode phase 3's results.)
 13. **The Tune page**: Pre-screen and Tune as two stages of one search.
     Starting one while a model is served asks first, then stops the model;
-    today a pre-screen is refused instead. (Rework phase 7.)
+    today a pre-screen is refused instead, and a Tune sweep fails once it finds
+    the port taken. (Rework phase 7.)
 14. **The Retrieval page**: pick a dataset and configurations, run,
     compare. The first comparisons are the configured setup against
     Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B, no reranker, a wider
@@ -269,9 +276,9 @@ changed none of them:
 
 | Question | Decision |
 |---|---|
-| The layout | Approved without changes, as "The approved layout" records it. The layout no longer holds up stage 3; the stages keep their order. |
-| Where Server goes | In the sidebar by default, beside Benchmarks, not under More. |
-| Tests and retrieval runs together | They wait for each other, as Tests, Tune and Pre-screen already do. |
+| The layout | Approved without changes, as "The approved layout" records it. |
+| Where Server goes | In the sidebar by default, beside Benchmarks, not under More, except for an account that has already arranged its sidebar (phase 10). |
+| Tests and retrieval runs together | Neither can start while the other runs, as with Tests, Tune and Pre-screen today. |
 | A report across groups | Allowed, with a warning. It compares pass rates, says what differs and leaves speed out. The groups are still never pooled or ranked together. |
 | A search while a model is served | The page asks, stops the model and starts. It does not serve the model again afterwards. |
 
