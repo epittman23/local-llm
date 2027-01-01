@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (served embedders): **A second, CPU-only `llama-server` can serve an
+  embedding model, and the retrieval benchmark can measure it** (phase 6 of
+  [the plan](plans/benchmarks.md)). Serving profiles have a kind, `chat` or `embedding`, and
+  Qwen3-Embedding-0.6B is seeded in f16 and Q8_0. It has its own port, record and
+  API instead of a second slot in Serve, because whatever asks what is being served means the
+  chat model. It runs on the CPU, so it takes no GPU memory from that model. A run uses only
+  that server's loopback address and sends no key, so a paid service stored for chats is
+  never reached. What chats embed with does not change; phase 14's comparisons decide that.
 - **2027-01-01** (retrieval runner): **The app's document search can be scored on
   its own, on SciFact** (phase 5 of [the plan](plans/benchmarks.md)). Until now no
   measurement chose the embedding model, the reranker or the chunk sizes. A run

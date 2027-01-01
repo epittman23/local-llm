@@ -441,6 +441,7 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   sha), `runner.py` (the app's own indexing and search), `metrics.py`, `job.py`.
   Datasets are pinned in `data/retrieval/`, the API is
   `routers/benchmarks/retrieval.py`, the tables `models/benchmarks/retrieval.py`.
+  `routers/benchmarks/embedder.py` serves an embedding model for it.
 - **`data/`** + **`paths.py`** — the version-controlled TOML/text config
   (`data/adapters/`, `data/suites/`, `data/tuning/`, `data/prescreen/` (the
   pre-screen grids, 2026-10-28), `data/prompts/`, moved
