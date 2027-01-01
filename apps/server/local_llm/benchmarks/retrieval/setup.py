@@ -6,8 +6,9 @@ an empty setup is the app as it is configured. `fingerprint()` adds what the
 code decides (the prefixes, the loaded number formats, the index), and its sha
 is what results are grouped by.
 
-Only models loaded in this process are accepted: an embedding or reranking
-service is refused, so no run sends the dataset anywhere or costs money.
+The models are loaded in this process, or the embedding model is the one this
+backend serves on loopback (routers/benchmarks/embedder.py). Any other embedding
+or reranking service is refused, so no run sends the dataset anywhere or costs money.
 """
 
 from __future__ import annotations
@@ -15,10 +16,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_validator
 
 #: 'stored' loads a model as its weights were saved; Qwen3's are bfloat16, which this CPU runs slowly.
 NumberFormat = Literal['stored', 'float32']
@@ -58,10 +60,23 @@ class SetupRefused(Exception):
     """A setup that cannot be measured, and why."""
 
 
+@dataclass(frozen=True)
+class ServedEmbedder:
+    """The embedding model this backend is serving: where, and as which configuration."""
+
+    profile: str
+    alias: str
+    #: Names the weights file, the pooling and every launch flag.
+    config_id: str
+    url: str
+
+
 class RetrievalSetup(BaseModel):
     label: str | None = Field(default=None, max_length=80)
     embedding_model: str | None = Field(default=None, min_length=1)
     embedding_format: NumberFormat = 'stored'
+    #: The embedding profile being served, used in place of a model loaded here.
+    embedding_server: str | None = Field(default=None, min_length=1)
     text_splitter: Literal['', 'character', 'token', 'token_transformers'] | None = None
     #: What a token splitter counts with: a tiktoken encoding, or a model ('' is the embedding model's own).
     tokenizer: str | None = None
@@ -80,6 +95,7 @@ class RetrievalSetup(BaseModel):
     reranking_format: NumberFormat = 'stored'
 
     model_config = ConfigDict(extra='forbid')
+    _served: ServedEmbedder | None = PrivateAttr(default=None)
 
     @model_validator(mode='after')
     def _overlap_fits(self):
@@ -87,11 +103,33 @@ class RetrievalSetup(BaseModel):
             raise ValueError('chunk_overlap must be smaller than chunk_size')
         return self
 
-    def filled(self, config) -> RetrievalSetup:
-        """This setup with every unset field taken from the app's RetrievalConfig."""
+    @property
+    def served(self) -> ServedEmbedder | None:
+        """The server a filled setup embeds with; None when its model is loaded here."""
+        return self._served
+
+    def _check_server(self, served: ServedEmbedder | None) -> ServedEmbedder:
+        from local_llm.config import RAG_EMBEDDING_PREFIX_FIELD_NAME
+
+        if served is None or served.profile != self.embedding_server:
+            raise SetupRefused(f'the embedding profile {self.embedding_server!r} is not being served')
+        if self.embedding_model not in (None, served.alias) or self.embedding_format != 'stored':
+            raise SetupRefused(
+                'embedding_server decides the embedding model and its number format: leave those fields out'
+            )
+        if RAG_EMBEDDING_PREFIX_FIELD_NAME is not None:
+            raise SetupRefused(
+                'RAG_EMBEDDING_PREFIX_FIELD_NAME is set, and llama-server ignores such a field: '
+                "queries would go without the model's instruction"
+            )
+        return served
+
+    def filled(self, config, served: ServedEmbedder | None = None) -> RetrievalSetup:
+        """This setup with every unset field taken from the app's RetrievalConfig, and `served` if it asks for it."""
+        server = self._check_server(served) if self.embedding_server is not None else None
         stored = {field: getattr(config, key) for field, key in CONFIG_KEYS.items() if getattr(self, field) is None}
         changed_embedder = self.embedding_model not in (None, config.RAG_EMBEDDING_MODEL)
-        if config.RAG_EMBEDDING_ENGINE and not changed_embedder:
+        if config.RAG_EMBEDDING_ENGINE and not changed_embedder and server is None:
             raise SetupRefused(
                 f'the configured embedding engine is {config.RAG_EMBEDDING_ENGINE!r}: name an embedding_model that '
                 'this backend can load itself'
@@ -111,6 +149,10 @@ class RetrievalSetup(BaseModel):
         elif self.tokenizer is None:
             stored['tokenizer'] = str(getattr(config, TOKENIZER_KEYS[splitter]) or '')
         fields = {**self.model_dump(), **stored}
+        if server is not None:
+            fields['embedding_model'] = server.alias
+            if splitter == 'token_transformers' and not fields['tokenizer']:
+                raise SetupRefused("name a tokenizer: a served model's own cannot be loaded here")
         if not fields['markdown_headers']:
             # Only the Markdown splitter merges chunks that are too small.
             fields['chunk_min_size_target'] = 0
@@ -122,6 +164,7 @@ class RetrievalSetup(BaseModel):
             raise SetupRefused(f"with the app's settings filled in, this setup is not valid: {why}") from exc
         if not filled.embedding_model:
             raise SetupRefused('no embedding model is configured')
+        filled._served = server
         return filled
 
     def depth(self) -> int:
@@ -136,10 +179,16 @@ class RetrievalSetup(BaseModel):
         if self.text_splitter in TOKENIZER_KEYS:
             setattr(config, TOKENIZER_KEYS[self.text_splitter], self.tokenizer)
         config.RAG_EMBEDDING_ENGINE = ''
+        if self._served is not None:
+            # Never the stored address or key, which may be a paid service's.
+            config.RAG_EMBEDDING_ENGINE = 'openai'
+            config.RAG_OPENAI_API_BASE_URL = self._served.url
+            config.RAG_OPENAI_API_KEY = ''
         config.RAG_RERANKING_ENGINE = ''
 
     def index_key(self) -> tuple:
-        return tuple(getattr(self, field) for field in INDEX_FIELDS)
+        server = self._served.config_id if self._served is not None else None
+        return (*(getattr(self, field) for field in INDEX_FIELDS), server)
 
 
 def cached_config(model: str) -> Path | None:
@@ -169,7 +218,9 @@ def fingerprint(setup: RetrievalSetup, *, embedding_dtype: str, reranking_dtype:
     from local_llm.env import SENTENCE_TRANSFORMERS_CROSS_ENCODER_SIGMOID_ACTIVATION_FUNCTION
     from local_llm.retrieval.prefixes import resolve
 
-    out = setup.model_dump(exclude={'label', 'embedding_format', 'reranking_format'})
+    out = setup.model_dump(exclude={'label', 'embedding_format', 'reranking_format', 'embedding_server'})
+    if setup.served is not None:  # left out otherwise, so a setup from before it keeps its sha
+        out['embedding_server'] = setup.served.config_id
     if not setup.hybrid:
         # A vector search has no keywords, no reranker and no threshold.
         for unused in ('keyword_weight', 'enriched_texts', 'top_k_reranker', 'relevance_threshold', 'reranking_model'):

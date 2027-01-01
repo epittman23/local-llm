@@ -95,10 +95,11 @@ def test_int_env_with_a_floor_of_one(monkeypatch, value, expected):
     assert _int_env('LLLM_TEST_NUMBER', 30) == expected
 
 
-# Every setting #630 names (plus LLLM_OPTUNA_DASHBOARD_PORT, the same pattern), by
+# Every setting #630 names (plus LLLM_OPTUNA_DASHBOARD_PORT and LLLM_EMBED_PORT, the same pattern), by
 # module, with its default and what it reads for the valid value '7'.
 ENV_SETTINGS = {
     'LLLM_OPTUNA_DASHBOARD_PORT': (8091, 7),
+    'LLLM_EMBED_PORT': (8092, 7),
     'OAUTH_MAX_SESSIONS_PER_USER': (10, 7),
     'OAUTH_TOKEN_EXCHANGE_RATE_LIMIT': (None, 7),
     'OAUTH_TOKEN_EXCHANGE_RATE_LIMIT_WINDOW': (180, 7),
