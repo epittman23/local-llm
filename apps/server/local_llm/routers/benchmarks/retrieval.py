@@ -31,6 +31,9 @@ log = logging.getLogger(__name__)
 
 router = APIRouter()
 
+#: Said in place of the reason, which starting a run with an empty setup gives.
+CONFIGURED_REFUSED = 'The configured settings cannot be measured as they are. Starting a run with them says why.'
+
 _job: RetrievalJob | None = None
 _task: asyncio.Task | None = None
 _state: dict | None = None
@@ -110,13 +113,14 @@ def _spec_or_404(name: str) -> dict:
 
 @router.get('/options')
 async def get_options(user=Depends(get_admin_user)):
-    """The datasets, the scores, and the setup the app is configured with (null, with why, if it cannot be measured)."""
+    """The datasets, the scores, and the setup the app is configured with (null if it cannot be measured)."""
     from local_llm.routers.retrieval import get_retrieval_config
 
     try:
         configured, refused = RetrievalSetup().filled(await get_retrieval_config()).model_dump(), None
-    except SetupRefused as exc:
-        configured, refused = None, str(exc)
+    except SetupRefused:
+        log.warning('the configured retrieval settings cannot be measured', exc_info=True)
+        configured, refused = None, CONFIGURED_REFUSED
     described = ('name', 'license', 'homepage', 'citation', 'documents', 'queries')
     return {
         'datasets': [

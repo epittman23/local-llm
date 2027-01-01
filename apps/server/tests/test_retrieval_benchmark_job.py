@@ -267,6 +267,18 @@ def test_what_cannot_be_measured_is_refused_before_it_starts(client, monkeypatch
     assert options['datasets'][0]['id'] == 'scifact' and options['configured']['embedding_model'] == 'stand-in'
 
 
+def test_options_says_that_the_configured_settings_cannot_be_measured_and_start_says_why(client, monkeypatch):
+    async def external():
+        return _config(RAG_EMBEDDING_ENGINE='openai')
+
+    monkeypatch.setattr(app_retrieval, 'get_retrieval_config', external)
+    options = client.get('/options').json()
+    assert options['configured'] is None
+    assert options['configured_refused'] == retrieval.CONFIGURED_REFUSED
+    refused = client.post('/start', json={})
+    assert refused.status_code == 400 and 'openai' in refused.json()['detail']
+
+
 def test_a_fetch_reports_what_went_wrong(client, monkeypatch):
     def broken(name, should_stop):
         raise dataset.DatasetError('no network')
