@@ -8,12 +8,23 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from pydantic import ValidationError
-from test_benchmark_chat_mode import _one_at_a_time, _say, _sse, everything_on, pipeline  # fixtures among them
+from test_benchmark_chat_mode import (  # fixtures among them
+    _call,
+    _last,
+    _one_at_a_time,
+    _say,
+    _sse,
+    _text,
+    everything_on,
+    pipeline,
+)
 
 from local_llm.benchmarks.evaluation import harness, runner
 from local_llm.benchmarks.evaluation.effort import EFFORT_USED, PROVIDER_DEFAULT
@@ -67,7 +78,8 @@ def test_a_cloud_item_is_answered_and_its_spec_names_the_connection(pipeline):
     (answer,), _, _, bodies = pipeline(lambda body: _say('42'), ['item'], target='cloud')
 
     assert (answer.content, answer.error, answer.gone) == ('42', '', False)
-    assert (answer.spec['target'], answer.spec['connection']) == ('cloud', '127.0.0.1')
+    host, _, port = answer.spec['connection'].partition(':')
+    assert (answer.spec['target'], host, port.isdigit()) == ('cloud', '127.0.0.1', True)
     assert bodies[0]['model'] == 'served'
 
 
@@ -98,6 +110,84 @@ def test_a_providers_failure_is_not_the_models(pipeline, status):
     # `gone` makes the runner stop without recording the item, so a resume asks it again.
     assert answer.gone and not answer.outcome
     assert 'the entry' in answer.error
+
+
+def _delegating(reply):
+    """A script whose item delegates once, and whose sub-agent gets `reply`."""
+
+    def script(body):
+        if 'You are a sub-agent' in _text(body):
+            return reply
+        if _last(body)['role'] == 'tool':
+            return _say('final: ' + _last(body)['content'])
+        return _call('delegate_task', task='find', background=False)
+
+    return script
+
+
+RATE_LIMITED = (429, json.dumps({'error': {'message': 'rate limited', 'code': 429}}).encode())
+
+
+def test_a_providers_failure_inside_a_sub_agent_is_not_the_models(pipeline):
+    (answer,), *_ = pipeline(_delegating(RATE_LIMITED), ['item'], target='cloud')
+    assert answer.gone and 'rate limited' in answer.error and not answer.content
+
+
+def test_a_sub_agent_that_answers_leaves_the_item_to_be_graded(pipeline):
+    (answer,), *_ = pipeline(_delegating(_say('found 42')), ['item'], target='cloud')
+    assert (answer.gone, answer.error) == (False, '')
+    assert answer.content.startswith('final: ')
+
+
+@pytest.mark.parametrize(
+    'last',
+    [
+        {'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'content_filter'}]},
+        {'error': {'code': 502, 'message': 'provider disconnected'}},
+    ],
+)
+def test_a_failure_inside_a_streamed_answer_is_not_the_models(pipeline, last):
+    begun = {'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': 'so far'}}]}
+    (answer,), *_ = pipeline(lambda body: _sse(begun, last), ['item'], target='cloud')
+    assert answer.gone and not answer.outcome
+
+
+def test_a_cloud_prompt_over_the_window_is_the_models_own(pipeline):
+    words = "This endpoint's maximum context length is 32768 tokens. However, you requested about 40000 tokens."
+    refusal = (400, json.dumps({'error': {'message': words, 'code': 400}}).encode())
+    (answer,), *_ = pipeline(lambda body: refusal, ['item'], target='cloud')
+    assert (answer.outcome, answer.gone) == ('context_limit', False)
+
+
+@pytest.mark.parametrize('target', ['cloud', 'local'])
+def test_a_redirect_is_not_followed_off_the_connection(pipeline, monkeypatch, target):
+    reached = []
+
+    class Elsewhere(BaseHTTPRequestHandler):
+        def do_POST(self):
+            reached.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    other = ThreadingHTTPServer(('127.0.0.1', 0), Elsewhere)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    send = BaseHTTPRequestHandler.send_response
+
+    def redirecting(self, code, message=None):
+        send(self, code, message)
+        if code == 307:
+            self.send_header('Location', f'http://127.0.0.1:{other.server_address[1]}/v1/chat/completions')
+
+    monkeypatch.setattr(BaseHTTPRequestHandler, 'send_response', redirecting)
+    try:
+        with pytest.raises(harness.HarnessRefused, match=str(other.server_address[1])):
+            pipeline(lambda body: (307, b''), ['item'], target=target)
+    finally:
+        other.shutdown()
+    assert reached == []
 
 
 def test_a_cloud_answer_cut_off_is_the_models_own(pipeline):
@@ -169,3 +259,23 @@ def test_a_resume_never_crosses_between_local_and_cloud():
         )
 
     assert asyncio.run(go()) == (f'None-run-{mark}', f'cloud-run-{mark}', None)
+
+
+def test_a_resume_continues_the_run_of_its_own_entry_and_connection():
+    mark = uuid.uuid4().hex[:8]
+    model = f'entry-test-{mark}'
+
+    async def go():
+        for n, (entry, host) in enumerate((('coder', 'a.example'), ('coder', 'b.example'), ('writer', 'a.example'))):
+            sha = f'{entry}-{host}-{mark}'
+            await BenchmarkHarnesses.record(sha, {'model_entry': entry, 'target': 'cloud', 'connection': host})
+            row = {'suite_run_id': f'{entry}@{host}', 'at': 1000 + n, 'model': model, 'harness_sha': sha}
+            row |= {'benchmark': 'b', 'item_id': 'i', 'dataset_revision': 'r', 'tier': 'smoke', 'seed': 0}
+            await BenchmarkResults.add_result({**row, 'outcome': 'pass', 'params': {}})
+        of = {'model': model, 'tier': 'smoke', 'harness': True, 'cloud': True}
+        return [
+            await BenchmarkResults.latest_suite_run(**of, model_entry=entry, connection=host)
+            for entry, host in (('coder', 'a.example'), ('coder', 'b.example'), ('editor', 'a.example'))
+        ]
+
+    assert asyncio.run(go()) == ['coder@a.example', 'coder@b.example', None]

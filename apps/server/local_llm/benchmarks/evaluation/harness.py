@@ -32,7 +32,8 @@ The pipeline was built for a browser, so this module drives it by hand:
     item starts clean and no idle sandbox holds a slot.
   * Nothing in the result says which connection answered. Every upstream
     request is observed (utils/upstream_trace.py) and must go to the
-    llama-server being measured, or nothing is recorded (D4).
+    llama-server being measured, or on a cloud run to the entry's own
+    connection, or nothing is recorded (D4).
 
 What gets recorded is read back from the request actually sent upstream:
 the system message, the tools, the sampling params. The harness spec is the
@@ -103,9 +104,15 @@ def out_of_time(seconds: float) -> str:
 #: `exceed_context_size_error`, and this message.
 _OVERFLOW = re.compile(r'request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)')
 
+#: The same refusal from an OpenAI-compatible provider: OpenAI's error code, and the wording OpenRouter and vLLM use.
+_PROVIDER_OVERFLOW = re.compile(r'context_length_exceeded|maximum context length', re.IGNORECASE)
+
 
 def context_overflow(text: str) -> str:
-    """The `context_limit` reason when `text` is llama-server refusing an oversized prompt, else ''.
+    """The `context_limit` reason when `text` is a server refusing an oversized prompt, else ''.
+
+    A cloud provider says it in its own words; the two most use are known here
+    (_PROVIDER_OVERFLOW), and any other refusal counts as the provider's failure.
 
     Matched on the message rather than parsed as JSON, because the chat
     pipeline passes it on in more than one shape: the upstream body as it was
@@ -115,7 +122,7 @@ def context_overflow(text: str) -> str:
     found = _OVERFLOW.search(text or '')
     if found:
         return f'the request ({int(found[1]):,} tokens) does not fit in the {int(found[2]):,}-token context window'
-    if 'exceed_context_size_error' in (text or ''):
+    if 'exceed_context_size_error' in (text or '') or _PROVIDER_OVERFLOW.search(text or ''):
         return 'the request does not fit in the context window'
     return ''
 
@@ -239,6 +246,12 @@ def is_on_connection(url: str, base: str) -> bool:
         and there.path.startswith(path)
         and '..' not in there.path.split('/')
     )
+
+
+def connection_name(url: str) -> str:
+    """A connection as specs and results name it: its host, and its port when the URL gives one."""
+    parsed = urlparse(url)
+    return f'{parsed.hostname}:{parsed.port}' if parsed.port else parsed.hostname or ''
 
 
 def _may_go_to(hctx: dict, url: str) -> bool:
@@ -552,7 +565,7 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
     }
     if hctx.get('target') == CLOUD:
         # Only on a cloud spec: a local one without it keeps the sha it had before targets.
-        spec |= {'target': CLOUD, 'connection': urlparse(hctx['connection']).hostname}
+        spec |= {'target': CLOUD, 'connection': connection_name(hctx['connection'])}
     if 'started_by' in hctx:
         spec.update(_chat_spec(hctx, tools))
     elif engine == 'sandbox':
@@ -760,9 +773,10 @@ async def _empty_account() -> None:
 async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     """One item through the pipeline, graded text and all, or an error.
 
-    Raises HarnessRefused when a request went anywhere but the measured
-    llama-server, or none was seen at all: a path the observer cannot see is
-    a path the guard cannot vouch for.
+    Raises HarnessRefused when a request went anywhere but the run's target
+    (the measured llama-server, or the entry's cloud connection), or none was
+    seen at all: a path the observer cannot see is a path the guard cannot
+    vouch for.
 
     On the sandbox engine the item's sandbox is released once the pipeline
     ends, however it ends: outside the timeout, so a cancelled pipeline
@@ -860,6 +874,14 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
         # None, not 0, when the connection reported no usage.
         'output_tokens': usage.get('output_tokens', usage.get('completion_tokens')),
     }
+
+    # On a cloud run any request that failed, a sub-agent's included, is the
+    # provider's failure and not the model's, whatever the item made of it.
+    failed = [f for f in trace.failures if not context_overflow(f)] if hctx.get('target') == CLOUD else []
+    if failed:
+        out.gone = True
+        out.error = f'{_destination(hctx)} failed to answer a request ({failed[0]})'
+        return out
 
     if errors or assistant is None:
         overflow = next((why for why in map(context_overflow, errors) if why), '')

@@ -425,8 +425,8 @@ A run reads the app's model list again when the entry or its base model is
 missing from it, because the list can still name the model served before. It
 refuses an entry for a missing model only after that.
 
-There is no switch on the Tests page yet (planned in PR 2 of
-[the plan](../plans/benchmarks-through-the-app.md)).
+There is no switch on the Tests page yet (planned for the Run page, phase 11 of
+[the plan](../plans/benchmarks.md)).
 
 **The model has to make structured tool calls** for the code interpreter to
 run. On 2026-10-24, `qwen25c` (Qwen2.5-Coder-7B) wrote its `execute_code`
@@ -446,7 +446,8 @@ configuration leaves it off). Native function calling only.
 **What it refuses.** A result is recorded only when the harness can vouch
 for where it came from. The run stops, with `not recorded: ...`, when:
 
-- the entry is served by any other URL, or its base model is missing;
+- the entry is served by any other URL (on a cloud run, by the `llama-server`
+  on this machine), or its base model is missing;
 - it turns streaming off, uses legacy function calling, or sets
   `max_completion_tokens` (in its own params or in the global model
   defaults);
@@ -478,8 +479,10 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   eviction's error in the log, in the context of the chat that evicted it.
   During a run, avoid running code in other chats, so a slot is never
   needed while all `max_running` (4 by default) are taken;
-- a single upstream request would go anywhere but `127.0.0.1:<port>`.
-  It is stopped before it is sent, so the item never reaches that host;
+- a single upstream request would go anywhere but `127.0.0.1:<port>`, or on a
+  cloud run anywhere but the entry's connection. It is stopped before it is
+  sent, so the item never reaches that host. A redirect is not followed: where
+  it points is checked the same way;
 - no upstream request is seen at all;
 - the request changes between items: the system prompt, the tools, any
   param, a skill, or either sandbox image's digest. That digest
@@ -612,17 +615,23 @@ OpenAI-compatible one but that `llama-server`, and needs `harness_model`
   skills offered are those of the admin who started the run, and what the entry
   attaches can be read too.
 - **Every request must stay on that connection**: same scheme, host and port,
-  and below its path. Anything else is stopped before it is sent, and the run
-  ends.
+  and below its path. Anything else is stopped before it is sent, a redirect is
+  not followed, and the run ends. A sub-agent's requests are held to it too.
 - **No serving configuration.** `config_id`, `run_id` and `profile` are empty
   and `model` is the connection's model id. The harness spec gains `target` and
-  `connection` (the host); a local spec has neither, so local shas did not
+  `connection` (the host, and the port when the URL gives one); a local spec has neither, so local shas did not
   change.
-- **A provider's failure is not the model's.** No credit, a rate limit or an
-  outage stops the run and records nothing, and a resume asks that item again.
-  Only a time limit or a full context window is recorded as the item's. The
-  pipeline passes no reliable status on, so an item the provider refuses every
-  time (a content filter) also stops the run, and every resume of it.
+- **A provider's failure is not the model's.** No credit, a rate limit, an
+  outage, an error inside the stream or a content filter stops the run and
+  records nothing, whether the item or one of its sub-agents met it, and a
+  resume asks that item again. Only a time limit or a full context window is
+  recorded as the item's. A prompt over the window is recognised by the words
+  `context_length_exceeded` or `maximum context length`; a provider that says
+  it another way counts as failing. An item the provider refuses every time
+  stops the run, and every resume of it. An answer whose stream just ends, with
+  no reason given, is graded as it stands.
+- **Resume** continues the newest cloud run of the same entry, connection and
+  model.
 - **Speed** is shown as passes per minute and never ranked against local runs.
 
 ## System prompts

@@ -30,11 +30,13 @@ def server_effort(config_text: str | None) -> str | None:
 
 
 def requested_effort(params: dict | None) -> str | None:
-    """The effort a request named: its top-level field, else the template argument; None when it named none."""
+    """The effort a request named: its top-level field, OpenRouter's `reasoning` object, or the template argument."""
     params = params or {}
-    kwargs = params.get('chat_template_kwargs')
-    value = params.get('reasoning_effort') or (kwargs.get('reasoning_effort') if isinstance(kwargs, dict) else None)
-    return str(value) if value else None
+    named = [params.get('reasoning_effort')]
+    for key, field in (('reasoning', 'effort'), ('chat_template_kwargs', 'reasoning_effort')):
+        nested = params.get(key)
+        named.append(nested.get(field) if isinstance(nested, dict) else None)
+    return next((str(value) for value in named if value), None)
 
 
 def effort_used(params: dict | None, default: str | None) -> str | None:

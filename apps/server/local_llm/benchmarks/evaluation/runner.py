@@ -891,7 +891,12 @@ async def prepare_suite(
 
     if resume:
         prior = await BenchmarkResults.latest_suite_run(
-            model=ctx['model'], tier=suite['id'], harness=ctx['harness'] is not None, cloud=target == harness.CLOUD
+            model=ctx['model'],
+            tier=suite['id'],
+            harness=ctx['harness'] is not None,
+            cloud=target == harness.CLOUD,
+            model_entry=harness_entry,
+            connection=harness.connection_name(ctx['harness']['connection']) if target == harness.CLOUD else None,
         )
         if prior:
             ctx['suite_run_id'] = prior
