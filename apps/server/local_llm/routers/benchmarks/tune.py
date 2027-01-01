@@ -88,6 +88,7 @@ def running() -> bool:
 
 def _refuse_alongside_other_jobs() -> None:
     from local_llm.routers.benchmarks import prescreen as prescreen_router
+    from local_llm.routers.benchmarks import retrieval as retrieval_router
     from local_llm.routers.benchmarks import tests as tests_router
 
     if tests_router.active():
@@ -97,6 +98,10 @@ def _refuse_alongside_other_jobs() -> None:
     if prescreen_router.running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
+        )
+    if retrieval_router.running():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
     from local_llm.routers.benchmarks import serve as serve_router
 

@@ -95,8 +95,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   options (since 2026-11-20), and the read-only `GET /benchmarks/serve/preview` shows the command
   and `config_id` a Start would use (since 2026-11-16). `POST
   /benchmarks/serve/switch` (since 2026-12-19, #1240) serves another
-  profile in place of the current one, stopping confirmed Tests, Tune and
-  pre-screen jobs first, with Start's flags; `/serve/check`'s `ready` says
+  profile in place of the current one, stopping confirmed Tests, Tune,
+  pre-screen and retrieval jobs first, with Start's flags; `/serve/check`'s `ready` says
   when its model has loaded.
 - **Power caps** (since 2026-12-09): the host holds the GPU to a 1575 MHz
   SM clock ceiling, about 100 W at peak, and keeps CPU turbo off. Both are
@@ -132,6 +132,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   and local and cloud ones, apart; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis and math are covered;
   statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
+  The document search is scored on its own, on SciFact, without a chat model
+  (since 2027-01-01; API only so far, `benchmarks/retrieval/`).
 - **Older served throughput** (historical, WSL2, llama.cpp build 10472; a
   profile since retired): `qwen36` at
   about 7-8 tokens/s generation and 72-78 tokens/s prompt processing, bound
@@ -303,9 +305,9 @@ applies it in the same change.
   and its log, and the Tests page opens empty until the next job (checked
   2026-12-10). A tune sweep is such a task too and can be resumed. A
   pre-screen does not either: its orchestrator runs in the backend, so every shutdown stops it
-  (`stop_prescreen()`), once open responses close (the page's stream ends
+  (`stop_in_process_jobs()`), once open responses close (the page's stream ends
   every 30 s). A sweep a dead backend left open is closed at the next
-  startup. Its optuna-dashboard outlives the backend like the served
+  startup. A retrieval job is stopped and closed the same way. Its optuna-dashboard outlives the backend like the served
   model.
   `LLLM_STOP_JOBS_ON_SHUTDOWN=true` makes the lifespan teardown stop all
   of them, the dashboard included (`routers/benchmarks/__init__.py`'s

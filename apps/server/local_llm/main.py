@@ -569,7 +569,7 @@ async def _shutdown(app) -> None:
     if LLLM_STOP_JOBS_ON_SHUTDOWN:
         await benchmarks.shutdown(keep_served=refreshing)
     else:
-        await benchmarks.stop_prescreen()
+        await benchmarks.stop_in_process_jobs()
 
     # After the chat replies, whose commands each end with their kill; running
     # sandboxes outlive a restart unless LLLM_STOP_JOBS_ON_SHUTDOWN is set, and

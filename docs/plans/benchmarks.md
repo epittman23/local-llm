@@ -1,8 +1,9 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
-> harness, phase 3, targets and result keys, and phase 4, retrieval made ready
-> to compare, built 2027-01-01; phases 5 to 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
+> harness, phase 3, targets and result keys, phase 4, retrieval made ready
+> to compare, and phase 5, the retrieval runner, built 2027-01-01; phases 6 to 15
+> are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -247,6 +248,20 @@ is free except where a phase names a dependency.
    collections owned by the benchmark user, recall@1/3/5/10, nDCG@10, MRR
    and timings, its tables (a migration), the dimension guard, and an API.
    Depends on phase 2. (Retrieval phase 2, back end.)
+
+   Built 2027-01-01. What the code settled:
+   - SciFact's copies disagree about the licence: the authors' repository says CC BY
+     4.0 and ODC-By 1.0, their Hugging Face card CC BY-NC 2.0, BEIR CC BY-SA 4.0. It is
+     fetched, never vendored.
+   - A run draws a question of a chosen size rather than always using the whole corpus, which
+     takes hours per embedding model on the laptop. Scores compare only within one question.
+   - Collections have no owner in the vector store, so a reserved name that only admins
+     can reach takes the place of the benchmark account's ownership.
+   - The number format is part of a setup. None is preferred yet: phase 14's first
+     comparisons choose it.
+   - Serve does not start a model during a run, and a switch of model stops one after asking.
+     One already up is left alone, as planned.
+   - Progress is polled, not streamed: an open stream would hold up the backend's shutdown.
 6. **Embedding models served by `llama-server`.** An `embedding` profile
    kind, a second CPU-only `llama-server` on `LLLM_EMBED_PORT` (8092) with
    `--pooling last`, reached through the `openai` engine, following the

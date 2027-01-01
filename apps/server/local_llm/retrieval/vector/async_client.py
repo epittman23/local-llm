@@ -88,6 +88,9 @@ class AsyncVectorDBClient:
     async def has_collection(self, collection_name: str) -> bool:
         return await asyncio.to_thread(self._sync.has_collection, collection_name)
 
+    async def collections_starting(self, prefix: str) -> list[str]:
+        return await asyncio.to_thread(self._sync.collections_starting, prefix)
+
     async def delete_collection(self, collection_name: str) -> None:
         return await asyncio.to_thread(self._sync.delete_collection, collection_name)
 

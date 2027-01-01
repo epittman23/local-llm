@@ -183,8 +183,8 @@ FRONTEND_BUILD_DIR = Path(os.getenv('FRONTEND_BUILD_DIR', default_frontend_build
 # default: llama-server runs in its own session so that a `--reload` restart
 # doesn't take the model down with the worker, and the next backend takes it
 # back. (Tests jobs and tune sweeps are tasks of this process and end with it;
-# a sweep can be resumed. A running pre-screen is stopped at every shutdown: see
-# routers/benchmarks/__init__.py's stop_prescreen().) Set this for a backend
+# a sweep can be resumed. A running pre-screen or retrieval job is stopped at every shutdown: see
+# routers/benchmarks/__init__.py's stop_in_process_jobs().) Set this for a backend
 # that should leave nothing behind when it exits (shutdown() there).
 LLLM_STOP_JOBS_ON_SHUTDOWN = os.getenv('LLLM_STOP_JOBS_ON_SHUTDOWN', 'False').lower() == 'true'
 

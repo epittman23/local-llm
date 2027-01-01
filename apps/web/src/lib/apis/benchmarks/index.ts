@@ -214,7 +214,7 @@ export const checkServe = async (token: string = '') => {
 };
 
 /** A benchmark job a switch would stop (#1240). */
-export type ServeJob = 'tests' | 'tune' | 'prescreen';
+export type ServeJob = 'tests' | 'tune' | 'prescreen' | 'retrieval';
 
 /** What serving another profile from the chat would stop, and why it cannot happen at all, if it cannot. Starts nothing. */
 export type SwitchPreview = {

@@ -50,6 +50,7 @@ from local_llm.models.users import UserModel
 from local_llm.retrieval.external import retrieve_external_knowledge
 from local_llm.retrieval.loaders.youtube import YoutubeLoader
 from local_llm.retrieval.prefixes import resolve as resolve_prefix
+from local_llm.retrieval.strict import strict
 from local_llm.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from local_llm.retrieval.vector.factory import VECTOR_DB_CLIENT
 from local_llm.retrieval.vector.main import GetResult, SearchResult
@@ -534,6 +535,8 @@ async def query_doc_with_native_hybrid_search(
             result['fallback'] = compressor.fallback
         return result
     except Exception as e:
+        if strict():
+            raise
         log.debug('Native hybrid search failed for %s, falling back to legacy hybrid search: %s', collection_name, e)
         return None
 
@@ -575,6 +578,8 @@ async def query_doc_with_hybrid_search(
             or not hasattr(collection_result, 'documents')
             or not hasattr(collection_result, 'metadatas')
         ):
+            if strict():
+                raise ValueError(f'collection {collection_name} holds no documents')
             log.warning(f'query_doc_with_hybrid_search:no_docs {collection_name}')
             return {'documents': [], 'metadatas': [], 'distances': []}
 
@@ -584,6 +589,8 @@ async def query_doc_with_hybrid_search(
             or len(collection_result.documents) == 0
             or not collection_result.documents[0]
         ):
+            if strict():
+                raise ValueError(f'collection {collection_name} holds no documents')
             log.warning(f'query_doc_with_hybrid_search:no_docs {collection_name}')
             return {'documents': [], 'metadatas': [], 'distances': []}
 
@@ -873,6 +880,8 @@ async def query_collection(
                     return result.model_dump(), None
             return None, None
         except Exception as e:
+            if strict():
+                raise
             log.exception(f'Error when querying the collection: {e}')
             return None, e
 
@@ -960,6 +969,8 @@ async def query_collection_with_hybrid_search(
         try:
             return name, await ASYNC_VECTOR_DB_CLIENT.get(collection_name=name)
         except Exception as e:
+            if strict():
+                raise
             log.exception(f'Failed to fetch collection {name}: {e}')
             return name, None
 
@@ -984,6 +995,8 @@ async def query_collection_with_hybrid_search(
             )
             return result, None
         except Exception as e:
+            if strict():
+                raise
             log.exception(f'Error when querying the collection with hybrid_search: {e}')
             return None, e
 
@@ -1407,6 +1420,9 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
         )
 
 
+#: Collections a retrieval benchmark makes and drops (benchmarks/retrieval/runner.py).
+BENCHMARK_COLLECTION_PREFIX = 'benchmark-retrieval-'
+
 # UUIDs, SHA-256 digests, and prefixed variants thereof all fit [A-Za-z0-9_-].
 # Anything else cannot be a real Local LLM collection and is refused.
 _SAFE_COLLECTION_NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,255}$')
@@ -1452,8 +1468,8 @@ async def filter_accessible_collections(
 
     validated = set()
     for name in safe_names:
-        if name == 'knowledge-bases':
-            # System meta-collection — never exposed to non-admins.
+        if name == 'knowledge-bases' or name.startswith(BENCHMARK_COLLECTION_PREFIX):
+            # System meta-collection, or a benchmark's own — never exposed to non-admins.
             continue
         elif name.startswith('file-'):
             file_id = name[len('file-') :]
@@ -1992,12 +2008,16 @@ class RerankCompressor(BaseDocumentCompressor):
             except Exception as e:
                 # A local reranker (CrossEncoder, ColBERT) raises where the external one
                 # returns None; both fail over the same way, or the collection is dropped (#533).
+                if strict():
+                    raise
                 log.warning('Reranker raised; falling back to embedding similarity: %s', e, exc_info=True)
                 scores = None
             if scores is not None and len(scores) != len(documents):
                 log.warning('Reranker returned %d scores for %d documents', len(scores), len(documents))
                 scores = None
             if scores is None:
+                if strict():
+                    raise ValueError('the reranker did not score every candidate')
                 # Score by embedding similarity instead, as when no reranker is configured, so a
                 # failed rerank still gets top-k and the relevance threshold.
                 log.warning('Reranking failed; ranking %d documents by embedding similarity instead', len(documents))

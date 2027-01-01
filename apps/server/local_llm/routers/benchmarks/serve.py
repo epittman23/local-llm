@@ -230,11 +230,15 @@ async def _start_serve_locked(form_data: ServeStartForm):
             status_code=status.HTTP_409_CONFLICT,
             detail=ERROR_MESSAGES.DEFAULT('a recorded run is already active on another process'),
         )
-    from local_llm.routers.benchmarks import prescreen
+    from local_llm.routers.benchmarks import prescreen, retrieval
 
     if prescreen.running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
+        )
+    if retrieval.running():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
 
     entry, resolved = await _resolve_form(form_data)
@@ -355,7 +359,7 @@ _SWITCH_JOB_STOP_TIMEOUT = 60.0
 
 def _running_jobs() -> list[str]:
     """The benchmark jobs a switch would stop, by name, in a fixed order."""
-    from local_llm.routers.benchmarks import prescreen, tests
+    from local_llm.routers.benchmarks import prescreen, retrieval, tests
     from local_llm.routers.benchmarks import tune as tune_router
 
     jobs = []
@@ -365,18 +369,21 @@ def _running_jobs() -> list[str]:
         jobs.append('tune')
     if prescreen.running():
         jobs.append('prescreen')
+    if retrieval.running():
+        jobs.append('retrieval')
     return jobs
 
 
 async def _stop_jobs(jobs: list[str]) -> None:
     """Stop each named job and wait for it, as the backend's own shutdown does."""
-    from local_llm.routers.benchmarks import prescreen, tests
+    from local_llm.routers.benchmarks import prescreen, retrieval, tests
     from local_llm.routers.benchmarks import tune as tune_router
 
     stops = {
         'tests': lambda: tests.shutdown(reason='another model was served, which stopped this job'),
         'tune': tune_router.shutdown,
         'prescreen': prescreen.stop_sweep,
+        'retrieval': retrieval.stop_job,
     }
     for job in jobs:
         try:
@@ -388,7 +395,7 @@ async def _stop_jobs(jobs: list[str]) -> None:
             ) from e
 
 
-_JOB_WORDS = {'tests': 'Tests run', 'tune': 'Tune sweep', 'prescreen': 'pre-screen'}
+_JOB_WORDS = {'tests': 'Tests run', 'tune': 'Tune sweep', 'prescreen': 'pre-screen', 'retrieval': 'retrieval job'}
 
 
 async def _switch_blocked(port: int) -> str | None:
@@ -437,7 +444,7 @@ class ServeSwitchForm(BaseModel):
     """
 
     profile: str
-    stop_jobs: list[Literal['tests', 'tune', 'prescreen']] = []
+    stop_jobs: list[Literal['tests', 'tune', 'prescreen', 'retrieval']] = []
 
     model_config = ConfigDict(extra='forbid')
 

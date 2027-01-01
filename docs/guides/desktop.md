@@ -139,7 +139,7 @@ with `LLLM_STOP_JOBS_ON_SHUTDOWN=true`.
 - **A bounded shutdown:** without the timeout, uvicorn waits forever on an
   open stream, such as the Serve page's log.
 - **The backend stops its own jobs on exit:** a Tests job, a tune sweep, a
-  pre-screen and its Optuna dashboard, and then the served `llama-server`.
+  retrieval job, a pre-screen and its Optuna dashboard, and then the served `llama-server`.
   By default the served model and the dashboard outlive the backend
   (llama-cpp.md, Serving; benchmarks.md, The pre-screen). They are stopped under the same
   `==> Stopping benchmark jobs` step.
@@ -179,7 +179,7 @@ What an update does depends on the files that changed (`RULES` in
 What is running comes from `GET /api/running`, which only an admin may read.
 When the server does not say, the dialog says so instead of assuming that
 nothing is. Replies, Tests runs, Tune sweeps (which can be resumed),
-pre-screens and running chat sandboxes always stop with the backend process.
+pre-screens, retrieval jobs and running chat sandboxes always stop with the backend process.
 So does the Optuna dashboard, which the dialog does not name: it only shows
 stored results, and Benchmarks > Pre-screen starts it again.
 

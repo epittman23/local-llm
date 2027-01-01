@@ -1,0 +1,33 @@
+# SciFact as BEIR packages it: abstracts, claims, and which abstracts bear on each claim.
+# Fetched on request and never vendored, because its copies disagree about the licence. The
+# authors' repository (github.com/allenai/scifact, LICENSE.md, read 2027-01-01) gives the claims
+# under CC BY 4.0 and the abstracts under ODC-By 1.0; their Hugging Face card says CC BY-NC 2.0,
+# and BEIR's says CC BY-SA 4.0.
+id = "scifact"
+name = "SciFact"
+license = "CC BY 4.0 (claims), ODC-By 1.0 (abstracts)"
+homepage = "https://github.com/allenai/scifact"
+citation = "Wadden et al. 2020, Fact or Fiction: Verifying Scientific Claims; Thakur et al. 2021, BEIR"
+documents = 5183
+queries = 300
+
+[files.corpus]
+dataset = "BeIR/scifact"
+revision = "b3b5335604bf5ee3c4447671af975ea25143d4f5"
+path = "corpus/corpus-00000-of-00001.parquet"
+bytes = 4469916
+sha256 = "243324b35f03d82bd6d98a5f575966876e86cad7ce16e5333a35b1b793dc4f45"
+
+[files.queries]
+dataset = "BeIR/scifact"
+revision = "b3b5335604bf5ee3c4447671af975ea25143d4f5"
+path = "queries/queries-00000-of-00001.parquet"
+bytes = 64982
+sha256 = "1c37956c5dc8b810b60302323c24d1a9e79e26411ba8f5ad9d0888642e2a9034"
+
+[files.judgements]
+dataset = "BeIR/scifact-qrels"
+revision = "2938d17dc3b09882fdb8c12bbbe2e2dc0e75a029"
+path = "test.tsv"
+bytes = 5389
+sha256 = "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c"
