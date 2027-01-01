@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (vector search): **A search compares every chunk of its
+  collection instead of using the approximate vector index** (owner decision;
+  found while preparing the retrieval runner). The index is built on an empty
+  table, covers all collections together and reads one list of 100. Once
+  Postgres chose it, a 5,183-chunk collection got 13.5% of its true 10 nearest
+  chunks; now it gets all of them, at about 0.15 s a search for 20,000 chunks.
+  Setting `PGVECTOR_INDEX_METHOD` still chooses the index. It is kept and
+  still built, unused by default; dropping it would touch every existing database for
+  little gain. An index tuned for large collections was not pursued: this
+  install holds few documents, and a missed passage costs more than the time.
 - **2027-01-01** (retrieval defaults): **A fresh database starts on
   `BAAI/bge-m3`, and the query instruction follows the embedding model** (phase
   4 of [the plan](plans/benchmarks.md)). The code default was still

@@ -498,11 +498,14 @@ class PgvectorClient(VectorDBBase):
                         else:
                             where_clauses.append(DocumentChunk.vmetadata[key].astext == str(value))
 
-            subq = (
-                select(*result_fields)
-                .where(*where_clauses)
-                .order_by(DocumentChunk.vector.cosine_distance(query_vectors.c.q_vector))
-            )
+            distance = DocumentChunk.vector.cosine_distance(query_vectors.c.q_vector)
+            if not PGVECTOR_INDEX_METHOD:
+                # Compare every chunk of the collection. The vector index is approximate, covers all
+                # collections at once and is built while the table is empty, so once the planner used
+                # it a 5,183-chunk collection got 13.5% of its true top 10. Adding 0 leaves the order
+                # as it is and makes the expression one the index does not match.
+                distance = distance + 0
+            subq = select(*result_fields).where(*where_clauses).order_by(distance)
             if limit is not None:
                 subq = subq.limit(limit)
             subq = subq.lateral('result')

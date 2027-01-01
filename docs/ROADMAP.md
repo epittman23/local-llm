@@ -196,6 +196,7 @@ timeline
       2027-01-01 (chat harness) : Benchmark items answered through the app are offered what a chat offers : all tools but the web and those that reach past the item, skills, memory and sub-agents : run as an empty account that cannot sign in
       2027-01-01 (benchmark targets) : A benchmark can measure a cloud model entry : results grouped by harness, target, model entry and reasoning effort, app results no longer left out : a provider's failure never counts against the model
       2027-01-01 (retrieval defaults) : A fresh database starts on bge-m3, and the query instruction follows the embedding model : Qwen3 embedder and reranker ready to compare, embedding speed of both embedders measured
+      2027-01-01 (vector search) : Search compares every chunk of a collection : the approximate index missed most matches in a large one
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing
       "~1-3 months" : The Benchmarks section, one plan : its layout is approved, the chat harness, cloud targets and retrieval groundwork built, next the other back ends (retrieval scoring, statistics), then each page once, then retrieval end to end
