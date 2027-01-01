@@ -1,0 +1,53 @@
+{
+ "chunks": 12,
+ "characters": 8414,
+ "text_at_commit": "3b33f34f",
+ "threads": 14,
+ "turbo_off": true,
+ "versions": {
+  "torch": "2.16.0+cpu",
+  "sentence_transformers": "6.3.0",
+  "transformers": "5.27.1"
+ },
+ "results": [
+  {
+   "model": "BAAI/bge-m3",
+   "batch": 1,
+   "documents_per_s": [
+    1.44,
+    1.48,
+    1.48
+   ],
+   "median_documents_per_s": 1.48,
+   "tokens": 2611,
+   "median_query_ms": 74,
+   "dtype": "torch.float32"
+  },
+  {
+   "model": "Qwen/Qwen3-Embedding-0.6B",
+   "batch": 1,
+   "documents_per_s": [
+    0.37,
+    0.37,
+    0.37
+   ],
+   "median_documents_per_s": 0.37,
+   "tokens": 2370,
+   "median_query_ms": 504,
+   "dtype": "torch.bfloat16"
+  },
+  {
+   "model": "Qwen/Qwen3-Embedding-0.6B",
+   "batch": 1,
+   "documents_per_s": [
+    1.06,
+    1.05,
+    1.06
+   ],
+   "median_documents_per_s": 1.06,
+   "tokens": 2370,
+   "median_query_ms": 170,
+   "dtype": "torch.float32"
+  }
+ ]
+}

@@ -25,5 +25,6 @@ experiments/<name>/
 
 | Experiment | Date | Question |
 |---|---|---|
+| [embedding-throughput](embedding-throughput/report.md) | 2027-01-01 | How fast bge-m3 and Qwen3-Embedding-0.6B embed documents on the laptop's CPU |
 | [react-native-chat](react-native-chat/report.md) | 2026-12-30 | Whether a native phone app is worth its cost next to the installed web app (not yet run on a phone) |
 | [ling3-files-and-tools](ling3-files-and-tools/report.md) | 2026-12-10 | How ling3 answers about an attached paper: retrieval against full context, tool calls, a router |

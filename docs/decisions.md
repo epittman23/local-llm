@@ -7,6 +7,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (retrieval defaults): **A fresh database starts on
+  `BAAI/bge-m3`, and the query instruction follows the embedding model** (phase
+  4 of [the plan](plans/benchmarks.md)). The code default was still
+  all-MiniLM-L6-v2, which the app has not run since 2026-10-24. Qwen3-Embedding
+  expects an instruction before each query, bge-m3 none. One fixed setting was planned;
+  it would have gone on being sent to whichever model came next, so each model
+  gets its own and `RAG_EMBEDDING_QUERY_PREFIX` overrides it. The configured
+  models and their results do not change. Measured on the laptop's CPU,
+  Qwen3-Embedding embeds at a quarter of bge-m3's speed as loaded (bfloat16) and at
+  72% in float32, not at a similar speed as planned; whether it retrieves better is
+  phase 5's question.
 - **2027-01-01** (benchmark targets): **A benchmark can measure a cloud model
   entry, and results are kept apart by everything that answered them** (phase 3
   of [the plan](plans/benchmarks.md)). A run says `target: cloud`; it is never

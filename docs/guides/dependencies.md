@@ -101,7 +101,7 @@ accounts, settings and benchmark results are in Postgres, not here.
 
 `make backend` sets `HF_HUB_OFFLINE=1`, so the backend never reaches Hugging
 Face at runtime. The sentence-transformers embedding model
-(`RAG_EMBEDDING_MODEL`, default `sentence-transformers/all-MiniLM-L6-v2`) and
+(`RAG_EMBEDDING_MODEL`, default `BAAI/bge-m3`, about 2.2 GB, since 2027-01-01) and
 any reranking model must therefore already be in the local Hugging Face cache.
 If one is missing, the backend still starts, but loading the embedding
 function fails and knowledge uploads are not embedded. In Admin > Settings >
@@ -146,4 +146,5 @@ Give each pattern its own `--exclude`: `hf download` reads a second
 pattern after one `--exclude` as a file name to fetch, and then downloads
 only metadata. The models in use since 2026-10-24 (`BAAI/bge-m3` and
 `BAAI/bge-reranker-v2-m3`) are in
-[assistant-tools.md](assistant-tools.md#knowledge-retrieval).
+[assistant-tools.md](assistant-tools.md#knowledge-retrieval), and every retrieval
+model's command is in [model-downloads.md](model-downloads.md#retrieval-models).

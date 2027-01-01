@@ -523,6 +523,6 @@ by hand (the gate cannot tell who wrote it).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | history and planned direction |
 | [docs/guides/](docs/guides/) | llama.cpp, telemetry, benchmarks, testing, dependencies, frontend, the interface standard, desktop, the app on a phone, model downloads, agent tooling, assistant tools, features and the model harness |
 | [docs/proposals/](docs/proposals/) | not yet built (the dedicated inference server, speech) |
-| [experiments/](experiments/README.md) | one folder per experiment: its report, scripts and output (ling3 with attached files and tools) |
+| [experiments/](experiments/README.md) | one folder per experiment: its report, scripts and output (ling3 with attached files and tools, embedding speed) |
 | [docs/history/](docs/history/) | completed records: the migration plan, reviews, migration-era mappings, the sandbox design that was built |
 | [docs/serving-baseline/](docs/serving-baseline/README.md) | test input pinning the serving fingerprint |
