@@ -234,9 +234,9 @@ describe('Account tab: the password fields have a form of their own (#260)', () 
 		fireEvent.submit(form);
 		expect(auths.updateUserPassword).toHaveBeenCalledTimes(1);
 		answer(false);
-		await waitFor(() => expect(screen.getByRole('button', { name: 'Update password' })).toBeDisabled());
 		// Refused: the fields are cleared, so the button stays off until they are filled again.
-		expect(screen.getByLabelText('Current password')).toHaveValue('');
+		await waitFor(() => expect(screen.getByLabelText('Current password')).toHaveValue(''));
+		expect(screen.getByRole('button', { name: 'Update password' })).toBeDisabled();
 	});
 
 	it('does nothing while a password is missing', async () => {

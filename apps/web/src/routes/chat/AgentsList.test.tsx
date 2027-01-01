@@ -96,7 +96,7 @@ describe('AgentsList', () => {
 		fireEvent.click(stop);
 		expect(onStop).toHaveBeenCalledTimes(1);
 		settle();
-		await waitFor(() => expect(stop).toHaveTextContent('Stop'));
+		await waitFor(() => expect(stop).toHaveTextContent(/^Stop$/));
 		expect(stop).not.toBeDisabled();
 	});
 

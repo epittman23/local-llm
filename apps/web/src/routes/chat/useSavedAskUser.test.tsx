@@ -96,7 +96,7 @@ describe('useSavedAskUser', () => {
 		act(() => result.current.dialog?.reply({ status: 'answered', answers: {} }));
 		await waitFor(() => expect(toastError).toHaveBeenCalledWith('Tool call has already been resolved.'));
 		expect(onResolved).toHaveBeenCalledOnce();
-		expect(result.current.dialog).not.toBeNull();
+		await waitFor(() => expect(result.current.dialog).not.toBeNull());
 	});
 
 	it('keeps the same dialog across history updates and new callbacks, so picked answers survive', () => {

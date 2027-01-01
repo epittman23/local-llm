@@ -134,7 +134,8 @@ describe('the server’s settings as pages under Admin (S5-D1, #932)', () => {
 		width(false);
 		mount('/admin/settings/models');
 		const close = await screen.findByRole('button', { name: 'Close the editor' });
-		expect(screen.queryByRole('link', { name: 'All server settings' })).toBeNull();
+		// The tab tells the page about its own back in an effect, after it shows.
+		await waitFor(() => expect(screen.queryByRole('link', { name: 'All server settings' })).toBeNull());
 		fireEvent.click(close);
 		expect(await screen.findByRole('link', { name: 'All server settings' })).toBeInTheDocument();
 	});

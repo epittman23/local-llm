@@ -98,7 +98,10 @@ describe('ValvesModal (#1016, WRD-2)', () => {
 		vi.mocked(getToolValvesSpecById).mockResolvedValue(spec);
 		vi.mocked(updateToolValvesById).mockRejectedValue('Value is not a valid integer');
 		show();
-		fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
+		// Save is there from the start, and off until the settings load.
+		const save = await screen.findByRole('button', { name: 'Save settings' });
+		await waitFor(() => expect(save).toBeEnabled());
+		fireEvent.click(save);
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			"Couldn't save the settings. Value is not a valid integer"
 		);
