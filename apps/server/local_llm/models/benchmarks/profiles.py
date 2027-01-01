@@ -24,9 +24,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.benchmarks.serving.profiles import (
+    KIND_CHAT,
     ProfileConflict,
     ProfileError,
     ServingProfile,
+    check_kind,
     validate_definition,
 )
 from local_llm.internal.db import Base, get_async_db_context
@@ -77,6 +79,8 @@ class BenchmarkProfile(Base):
     name = Column(Text, nullable=False, unique=True)
     display_name = Column(Text, nullable=False)
     is_default = Column(Boolean, nullable=False, default=False)
+    # 'chat' or 'embedding'. Part of the identity, so no edit turns one into the other.
+    kind = Column(Text, nullable=False, server_default=KIND_CHAT)
     created_at = Column(BigInteger, nullable=False)
     archived_at = Column(BigInteger, nullable=True)
 
@@ -130,6 +134,8 @@ class BenchmarkProfileVersion(Base):
     # fingerprint exists to rule out.
     extra = Column(JSON, nullable=False)
     reasoning_effort_default = Column(Text, nullable=True)
+    # Set on an embedding profile's versions only.
+    pooling = Column(Text, nullable=True)
     notes = Column(Text, nullable=False, server_default='')
 
     __table_args__ = (
@@ -146,6 +152,7 @@ class BenchmarkProfileModel(BaseModel):
     name: str
     display_name: str
     is_default: bool
+    kind: str = KIND_CHAT
     created_at: int
     archived_at: int | None = None
 
@@ -178,6 +185,7 @@ class BenchmarkProfileVersionModel(BaseModel):
     samplers: list[str]
     extra: list[str]
     reasoning_effort_default: str | None = None
+    pooling: str | None = None
     notes: str = ''
 
     model_config = ConfigDict(from_attributes=True)
@@ -198,6 +206,8 @@ def to_serving_profile(name: str, version: BenchmarkProfileVersionModel) -> Serv
 
 
 class BenchmarkProfileTable:
+    """Lookups find chat profiles unless `kind` says otherwise (None is any), so no caller serves an embedder as one."""
+
     @staticmethod
     async def _latest_versions(db: AsyncSession, profile_ids: list[int]) -> dict[int, BenchmarkProfileVersion]:
         """Each profile's highest version. A Python group-by over one query,
@@ -233,18 +243,25 @@ class BenchmarkProfileTable:
         return entries
 
     async def list_profiles(
-        self, *, include_archived: bool = False, db: AsyncSession | None = None
+        self, *, include_archived: bool = False, kind: str | None = KIND_CHAT, db: AsyncSession | None = None
     ) -> list[BenchmarkProfileEntry]:
         async with get_async_db_context(db) as db:
             query = select(BenchmarkProfile).order_by(BenchmarkProfile.profile_id)
             if not include_archived:
                 query = query.filter(BenchmarkProfile.archived_at.is_(None))
+            if kind is not None:
+                query = query.filter(BenchmarkProfile.kind == kind)
             result = await db.execute(query)
             return await self._entries(db, list(result.scalars().all()))
 
-    async def get_by_name(self, name: str, db: AsyncSession | None = None) -> BenchmarkProfileEntry | None:
+    async def get_by_name(
+        self, name: str, *, kind: str | None = KIND_CHAT, db: AsyncSession | None = None
+    ) -> BenchmarkProfileEntry | None:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(BenchmarkProfile).filter_by(name=name))
+            query = select(BenchmarkProfile).filter_by(name=name)
+            if kind is not None:
+                query = query.filter_by(kind=kind)
+            result = await db.execute(query)
             profile = result.scalars().first()
             entries = await self._entries(db, [profile]) if profile else []
             return entries[0] if entries else None
@@ -283,14 +300,18 @@ class BenchmarkProfileTable:
         name: str,
         display_name: str,
         definition: dict,
+        kind: str = KIND_CHAT,
         created_by: str | None = None,
         note: str | None = None,
         db: AsyncSession | None = None,
     ) -> BenchmarkProfileEntry:
         definition = validate_definition(definition)
+        check_kind(kind, definition)
         now = int(time.time())
         async with get_async_db_context(db) as db:
-            profile = BenchmarkProfile(name=name, display_name=display_name, is_default=False, created_at=now)
+            profile = BenchmarkProfile(
+                name=name, display_name=display_name, is_default=False, kind=kind, created_at=now
+            )
             try:
                 db.add(profile)
                 await db.flush()
@@ -338,6 +359,8 @@ class BenchmarkProfileTable:
             current = result.scalar()
             if current is None:
                 raise ProfileError(f'no benchmark profile with id {profile_id}')
+            kind = await db.execute(select(BenchmarkProfile.kind).filter_by(profile_id=profile_id))
+            check_kind(kind.scalar_one(), definition)
             row = BenchmarkProfileVersion(
                 profile_id=profile_id,
                 version=current + 1,
@@ -368,8 +391,11 @@ class BenchmarkProfileTable:
         """Why a guarded write matched nothing: the profile is gone, or the guard held."""
         await db.rollback()
         result = await db.execute(select(BenchmarkProfile).filter_by(profile_id=profile_id))
-        if result.scalars().first() is None:
+        profile = result.scalars().first()
+        if profile is None:
             return ProfileError(f'no benchmark profile with id {profile_id}')
+        if str(profile.kind) != KIND_CHAT:  # only a chat profile is served by default
+            return ProfileError('an embedding profile cannot be the default')
         return ProfileError(message)
 
     async def set_default(self, profile_id: int, db: AsyncSession | None = None) -> None:
@@ -393,7 +419,11 @@ class BenchmarkProfileTable:
                     CursorResult,
                     await db.execute(
                         update(BenchmarkProfile)
-                        .filter(BenchmarkProfile.profile_id == profile_id, BenchmarkProfile.archived_at.is_(None))
+                        .filter(
+                            BenchmarkProfile.profile_id == profile_id,
+                            BenchmarkProfile.archived_at.is_(None),
+                            BenchmarkProfile.kind == KIND_CHAT,
+                        )
                         .values(is_default=True)
                     ),
                 )

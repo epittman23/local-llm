@@ -36,6 +36,12 @@ log = logging.getLogger(__name__)
 ARCH_DENSE = 'dense'
 ARCH_MOE = 'moe'
 
+#: What a profile is for, fixed when it is created: a chat model on the main port, or an embedding model beside it.
+KIND_CHAT = 'chat'
+KIND_EMBEDDING = 'embedding'
+#: How llama-server makes one vector of a text's tokens. 'none' and 'rank' do not give one vector per text.
+POOLINGS = ('last', 'mean', 'cls')
+
 #: Defaults matching the `: "${LLAMA_P_*:=...}"` block in main.sh:199-207. These
 #: are profile fields rather than literals in the launcher so that the flags
 #: actually passed and the flags recorded in the fingerprint come from one
@@ -88,6 +94,8 @@ class ServingProfile:
     #: does not require string-matching a JSON blob to find out whether a knob
     #: applies.
     reasoning_effort_default: str | None = None
+    #: How an embedding model pools its tokens; None for a chat model.
+    pooling: str | None = None
     notes: str = ''
 
     @classmethod
@@ -131,6 +139,7 @@ DEFINITION_FIELDS = (
     'samplers',
     'extra',
     'reasoning_effort_default',
+    'pooling',
     'notes',
 )
 
@@ -140,7 +149,7 @@ REQUIRED_FIELDS = frozenset({'arch', 'alias', 'model_path', 'ctx', 'threads', 'n
 #: are not None, so e.g. reasoning_effort_default='' made resolve() treat a
 #: model as thinking and the launcher pass an empty reasoning_effort that the
 #: fingerprint records as n/a (docs/history/bug-review-2026-09-27.md M8).
-BLANK_MEANS_NONE = ('reasoning_effort_default', 'override_tensors')
+BLANK_MEANS_NONE = ('reasoning_effort_default', 'override_tensors', 'pooling')
 
 #: Both spellings llama-server accepts for the slot count.
 PARALLEL_FLAGS = ('--parallel', '-np')
@@ -283,7 +292,38 @@ def validate_definition(definition: Mapping[str, Any]) -> dict[str, Any]:
     if any('reasoning_effort' in arg for arg in extra):
         raise ProfileError('set the thinking budget with reasoning_effort_default, not in extra arguments')
 
-    return {**definition, 'spec': spec, 'samplers': list(definition.get('samplers') or []), 'extra': extra}
+    checked = {**definition, 'spec': spec, 'samplers': list(definition.get('samplers') or []), 'extra': extra}
+    if checked.get('pooling') is not None:
+        _check_embedding(checked)
+    return checked
+
+
+#: Flags the launcher sets for an embedding model itself.
+_EMBEDDING_FLAGS = ('--embedding', '--embeddings', '--pooling', '--embd-normalize', '--device', '-dev')
+
+
+def _check_embedding(definition: Mapping[str, Any]) -> None:
+    """Refuse an embedding definition that carries a chat model's settings, or could not embed a whole text."""
+    if definition['pooling'] not in POOLINGS:
+        raise ProfileError(f'pooling must be one of {", ".join(POOLINGS)}')
+    for field in ('spec', 'samplers', 'reasoning_effort_default'):
+        if definition.get(field):
+            raise ProfileError(f'{field} does not apply to an embedding model; leave it empty')
+    if any(arg.split('=', 1)[0] in _EMBEDDING_FLAGS for arg in definition['extra']):
+        raise ProfileError('the embedding flags are set by the launcher; they do not belong in the extra arguments')
+    ubatch = definition.get('ubatch') or DEFAULT_UBATCH
+    if definition['pooling'] != 'last' and ubatch < definition['ctx']:
+        raise ProfileError('mean and cls pooling need the whole text in one batch: set ubatch to at least ctx')
+
+
+def check_kind(kind: str, definition: Mapping[str, Any]) -> None:
+    """Refuse a definition that does not match what its profile is for. Pooling is what tells them apart."""
+    if kind not in (KIND_CHAT, KIND_EMBEDDING):
+        raise ProfileError(f"kind must be '{KIND_CHAT}' or '{KIND_EMBEDDING}'")
+    if kind == KIND_EMBEDDING and definition.get('pooling') is None:
+        raise ProfileError('an embedding profile needs its pooling')
+    if kind == KIND_CHAT and definition.get('pooling') is not None:
+        raise ProfileError('pooling belongs to an embedding profile; leave it empty')
 
 
 @dataclass(frozen=True)
@@ -388,6 +428,8 @@ class ResolvedConfig:
     #: with no thinking budget to set.
     reasoning_effort: str | None = None
     extra: tuple[str, ...] = ()
+    #: Set for an embedding model only, which is then served as one.
+    pooling: str | None = None
 
 
 def resolve(profile: ServingProfile, overrides: Overrides | None = None) -> ResolvedConfig:
@@ -452,4 +494,5 @@ def resolve(profile: ServingProfile, overrides: Overrides | None = None) -> Reso
         samplers=profile.samplers,
         reasoning_effort=reasoning_effort,
         extra=profile.extra,
+        pooling=profile.pooling,
     )

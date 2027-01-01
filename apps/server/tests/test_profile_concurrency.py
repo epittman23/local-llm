@@ -75,7 +75,11 @@ class FakeSession:
             raise self.execute_error
         if sql.lstrip().upper().startswith('UPDATE'):
             return SimpleNamespace(rowcount=self.updated)
-        return SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: self.row), scalar=lambda: self.max_version)
+        return SimpleNamespace(
+            scalars=lambda: SimpleNamespace(first=lambda: self.row),
+            scalar=lambda: self.max_version,
+            scalar_one=lambda: 'chat',
+        )
 
     def add(self, obj):
         self.added.append(obj)
@@ -134,7 +138,7 @@ def test_archive_writes_only_while_the_profile_is_not_the_default(session):
 
 
 def test_archive_refuses_a_profile_that_became_the_default_first(session):
-    s = session(updated=0, row=SimpleNamespace(is_default=True, archived_at=None))
+    s = session(updated=0, row=SimpleNamespace(kind='chat', is_default=True, archived_at=None))
 
     with pytest.raises(ProfileError, match='default profile cannot be archived'):
         asyncio.run(profiles_model.BenchmarkProfiles.archive(3))
@@ -161,7 +165,7 @@ def test_set_default_writes_only_while_the_profile_is_not_archived(session):
 
 
 def test_set_default_refuses_a_profile_archived_first_and_keeps_the_old_default(session):
-    s = session(updated=0, row=SimpleNamespace(is_default=False, archived_at=1_800_000_000))
+    s = session(updated=0, row=SimpleNamespace(kind='chat', is_default=False, archived_at=1_800_000_000))
 
     with pytest.raises(ProfileError, match='archived profile cannot be the default'):
         asyncio.run(profiles_model.BenchmarkProfiles.set_default(3))
@@ -240,9 +244,9 @@ def test_the_router_answers_a_conflict_with_409(monkeypatch):
     app = FastAPI()
     app.include_router(profiles_router.router)
     app.dependency_overrides[get_admin_user] = lambda: SimpleNamespace(id='admin-1')
-    entry = SimpleNamespace(profile=SimpleNamespace(profile_id=3))
+    entry = SimpleNamespace(profile=SimpleNamespace(profile_id=3, kind='chat'))
 
-    async def no_profile(name):
+    async def no_profile(name, *, kind='chat'):
         return None
 
     async def existing(name):
