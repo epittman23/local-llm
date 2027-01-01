@@ -1,6 +1,6 @@
 {
 	"_comment": "biome findings allowed per file and rule; may only shrink. See .github/scripts/lint_ratchet.py.",
-	"total": 625,
+	"total": 621,
 	"counts": {
 		"apps/web/biome.jsonc": {
 			"lint/suspicious/useBiomeIgnoreFolder": 1
@@ -542,14 +542,10 @@
 			"lint/suspicious/noArrayIndexKey": 1
 		},
 		"apps/web/src/routes/chat/InputMenus.tsx": {
-			"lint/a11y/noLabelWithoutControl": 2,
 			"lint/suspicious/noExplicitAny": 4
 		},
 		"apps/web/src/routes/chat/MessageActions.tsx": {
 			"lint/correctness/useExhaustiveDependencies": 5
-		},
-		"apps/web/src/routes/chat/ModelSelector.tsx": {
-			"lint/suspicious/noArrayIndexKey": 1
 		},
 		"apps/web/src/routes/chat/ServerDialogs.tsx": {
 			"lint/correctness/useExhaustiveDependencies": 1,
