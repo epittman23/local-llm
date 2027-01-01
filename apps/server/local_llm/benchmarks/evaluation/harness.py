@@ -220,13 +220,19 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     """
     from local_llm import main
     from local_llm.models.config import Config
+    from local_llm.models.models import Models
     from local_llm.routers.openai import get_openai_connection
     from local_llm.utils.misc import merge_model_params
     from local_llm.utils.models import get_all_models
 
     request = _request_for(source, user)
-    if not request.app.state.MODELS:
-        await get_all_models(request, user=user)
+    # The model list is a cache: after a serve swaps the model it can still name
+    # the old one, so a missing entry or base is looked up in a fresh list first.
+    models = request.app.state.MODELS
+    stored = await Models.get_model_by_id(model_entry)
+    base_model = stored.base_model_id if stored else None
+    if model_entry not in models or (base_model and base_model not in models):
+        await get_all_models(request, refresh=True, user=user)
     if model_entry not in request.app.state.MODELS:
         raise HarnessRefused(f"no model '{model_entry}' in the app; create it under Workspace > Models")
 

@@ -121,7 +121,9 @@ def app_with(monkeypatch):
     """prepare() against a fake app: models, one connection URL, the code interpreter settings, a ready sandbox."""
     from local_llm import main
     from local_llm.models.config import Config
+    from local_llm.models.models import Models
     from local_llm.routers import openai as openai_router
+    from local_llm.utils import models as models_util
 
     state = {
         'models': {'coder': {'id': 'coder', 'info': {}}, 'qwen25c': {'id': 'qwen25c', 'urlIdx': 1}},
@@ -134,10 +136,24 @@ def app_with(monkeypatch):
         'defaults': {},
         # The fake app's `state.sandbox`: a FakeSandbox, None, or _NO_SANDBOX for an app that never set one.
         'sandbox': FakeSandbox(),
+        # What the connections list when asked again, if not what the cache holds.
+        'fresh': None,
+        'refreshes': 0,
     }
 
+    async def refresh(request, refresh=False, user=None):
+        assert refresh  # without it, the stored copy can come back
+        state['refreshes'] += 1
+        if state['fresh'] is not None:
+            request.app.state.MODELS = state['fresh']
+
+    async def stored(model_id):
+        return state['entry'] if model_id == 'coder' else None
+
     async def resolve(request, model_id, model_item, user):
-        return state['models'][model_id], state['entry'], None, state['missing_base']
+        models = request.app.state.MODELS
+        base = state['entry'].base_model_id if state['entry'] else None
+        return models[model_id], state['entry'], None, state['missing_base'] or bool(base and base not in models)
 
     async def connection(idx):
         return state['url'], 'key', state['api_config']
@@ -153,6 +169,8 @@ def app_with(monkeypatch):
     monkeypatch.setattr(Config, 'get_many', get_many)
     monkeypatch.setattr(Config, 'get', get)
     monkeypatch.setattr(harness, '_request_for', lambda source, user: source)
+    monkeypatch.setattr(models_util, 'get_all_models', refresh)
+    monkeypatch.setattr(Models, 'get_model_by_id', stored)
 
     def prepare(model='coder', time_limit_s=None):
         app_state = SimpleNamespace(MODELS=state['models'])
@@ -169,6 +187,46 @@ def test_a_local_entry_is_accepted(app_with):
     hctx = prepare()
 
     assert (hctx['model_entry'], hctx['base_model'], hctx['port']) == ('coder', 'qwen25c', PORT)
+
+
+def _listed(*ids, base='qwen25c'):
+    models = {i: {'id': i, 'urlIdx': 1} for i in ids}
+    return {**models, 'coder': {'id': 'coder', 'info': {'base_model_id': base}}}
+
+
+@pytest.mark.parametrize('stale', [_listed('old'), {'old': {'id': 'old', 'urlIdx': 1}}], ids=['base', 'entry'])
+def test_a_stale_model_list_is_read_again_before_an_entry_is_refused(app_with, stale):
+    # A serve swapped the model since the app last read its connections.
+    state, prepare = app_with
+    state.update(models=stale, fresh=_listed('qwen25c'))
+
+    assert prepare()['base_model'] == 'qwen25c'
+    assert state['refreshes'] == 1
+
+
+def test_an_entry_moved_to_another_base_is_looked_up_by_its_stored_base(app_with):
+    # The list still shows the entry on `old`, which it also still holds.
+    state, prepare = app_with
+    state.update(models=_listed('old', base='old'), fresh=_listed('qwen25c'))
+
+    assert prepare()['base_model'] == 'qwen25c'
+    assert state['refreshes'] == 1
+
+
+def test_an_entry_is_refused_when_the_fresh_list_lacks_its_base_too(app_with):
+    state, prepare = app_with
+    state.update(models=_listed('old'), fresh=_listed('other'))
+
+    with pytest.raises(harness.HarnessRefused, match='base model'):
+        prepare()
+    assert state['refreshes'] == 1
+
+
+def test_a_list_that_has_the_entry_and_its_base_is_not_read_again(app_with):
+    state, prepare = app_with
+    state['models'] = _listed('qwen25c')
+    prepare()
+    assert state['refreshes'] == 0
 
 
 def test_the_time_limit_is_the_runs_else_the_environments_else_15_minutes(app_with, monkeypatch):
