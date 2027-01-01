@@ -109,7 +109,7 @@ describe('ModelsPage counts and empty states', () => {
 	});
 
 	it('keeps the old list at full contrast while a search loads, and says it is updating (COL-2)', async () => {
-		let answer: (value: { items: ReturnType<typeof model>[]; total: number }) => void = () => {};
+		let answer: ((value: { items: ReturnType<typeof model>[]; total: number }) => void) | undefined;
 		vi.mocked(getModelItems).mockImplementation(async (_t, query) =>
 			query
 				? new Promise((resolve) => {
@@ -131,7 +131,9 @@ describe('ModelsPage counts and empty states', () => {
 		expect(screen.getByText('Coder')).toBeVisible();
 		expect(document.getElementById('model-list')?.className).not.toMatch(/opacity/);
 
-		answer({ items: [model('tutor', 'Statistics tutor', true)], total: 1 });
+		// The line can show before the request goes out, and only the request sets `answer`.
+		await waitFor(() => expect(answer).toBeDefined());
+		answer?.({ items: [model('tutor', 'Statistics tutor', true)], total: 1 });
 		await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 of 2 models'));
 		expect(rows()).not.toHaveAttribute('aria-busy');
 	});
