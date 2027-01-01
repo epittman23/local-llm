@@ -14,9 +14,9 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   eight tabs, and Server is a sidebar row of its own. Four points were put to
   the owner as open beside the mockup, and the approval changed none of them:
   Server is in the sidebar by default, not under More; tests, retrieval runs
-  and searches run one at a time, so none skews another's timings; a report may compare setups from different groups (local chat, local
-  bare, OpenRouter) with a warning and without speed, though their results are
-  never pooled; and starting a search asks to stop the served model, where a
+  and searches run one at a time, so none skews another's timings; a report may
+  compare setups from different groups (local chat, local bare, OpenRouter) with
+  a warning and without speed, though their results are never pooled; and starting a search asks to stop the served model, where a
   pre-screen is refused today. The pages are planned, not built.
 - **2026-12-31** (`/compact`): **A chat can be compacted by hand** (owner
   request), with `/compact` in the message box. It keeps the last question
