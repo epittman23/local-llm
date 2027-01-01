@@ -7,6 +7,24 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (chat harness): **A benchmark item answered through the app is
+  offered what a chat offers** (phase 2 of [the plan](plans/benchmarks.md)):
+  every builtin tool but the web, image, `ask_user`, `timer`, `notify`,
+  automation and calendar tools, plus skills, memory, sub-agents and both
+  sandbox images. Until now it had the sandbox's four code tools on the `data`
+  image. Items run as `lllm-benchmark`, an account that owns nothing and cannot
+  sign in, so a result no longer depends on the notes and chats of whoever
+  started it. What is shared with everyone is not shared with that account.
+  Three things differ from the design. The first harness run
+  creates the account, because a row added by a migration would be a fresh
+  install's first user and take the admin role from the owner. `timer` is left
+  out, because it would call the model after the item, outside the check on
+  where requests go, and so are the image tools, whose engine may be a cloud
+  one. And the account is emptied before and after every item, not
+  once per run, because one item's notes or memories could answer the next.
+  `delegate_task` was to be dropped if it failed under a `temporary:` chat; it
+  works there, in the foreground, and stays. Harness results from before are
+  kept under their own shas and are not comparable with new ones.
 - **2027-01-01** (Benchmarks layout): **The layout of the Benchmarks section
   and the Server page is approved** (owner decision; phase 1 of
   [the plan](plans/benchmarks.md)), from a clickable mockup with invented data

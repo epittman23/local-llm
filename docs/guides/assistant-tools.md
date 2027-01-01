@@ -256,9 +256,8 @@ request offers from one access-filtered skills query, with no chat lookup:
   call `view_skill`, so only the entry's skills and the chips are offered,
   in whole. Ids a request carries do not count then, so the wide set is
   never pasted in whole. The same holds for a request that sends its own
-  `tools`, and for one whose metadata sets `offer_all_skills: False`: the
-  benchmark harness does, so a run never depends on the user's skill
-  library.
+  `tools`, and for one whose metadata sets `offer_all_skills: False`
+  (the benchmark harness did until 2027-01-01; nothing does now).
 - **`view_skill(id, path?)`** loads only what this request offered: any
   other id is "not available in this chat", and the read access check still
   applies. Without `path` it returns the name, the `SKILL.md` text and the

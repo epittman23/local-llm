@@ -25,6 +25,7 @@ from local_llm.internal.db import Base, get_async_db_context
 from local_llm.models.access_grants import AccessGrantModel, AccessGrants
 from local_llm.models.groups import Groups
 from local_llm.models.users import User, UserModel, UserResponse, Users
+from local_llm.utils.benchmark_account import reader_id
 from local_llm.utils.sql_like import LIKE_ESCAPE, like_contains
 
 log = logging.getLogger(__name__)
@@ -224,6 +225,8 @@ class SkillsTable:
                 stmt = stmt.filter(Skill.id.in_(ids))
 
             if user_id is not None:
+                # A benchmark item is offered the skills of the admin who started the run.
+                user_id = reader_id(user_id)
                 user_group_ids = {group.id for group in await Groups.get_groups_by_member_id(user_id, db=db)}
                 stmt = AccessGrants.has_permission_filter(
                     db=db,

@@ -78,6 +78,7 @@ from local_llm.utils.access_control import has_connection_access, has_permission
 from local_llm.utils.access_control.files import get_owner_accessible_folder_files
 from local_llm.utils.access_control.folders import has_folder_access
 from local_llm.utils.ask_user import stage_ask_user_tool_calls
+from local_llm.utils.benchmark_account import is_benchmark_user
 from local_llm.utils.chat import generate_chat_completion
 from local_llm.utils.chat_id import is_saved_chat_id
 from local_llm.utils.context_compaction import (
@@ -2835,7 +2836,10 @@ async def _run_inlet_filters(request, form_data: dict, user, model: dict, metada
 
 async def _may_use_feature(user, feature_key: str) -> bool:
     # features is client-supplied; re-check the permission the native FC path enforces.
-    return getattr(user, 'role', None) == 'admin' or await has_permission(
+    # The benchmark account stands in for an admin's chat (utils/benchmark_account.py).
+    if getattr(user, 'role', None) == 'admin' or is_benchmark_user(getattr(user, 'id', None)):
+        return True
+    return await has_permission(
         getattr(user, 'id', ''),
         f'features.{feature_key}',
         await Config.get('user.permissions'),
@@ -3528,8 +3532,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     )
 
     # view_skill is offered only with builtin tools, and not when the caller gave its own `tools`. A caller that
-    # sets `offer_all_skills: False` (the benchmark harness, which must not depend on the user's skill library and
-    # cuts view_skill from its tools) gets only the entry's skills and the chips, in whole.
+    # sets `offer_all_skills: False` (none does since the benchmark harness offers a chat's skills) gets only the
+    # entry's skills and the chips, in whole.
     offers_view_skill = use_builtin_tools and payload_tools is None and metadata.get('offer_all_skills') is not False
     # The ids a request carries (a sub-agent's, a timer's, an approval's) are its parent's offered set. Without
     # view_skill everything offered goes in whole, so then they don't count: only the entry's skills and the

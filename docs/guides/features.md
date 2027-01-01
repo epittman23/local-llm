@@ -650,21 +650,23 @@ sequenceDiagram
     L-->>R: answer and llama.cpp timings
   else harness_model set
     R->>H: prepare(model entry, port)
-    H->>C: sandbox manager ready and data image digest
+    H->>C: sandbox manager ready and both image digests
     H-->>R: HarnessRefused if the entry is not served by this llama-server, streams off, legacy calling, max_completion_tokens, or the sandbox is not ready
     R->>H: ask(item prompt)
+    H->>DB: empty the benchmark account, grant it the entry
     H->>P: process_chat_payload with the item's own temporary chat id and native calling
-    P-->>H: tools offered
-    H->>P: tools cut to the engine's code tools, then generate_chat_completion
+    P-->>H: a chat's tools, less the web and those that reach past the item
+    H->>P: generate_chat_completion
     loop at most 8 tool rounds, driven by process_chat_response
       P->>G: upstream request
       G->>L: sent only if its host is 127.0.0.1 on the served port
       L-->>P: streamed reply, maybe a tool call
-      P->>C: bash, view, write_file or str_replace in the item's sandbox on the data image
+      P->>C: a code tool in the item's sandbox, or another tool in the app
       C-->>P: the tool's result
     end
     P-->>H: assistant message
     H->>C: release the item's ephemeral sandbox
+    H->>DB: empty the benchmark account again
     H-->>R: text after the last code run, full output, harness_stats
     R->>R: spec read from the first upstream request, its sha is harness_sha
     R-->>T: run stops if the spec changes between items
@@ -681,11 +683,12 @@ A Tests run measures either the bare model or the assistant as deployed.
 - **Harness mode.** With `harness_model` set to a Workspace model entry,
   `benchmarks/evaluation/harness.py` sends each item through the chat
   pipeline above: the entry's system prompt and params, native function
-  calling, and the code interpreter on the sandbox. Each item gets its own `temporary:`
-  chat id, so no chat, title or memory is written, and the tools offered
-  are cut to the code tools: `bash`, `view`, `write_file` and
-  `str_replace`, run on the `data` image in an ephemeral sandbox released
-  when the item ends. It measures the assistant.
+  calling, and the builtin tools, skills and sub-agents a chat offers, less the web,
+  images and the tools that wait for a person or reach past the item. Each item gets
+  its own `temporary:` chat id and an ephemeral sandbox released when the item
+  ends, and runs as an account that owns nothing, emptied before and after it
+  ([benchmarks guide](benchmarks.md#through-the-app-harness-mode)). It
+  measures the assistant.
 
 What keeps a harness result trustworthy:
 
@@ -693,14 +696,14 @@ What keeps a harness result trustworthy:
   `llama-server` being measured, its base model is missing, it turns
   streaming off, uses legacy function calling or sets
   `max_completion_tokens`, or the sandbox is not ready: no manager, not
-  ready, or no known `data` image digest.
+  ready, or an image with no known digest.
 - **Every upstream request is checked** (`utils/upstream_trace.py`): one
   bound for anywhere but `127.0.0.1:<port>` is stopped before it is sent,
   and nothing is recorded.
 - **The run is fingerprinted.** `harness_sha` is a sha of what every item
   shares, read back from the first request actually sent upstream (the
   entry, the system message, the tools, every param, the 8-round limit),
-  plus the engine and, on the sandbox, the `data` image's digest.
+  plus the engine, the skills offered and both sandbox images' digests.
   It sits beside `system_sha` as a grouping key, and a run whose request
   changes between items stops. Like the system prompt, it is not part of
   `config_id`.

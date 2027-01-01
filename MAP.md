@@ -324,7 +324,7 @@ fork's pre-import history is kept read-only at
   keeps a text file's saved edits as versions, `/files/{id}/versions`), `models/` (DB
   models, including `models/benchmarks/`), `internal/` + `migrations/`
   (Alembic DB migrations), `retrieval/` (RAG), `socket/` (websocket/
-  real-time), `tools/`, `tasks.py`, `utils/` (`utils/skill_files.py` checks a skill's file paths and limits, parses `SKILL.md` frontmatter and reads an upload; `utils/web_push.py` encrypts, signs and sends a push, and `utils/push_notifications.py` decides which devices are told about a reply), `config.py`, `sandbox/`
+  real-time), `tools/`, `tasks.py`, `utils/` (`utils/skill_files.py` checks a skill's file paths and limits, parses `SKILL.md` frontmatter and reads an upload; `utils/web_push.py` encrypts, signs and sends a push, and `utils/push_notifications.py` decides which devices are told about a reply; `utils/benchmark_account.py` is the empty account benchmark items run as), `config.py`, `sandbox/`
   (the per-chat microVM sandbox, the code interpreter: its core types, the `SandboxBackend` protocol, the fixed limits,
   command wrapping and output capping, the in-memory `FakeBackend` for
   tests, the `SandboxManager` (per-chat lifecycle, slots, sweeps), and

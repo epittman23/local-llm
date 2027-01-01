@@ -3,8 +3,8 @@
 The runner's bare mode (runner.ask) sends an item straight to llama-server,
 so it measures the model. This mode sends it the way a chat does: through a
 Workspace model entry, with that entry's system prompt and params, and with
-the code interpreter on the sandbox engine (its `data` image). It measures
-the assistant as deployed. The design, and the owner's decisions behind each
+the code interpreter on the sandbox engine. It measures the assistant as
+deployed. The design, and the owner's decisions behind each
 rule below, are in docs/plans/benchmarks-through-the-app.md (D1-D8).
 
 The pipeline was built for a browser, so this module drives it by hand:
@@ -17,10 +17,16 @@ The pipeline was built for a browser, so this module drives it by hand:
     id and a message id; builtin tools are only offered with a session id.
     A `temporary:` chat id writes no chat row, and a synthetic session id
     never reaches a browser, because the sandbox engine needs no event caller.
-  * The pipeline offers about a dozen builtin tools. Some browse the user's
-    notes, chats and knowledge, and ask_user would pause the reply and lose
-    the answer. The tool list is cut down to the sandbox's code tools (D3):
-    bash, view, write_file and str_replace.
+  * An item is offered the builtin tools a chat with the entry offers,
+    skills, memory and sub-agents included, but for a short list that waits
+    for a person, reads the live web or reaches past the item (utils/tools.py
+    BENCHMARK_EXCLUDED_TOOLS). The entry's own Workspace tools, MCP servers
+    and filters are not offered. Until 2027-01 it was the sandbox's four
+    code tools alone (D3).
+  * Those tools read the user's own notes, chats and memories, so an item
+    runs as an account that owns nothing (utils/benchmark_account.py),
+    emptied before and after each item: what one item saved must not reach
+    the next.
   * On the sandbox engine each item gets its own ephemeral sandbox (its own
     `temporary:` chat id), released as soon as the item ends, so the next
     item starts clean and no idle sandbox holds a slot.
@@ -38,6 +44,7 @@ than file the two under one key.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -55,6 +62,12 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 from local_llm.env import float_env
+from local_llm.utils.benchmark_account import (
+    BENCHMARK_USER_ID,
+    ensure_benchmark_user,
+    reading_as,
+    reset_benchmark_user,
+)
 from local_llm.utils.upstream_trace import tracing
 
 log = logging.getLogger(__name__)
@@ -113,15 +126,17 @@ def cut_off(tokens: int | None) -> str:
     return f'the answer was cut off at the context window{after}'
 
 
-#: The only tools offered to the model (D3), per code interpreter engine: the
-#: ones utils/tools.py's _code_interpreter_tools offers on that engine, which
-#: only the sandbox has.
+#: The tools an item must be offered, per code interpreter engine: the code
+#: tools, without which the entry cannot be measured as an assistant that runs
+#: code. The rest of what a chat offers comes with them.
 ENGINE_TOOLS = {
     'sandbox': ('bash', 'view', 'write_file', 'str_replace'),
 }
-#: The sandbox image every harness item runs on: tools/builtin.py's
-#: _sandbox_session pins it for a harness request, and its digest is in the spec.
+#: The image sandbox-era specs name (spec_from_request): until 2027-01 every
+#: item ran on it, whatever image the model asked for.
 SANDBOX_IMAGE = 'data'
+#: The images an item may run on now, as in a chat. Both digests are in the spec.
+SANDBOX_IMAGES = ('data', 'web')
 #: A deadline on the release of an item's ephemeral sandbox, in seconds. It
 #: cannot cut short a destroy already under way (Kata bounds that at
 #: DESTROY_TIMEOUT_S, 60 s), so a release can take about 2 minutes.
@@ -172,8 +187,9 @@ class HarnessAnswer:
 def _request_for(source: Request, user) -> Request:
     """A synthetic internal request, as utils/subagents.py builds one.
 
-    `internal` drops the subagent and memory-writing tools and the chat
-    finished events; the tool-round cap stops a runaway tool loop.
+    `internal` drops the chat finished events, and `benchmark_chat` keeps
+    the sub-agent and memory-writing tools that `internal` would drop too; the
+    tool-round cap stops a runaway tool loop.
     """
     from local_llm.utils.auth import create_token
 
@@ -195,10 +211,12 @@ def _request_for(source: Request, user) -> Request:
     request.state.enable_api_keys = False
     request.state.internal = True
     request.state.max_tool_call_iterations = MAX_TOOL_ROUNDS
-    # Read by tools/builtin.py: files written to /workspace/outputs are listed
-    # in the tool result but stored nowhere, and every sandbox call runs on
-    # the `data` image.
+    # Read by tools/builtin.py (files written to /workspace/outputs are listed
+    # in the tool result but stored nowhere) and utils/tools.py (the tools left
+    # out); an item's sub-agents get it too.
     request.state.benchmark_harness = True
+    # This request alone: its sub-agents may not delegate further.
+    request.state.benchmark_chat = True
     return request
 
 
@@ -215,8 +233,12 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     a result answered by OpenRouter but filed under a local config_id, a
     fallback model standing in for a missing base model, a non-streaming
     entry that never runs code, an engine with no code tools, a sandbox that
-    cannot start or whose `data` image has no known digest for the spec to
+    cannot start or one of whose images has no known digest for the spec to
     name.
+
+    `user` is the admin who started the run: the entry is resolved with their
+    access, and the items are offered the skills they can read. The items
+    themselves run as the benchmark account (ask).
     """
     from local_llm import main
     from local_llm.models.config import Config
@@ -225,7 +247,11 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     from local_llm.utils.misc import merge_model_params
     from local_llm.utils.models import get_all_models
 
-    request = _request_for(source, user)
+    try:
+        account = await ensure_benchmark_user()
+    except RuntimeError as exc:
+        raise HarnessRefused(str(exc)) from exc
+    request = _request_for(source, account)
     # The model list is a cache: after a serve swaps the model it can still name
     # the old one, so a missing entry or base is looked up in a fresh list first.
     models = request.app.state.MODELS
@@ -288,12 +314,18 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     if reason:
         raise HarnessRefused(f'the sandbox is not ready: {reason}')
     # Read after ready(), which is where the backend learns the image ids.
-    if not manager.image_digest(SANDBOX_IMAGE):
-        raise HarnessRefused(f"the sandbox's {SANDBOX_IMAGE} image has no known digest, so the spec cannot name it")
+    for image in SANDBOX_IMAGES:
+        if not manager.image_digest(image):
+            raise HarnessRefused(f"the sandbox's {image} image has no known digest, so the spec cannot name it")
 
     return {
         'request': request,
-        'user': user,
+        'user': account,
+        # The admin whose skills are offered, and the mark of a context whose
+        # items are offered what a chat offers (spec_from_request).
+        'started_by': user.id,
+        'features': await _chat_features(),
+        'file_context': await _file_context(model),
         'model_entry': model_entry,
         'base_model': base_id,
         'model': model,
@@ -304,6 +336,78 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
         'tools': ENGINE_TOOLS[engine],
         # The sandbox engine's manager.
         'sandbox': manager,
+    }
+
+
+async def _chat_features() -> dict:
+    """An item's feature switches: code always, memory as the server has it, and never the web or images
+    (BENCHMARK_EXCLUDED_TOOLS says why)."""
+    from local_llm.models.config import Config
+
+    features = {'code_interpreter': True}
+    if await Config.get('memories.enable'):
+        features['memory'] = True
+    return features
+
+
+async def _file_context(model: dict) -> str:
+    """How a chat with this entry reads a file attached to it: `whole_file`, `retrieval`, or `none`.
+
+    No item attaches one yet; it is recorded so that runs which do can be
+    told apart by it (docs/plans/benchmarks.md, phase 15).
+    """
+    from local_llm.models.config import Config
+
+    meta = (model.get('info') or {}).get('meta') or {}
+    capabilities = meta.get('capabilities') or {}
+    if not (capabilities.get('file_upload', True) and capabilities.get('file_context', True)):
+        return 'none'
+    if meta.get('defaultUploadContext') == 'full' or await Config.get('rag.full_context', False):
+        return 'whole_file'
+    return 'retrieval'
+
+
+async def _fresh_account(hctx: dict):
+    """The benchmark account emptied for an item, able to read what the entry attaches.
+
+    The grants name the entry (which covers the files attached to it), its
+    knowledge bases and its notes, and nothing else of the owner's. Emptying
+    the account removes them again.
+    """
+    from local_llm.models.access_grants import AccessGrants
+
+    account = await reset_benchmark_user()
+    meta = (hctx['model'].get('info') or {}).get('meta') or {}
+    readable = [('model', hctx['model_entry'])]
+    for item in meta.get('knowledge') or []:
+        if not isinstance(item, dict):
+            continue
+        kind = {'collection': 'knowledge', 'note': 'note'}.get(str(item.get('type')))
+        if kind and item.get('id'):
+            readable.append((kind, item['id']))
+    for kind, resource_id in readable:
+        await AccessGrants.grant_access(kind, resource_id, 'user', account.id, 'read')
+    return account
+
+
+async def _subagent_spec() -> dict:
+    """The sub-agent settings that shape an item's requests. Read for every item: a change mid-run stops the run."""
+    from local_llm.utils.subagents import request_settings
+
+    settings = await request_settings()
+    return {'system_sha': _sha(settings.pop('system')), **settings}
+
+
+async def _skill_shas(skill_ids: list[str]) -> dict[str, str]:
+    """What each offered skill says, by id: a sha of its SKILL.md and its files."""
+    from local_llm.models.skills import SkillFiles, Skills
+
+    if not skill_ids:
+        return {}
+    files = await SkillFiles.list_files_by_skill_ids(skill_ids)
+    return {
+        skill.id: _sha([skill.content or '', sorted((f.path, f.sha256) for f in files.get(skill.id, []))])
+        for skill in await Skills.get_skills(ids=skill_ids)
     }
 
 
@@ -356,6 +460,10 @@ def _engine(hctx: dict) -> str:
 def spec_from_request(hctx: dict, body: dict) -> dict:
     """The part of the first upstream request every item shares: what the harness sha names.
 
+    A context from prepare() gives the keys in _chat_spec. One without them
+    (only a test builds it) gives the spec of its era, as below, so the shas
+    earlier runs are filed under can still be computed and pinned.
+
     A Jupyter spec (only a context naming the `jupyter` engine gives one now,
     see _engine) has the same keys and values it had before the sandbox engine,
     so every Jupyter-era sha still names its stored runs. A sandbox spec
@@ -367,8 +475,8 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
     rather than file both images under one sha.
 
     Raises:
-        HarnessRefused: On the sandbox engine, the `data` image's digest is
-            unknown, on any item.
+        HarnessRefused: On the sandbox engine, an image's digest is unknown,
+            on any item.
     """
     system = ''.join(
         m.get('content', '') if isinstance(m.get('content'), str) else json.dumps(m.get('content'))
@@ -392,7 +500,9 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
         'max_tool_rounds': MAX_TOOL_ROUNDS,
         'tool_approval_mode': 'full',
     }
-    if engine == 'sandbox':
+    if 'started_by' in hctx:
+        spec.update(_chat_spec(hctx, tools))
+    elif engine == 'sandbox':
         manager = hctx.get('sandbox')
         # The backend's last-seen id of the image, read for every item. An
         # unknown one ('') stops the run on any item, the first included,
@@ -403,6 +513,29 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
                 f"the sandbox's {SANDBOX_IMAGE} image has no known digest, so the spec cannot name it; the run stops"
             )
         spec['sandbox_image'] = digest
+    return spec
+
+
+def _chat_spec(hctx: dict, tools: list[str]) -> dict:
+    """What a spec says since an item is offered what a chat offers: the features, the skills, both images, the
+    account, how the entry reads attached files, and what its sub-agents are sent. `tools` is every tool offered."""
+    manager = hctx.get('sandbox')
+    images = {image: manager.image_digest(image) if manager is not None else '' for image in SANDBOX_IMAGES}
+    unknown = [image for image, digest in images.items() if not digest]
+    if unknown:
+        raise HarnessRefused(
+            f"the sandbox's {' and '.join(unknown)} image has no known digest, so the spec cannot name it; "
+            'the run stops'
+        )
+    spec = {
+        'features': sorted(hctx['features']),
+        'skills': hctx.get('skills') or {},
+        'sandbox_images': images,
+        'user': BENCHMARK_USER_ID,
+        'file_context': hctx['file_context'],
+    }
+    if 'delegate_task' in tools:
+        spec['subagents'] = hctx.get('subagents')
     return spec
 
 
@@ -445,7 +578,7 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
         'stream': True,
         # At the top level, where they win over the entry's own params.
         'temperature': 0,
-        'features': {'code_interpreter': True},
+        'features': dict(hctx.get('features') or {'code_interpreter': True}),
         'params': {'function_calling': 'native'},
     }
     model_info_params = await main._merge_chat_params(form_data, model_info)
@@ -467,9 +600,6 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
         'assistant_message_id': None,
         # Needed for builtin tools to be offered at all; never a browser.
         'session_id': f'benchmark-{uuid.uuid4().hex}',
-        # Only the entry's skills, in whole: a run must not depend on the user's skill library, and view_skill is
-        # cut from the tools below.
-        'offer_all_skills': False,
         'automation_id': None,
         'folder_id': None,
         'filter_ids': [],
@@ -498,8 +628,7 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
             errors.append(error.get('content', str(error)) if isinstance(error, dict) else str(error))
 
     async def no_caller(event: dict):
-        # Only client-side tools call back into a browser, and the tool list
-        # is cut down to the sandbox's; the sandbox engine never does.
+        # Only client-side tools call back into a browser, and none is offered.
         return {'error': 'no browser is attached to a benchmark request'}
 
     try:
@@ -510,10 +639,8 @@ async def _run_pipeline(hctx: dict, prompt: str, errors: list[str]) -> dict | No
                 f"'{hctx['model_entry']}' was not offered {', '.join(offered)}; "
                 'check its builtin tools and code interpreter capability'
             )
-        metadata['tools'] = {name: tools[name] for name in offered}
-        form_data['tools'] = [
-            t for t in form_data.get('tools') or [] if (t.get('function') or {}).get('name') in offered
-        ]
+        if 'offered_skills' in hctx:
+            hctx['offered_skills'].extend(metadata.get('skill_ids') or [])
 
         response = await generate_chat_completion(request, form_data, user)
         if isinstance(response, JSONResponse) and response.status_code >= 400:
@@ -559,6 +686,14 @@ async def _release(hctx: dict, chat_id: str) -> None:
         )
 
 
+async def _empty_account() -> None:
+    """Delete what the item left; a failure is logged, since the next item empties the account before it starts."""
+    try:
+        await reset_benchmark_user()
+    except Exception:
+        log.warning('the benchmark account could not be emptied after an item', exc_info=True)
+
+
 async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     """One item through the pipeline, graded text and all, or an error.
 
@@ -575,16 +710,26 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     errors: list[str] = []
     finish: list[str] = []
     timed_out = False
-    t0 = time.monotonic()
     port = hctx['port']
     chat_id = _item_chat_id()
+    skills: list[str] = []
+    starter = hctx.get('started_by')
+    if starter is not None:
+        hctx = {**hctx, 'user': await _fresh_account(hctx)}
+    t0 = time.monotonic()
     try:
         # A request to anywhere else is stopped before it is sent, so neither
         # the item nor the entry's system prompt reaches that host.
-        with tracing(allow=lambda url: is_local_target(url, port)) as trace:
+        with (
+            tracing(allow=lambda url: is_local_target(url, port)) as trace,
+            reading_as(starter) if starter is not None else contextlib.nullcontext(),
+        ):
             try:
                 assistant = await asyncio.wait_for(
-                    _run_pipeline({**hctx, 'chat_id': chat_id, 'finish': finish}, prompt, errors), hctx['timeout']
+                    _run_pipeline(
+                        {**hctx, 'chat_id': chat_id, 'finish': finish, 'offered_skills': skills}, prompt, errors
+                    ),
+                    hctx['timeout'],
                 )
             except HarnessRefused:
                 raise
@@ -601,6 +746,8 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     finally:
         if _engine(hctx) == 'sandbox':
             await _release(hctx, chat_id)
+        if starter is not None:
+            await _empty_account()
 
     if not trace.requests:
         if errors and not await _server_alive(hctx['port']):
@@ -633,9 +780,14 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
         )
 
     try:
-        first = json.loads(trace.requests[0][1])
+        bodies = [json.loads(body) for _url, body in trace.requests]
     except (ValueError, TypeError) as exc:
-        raise HarnessRefused(f'the first upstream request is not readable: {exc}') from exc
+        raise HarnessRefused(f'an upstream request is not readable: {exc}') from exc
+    # The item's own request, which carries the tools: a search query written
+    # for the entry's knowledge can go out before it.
+    first = next((body for body in bodies if body.get('tools')), bodies[0])
+    if starter is not None:
+        hctx = {**hctx, 'skills': await _skill_shas(skills), 'subagents': await _subagent_spec()}
     out.spec = spec_from_request(hctx, first)
 
     usage = (assistant or {}).get('usage') or {}

@@ -307,6 +307,17 @@ def _subagent_limits(config: dict) -> tuple[int, int, int | None, int | None]:
     )
 
 
+def _subagent_prompt(config: dict) -> str:
+    return str(config.get('subagents.system_prompt') or '').strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT
+
+
+async def request_settings() -> dict:
+    """The settings that shape what a sub-agent is sent and returns, for the benchmark harness's spec."""
+    config = await Config.get_many('subagents.max_iterations', 'subagents.max_output', 'subagents.system_prompt')
+    _, _, max_iterations, max_output = _subagent_limits(config)
+    return {'system': _subagent_prompt(config), 'max_iterations': max_iterations, 'max_output': max_output}
+
+
 async def _run_settings(metadata: dict, background: bool) -> dict:
     """What the sub-agent inherits from the parent's request.
 
@@ -354,6 +365,17 @@ def _share_parent_sandbox(child: Request, source: Request, parent_chat_id: str) 
     """
     outer = getattr(getattr(source, 'state', None), 'sandbox_chat_id', None)
     child.state.sandbox_chat_id = outer if type(outer) is str and outer else parent_chat_id
+
+
+def _inherit_benchmark(child: Request, source: Request) -> None:
+    """A benchmark item's sub-agent is held to the item's rules: its excluded tools, and outputs listed, not stored.
+
+    Not `benchmark_chat`, which marks the item's own request: with it the
+    sub-agent would be offered `delegate_task` again.
+    """
+    if getattr(getattr(source, 'state', None), 'benchmark_harness', False) is True:
+        child.state.benchmark_harness = True
+        child.state.harness_run_id = getattr(source.state, 'harness_run_id', None)
 
 
 def _select_files(metadata: dict, file_ids: list[str] | None) -> tuple[list, str | None]:
@@ -554,9 +576,7 @@ class _SubagentRun:
     def _completion_form(self) -> dict:
         run = self.run
         parent_system_prompt = run.get('system_prompt') or ''
-        subagent_system_prompt = (
-            str(self.config.get('subagents.system_prompt') or '').strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT
-        )
+        subagent_system_prompt = _subagent_prompt(self.config)
         form_data = {
             'model': run['model_id'],
             'messages': [
@@ -602,6 +622,7 @@ class _SubagentRun:
             child_request.state.subagent_inbox = self.chat_id
             child_request.state.subagent_parent = self.parent_chat_id
             _share_parent_sandbox(child_request, self.request, self.parent_chat_id)
+            _inherit_benchmark(child_request, self.request)
             try:
                 await mark_running(redis, self.chat_id)
                 await open_inbox(redis, self.chat_id)

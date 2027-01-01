@@ -1,7 +1,7 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
-> **Status: phase 1, the mockup, approved 2027-01-01; phases 2 to 15 are
-> planned, not built.** Written 2026-12-18 from the owner's answers of the
+> **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
+> harness, built 2027-01-01; phases 3 to 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -40,7 +40,7 @@ twice.
 | Piece | Today |
 |---|---|
 | The section | Eight tabs in workflow order: Serve, Live, Tests, Compare, Answers, Report, Tune, Pre-screen (#1053). The rework's phases 1 and 2 are built (#1192, #1225). |
-| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the sandbox's four code tools, local `llama-server` only) is reachable only through the API (`harness_model`). |
+| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, local `llama-server` only) is reachable only through the API (`harness_model`). |
 | Results | Compare and Report leave harness results out until they group by `harness_sha`; `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
 | Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
@@ -179,7 +179,26 @@ is free except where a phase names a dependency.
    both sandbox images, the `delegate_task` check under a `temporary:`
    parent, each entry's file-context setting (whole file or retrieval)
    recorded in the harness spec for phase 15, and a schema note. (Chat
-   mode phase 1.)
+   mode phase 1.) **Built 2027-01-01**, with these differences from the design:
+   - The account is created by the first harness run, not by a migration: the
+     first account on a fresh install becomes the admin.
+   - `timer` is left out too. It writes a chat and calls the model later,
+     outside the item and the check on where its requests go. So are the image
+     tools: their engine may be a cloud one, which that check does not see.
+   - `delegate_task` stays: a test runs one through the real pipeline. A
+     sub-agent asked for in the background runs while the item waits, and no
+     sub-agent can delegate further.
+   - The account is emptied before and after every item, not once per run: a
+     saved memory would change the system prompt and stop the run, and a saved
+     note could give a later item an earlier one's work.
+   - Model access goes by the account's id, not a grant: the served model
+     usually has no Workspace row, and only admins may use such a model. What
+     the entry attaches is readable through grants that last for the item.
+   - Skills are those the admin who started the run can read.
+   - What is shared with everyone is not shared with the account: an item could
+     otherwise write to a note shared for writing.
+   - Workspace tools, MCP servers and filters attached to an entry are not
+     offered; the phase covers the builtin tools.
 3. **Targets and result keys.** A `cloud` target for OpenRouter entries
    with its own routing check; Compare and Report group by `harness_sha`,
    target, Workspace entry and the reasoning effort a run used, so none of

@@ -1486,12 +1486,11 @@ caps as `bash` (Q25), so the next `bash` call never attaches them again.
   so one model mistake never refuses a whole harness run. `view`,
   `write_file` and `str_replace` record only the sandbox's failures, so a
   model that gives up after one is not scored as having made the mistake.
-  A harness request is internal, which drops the sub-agent tools
-  (`benchmarks/evaluation/harness.py`), so no sub-agent runs inside one.
-  Every sandbox call of a harness request runs on the `data` image
-  (`_sandbox_session` pins it, whatever `image` the call asks for, and a
-  `bash` call that named `web` is told so in its `stderr`), whose digest
-  the harness spec names, and each item's ephemeral sandbox is released
+  An item's sub-agents carry the flag too (`_inherit_benchmark` in
+  `utils/subagents.py`) and share its sandbox, as a chat's do.
+  A harness request runs on the image each call asks for (since 2027-01-01;
+  on `data` alone before), and the harness spec names both images' digests.
+  Each item's ephemeral sandbox is released
   (`SandboxManager.release`) as soon as the item ends
   ([benchmarks guide](benchmarks.md#through-the-app-harness-mode)).
   `_sandbox_session` notes each session's sandbox key in the harness's

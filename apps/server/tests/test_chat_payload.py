@@ -973,7 +973,7 @@ def test_a_caller_giving_its_own_tools_gets_no_manifest(monkeypatch):
 
 
 def test_a_request_that_opts_out_of_all_skills_gets_the_entry_skills_in_whole(monkeypatch):
-    # The benchmark harness's request: builtin tools on, `offer_all_skills: False`.
+    # Builtin tools on, `offer_all_skills: False` (the benchmark harness's request until 2027-01-01).
     form = {'messages': CHAT, 'skill_ids': ['sk-a']}
     metadata = {'session_id': 's', 'params': NATIVE, 'offer_all_skills': False}
     observed = _run(form, metadata, SKILLS_WORLD, SKILLS_MODEL, monkeypatch)
