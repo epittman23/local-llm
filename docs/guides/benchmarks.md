@@ -373,6 +373,10 @@ logged ("release of harness item ... failed or timed out"), and the idle
 reaper removes what it left. A destroy that succeeded after the 60 s may
 still be logged that way.
 
+A run reads the app's model list again when the entry or its base model is
+missing from it, because the list can still name the model served before. It
+refuses the entry only when the fresh list lacks it too.
+
 There is no switch on the Tests page yet (planned in PR 2 of
 [the plan](../plans/benchmarks-through-the-app.md)).
 

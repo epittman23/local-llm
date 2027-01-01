@@ -225,8 +225,13 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     from local_llm.utils.models import get_all_models
 
     request = _request_for(source, user)
-    if not request.app.state.MODELS:
-        await get_all_models(request, user=user)
+    # The model list is a cache: after a serve swaps the model it can still name
+    # the old one, so a missing entry or base is looked up in a fresh list first.
+    models = request.app.state.MODELS
+    listed = models.get(model_entry) or {}
+    base_model = (listed.get('info') or {}).get('base_model_id')
+    if not listed or (base_model and base_model not in models):
+        await get_all_models(request, refresh=True, user=user)
     if model_entry not in request.app.state.MODELS:
         raise HarnessRefused(f"no model '{model_entry}' in the app; create it under Workspace > Models")
 
