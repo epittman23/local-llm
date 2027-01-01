@@ -153,15 +153,17 @@ describe('ServeModelDialog (#1240)', () => {
 	it('warns about each running job and confirms stopping them on Serve now (decisions 4 and 6)', async () => {
 		api.previewSwitch.mockResolvedValue({
 			current: { profile: 'qwen4', model: 'qwen4-35b-a3b' },
-			jobs: ['tests', 'tune', 'prescreen'],
+			jobs: ['tests', 'tune', 'prescreen', 'retrieval'],
 			blocked: null
 		});
 		show();
 		expect(await screen.findByText('The Tests run on qwen4-35b-a3b will stop.')).toBeVisible();
 		expect(screen.getByText('The Tune sweep will stop; it can be resumed from the Tune page.')).toBeVisible();
 		expect(screen.getByText('The pre-screen will stop.')).toBeVisible();
+		expect(screen.getByText('The retrieval job will stop; the setups it has finished are kept.')).toBeVisible();
 		fireEvent.click(screen.getByRole('button', { name: 'Serve now' }));
-		await waitFor(() => expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', ['tests', 'tune', 'prescreen']));
+		const confirmed = ['tests', 'tune', 'prescreen', 'retrieval'];
+		await waitFor(() => expect(api.switchServe).toHaveBeenCalledWith('t', 'ling3', confirmed));
 	});
 
 	it('offers no Serve now when something else holds the server, and keeps the reason behind Details', async () => {
