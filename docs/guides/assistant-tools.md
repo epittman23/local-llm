@@ -95,8 +95,9 @@ Since 2026-10-24 knowledge bases use:
 | Embeddings | `BAAI/bge-m3` | about 2.2 GB | multilingual, 1024 dimensions, up to 8,192 tokens |
 | Reranker | `BAAI/bge-reranker-v2-m3` | about 2.2 GB | a cross-encoder that scores each candidate passage against the query |
 
-They replace `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions,
-English only, about 0.1 GB) with no reranker. Both run on the CPU (torch is
+They replaced `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions,
+English only, about 0.1 GB) with no reranker. A fresh database starts on
+`bge-m3` too since 2027-01-01, but with no reranker and hybrid search off until they are set. Both run on the CPU (torch is
 the CPU build) and load from the Hugging Face cache, since `make backend`
 runs offline; see [dependencies.md](dependencies.md#offline-model-cache) for
 downloading them.
@@ -143,6 +144,20 @@ each.
 (SentenceTransformers)" with model `BAAI/bge-m3`; hybrid search on;
 reranking engine "Default (SentenceTransformers)" with model
 `BAAI/bge-reranker-v2-m3`; top K 5, top K reranker 3.
+
+**The query prefix.** Some embedding models are trained to see an instruction
+before a query and none before a document. It follows the model
+(`retrieval/prefixes.py`, since 2027-01-01): a name containing
+`qwen3-embedding` gets the instruction from its model card, in the app's own process
+or served, and `bge-m3` gets none. `RAG_EMBEDDING_QUERY_PREFIX` overrides it for
+every model; set but empty, it sends none.
+
+**Planned: a comparison.** `Qwen/Qwen3-Embedding-0.6B` and
+`Qwen/Qwen3-Reranker-0.6B` are to be scored against the models above
+([plan](../plans/benchmarks.md), phase 5), and the better ones used. Only speed has been
+measured: on this laptop's CPU Qwen3-Embedding embeds 0.37 documents per second
+as the app loads it (bfloat16) and 1.06 in float32, against 1.48 for bge-m3
+([report, with its configuration](../../experiments/embedding-throughput/report.md)).
 
 ### Whole files or retrieval
 

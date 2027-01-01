@@ -18,6 +18,7 @@ Run from apps/server (any LLLM_SECRET_KEY of 32 characters or more):
 """
 
 import asyncio
+import math
 import re
 from types import SimpleNamespace
 
@@ -172,3 +173,20 @@ def test_a_question_of_only_stop_words_falls_back_to_vector_search_on_postgres(c
     result = asyncio.run(search)
 
     assert result['documents'] == [[FRUIT]]
+
+
+def test_a_1024_dimension_vector_survives_the_wider_column_on_postgres(client):
+    # bge-m3 and Qwen3-Embedding-0.6B both give 1024; the column is wider and pads with zeros.
+    assert pgvector.VECTOR_LENGTH > 1024
+    vectors = {name: [float((i * step) % 7) - 3 for i in range(1024)] for name, step in (('a', 1), ('b', 3))}
+    client.insert(
+        'dims', [{'id': name, 'text': name, 'vector': list(v), 'metadata': {}} for name, v in vectors.items()]
+    )
+    a, b = vectors['a'], vectors['b']
+    cosine = sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))
+    assert 0.01 < abs(cosine) < 0.99
+    found = client.search('dims', vectors=[list(a)], limit=2)
+    assert found is not None
+    assert found.ids == [['a', 'b']]
+    # Scores are (1 + cosine) / 2. The second one moves if the padding is not zeros or a dimension is lost.
+    assert found.distances[0] == pytest.approx([1.0, (1 + cosine) / 2], abs=1e-5)

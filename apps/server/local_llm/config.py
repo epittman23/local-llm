@@ -27,6 +27,7 @@ from local_llm.env import (
     log,
 )
 from local_llm.models.config import Config
+from local_llm.retrieval.prefixes import MODEL_QUERY_PREFIX
 from local_llm.sandbox.limits import TIMEOUT_DEFAULT_S
 from local_llm.utils.json_codec import JSONCodec
 from local_llm.utils.misc import jwt_expiry_startup_error
@@ -761,7 +762,7 @@ PDF_EXTRACT_IMAGES = os.getenv('PDF_EXTRACT_IMAGES', 'False').lower() == 'true'
 
 PDF_LOADER_MODE = os.getenv('PDF_LOADER_MODE', 'page')
 
-RAG_EMBEDDING_MODEL = os.getenv('RAG_EMBEDDING_MODEL', 'sentence-transformers/all-MiniLM-L6-v2')
+RAG_EMBEDDING_MODEL = os.getenv('RAG_EMBEDDING_MODEL', 'BAAI/bge-m3')
 log.info('Embedding model set: %s', RAG_EMBEDDING_MODEL)
 
 RAG_TOKENIZER_MODEL = os.getenv('RAG_TOKENIZER_MODEL', '')
@@ -783,7 +784,8 @@ ENABLE_ASYNC_EMBEDDING = os.getenv('ENABLE_ASYNC_EMBEDDING', 'True').lower() == 
 
 RAG_EMBEDDING_CONCURRENT_REQUESTS = int_env('RAG_EMBEDDING_CONCURRENT_REQUESTS', 0)
 
-RAG_EMBEDDING_QUERY_PREFIX = os.getenv('RAG_EMBEDDING_QUERY_PREFIX', None)
+# Unset, each model gets its own (retrieval/prefixes.py); set but empty, none does.
+RAG_EMBEDDING_QUERY_PREFIX = os.getenv('RAG_EMBEDDING_QUERY_PREFIX', MODEL_QUERY_PREFIX)
 
 RAG_EMBEDDING_CONTENT_PREFIX = os.getenv('RAG_EMBEDDING_CONTENT_PREFIX', None)
 

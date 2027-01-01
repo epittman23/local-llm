@@ -242,6 +242,8 @@ chat or a third party's text goes in `output/raw/`, which is gitignored.
 `README.md` lists the experiments and the conventions; reports are not
 updated afterwards. Not linted or tested.
 
+- **`embedding-throughput/`** — 2027-01-01: how fast bge-m3 and
+  Qwen3-Embedding-0.6B embed documents on the laptop's CPU.
 - **`react-native-chat/`** — 2026-12-30: a native phone app (Expo) in
   `app/`, to compare with the installed web app; not yet run on a phone.
 - **`ling3-files-and-tools/`** — 2026-12-10: `ling3` on an attached paper,

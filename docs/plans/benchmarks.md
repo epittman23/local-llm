@@ -1,8 +1,8 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
-> harness, and phase 3, targets and result keys, built 2027-01-01; phases 4 to
-> 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
+> harness, phase 3, targets and result keys, and phase 4, retrieval made ready
+> to compare, built 2027-01-01; phases 5 to 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -231,6 +231,17 @@ is free except where a phase names a dependency.
    configured bge-m3; Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B join the
    download guide; the query prefix; embedding throughput of both models
    measured. Nothing the app runs changes. (Retrieval phase 1.)
+
+   Built 2027-01-01. What the code settled:
+   - The query prefix follows the model's name rather than being one setting, so
+     bge-m3 goes on getting none and a switch needs no second step.
+     A served model whose name lacks `qwen3-embedding` gets none either, so the
+     runner records the prefix actually sent with each run.
+   - Qwen3-Embedding loads as bfloat16, which the laptop's CPU runs at a third
+     of float32's speed (0.37 against 1.06 documents per second; bge-m3
+     1.48; [report](../../experiments/embedding-throughput/report.md)). Phase 5
+     makes the number format part of the retrieval configuration, and chooses
+     one before timing Qwen3.
 5. **The retrieval runner.** A public dataset (SciFact first, licence
    confirmed), the app's own retrieval code under a flag in throwaway
    collections owned by the benchmark user, recall@1/3/5/10, nDCG@10, MRR

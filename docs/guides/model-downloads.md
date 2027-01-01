@@ -62,6 +62,29 @@ fetched by URL rather than with `hf`, so the command itself has not been run.
 hf download inclusionAI/Ling-3.0-tiny-GGUF --local-dir ~/models/ling3-tiny --include "*Q4_K_M*"
 ```
 
+## Retrieval models
+
+Not `llama-server` weights: the backend loads these itself, from the Hugging
+Face cache, and runs offline, so each must be fetched once with its own `hf`
+([dependencies.md](dependencies.md#offline-model-cache)). From `apps/server`:
+
+```
+HF_HUB_OFFLINE=0 .venv/bin/hf download BAAI/bge-m3 --exclude "onnx/*" --exclude "imgs/*"
+HF_HUB_OFFLINE=0 .venv/bin/hf download BAAI/bge-reranker-v2-m3
+HF_HUB_OFFLINE=0 .venv/bin/hf download Qwen/Qwen3-Embedding-0.6B
+HF_HUB_OFFLINE=0 .venv/bin/hf download Qwen/Qwen3-Reranker-0.6B
+```
+
+| Model | Role | Size | Status |
+|---|---|---|---|
+| `BAAI/bge-m3` | embeddings | about 2.2 GB | in use, and the default of a fresh database |
+| `BAAI/bge-reranker-v2-m3` | reranker | about 2.2 GB | in use |
+| `Qwen/Qwen3-Embedding-0.6B` | embeddings | 1.2 GB, Apache 2.0 | to be compared; not used by the app |
+| `Qwen/Qwen3-Reranker-0.6B` | reranker | 1.2 GB, Apache 2.0 | to be compared; not used by the app |
+
+The two Qwen3 commands were run on 2027-01-01, and both models load in the app's own
+code.
+
 ## Retired profiles
 Needed only to restore a profile retired on 2026-12-24.
 

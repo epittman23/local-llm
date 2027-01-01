@@ -259,7 +259,7 @@ export function buildEmbeddingPayload(e: EmbeddingForm, { forceReload = true }: 
 export function embeddingModelFor(engine: string): string | null {
 	switch (engine) {
 		case '':
-			return 'sentence-transformers/all-MiniLM-L6-v2';
+			return 'BAAI/bge-m3';
 		case 'ollama':
 			return '';
 		case 'openai':
