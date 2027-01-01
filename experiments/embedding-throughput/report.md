@@ -52,5 +52,7 @@ large upload takes.
 
 ## Files
 
-`scripts/measure.py` runs it again; `output/batch-1.json` and `batch-8.json`
-hold every run. The reranker check was done by hand and has no output here.
+`scripts/measure.py` runs it again, as its first lines say. `output/batch-1.json`
+holds the three runs, and `batch-8.json` the single one made with `BATCHES=8 REPEATS=1`.
+The reranker, float32-setting and model-card checks were done by hand and have no
+output here.

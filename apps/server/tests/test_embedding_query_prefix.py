@@ -68,6 +68,7 @@ def test_a_served_model_gets_the_same_text_in_front_of_queries_only(monkeypatch)
     [
         ({}, ('BAAI/bge-m3', prefixes.MODEL_QUERY_PREFIX, None)),
         ({'RAG_EMBEDDING_QUERY_PREFIX': ''}, ('BAAI/bge-m3', '', None)),
+        ({'RAG_EMBEDDING_QUERY_PREFIX': 'search: '}, ('BAAI/bge-m3', 'search: ', None)),
     ],
 )
 def test_a_fresh_install_starts_on_the_configured_model(env, expected):

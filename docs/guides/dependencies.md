@@ -103,6 +103,8 @@ accounts, settings and benchmark results are in Postgres, not here.
 Face at runtime. The sentence-transformers embedding model
 (`RAG_EMBEDDING_MODEL`, default `BAAI/bge-m3`, about 2.2 GB, since 2027-01-01) and
 any reranking model must therefore already be in the local Hugging Face cache.
+(A backend started by hand without that variable downloads a missing model
+itself, every file in the repository included.)
 If one is missing, the backend still starts, but loading the embedding
 function fails and knowledge uploads are not embedded. In Admin > Settings >
 Documents, a missing embedding model is refused with an error that says
