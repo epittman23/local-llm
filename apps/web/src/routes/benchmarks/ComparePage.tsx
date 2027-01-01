@@ -23,7 +23,15 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import { routePaths } from '@/routes/routePaths';
 import { CompareBlocks } from './CompareBlocks';
 import { CompareDataTable } from './CompareDataTable';
-import { configLabel, configurations, type NoteParts, parseNote, splitFlags } from './compareFormat';
+import {
+	baselineRow,
+	configLabel,
+	configurations,
+	type NoteParts,
+	parseNote,
+	setupId,
+	splitFlags
+} from './compareFormat';
 
 const ALL_TIER = '__all__';
 const NO_BASELINE = '__none__';
@@ -157,7 +165,8 @@ export function ComparePage() {
 	const configRows = config?.rows ?? [];
 	const configs = configurations(configRows);
 	const configVarying = splitFlags(configs).varying;
-	const baselineKnown = !!baseline && configs.some((row) => row.config_id === baseline);
+	const baselineSetup = baselineRow(configs, baseline);
+	const baselineKnown = !!baselineSetup;
 	const baselineUnknown = by === 'config' && !!baseline && !!data && !baselineKnown;
 
 	const exportMutation = useMutation({
@@ -287,7 +296,7 @@ export function ComparePage() {
 								Baseline
 							</Label>
 							<Select
-								value={baselineKnown ? baseline : NO_BASELINE}
+								value={baselineSetup ? setupId(baselineSetup) : NO_BASELINE}
 								onValueChange={(v) => setParam('baseline', v === NO_BASELINE ? null : v)}
 								disabled={configs.length === 0}
 							>
@@ -302,7 +311,7 @@ export function ComparePage() {
 								<SelectContent>
 									<SelectItem value={NO_BASELINE}>None</SelectItem>
 									{configs.map((row) => (
-										<SelectItem key={row.config_id} value={row.config_id}>
+										<SelectItem key={setupId(row)} value={setupId(row)}>
 											{configLabel(row, configVarying)}
 										</SelectItem>
 									))}

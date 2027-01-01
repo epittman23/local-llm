@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CompareBlock, ComparePair, CompareRow } from '@/lib/apis/benchmarks';
 import {
 	answerBudget,
+	answeredBy,
+	baselineRow,
 	benchmarkName,
 	blockFacts,
 	columnSpec,
@@ -22,6 +24,7 @@ import {
 	pairSide,
 	pairVerdict,
 	parseNote,
+	ranOn,
 	rowsByBlock,
 	sortValue,
 	splitFlags
@@ -210,6 +213,27 @@ describe('compareFormat', () => {
 		expect(isNumericFlag(rows, 'moe')).toBe(false);
 		expect(flagsText(rows[0].flags)).toBe('ngl=22 batch=1024 fa=on');
 		expect(flagsText({})).toBe('No flags recorded');
+	});
+
+	it('keeps every setup of one configuration, and finds the baseline a link names', () => {
+		const rows = [
+			{ model: 'm', config_id: 'aaa', setup: 'm @ aaa, effort medium', target: 'local', flags: {} },
+			{ model: 'm', config_id: 'aaa', setup: 'm @ aaa, effort low', target: 'local', flags: {} },
+			{ model: 'm', config_id: 'unrecorded', setup: 'm @ openrouter.ai', target: 'openrouter.ai', flags: {} }
+		] as unknown as CompareRow[];
+		expect(configurations(rows)).toHaveLength(3);
+		expect(configLabel(rows[1], [])).toBe('m @ aaa, effort low');
+		expect(baselineRow(rows, 'm @ aaa, effort low')).toBe(rows[1]);
+		// A link from before setups names the configuration: its first row, as the server picks.
+		expect(baselineRow(rows, 'aaa')).toBe(rows[0]);
+		expect(baselineRow(rows, 'gone')).toBeUndefined();
+		expect(rows.map(ranOn)).toEqual(['aaa', 'aaa', 'openrouter.ai']);
+	});
+
+	it('says who answered a block', () => {
+		expect(answeredBy({ mode: 'bare', target: 'local' })).toBe('llama-server directly');
+		expect(answeredBy({ mode: 'app', target: 'local' })).toBe('The app, local model');
+		expect(answeredBy({ mode: 'app', target: 'cloud' })).toBe('The app, cloud model');
 	});
 
 	it('names a configuration by its model, id and differing flags, once each (#1044)', () => {

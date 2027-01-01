@@ -43,6 +43,10 @@ const COLUMNS: Record<string, ColumnSpec> = {
 	model: { label: 'Model', kind: 'text' },
 	alias: { label: 'Alias', kind: 'text' },
 	config_id: { label: 'Configuration', kind: 'id' },
+	target: { label: 'Runs on', kind: 'text' },
+	model_entry: { label: 'Model entry', kind: 'text' },
+	harness_sha: { label: 'Harness', kind: 'id' },
+	effort: { label: 'Reasoning effort', kind: 'text' },
 	tier: { label: 'Tier', kind: 'text' },
 	system: { label: 'System prompt', kind: 'text' },
 	benchmark: { label: 'Benchmark', kind: 'text' },
@@ -223,6 +227,12 @@ export function answerBudget(maxTokens: string | null | undefined): string {
 	return maxTokens && Number.isInteger(n) ? `${thousands.format(n)} tokens` : '?';
 }
 
+/** Who answered a block's problems, in words: bare and app answers, and local and cloud ones, are never compared. */
+export function answeredBy(block: Pick<CompareBlock, 'mode' | 'target'>): string {
+	if (block.mode !== 'app') return 'llama-server directly';
+	return block.target === 'cloud' ? 'The app, cloud model' : 'The app, local model';
+}
+
 /** The facts that identify a block, for its header; the window first when there is one. */
 export function blockFacts(block: CompareBlock): { label: string; value: string }[] {
 	const facts = [
@@ -233,6 +243,7 @@ export function blockFacts(block: CompareBlock): { label: string; value: string 
 		{ label: 'Revision', value: block.dataset_revision ?? '–' },
 		{ label: 'Answer budget', value: answerBudget(block.max_tokens) }
 	];
+	if (block.mode) facts.push({ label: 'Answered by', value: answeredBy(block) });
 	if (block.item_window) facts.unshift({ label: 'Release-date window', value: block.item_window });
 	return facts;
 }
@@ -280,20 +291,43 @@ export const flagsText = (flags: Record<string, string> | undefined): string =>
 		.join(' ') || 'No flags recorded';
 
 /** A configuration in a sentence or an option: "qwen3.8-27b @ bd04a851 · ngl 18, batch 1024". */
-export function configLabel(row: Pick<CompareRow, 'model' | 'config_id' | 'flags'>, varying: string[]): string {
+export function configLabel(
+	row: Pick<CompareRow, 'model' | 'config_id' | 'setup' | 'flags'>,
+	varying: string[]
+): string {
 	const differs = varying.map((key) => `${key} ${flagValue(row.flags, key)}`).join(', ');
-	return `${row.model} @ ${row.config_id}${differs ? ` · ${differs}` : ''}`;
+	return `${row.setup ?? `${row.model} @ ${row.config_id}`}${differs ? ` · ${differs}` : ''}`;
 }
 
-/** The configurations in a config view, once each, in the order they first appear. */
+/** What names a row among all of a comparison's: one configuration can be measured through several entries. */
+export const setupId = (row: Pick<CompareRow, 'config_id' | 'setup'>): string => row.setup ?? row.config_id;
+
+/** What a row ran on, for its first cell: the configuration, or the cloud connection, which has none. */
+export const ranOn = (row: Pick<CompareRow, 'config_id' | 'target'>): string =>
+	row.target && row.target !== 'local' ? row.target : row.config_id;
+
+/**
+ * The row of a block a baseline names: a setup, or a configuration's first
+ * row, which links from before setups (and Tune's) give. The server picks the
+ * same one.
+ */
+export const baselineRow = <T extends Pick<CompareRow, 'config_id' | 'setup'>>(
+	rows: T[],
+	baseline: string | null
+): T | undefined =>
+	baseline
+		? (rows.find((row) => setupId(row) === baseline) ?? rows.find((row) => row.config_id === baseline))
+		: undefined;
+
+/** The setups in a config view, once each, in the order they first appear. */
 export function configurations(rows: CompareRow[]): CompareRow[] {
 	const seen = new Map<string, CompareRow>();
-	for (const row of rows) if (!seen.has(row.config_id)) seen.set(row.config_id, row);
+	for (const row of rows) if (!seen.has(setupId(row))) seen.set(setupId(row), row);
 	return [...seen.values()];
 }
 
 /** "qwen3.8-27b @ 47714ce1" as "47714ce1" when every configuration in the block runs one model. */
-export const pairSide = (label: string, oneModel: boolean): string => (oneModel ? label.replace(/^.* @ /, '') : label);
+export const pairSide = (label: string, oneModel: boolean): string => (oneModel ? label.replace(/^.*? @ /, '') : label);
 
 export type NoteParts = {
 	/** The note as the server sent it, unique among a response's notes. */
