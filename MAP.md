@@ -436,6 +436,11 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   check, stale-sweep recovery) and `dashboard.py` (optuna-dashboard as its
   own loopback process, `python -m local_llm.benchmarks.prescreen.dashboard`).
   Its tables are `models/benchmarks/prescreen.py`.
+- **`retrieval/`** — the app's document search scored on a public dataset (2027-01-01):
+  `dataset.py` (fetch, read, draw a question), `setup.py` (the settings and their
+  sha), `runner.py` (the app's own indexing and search), `metrics.py`, `job.py`.
+  Datasets are pinned in `data/retrieval/`, the API is
+  `routers/benchmarks/retrieval.py`, the tables `models/benchmarks/retrieval.py`.
 - **`data/`** + **`paths.py`** — the version-controlled TOML/text config
   (`data/adapters/`, `data/suites/`, `data/tuning/`, `data/prescreen/` (the
   pre-screen grids, 2026-10-28), `data/prompts/`, moved

@@ -143,17 +143,18 @@ class RetrievalJob:
                 self._failed(setup, exc)
             return
         index: runner.Index | None = None
-        asked = 0
         try:
-            for asked, setup in enumerate(setups):
+            for asked, setup in enumerate(setups, 1):
                 if self.stop:
                     return
-                index = await self._run_setup(setup, embedder, embedding_dtype, collection, index)
+                try:
+                    index = await self._run_setup(setup, embedder, embedding_dtype, collection, index)
+                except _NoIndex as exc:
+                    # It has recorded its own failure; the setups after it share the missing index.
+                    for later in setups[asked:]:
+                        self._failed(later, exc)
+                    return
                 runner.free_memory()
-        except _NoIndex as exc:
-            # The setup that tried to build it has recorded its own failure.
-            for later in setups[asked + 1 :]:
-                self._failed(later, exc)
         finally:
             await runner.drop(collection)
 

@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (retrieval runner): **The app's document search can be scored on
+  its own, on SciFact** (phase 5 of [the plan](plans/benchmarks.md)). Until now no
+  measurement chose the embedding model, the reranker or the chunk sizes. A run
+  goes through the code a chat uses, with models and a collection of its own, and fails where
+  a chat would work around a failure. It asks a question of a chosen size, because embedding all 5,183
+  abstracts takes hours on the laptop. Only models loaded in the backend are
+  measured, so nothing is sent out or paid for; served embedders are phase 6. Nothing configured
+  changes: which settings to use is decided once the comparisons are run.
 - **2027-01-01** (vector search): **A search compares every chunk of its
   collection instead of using the approximate vector index** (the
   owner chose to fix it before the retrieval runner, whose preparation found it). The index is built on an empty

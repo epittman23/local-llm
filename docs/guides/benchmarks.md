@@ -1123,6 +1123,68 @@ server answered, and a 400 can be specific to one item.
 > not safe against adversarial output. Do not point this at a model you do
 > not trust.
 
+## Retrieval, scored on its own
+
+Since 2027-01-01 the app's document search can be measured without a chat model
+answering: whether the documents known to answer a query come back, and how near
+the top. It is an API (`/benchmarks/retrieval`, admin only) until the Retrieval page is
+built (phase 14 of [the plan](../plans/benchmarks.md)). The code is in
+`benchmarks/retrieval/`.
+
+**The dataset** is SciFact as BEIR packages it: 5,183 abstracts, and 300 claims
+with the abstracts that bear on each. `POST /fetch` downloads its three files (4.3 MiB)
+from Hugging Face, pinned by commit and SHA-256 in
+`benchmarks/data/retrieval/scifact.toml`. It is not vendored, because its copies
+disagree about the licence; that file says how.
+
+**A question** is what a run asks: a number of the claims (50 unless given),
+over a corpus of a given size (500 documents unless given). The corpus holds every document judged
+for those claims plus a seeded sample of the others. A smaller corpus is an easier
+question, so scores are compared only within one question (`question_sha`), and
+none is a published SciFact score unless it used all 5,183 documents and 300 claims.
+
+**A setup** is every setting that can change what comes back: the embedding
+model and its number format, the splitter and chunk sizes, hybrid search and its
+keyword weight, how many results, the threshold, and the reranker and its number
+format. Unset fields take what Admin > Settings > Documents has, so an empty setup is
+the app as configured. `setup_sha` groups results. It covers the prefix actually
+sent with queries and the number format the models really loaded in, and
+leaves out what the setup does not use (a keyword weight without hybrid search).
+With hybrid search and no reranker, results are ordered by embedding similarity, as
+they are in a chat.
+
+**A run** uses the app's own code: documents are stored by
+`save_docs_to_vector_db`, and queries go through the search a chat calls, one at a
+time. It differs from a chat in three ways:
+
+- The models are its own, loaded in the backend on the CPU, so the ones chats use are not
+  touched. A model that was never downloaded, a model service, or an embedder whose
+  vectors are longer than the store's column is refused.
+- The documents go in a collection of its own, named `benchmark-retrieval-…`, which only an admin can
+  reach and which is dropped at the end.
+- Where a chat works around a failed reranker or search, a run fails
+  (`retrieval/strict.py`), so a workaround is never scored under a setup's name.
+
+Setups with the same chunks and vectors share one index. Embedding is what takes the time, so
+comparing rerankers or weights costs one embedding pass. A setup that fails is recorded as
+failed and the next one goes on.
+
+**The scores** are recall at 1, 3, 5 and 10, nDCG at 10, and the reciprocal rank,
+per query and as means. Chunks are first made into documents, each at the place of its
+best chunk. Recall at a depth the setup never returns is left empty: with the
+configured 5 candidates reranked to 3 there is no recall at 5. Such a setup's nDCG and reciprocal
+rank cover the 3 it returned, so read them beside `depth` when setups return
+different numbers.
+
+`GET /compare` gives each run's difference from a baseline, query by query, with a 95%
+bootstrap interval. The times to index and to answer are recorded with the processor, threads,
+library versions, CPU turbo and whether a model was being served.
+
+A run, a Tests job, a Tune sweep and a pre-screen refuse to start beside each
+other, and Serve does not start a model during one. A model already up is left alone. Switching
+model lists the run among what it stops. The job ends with the backend. Results are in
+`benchmark_retrieval_run` and `benchmark_retrieval_answer`.
+
 ## Calibrating the graders — the Tests page's selfcheck action
 
 The selfcheck action grades every benchmark's **own reference solution**
