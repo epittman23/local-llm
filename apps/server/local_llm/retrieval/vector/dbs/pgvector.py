@@ -42,6 +42,7 @@ from local_llm.config import (
     PGVECTOR_USE_HALFVEC,
 )
 from local_llm.internal.db import ScopedSession, enable_iam_token_auth
+from local_llm.retrieval.strict import strict
 from local_llm.retrieval.vector.main import (
     GetResult,
     SearchResult,
@@ -310,6 +311,12 @@ class PgvectorClient(VectorDBBase):
             vector += [0.0] * (VECTOR_LENGTH - current_length)
         elif current_length > VECTOR_LENGTH:
             # Truncate the vector to VECTOR_LENGTH
+            log.warning(
+                'The embedding model gives %s dimensions and the store keeps %s: the rest is cut off, which spoils '
+                'the search. Use another model, or raise PGVECTOR_INITIALIZE_MAX_VECTOR_LENGTH.',
+                current_length,
+                VECTOR_LENGTH,
+            )
             vector = vector[:VECTOR_LENGTH]
         return vector
 
@@ -554,6 +561,8 @@ class PgvectorClient(VectorDBBase):
             return SearchResult(ids=ids, distances=distances, documents=documents, metadatas=metadatas)
         except Exception as e:
             log.exception(f'Error during search: {e}')
+            if strict():
+                raise
             return None
         finally:
             self.session.rollback()  # read-only transaction
@@ -626,6 +635,8 @@ class PgvectorClient(VectorDBBase):
         except Exception as e:
             self.session.rollback()
             log.exception(f'Error during hybrid search: {e}')
+            if strict():
+                raise
             return None
 
     def query(self, collection_name: str, filter: dict[str, Any], limit: int | None = None) -> GetResult | None:
