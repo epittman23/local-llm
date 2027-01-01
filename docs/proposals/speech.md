@@ -37,12 +37,13 @@ Summarised from the code on 2026-12-31. Which engine is selected is a database s
 | Direction | Where it is used                                         | Default engine                                                 | Code                                         |
 | --------- | -------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
 | STT       | Audio files uploaded to a chat or knowledge base only    | faster-whisper `base`, `int8`, CPU, beam 5, VAD off            | `routers/audio.py` (`transcribe`), `routers/files.py` |
-| TTS       | "Read aloud" on a message; sentence by sentence with a server engine | the browser's `speechSynthesis` voices; no server involvement  | `apps/web/src/routes/chat/useReadAloud.ts`   |
+| TTS       | "Read aloud" on a message, and new replies with auto-playback on; sentence by sentence with a server engine | the browser's `speechSynthesis` voices; no server involvement  | `apps/web/src/routes/chat/useReadAloud.ts`   |
 
 Already in place and unused by the interface: `POST /audio/transcriptions` (multipart `file`,
 optional `language`, `chat.stt` permission) and the frontend's `transcribeAudio()` in
-`apps/web/src/lib/apis/audio/index.ts`. Files over 20 MB are split before transcription.
-Server TTS responses are cached by a hash of text, engine and model in `SPEECH_CACHE_DIR`.
+`apps/web/src/lib/apis/audio/index.ts`. Files over 20 MB are compressed
+before transcription, and split if still too large. Server TTS responses are cached in
+`SPEECH_CACHE_DIR` by a hash of the request (text and voice), engine and model.
 
 Not ported from the Svelte app (`docs/decisions.md`, Phase 9 and 10 entries): voice input,
 call mode, the in-browser Kokoro TTS engine.
@@ -77,7 +78,7 @@ call mode, the in-browser Kokoro TTS engine.
   (`LLLM_BACKEND_HOST=0.0.0.0`) does not. The desktop app loads the server's pages and inherits
   the same rule; it already allows its own pages the microphone (`apps/desktop/src/policy.ts`).
 - Follows the interface standard (`docs/guides/ui-standard.md`): dark first, keyboard
-  operable, all four data states (idle, recording, transcribing, error).
+  operable, and each of the control's four states shown (idle, recording, transcribing, error).
 
 ## Part 2: Speech models on the inference server
 
@@ -90,7 +91,10 @@ a settings change, matching the project rule that only URLs and keys change:
 - TTS: engine `openai`, base URL of a server exposing `/v1/audio/speech`, with its model and
   voice names.
 
-`llama-server` serves neither endpoint, so a separate speech server would run beside it.
+The installed `llama-server` (build 13085) has both endpoints, for models it can load that take
+or produce audio; whether any candidate below runs there is **unverified**, and so is how it
+treats this app's default voice name, `alloy`. Either way a second process would run beside the
+chat model's.
 Projects that expose these OpenAI-shaped endpoints for open models exist (for example
 Speaches, formerly faster-whisper-server, and Kokoro-FastAPI). Their compatibility with this
 app's request shapes is **unverified**; check it before relying on one.
@@ -114,8 +118,8 @@ before choosing.
 ### Fit on the V100
 
 The inference server proposal's chat model takes about 22 GB of 32 GB. The retrieval models
-are to stay in the backend's process, on the CPU today
-([the retrieval plan](../plans/retrieval-benchmarks.md)), so about 10 GB is left unless they or a
+run in the backend's process by default, on the CPU today (a served embedding model is an
+option in phase 6 of [the Benchmarks plan](../plans/benchmarks.md)), so about 10 GB is left unless they or a
 longer chat context move onto the card. Estimates, unmeasured:
 
 | Model                                 | Approx. VRAM |
@@ -169,7 +173,7 @@ If the fake-media flags need changes to the Playwright configuration, that file 
 under the PR gate; the change would be listed and justified under `## Gate changes` and
 approved by the owner before merging.
 
-**pytest (`apps/server`)**, beside the existing audio tests (`tests/test_audio_config_save.py`, and
+**pytest (`apps/server`)**, beside the existing audio tests (among them
 `tests/test_transcribe_browser_engine.py`, which already checks that engine `web` is refused):
 
 | Test                                                                  | Checks                                         |
@@ -240,7 +244,7 @@ Candidates: browser voices and SpeechT5 (baselines), Kokoro-82M (CPU), Piper (CP
 larger model if VRAM allows.
 
 **Text preparation is part of the test.** `useReadAloud.ts` skips fenced code blocks and
-strips Markdown symbols, but leaves LaTeX as written. Measure with real assistant replies, and
+strips Markdown symbols, inside formulas too: `x_i` is read as `xi`. Measure with real assistant replies, and
 record any text normalisation (reading formulas, for example) as a separate variable rather
 than mixing it into the model comparison.
 
@@ -258,10 +262,10 @@ Quality decides first; speed and resources rule a model out or break ties.
 
 ## Order of work
 
-1. Dictation (Part 1 and its tests in 3a), against the current local Whisper. Useful today
-   on the laptop.
+1. Dictation (Part 1 and its tests in 3a), against the current local Whisper. Useful on
+   the laptop once the `base` model is downloaded (`docs/guides/dependencies.md`).
 2. STT evaluation (3b) on the laptop's CPU for `base` against `large-v3-turbo` `int8`, as a
-   baseline.
+   baseline; both need downloading first.
 3. Once the server exists: a speech server beside `llama-server`, then 3b and 3c on it.
 4. Adopt models by the decision rule; record each choice in `docs/decisions.md` and the
    settings in `docs/guides/assistant-tools.md`.
