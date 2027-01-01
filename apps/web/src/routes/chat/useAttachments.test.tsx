@@ -271,7 +271,7 @@ describe('useAttachments', () => {
 		vi.mocked(photoToJpeg).mockResolvedValueOnce(large('still-large.jpg'));
 		act(() => result.current.addFiles([large('still-large.jpg')], { photo: true }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('File size should not exceed 1 MB.'));
-		expect(result.current.files.map((f) => f.name)).toEqual(['image.jpg']);
+		await waitFor(() => expect(result.current.files.map((f) => f.name)).toEqual(['image.jpg']));
 		expect(uploadFile).toHaveBeenCalledTimes(1);
 	});
 

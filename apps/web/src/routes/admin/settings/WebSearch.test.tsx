@@ -67,7 +67,7 @@ describe('Web Search: the bundled SearXNG (S5-D6, #1025)', () => {
 				SEARXNG_QUERY_URL: 'http://127.0.0.1:8080/search?q=<query>'
 			}
 		});
-		expect(screen.getByText('Choose the provider used for web search queries.')).toBeInTheDocument();
+		expect(await screen.findByText('Choose the provider used for web search queries.')).toBeInTheDocument();
 	});
 
 	it('leaves a stored engine alone, with nothing to save', async () => {
