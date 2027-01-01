@@ -7,6 +7,7 @@ import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from authlib.integrations.starlette_client import OAuth
@@ -2442,6 +2443,10 @@ def load_oauth_providers():
     if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
 
         def google_oauth_register(oauth: OAuth):
+            # `Any`, so a type checker does not match the unpacked value against `register`'s own parameters.
+            extra: dict[str, Any] = (
+                {'authorize_params': GOOGLE_OAUTH_AUTHORIZE_PARAMS} if GOOGLE_OAUTH_AUTHORIZE_PARAMS else {}
+            )
             client = oauth.register(
                 name='google',
                 client_id=GOOGLE_CLIENT_ID,
@@ -2449,7 +2454,7 @@ def load_oauth_providers():
                 server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
                 client_kwargs=oauth_client_kwargs(GOOGLE_OAUTH_SCOPE),
                 redirect_uri=GOOGLE_REDIRECT_URI,
-                **({'authorize_params': GOOGLE_OAUTH_AUTHORIZE_PARAMS} if GOOGLE_OAUTH_AUTHORIZE_PARAMS else {}),
+                **extra,
             )
             return client
 
