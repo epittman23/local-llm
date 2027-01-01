@@ -394,7 +394,8 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   versioned and CRUD'd through `routers/benchmarks/profiles.py`.
 - **`evaluation/`** — `adapters.py`, `suites.py`, `datasets.py` (adapter and
   suite loading, reading the vendored datasets against their pinned hashes,
-  dataset fetch and manifests), `runner.py` (the run/grade/
+  dataset fetch and manifests), `effort.py` (the reasoning effort a result
+  was answered at), `runner.py` (the run/grade/
   record loop, `prepare_suite`/`run_items`, callback-driven so a router can
   stream live progress), `harness.py` (answering an item through the app's
   own chat pipeline instead, under a routing guard; see
@@ -409,7 +410,8 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   window). `utils/upstream_trace.py` is the
   observer `harness.py` relies on: the upstream requests and code runs one
   pipeline call makes.
-- **`analysis/`** — `compare.py`, `report.py` + `report_figures.py` (config
+- **`analysis/`** — `setups.py` (what answered each result: target, model
+  entry, effort; every grouping starts there), `compare.py`, `report.py` + `report_figures.py` (config
   comparison by block and the design-audited statistical report: Wilson
   intervals, Cochran's Q, exact McNemar, power/MDE; reads the DB read-only),
   `estimators.py` (the error bars both use: per-problem averaging,

@@ -261,7 +261,7 @@ Anything marked *admin* also needs `role === 'admin'`.
 | `/benchmarks/serve` | Serve + the Profiles panel. `?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=` fill the form (never start; `spec` only when it holds speculative-decoding options alone); `?edit=<profile>&def.<field>=<value>&note=` opens a prefilled new version of that profile, saved only on Save |
 | `/benchmarks/live` | Live telemetry |
 | `/benchmarks/tests` | Test runs, one-item checks, and the datasets: verify the three in the repository, fetch LiveCodeBench's release increments, and calibrate the graders (executes model-generated Python; read [the warning](docs/guides/benchmarks.md#grading) first). `?tier=&benchmark=&system=` (tier `smoke` when absent) |
-| `/benchmarks/compare` | Compare runs. `?by=config\|benchmark\|failures\|serving` (`config` when absent), `?tier=`, `?baseline=<config-id>` (config view); changing one replaces the history entry. A Failures row opens its item in Answers |
+| `/benchmarks/compare` | Compare runs. `?by=config\|benchmark\|failures\|serving` (`config` when absent), `?tier=`, `?baseline=<setup>`, or a config-id for its first row (config view); changing one replaces the history entry. A Failures row opens its item in Answers |
 | `/benchmarks/answers` | Answers. `?run=<suite run>&filter=failures\|all\|pass&benchmark=&item=&thinking=0` (the latest run, `failures` and thinking shown when absent); opening an item adds a history entry |
 | `/benchmarks/report` | Reports. `?tier=&benchmark=&model=` scope a new report, `&figures=off` leaves out its figures, `?report=<saved report>` reopens one |
 | `/benchmarks/tune` | Tuning. `?sweep=<id>`: the sweep shown (the running or latest one when absent) |

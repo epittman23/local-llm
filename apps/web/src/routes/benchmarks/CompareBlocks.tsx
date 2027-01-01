@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { CompareBlock, CompareRow } from '@/lib/apis/benchmarks';
 import { cn } from '@/lib/utils';
 import {
+	baselineRow,
 	benchmarkName,
 	blockFacts,
 	flagsText,
@@ -16,11 +17,14 @@ import {
 	formatPpm,
 	formatRateWithCi,
 	formatTime,
+	isCloud,
 	isNumericFlag,
 	type PairVerdict,
 	pairSide,
 	pairVerdict,
+	ranOn,
 	rowsByBlock,
+	setupId,
 	splitFlags
 } from './compareFormat';
 
@@ -39,7 +43,7 @@ const NUM = 'text-right';
 
 /**
  * The config view: one section per block (tier, benchmark, adapter, system
- * prompt, release-date window, dataset revision), because rates are only
+ * prompt, release-date window, dataset revision, and who answered), because rates are only
  * comparable inside one. Each row carries its interval and its group letter;
  * configurations sharing a letter are not distinguishable at the
  * Holm-corrected level, so the table reads as groups, not as a ranking.
@@ -58,11 +62,11 @@ export function CompareBlocks({
 }: {
 	blocks: CompareBlock[];
 	rows: CompareRow[];
-	/** The baseline configuration's id, when one is chosen and present in these results. */
+	/** The baseline's setup, or a configuration's id, when one is chosen and present in these results. */
 	baseline: string | null;
 	/** The rows on screen were measured against another baseline, and this one's are loading. */
 	baselinePending?: boolean;
-	onBaseline: (configId: string) => void;
+	onBaseline: (setup: string) => void;
 }) {
 	const byBlock = rowsByBlock(rows);
 	return (
@@ -73,6 +77,8 @@ export function CompareBlocks({
 				const oneModel = new Set(blockRows.map((row) => row.model)).size <= 1;
 				const seKinds = new Set(blockRows.map((row) => row.se_kind));
 				const seKind = seKinds.size === 1 ? [...seKinds][0] : null;
+				const anyEffort = blockRows.some((row) => row.effort);
+				const base = baselineRow(blockRows, baseline);
 				const anyNote = blockRows.some((row) => row.note);
 				const title = `${benchmarkName(block.benchmark || '?')}, ${block.tier}`;
 				return (
@@ -93,6 +99,7 @@ export function CompareBlocks({
 							<TableHeader>
 								<TableRow>
 									<TableHead scope="col">Configuration</TableHead>
+									{anyEffort && <TableHead scope="col">Reasoning effort</TableHead>}
 									<TableHead scope="col">Group</TableHead>
 									{varying.map((flag) => (
 										<TableHead
@@ -138,25 +145,37 @@ export function CompareBlocks({
 							</TableHeader>
 							<TableBody>
 								{blockRows.map((row) => {
-									const isBaseline = row.config_id === baseline;
+									const isBaseline = row === base;
 									return (
-										<TableRow key={`${row.model}@${row.config_id}`} data-baseline={isBaseline || undefined}>
+										<TableRow key={setupId(row)} data-baseline={isBaseline || undefined}>
 											<TableCell>
 												<span className="inline-flex items-center gap-1.5">
 													{!oneModel && <span>{row.model} @</span>}
-													<Tip content={<span className="font-mono">{flagsText(row.flags)}</span>}>
-														<Button
-															variant="ghost"
-															size="xs"
-															className="-mx-2 font-mono"
-															aria-label={`${row.config_id}, every flag`}
-														>
-															{row.config_id}
-														</Button>
-													</Tip>
+													{isCloud(row) ? (
+														<span className="font-mono">{ranOn(row)}</span>
+													) : (
+														<Tip content={<span className="font-mono">{flagsText(row.flags)}</span>}>
+															<Button
+																variant="ghost"
+																size="xs"
+																className="-mx-2 font-mono"
+																aria-label={`${ranOn(row)}, every flag`}
+															>
+																{ranOn(row)}
+															</Button>
+														</Tip>
+													)}
 													{isBaseline && <Badge variant="secondary">Baseline</Badge>}
 												</span>
+												{/* With the configuration, so the two still name the row while the rest scrolls (DAT-6). */}
+												{row.model_entry && (
+													<span className="text-dense block">
+														through {row.model_entry}{' '}
+														<span className="text-muted-foreground font-mono">{row.harness_sha?.slice(0, 8)}</span>
+													</span>
+												)}
 											</TableCell>
+											{anyEffort && <TableCell>{row.effort ?? '–'}</TableCell>}
 											<TableCell className="font-mono">{row.group}</TableCell>
 											{varying.map((flag) => (
 												<TableCell key={flag} className={cn('font-mono', isNumericFlag(blockRows, flag) && NUM)}>
@@ -210,8 +229,8 @@ export function CompareBlocks({
 													<Button
 														variant="ghost"
 														size="xs"
-														onClick={() => onBaseline(row.config_id)}
-														aria-label={`Set as baseline, ${row.config_id}`}
+														onClick={() => onBaseline(setupId(row))}
+														aria-label={`Set as baseline, ${setupId(row)}`}
 													>
 														Set as baseline
 													</Button>

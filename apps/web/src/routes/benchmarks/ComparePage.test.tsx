@@ -185,6 +185,34 @@ describe('ComparePage', () => {
 		expect(within(region).getByText('cluster-robust')).toBeTruthy();
 	});
 
+	it('gives two entries of one configuration their own rows, entry and effort, and either as the baseline', async () => {
+		const setup = (entry: string) => `qwen3.8-27b @ 47714ce1, through ${entry} (1a2b3c4d), effort medium`;
+		const through = (entry: string) => ({
+			config_id: '47714ce1',
+			setup: setup(entry),
+			target: 'local',
+			model_entry: entry,
+			harness_sha: '1a2b3c4d5e6f',
+			effort: 'medium',
+			gen_tps: null
+		});
+		const body = configBody([through('coder'), through('writer')]);
+		body.blocks = [{ ...block, mode: 'app', target: 'local' }];
+		vi.mocked(api.getCompare).mockResolvedValue(body as never);
+		renderPage();
+
+		const region = await screen.findByRole('region', { name: 'Configurations, HumanEval+, smoke' });
+		const heads = within(region).getAllByRole('columnheader');
+		expect(heads.slice(0, 3).map((th) => th.textContent)).toEqual(['Configuration', 'Reasoning effort', 'Group']);
+		const first = (n: number) => within(within(region).getAllByRole('row')[n]).getAllByRole('cell')[0];
+		expect(first(1)).toHaveTextContent('47714ce1through coder 1a2b3c4d');
+		expect(first(2)).toHaveTextContent('47714ce1through writer 1a2b3c4d');
+		expect(screen.getByText('Answered by: The app, local model')).toBeTruthy();
+		fireEvent.click(within(region).getByRole('button', { name: `Set as baseline, ${setup('writer')}` }));
+		await waitFor(() => expect(new URLSearchParams(location.split('?')[1]).get('baseline')).toBe(setup('writer')));
+		expect(await within(region).findAllByText('Baseline')).toHaveLength(1);
+	});
+
 	it('puts warnings above the tables without their markdown, and notes behind How to read this (#1043)', async () => {
 		renderPage();
 		const notice = await screen.findByText('Read this comparison with care');

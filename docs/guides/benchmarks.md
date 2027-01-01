@@ -425,8 +425,8 @@ A run reads the app's model list again when the entry or its base model is
 missing from it, because the list can still name the model served before. It
 refuses an entry for a missing model only after that.
 
-There is no switch on the Tests page yet (planned in PR 2 of
-[the plan](../plans/benchmarks-through-the-app.md)).
+There is no switch on the Tests page yet (planned for the Run page, phase 11 of
+[the plan](../plans/benchmarks.md)).
 
 **The model has to make structured tool calls** for the code interpreter to
 run. On 2026-10-24, `qwen25c` (Qwen2.5-Coder-7B) wrote its `execute_code`
@@ -446,7 +446,8 @@ configuration leaves it off). Native function calling only.
 **What it refuses.** A result is recorded only when the harness can vouch
 for where it came from. The run stops, with `not recorded: ...`, when:
 
-- the entry is served by any other URL, or its base model is missing;
+- the entry is served by any other URL (on a cloud run, by the `llama-server`
+  on this machine), or its base model is missing;
 - it turns streaming off, uses legacy function calling, or sets
   `max_completion_tokens` (in its own params or in the global model
   defaults);
@@ -478,8 +479,10 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   eviction's error in the log, in the context of the chat that evicted it.
   During a run, avoid running code in other chats, so a slot is never
   needed while all `max_running` (4 by default) are taken;
-- a single upstream request would go anywhere but `127.0.0.1:<port>`.
-  It is stopped before it is sent, so the item never reaches that host;
+- a single upstream request would go anywhere but `127.0.0.1:<port>`, or on a
+  cloud run anywhere but the entry's connection. It is stopped before it is
+  sent, so the item never reaches that host. A redirect is not followed: where
+  it points is checked the same way;
 - no upstream request is seen at all;
 - the request changes between items: the system prompt, the tools, any
   param, a skill, or either sandbox image's digest. That digest
@@ -514,6 +517,12 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   them (migration `2c8cdc04929d` records this in `benchmark_schema_note`).
   `benchmark_harness` holds what each sha stands for. NULL means a bare
   request.
+- **The reasoning effort.** `params.effort_used` is the effort the item was
+  answered at, for bare runs and Tune too (since 2027-01-01): the one the
+  request named, else the server's default from the recorded configuration,
+  else `model default`; on a cloud target `provider default`. An older result's
+  is worked out from its params and configuration when it is read; one with
+  neither has none, shown as unknown.
 - **What is graded.** Only the text of the message after the last code run,
   never the code the model ran on the way. The whole structured output is
   kept in `benchmark_answer.output`.
@@ -585,10 +594,45 @@ engine `jupyter`, tool `execute_code`, no image. Even the two specs'
 `system_sha` differ (`8e0e2749c142` and `2da32069fd89`), since each engine
 appends its own code interpreter prompt to the entry's.
 
-**Kept apart.** Compare and Report leave harness rows out for now, until
-they group and label by `harness_sha` (PR 2). A resume continues only a run
-in the same mode. Like the system prompt, the harness is not part of
-`config_id`.
+**Kept apart.** Compare and Report never pool two harnesses, or a harness
+with bare results ([Comparing](#comparing--the-compare-page)). A resume
+continues only a run in the same mode and on the same target. Like the system
+prompt, the harness is not part of `config_id`.
+
+### A cloud target
+
+`target` on a Tests run or a single item says where the items go (API only so
+far, since 2027-01-01). `local`, the default, is the `llama-server` being
+measured. `cloud` answers through the entry's own connection, which can be any
+OpenAI-compatible one but that `llama-server`, and needs `harness_model`
+(without it the request is a 422).
+
+- **It is stated, never guessed.** A cloud run sends the items to that provider
+  and is paid for, so an entry on the other kind of connection is refused
+  rather than followed.
+- **What leaves the machine** is the entry's prompt, the public dataset's items
+  and what the item's tools return. The benchmark account owns nothing, but the
+  skills offered are those of the admin who started the run, and what the entry
+  attaches can be read too.
+- **Every request must stay on that connection**: same scheme, host and port,
+  and below its path. Anything else is stopped before it is sent, a redirect is
+  not followed, and the run ends. A sub-agent's requests are held to it too.
+- **No serving configuration.** `config_id`, `run_id` and `profile` are empty
+  and `model` is the connection's model id. The harness spec gains `target` and
+  `connection` (the host, and the port when the URL gives one); a local spec has neither, so local shas did not
+  change.
+- **A provider's failure is not the model's.** No credit, a rate limit, an
+  outage, an error inside the stream or a content filter stops the run and
+  records nothing, whether the item or one of its sub-agents met it, and a
+  resume asks that item again. Only a time limit or a full context window is
+  recorded as the item's. A prompt over the window is recognised by the words
+  `context_length_exceeded` or `maximum context length`; a provider that says
+  it another way counts as failing. An item the provider refuses every time
+  stops the run, and every resume of it. An answer whose stream just ends, with
+  no reason given, is graded as it stands.
+- **Resume** continues the newest cloud run of the same entry, connection and
+  model.
+- **Speed** is shown as passes per minute and never ranked against local runs.
 
 ## System prompts
 
@@ -1252,12 +1296,20 @@ Results are grouped into **blocks**: one tier, benchmark, adapter, system
 prompt, release-date window, dataset revision and answer budget
 (`max_tokens`, read from the result's recorded `params`; a result without
 one is its own block, labelled `?`, since 2026-12-08, and one answered with
-the whole context window is labelled "full context", since 2026-12-10). Inside a block every
+the whole context window is labelled "full context", since 2026-12-10), and who
+answered: `llama-server` directly, or the app with a local or a cloud model
+(since 2027-01-01). Inside a block every
 configuration was asked the same problems, so a difference is the
 configuration's; across blocks it is not, and rows are never ordered or
 compared across them. Each block is one table, headed by what defines it (the
 release-date window first, when the benchmark has one), with one row per
-configuration (model, config-id).
+setup: the configuration (model and config-id, or the connection's host for a
+cloud model, which has no flags), the model entry with its `harness_sha`, and the reasoning effort.
+Two entries, or two efforts, on one configuration are two rows that are
+compared with each other (`analysis/setups.py`; Report and Tune's audit group
+the same way). In Tune's audit, where configurations are what is compared, the
+server's default effort is part of the configuration, so only an effort a
+request named separates two blocks.
 
 Columns: the group letter (below), the configuration, `passed/attempted`, the
 problem count (and cluster count), the pass rate with its 95% interval, its
@@ -1270,8 +1322,9 @@ configuration in the block shares are listed once under Shared flags, and
 every flag of a configuration is in the tip on its id. A baseline, chosen
 from the configurations present or with Set as baseline on a row, adds each
 row's difference from the baseline's rate *in the same block* and marks the
-baseline's row; a baseline id in the address that is not in the results says
-so.
+baseline's row; a baseline in the address that is not in the results says
+so. The address names the whole setup; a bare config-id still works and means
+that configuration's first row in each block.
 
 The statistics follow Evan Miller, "Adding Error Bars to Evals"
 (arXiv:2411.00640), in `local_llm/benchmarks/analysis/estimators.py`, which
@@ -1351,8 +1404,10 @@ reason, rather than as a per-configuration column — the exclusion set is ident
 across every configuration, so a column for it said nothing.
 
 Four views: **by config** (the default, the block tables above, each followed
-by its pairs), **by benchmark** (one row per configuration, with a
-`passed/attempted` and a pass-rate column per benchmark), **by failures** (every
+by its pairs), **by benchmark** (one row per setup, with a
+`passed/attempted` and a pass-rate column per benchmark; a cell shows the
+newest results when a benchmark was measured under more than one budget,
+adapter, revision or window, and a note counts the sets left out), **by failures** (every
 item that did not pass, with its reason, the size of its reasoning and its
 suite run, newest first; a row opens the item in Answers), and **by serving** (throughput and GPU telemetry per configuration,
 with no test run involved, and the derived table beneath it). The view, the

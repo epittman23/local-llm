@@ -32,7 +32,8 @@ The pipeline was built for a browser, so this module drives it by hand:
     item starts clean and no idle sandbox holds a slot.
   * Nothing in the result says which connection answered. Every upstream
     request is observed (utils/upstream_trace.py) and must go to the
-    llama-server being measured, or nothing is recorded (D4).
+    llama-server being measured, or on a cloud run to the entry's own
+    connection, or nothing is recorded (D4).
 
 What gets recorded is read back from the request actually sent upstream:
 the system message, the tools, the sampling params. The harness spec is the
@@ -103,9 +104,15 @@ def out_of_time(seconds: float) -> str:
 #: `exceed_context_size_error`, and this message.
 _OVERFLOW = re.compile(r'request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)')
 
+#: The same refusal from an OpenAI-compatible provider: OpenAI's error code, and the wording OpenRouter and vLLM use.
+_PROVIDER_OVERFLOW = re.compile(r'context_length_exceeded|maximum context length', re.IGNORECASE)
+
 
 def context_overflow(text: str) -> str:
-    """The `context_limit` reason when `text` is llama-server refusing an oversized prompt, else ''.
+    """The `context_limit` reason when `text` is a server refusing an oversized prompt, else ''.
+
+    A cloud provider says it in its own words; the two most use are known here
+    (_PROVIDER_OVERFLOW), and any other refusal counts as the provider's failure.
 
     Matched on the message rather than parsed as JSON, because the chat
     pipeline passes it on in more than one shape: the upstream body as it was
@@ -115,7 +122,7 @@ def context_overflow(text: str) -> str:
     found = _OVERFLOW.search(text or '')
     if found:
         return f'the request ({int(found[1]):,} tokens) does not fit in the {int(found[2]):,}-token context window'
-    if 'exceed_context_size_error' in (text or ''):
+    if 'exceed_context_size_error' in (text or '') or _PROVIDER_OVERFLOW.search(text or ''):
         return 'the request does not fit in the context window'
     return ''
 
@@ -226,7 +233,63 @@ def is_local_target(url: str, port: int) -> bool:
     return parsed.scheme in ('http', 'https') and parsed.hostname in LOCAL_HOSTS and parsed.port == port
 
 
-async def prepare(source: Request, user, model_entry: str, port: int, time_limit_s: float | None = None) -> dict:
+#: Where a run's requests may go: the llama-server being measured, or the entry's own cloud connection.
+LOCAL, CLOUD = 'local', 'cloud'
+
+
+def is_on_connection(url: str, base: str) -> bool:
+    """Whether an upstream URL is under the connection at `base`: same scheme, host and port, and below its path."""
+    there, here = urlparse(url), urlparse(base)
+    path = here.path.rstrip('/') + '/'
+    return (
+        (there.scheme, there.hostname, there.port) == (here.scheme, here.hostname, here.port)
+        and there.path.startswith(path)
+        and '..' not in there.path.split('/')
+    )
+
+
+def connection_name(url: str) -> str:
+    """A connection as specs and results name it: its host, and its port when the URL gives one."""
+    parsed = urlparse(url)
+    return f'{parsed.hostname}:{parsed.port}' if parsed.port else parsed.hostname or ''
+
+
+def _may_go_to(hctx: dict, url: str) -> bool:
+    if hctx.get('target') == CLOUD:
+        return is_on_connection(url, hctx['connection'])
+    return is_local_target(url, hctx['port'])
+
+
+def _destination(hctx: dict) -> str:
+    if hctx.get('target') == CLOUD:
+        return f"the entry's connection {hctx['connection']}"
+    return f'the llama-server on port {hctx["port"]}'
+
+
+def _refuse_connection(model_entry: str, url: str, port: int, target: str) -> None:
+    """Refuse an entry whose connection is not what the run says it measures."""
+    if target == CLOUD:
+        # Any other connection will do, a server on the home network included.
+        if is_local_target(url, port):
+            raise HarnessRefused(
+                f"'{model_entry}' is served by the llama-server on port {port}; run it with the local target"
+            )
+    elif not is_local_target(url, port):
+        raise HarnessRefused(
+            f"'{model_entry}' is served by {url}, not the llama-server on port {port}. "
+            f'Point a connection at http://127.0.0.1:{port}/v1 (Admin Settings > Connections) '
+            'and base the entry on a model from it, or run it with the cloud target.'
+        )
+
+
+async def prepare(
+    source: Request,
+    user,
+    model_entry: str,
+    port: int,
+    time_limit_s: float | None = None,
+    target: str = LOCAL,
+) -> dict:
     """Resolve a model entry for a harness run, or refuse it.
 
     Every check here is one the pipeline would otherwise get past silently:
@@ -239,6 +302,9 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     `user` is the admin who started the run: the entry is resolved with their
     access, and the items are offered the skills they can read. The items
     themselves run as the benchmark account (ask).
+
+    `target` is stated by the caller, never guessed from the entry: a cloud
+    run sends the items to another company and is paid for.
     """
     from local_llm import main
     from local_llm.models.config import Config
@@ -275,12 +341,7 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     if base.get('pipe') or base.get('owned_by') in ('ollama', 'arena') or 'urlIdx' not in base:
         raise HarnessRefused(f"'{model_entry}' is not on an OpenAI-compatible connection")
     url, _key, api_config = await get_openai_connection(base['urlIdx'])
-    if not is_local_target(url, port):
-        raise HarnessRefused(
-            f"'{model_entry}' is served by {url}, not the llama-server on port {port}. "
-            f'Point a connection at http://127.0.0.1:{port}/v1 (Admin Settings > Connections) '
-            'and base the entry on a model from it.'
-        )
+    _refuse_connection(model_entry, url, port, target)
     if api_config.get('api_type') == 'responses' or api_config.get('azure'):
         raise HarnessRefused('the connection must use the chat completions API')
 
@@ -331,6 +392,8 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
         'model': model,
         'model_info': model_info,
         'port': port,
+        'target': target,
+        'connection': url,
         'timeout': time_limit(time_limit_s),
         'engine': engine,
         'tools': ENGINE_TOOLS[engine],
@@ -500,6 +563,9 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
         'max_tool_rounds': MAX_TOOL_ROUNDS,
         'tool_approval_mode': 'full',
     }
+    if hctx.get('target') == CLOUD:
+        # Only on a cloud spec: a local one without it keeps the sha it had before targets.
+        spec |= {'target': CLOUD, 'connection': connection_name(hctx['connection'])}
     if 'started_by' in hctx:
         spec.update(_chat_spec(hctx, tools))
     elif engine == 'sandbox':
@@ -546,6 +612,16 @@ def spec_sha(spec: dict) -> str:
 # ---------------------------------------------------------------------------
 # asking
 # ---------------------------------------------------------------------------
+async def _still_there(hctx: dict) -> bool:
+    """Whether a failed item can be the model's own failure, because its server still answers.
+
+    A cloud provider has no such check, and its failures (no credit, a rate
+    limit, an outage) are not the model's, so none is: the run stops, and a
+    resume asks the item again.
+    """
+    return hctx.get('target') != CLOUD and await _server_alive(hctx['port'])
+
+
 async def _server_alive(port: int) -> bool:
     try:
         async with (
@@ -697,9 +773,10 @@ async def _empty_account() -> None:
 async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     """One item through the pipeline, graded text and all, or an error.
 
-    Raises HarnessRefused when a request went anywhere but the measured
-    llama-server, or none was seen at all: a path the observer cannot see is
-    a path the guard cannot vouch for.
+    Raises HarnessRefused when a request went anywhere but the run's target
+    (the measured llama-server, or the entry's cloud connection), or none was
+    seen at all: a path the observer cannot see is a path the guard cannot
+    vouch for.
 
     On the sandbox engine the item's sandbox is released once the pipeline
     ends, however it ends: outside the timeout, so a cancelled pipeline
@@ -710,7 +787,6 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     errors: list[str] = []
     finish: list[str] = []
     timed_out = False
-    port = hctx['port']
     chat_id = _item_chat_id()
     skills: list[str] = []
     starter = hctx.get('started_by')
@@ -721,7 +797,7 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
         # A request to anywhere else is stopped before it is sent, so neither
         # the item nor the entry's system prompt reaches that host.
         with (
-            tracing(allow=lambda url: is_local_target(url, port)) as trace,
+            tracing(allow=lambda url: _may_go_to(hctx, url)) as trace,
             reading_as(starter) if starter is not None else contextlib.nullcontext(),
         ):
             try:
@@ -750,14 +826,14 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
             await _empty_account()
 
     if not trace.requests:
-        if errors and not await _server_alive(hctx['port']):
+        if errors and hctx.get('target') != CLOUD and not await _server_alive(hctx['port']):
             out.gone, out.error = True, f'no response from port {hctx["port"]} ({errors[0]})'
             return out
         why = f' ({errors[0]})' if errors else ''
         raise HarnessRefused(f'no upstream request was observed, so where the answer came from is unknown{why}')
     for url, _body in trace.requests:
-        if not is_local_target(url, hctx['port']):
-            raise HarnessRefused(f'a request went to {url}, not the llama-server on port {hctx["port"]}')
+        if not _may_go_to(hctx, url):
+            raise HarnessRefused(f'a request went to {url}, not {_destination(hctx)}')
 
     if trace.code_run_failures:
         # The model answered without its code: grading that would score
@@ -799,13 +875,23 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
         'output_tokens': usage.get('output_tokens', usage.get('completion_tokens')),
     }
 
+    # On a cloud run any request that failed, a sub-agent's included, is the
+    # provider's failure and not the model's, whatever the item made of it.
+    failed = [f for f in trace.failures if not context_overflow(f)] if hctx.get('target') == CLOUD else []
+    if failed:
+        out.gone = True
+        out.error = f'{_destination(hctx)} failed to answer a request ({failed[0]})'
+        return out
+
     if errors or assistant is None:
         overflow = next((why for why in map(context_overflow, errors) if why), '')
-        if not await _server_alive(hctx['port']):
+        # A slow cloud model and a full window are the model's own, whatever the provider's state.
+        own = hctx.get('target') == CLOUD and (timed_out or overflow or (finish and finish[-1] == 'length'))
+        if not own and not await _still_there(hctx):
             out.gone = True
-            out.error = f'no response from port {hctx["port"]} ({errors[0] if errors else "no answer"})'
+            out.error = f'no answer from {_destination(hctx)} ({errors[0] if errors else "no answer"})'
         elif timed_out:
-            # The server still answers, so the model was slow, not gone.
+            # The model was slow, not gone.
             out.outcome, out.reason = 'timeout', out_of_time(hctx['timeout'])
         elif overflow:
             out.outcome, out.reason = 'context_limit', overflow

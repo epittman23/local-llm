@@ -438,8 +438,7 @@ class BenchmarkResultTable:
         """Results in the order they were recorded.
 
         bare_only leaves out results answered through the app's chat pipeline
-        (harness_sha set): Compare and Report ask for it until they group and
-        label by harness_sha, so a harness run is never pooled with bare ones.
+        (harness_sha set).
         """
         async with get_async_db_context(db) as db:
             query = select(BenchmarkResult)
@@ -483,6 +482,9 @@ class BenchmarkResultTable:
         model: str | None = None,
         tier: str | None = None,
         harness: bool = False,
+        cloud: bool = False,
+        model_entry: str | None = None,
+        connection: str | None = None,
         db: AsyncSession | None = None,
     ) -> str | None:
         """The newest suite run of this model and tier, in the same mode (harness or bare).
@@ -490,6 +492,9 @@ class BenchmarkResultTable:
         The mode is part of the match because a harness run records the same
         served model and tier as a bare one: without it, a resume of one could
         continue the other and file the rest of its items under the wrong mode.
+        So is whether it was a cloud run: one model id can be served both ways.
+        `model_entry` and `connection` narrow it further, since two entries can
+        share a model and only one of them began the run to continue.
         """
         async with get_async_db_context(db) as db:
             query = select(BenchmarkResult.suite_run_id)
@@ -500,6 +505,15 @@ class BenchmarkResultTable:
             query = query.filter(
                 BenchmarkResult.harness_sha.is_not(None) if harness else BenchmarkResult.harness_sha.is_(None)
             )
+            if harness:
+                on_cloud = func.coalesce(BenchmarkHarness.spec['target'].as_string(), 'local') == 'cloud'
+                # Outer: a result whose harness row is missing was recorded before targets, so it is local.
+                query = query.outerjoin(BenchmarkHarness, BenchmarkHarness.harness_sha == BenchmarkResult.harness_sha)
+                query = query.filter(on_cloud if cloud else ~on_cloud)
+                for key, wanted in (('model_entry', model_entry), ('connection', connection)):
+                    if wanted is not None:
+                        # A run that did not record one still matches; resuming it is then refused in words.
+                        query = query.filter(func.coalesce(BenchmarkHarness.spec[key].as_string(), wanted) == wanted)
             query = query.order_by(BenchmarkResult.at.desc(), BenchmarkResult.result_id.desc()).limit(1)
             result = await db.execute(query)
             row = result.scalars().first()
@@ -684,6 +698,14 @@ class BenchmarkHarnessTable:
             row = await db.get(BenchmarkHarness, harness_sha)
             spec = row.spec if row else None
             return spec if isinstance(spec, dict) else None
+
+    async def specs(self, shas: set[str], db: AsyncSession | None = None) -> dict[str, dict]:
+        """harness_sha -> spec, for those of `shas` that were recorded."""
+        if not shas:
+            return {}
+        async with get_async_db_context(db) as db:
+            rows = await db.execute(select(BenchmarkHarness).filter(BenchmarkHarness.harness_sha.in_(shas)))
+            return {str(row.harness_sha): dict(row.spec) for row in rows.scalars().all() if isinstance(row.spec, dict)}
 
 
 BenchmarkHarnesses = BenchmarkHarnessTable()

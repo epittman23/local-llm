@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import logging
 import re
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import aiofiles
 import aiohttp
@@ -58,7 +58,7 @@ from local_llm.utils.session_pool import (
     get_session,
     stream_wrapper,
 )
-from local_llm.utils.upstream_trace import note_request
+from local_llm.utils.upstream_trace import failure_in, is_tracing, note_failure, note_request, watched_stream
 
 log = logging.getLogger(__name__)
 
@@ -1708,6 +1708,7 @@ async def generate_chat_completion(
     note_request(request_url, body)
 
     async def report_failure(upstream_error):
+        note_failure(upstream_error)
         await publish_model_provider_request_failed(
             request,
             actor=user,
@@ -1736,21 +1737,32 @@ async def generate_chat_completion(
                 cookies=cookies,
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
                 timeout=get_client_timeout(stream=is_streaming_request),
+                # aiohttp would send the whole prompt on to wherever a redirect points, unseen by the tracing caller.
+                allow_redirects=not is_tracing(),
             ),
         )
+        if is_tracing() and 300 <= r.status < 400:
+            note_request(urljoin(request_url, r.headers.get('Location', '')), body)
+            raise RuntimeError(f'{url} answered with a redirect, which a traced request does not follow')
 
         if 'text/event-stream' not in r.headers.get('Content-Type', ''):
-            return await _non_streaming_result(r, is_responses, report_failure)
+            result = await _non_streaming_result(r, is_responses, report_failure)
+            if (failure := failure_in(result)) is not None:
+                note_failure(failure)
+            return result
         # An error status with an SSE content type is read and returned as an
         # error, rather than streamed back where it would be hidden from logs.
         if r.status >= 400:
             return await _sse_error_response(r, report_failure)
         streaming = True
-        return StreamingResponse(stream_wrapper(r), status_code=r.status, headers=_clean_proxy_headers(r.headers))
+        return StreamingResponse(
+            watched_stream(stream_wrapper(r)), status_code=r.status, headers=_clean_proxy_headers(r.headers)
+        )
     except ClientDisconnected:
         log.info('The client left before %s answered; its request was cancelled', url)
         raise HTTPException(status_code=499, detail='The client disconnected before the model answered')
     except Exception as e:
+        note_failure(f'{type(e).__name__}: {e}')
         log.exception(e)
         raise HTTPException(
             status_code=_upstream_error_status(r),

@@ -618,6 +618,15 @@ export type CompareRow = {
 	block: string;
 	model: string;
 	config_id: string;
+	/** What was measured, unique in its block: the configuration, entry and effort in words. Names a baseline. */
+	setup?: string;
+	/** `local`, or the cloud connection's host. */
+	target?: string;
+	/** The Workspace entry that answered, or null for a result asked of llama-server directly. */
+	model_entry?: string | null;
+	harness_sha?: string | null;
+	/** The reasoning effort it was answered at, or null when it was never recorded. */
+	effort?: string | null;
 	tier: string;
 	benchmark: string;
 	system: string;
@@ -679,6 +688,9 @@ export type CompareBlock = {
 	dataset_revision: string | null;
 	/** The answer budget (`max_tokens`) as text, or null when the results recorded none. */
 	max_tokens?: string | null;
+	/** Whether the app's chat pipeline answered, and where its model ran. */
+	mode?: 'bare' | 'app';
+	target?: 'local' | 'cloud';
 	levels: string[];
 	letters: Record<string, string>;
 	holm_m: number;
