@@ -78,7 +78,9 @@ async def check_served(served: ServedEmbedder) -> None:
         ):
             names = [m['id'] for m in (await response.json())['data']] if response.status == 200 else None
     except (aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError) as exc:
-        raise SetupRefused(f'the embedding server does not answer: {exc or type(exc).__name__}') from exc
+        raise SetupRefused(
+            f'the embedding server does not answer (is it still starting?): {exc or type(exc).__name__}'
+        ) from exc
     if names is None:
         raise SetupRefused(f'the embedding model {served.alias} is still loading')
     if served.alias not in names:
