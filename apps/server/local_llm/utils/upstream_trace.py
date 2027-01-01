@@ -23,7 +23,7 @@ a provider's rate limit would be graded as the model's work.
 """
 
 import json
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -118,12 +118,12 @@ def failure_in(answer: object) -> object | None:
     return None
 
 
-def watched_stream(stream: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+def watched_stream(stream: AsyncGenerator[bytes]) -> AsyncGenerator[bytes]:
     """`stream` unchanged, with any failure it carries noted; the same object when nothing is tracing."""
     return stream if _trace.get() is None else _noting_failures(stream)
 
 
-async def _noting_failures(stream: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+async def _noting_failures(stream: AsyncGenerator[bytes]) -> AsyncGenerator[bytes]:
     buffer = b''
     try:
         async for chunk in stream:
@@ -136,6 +136,9 @@ async def _noting_failures(stream: AsyncIterator[bytes]) -> AsyncIterator[bytes]
         # Not a cancellation: an item stopped at its time limit is the model's.
         note_failure(f'the answer broke off ({type(exc).__name__}: {exc})')
         raise
+    finally:
+        # Whoever stops reading closes this generator; the connection is released by the one inside.
+        await stream.aclose()
 
 
 def _note_line(line: bytes) -> None:

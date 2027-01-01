@@ -1304,7 +1304,7 @@ configuration's; across blocks it is not, and rows are never ordered or
 compared across them. Each block is one table, headed by what defines it (the
 release-date window first, when the benchmark has one), with one row per
 setup: the configuration (model and config-id, or the connection's host for a
-cloud model), the model entry with its `harness_sha`, and the reasoning effort.
+cloud model, which has no flags), the model entry with its `harness_sha`, and the reasoning effort.
 Two entries, or two efforts, on one configuration are two rows that are
 compared with each other (`analysis/setups.py`; Report and Tune's audit group
 the same way). In Tune's audit, where configurations are what is compared, the
@@ -1404,8 +1404,10 @@ reason, rather than as a per-configuration column — the exclusion set is ident
 across every configuration, so a column for it said nothing.
 
 Four views: **by config** (the default, the block tables above, each followed
-by its pairs), **by benchmark** (one row per configuration, with a
-`passed/attempted` and a pass-rate column per benchmark), **by failures** (every
+by its pairs), **by benchmark** (one row per setup, with a
+`passed/attempted` and a pass-rate column per benchmark; a cell shows the
+newest results when a benchmark was measured under more than one budget,
+adapter, revision or window, and a note counts the sets left out), **by failures** (every
 item that did not pass, with its reason, the size of its reasoning and its
 suite run, newest first; a row opens the item in Answers), and **by serving** (throughput and GPU telemetry per configuration,
 with no test run involved, and the derived table beneath it). The view, the

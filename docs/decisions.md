@@ -14,13 +14,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   item's tools return to that provider, and is paid for. The items run as the
   account that owns nothing, so of the owner's own data only the entry's
   attachments and the skills they can read could be sent. Every request must stay on
-  the entry's connection. Compare, Report and Tune group by harness, target,
+  the entry's connection, and a redirect is not followed. Compare, Report and Tune group by harness, target,
   model entry and the reasoning effort used, and no longer leave app results
   out. Entries and efforts are compared with each other; bare and app answers,
   and local and cloud ones, are not. The harness's sha was planned as part of
   the question, but two entries never share one, so nothing would have been
-  compared. A provider's failure stops the run instead of counting against the
-  model. Tested against a stand-in, not a paid provider.
+  compared. A provider's failure, met by the item or by one of its
+  sub-agents, stops the run instead of counting against the model. Tested against a stand-in, not a paid provider.
 - **2027-01-01** (chat harness): **A benchmark item answered through the app is
   offered what a chat offers** (phase 2 of [the plan](plans/benchmarks.md)):
   every builtin tool but the web, image, `ask_user`, `timer`, `notify`,

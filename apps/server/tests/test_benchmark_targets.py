@@ -30,6 +30,7 @@ from local_llm.benchmarks.evaluation import harness, runner
 from local_llm.benchmarks.evaluation.effort import EFFORT_USED, PROVIDER_DEFAULT
 from local_llm.models.benchmarks.tests import BenchmarkHarnesses, BenchmarkResults
 from local_llm.routers.benchmarks.tests import ItemForm, TestsRunForm
+from local_llm.utils.upstream_trace import tracing, watched_stream
 
 __all__ = ['_one_at_a_time', 'everything_on', 'pipeline']
 
@@ -279,3 +280,23 @@ def test_a_resume_continues_the_run_of_its_own_entry_and_connection():
         ]
 
     assert asyncio.run(go()) == ['coder@a.example', 'coder@b.example', None]
+
+
+def test_closing_an_observed_stream_releases_the_connection_at_once():
+    released = []
+
+    async def answer():
+        try:
+            yield b'data: {}\n'
+            yield b'data: {}\n'
+        finally:
+            released.append(True)
+
+    async def go():
+        with tracing() as trace:
+            stream = watched_stream(answer())
+            await anext(stream)
+            await stream.aclose()
+            return list(released), trace.failures
+
+    assert asyncio.run(go()) == ([True], [])

@@ -7,7 +7,7 @@ setups.
 
 Added to each record:
 
-- `target`: `local` or `cloud`; `connection`: the cloud connection's host, or ''.
+- `target`: `local` or `cloud`; `connection`: the cloud connection's host and any port, or ''.
 - `model_entry`: the Workspace entry that answered, or '' for a bare result.
 - `requested_effort`: the reasoning effort the request named, or ''.
 - `effort`: the effort it was answered at, the server's default included; '' is unknown.

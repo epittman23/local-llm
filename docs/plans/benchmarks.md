@@ -222,7 +222,11 @@ is free except where a phase names a dependency.
      a block: the default effort is part of the configuration.
    - Older results get their effort from what they recorded, so they join new
      ones of the same setup.
-   - A provider's failure stops a cloud run and records nothing.
+   - A provider's failure stops a cloud run and records nothing, whether the
+     item or a sub-agent met it: an error status, a lost or failing stream, or
+     a content filter. A redirect is refused.
+   - A resume continues the newest run of the same entry, and on a cloud run
+     the same connection.
 4. **Retrieval made ready to compare.** The code default moves to the
    configured bge-m3; Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B join the
    download guide; the query prefix; embedding throughput of both models

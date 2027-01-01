@@ -699,7 +699,9 @@ What keeps a harness result trustworthy:
   ready, or an image with no known digest.
 - **Every upstream request is checked** (`utils/upstream_trace.py`): one
   bound for anywhere but `127.0.0.1:<port>`, or the entry's own connection on
-  a `cloud` target, is stopped before it is sent, and nothing is recorded.
+  a `cloud` target, is stopped before it is sent (a redirect is not followed),
+  and nothing is recorded. A failure of a `cloud` target's provider stops the
+  run and records nothing either.
 - **The run is fingerprinted.** `harness_sha` is a sha of what every item
   shares, read back from the first request actually sent upstream (the
   entry, the system message, the tools, every param, the 8-round limit),
