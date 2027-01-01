@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (Benchmarks layout): **The layout of the Benchmarks section
+  and the Server page is approved** (owner decision; phase 1 of
+  [the plan](plans/benchmarks.md)), from a clickable mockup with invented data
+  that is not merged. Overview, Run, Tune, Retrieval and Results replace the
+  eight tabs, and Server is a sidebar row of its own. Approved with it: tests,
+  retrieval runs and searches wait for each other, so none skews another's
+  timings; a report may compare setups from different groups (local chat, local
+  bare, OpenRouter) with a warning and without speed, though their results are
+  never pooled; and starting a search asks to stop the served model, where a
+  pre-screen is refused today. The pages are planned, not built.
 - **2026-12-31** (`/compact`): **A chat can be compacted by hand** (owner
   request), with `/compact` in the message box. It keeps the last question
   and answer and summarizes the rest, the answer's tool steps included,

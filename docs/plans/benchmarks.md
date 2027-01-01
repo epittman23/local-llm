@@ -1,7 +1,8 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
-> **Status: planned, not built.** Written 2026-12-18 from the owner's
-> answers of the same day (see "Decisions"). Each phase is one pull request.
+> **Status: phase 1, the mockup, approved 2027-01-01; phases 2 to 15 are
+> planned, not built.** Written 2026-12-18 from the owner's answers of the
+> same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
 > migrations and older decisions entries cite them; their designs and
@@ -60,6 +61,88 @@ twice.
 | Retrieval's served embedders (phase 6) feed the Retrieval page. | Phase 14 offers them once phase 6 is in; it works with in-process models alone before that. |
 | The math and statistics phases add items to every tier, and chat mode makes items slower. | Both are measured; the tier sizes are revisited after phase 11 if runs are too long. |
 
+## The approved layout
+
+The owner approved the mockup on 2027-01-01, without changes. It is the
+routes `/benchmarks-next/*` and `/server-next` on the branch
+`mockup/benchmarks-section` (`d9503c71`), which stays on the owner's machine
+and is neither pushed nor merged. All its figures are invented. This section
+is the record the page phases build from; none of it is built yet.
+
+**The section.** Five tabs in three groups: Overview (Now); Run, Tune and
+Retrieval (Measure); Results (Read). One line above every page says what is
+served and links to Server. Beside the tabs, a chip names the running job and
+its progress and opens its page. What a page shows is in its address (NAV-1).
+
+**Overview** (phase 9)
+- The running job: its name, progress, time left and the outcomes so far. With
+  nothing running, the last run.
+- Leaders, for one tier at a time: each benchmark's best pass rate with its 95%
+  interval, its verdict against the next best, and its last run. Each group
+  (below, under Results) has its own leader. A benchmark opens its results.
+- Recent: finished runs and searches, newest first.
+
+**Server** (phase 10), a page of its own beside Benchmarks
+- Chat model, when nothing is served: a profile, Manage profiles, this start's
+  overrides and the command it would run. When one is: its state, context,
+  `config_id`, memory and what is using it, with Switch, Stop, the log, the
+  command and the endpoint. Switch and Stop ask first when they would end a
+  test run.
+- Live, while a model is served: the main measurements as tiles, and the rest
+  folded under Every measurement.
+- Embedding model: start and stop the second, CPU-only server (phase 6), and
+  what uses it.
+
+**Run** (phase 11)
+- What answers, shared by the tests and a single item: Answer as Chat (the
+  default) or Bare model. Chat picks a Workspace model entry, and where it runs
+  (this machine or OpenRouter) follows from the entry. Bare uses the served
+  model, with or without `assistant.txt`.
+- When the model a run needs is not served, the page says which one and links to
+  Server with its profile chosen.
+- Tests: the tier, a time limit per item, the benchmarks, and under Advanced a
+  slice, LiveCodeBench's dates and resuming.
+- One item: asked and answered on the page, not added to the results.
+- While a run goes on, its progress, outcomes and latest answers take the place
+  of the forms.
+- Datasets, folded at the foot: what is ready, fetching LiveCodeBench, and
+  checking the reference solutions.
+
+**Tune** (phase 13)
+- New search: the profile, what to search for, the points to pre-screen and the
+  tier that scores the leaders; the grid, load checks, rounds and seed are under
+  Advanced.
+- A search is two steps, Pre-screen and then Tune. Pre-screen lists the
+  candidates by raw speed and says which load at full context; its leaders go
+  on to Tune, which lists each round's pass rate and verdict against the
+  profile. Starting the second step is a separate click.
+- A list of past and running searches. Tune is always the bare model.
+
+**Retrieval** (phase 14)
+- New run: a dataset and the configurations to score. Add configuration starts
+  from what the app uses today.
+- The comparison is led by the share of questions answered in the first five
+  passages, judged against what the app uses today. Top 1, 3 and 10, nDCG@10,
+  MRR and the time per question are beside it.
+- A row opens its settings and how to use them in chats. The owner applies them
+  in Admin > Settings > Documents; this page changes nothing there.
+
+**Results** (phase 12)
+- One tier and benchmark at a time, in three groups that are never pooled: local
+  models answered as a chat, local models bare, and OpenRouter answered as a
+  chat. Each setup shows its reasoning effort, and is judged against the leader
+  of its own group.
+- Columns switch between Pass rate, Failures and Serving.
+- A row opens its answers beside the tables: failures first, each with its
+  prompt, thinking, tool calls, answer and why it failed.
+- Two or more ticked rows can be written up as a report, which shows its design
+  checks before it is written. Saved reports and exporting a run are at the foot.
+
+**Jobs share the machine.** Tests, a retrieval run and a search run one at a
+time, OpenRouter tests included, so that timings are not skewed. A page whose
+job has to wait says what it waits for, and for how long. Retrieval runs and
+OpenRouter tests need no served chat model, and leave one that is up alone.
+
 ## Phases
 
 Three stages, in this order (owner decision): the layout, then the back
@@ -68,7 +151,8 @@ is free except where a phase names a dependency.
 
 ### Stage 1: the layout
 
-1. **The clickable mockup of the whole section.** A throwaway route on its
+1. **The clickable mockup of the whole section** (approved 2027-01-01; see
+   "The approved layout"). A throwaway route on its
    own branch, built with the app's real components and theme and invented
    data, from the throwaway stack: Overview, Run, Tune, Results and
    Retrieval, plus the top-level Server page. The Overview shows what is
@@ -125,7 +209,10 @@ is free except where a phase names a dependency.
    (Rework phase 4.)
 10. **The Server page**, `/server` in the sidebar: Serve and Live as they
     are today, and the embedding server's controls from phase 6; Benchmarks
-    keeps a one-line status of what is served. (Chat mode phase 4.)
+    keeps a one-line status of what is served. The row is shown by default,
+    to the accounts that see Benchmarks. An account that has already arranged
+    its sidebar finds it under More, as [app-layout.md](app-layout.md) settled
+    for rows added later. (Chat mode phase 4.)
 11. **The Run page**: Tests and Run item, both with Answer as, the model
     entry and the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
     phase 5 and chat mode phase 3's form.)
@@ -133,7 +220,8 @@ is free except where a phase names a dependency.
     by the keys of phase 3, and Answers showing a chat-mode item's tool
     steps. (Rework phase 6 and chat mode phase 3's results.)
 13. **The Tune page**: Pre-screen and Tune as two stages of one search.
-    (Rework phase 7.)
+    Starting one while a model is served asks first, then stops the model;
+    today a pre-screen is refused instead. (Rework phase 7.)
 14. **The Retrieval page**: pick a dataset and configurations, run,
     compare. The first comparisons are the configured setup against
     Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B, no reranker, a wider
@@ -175,14 +263,24 @@ Made by the owner on 2026-12-18:
 | Order | The layout first, then the back ends, then each page once inside it. |
 | Tracking | One parent issue for this plan, #1265; the still-valid phase issues move under it in phase order (phase 14 is the new #1266), and the four old parents and chat mode's old Tests issue (#1245) close as superseded. |
 
+Made by the owner on 2027-01-01, by approving the mockup as it was shown. The
+last four were put to the owner as open points beside it, and the approval
+changed none of them:
+
+| Question | Decision |
+|---|---|
+| The layout | Approved without changes, as "The approved layout" records it. The layout no longer holds up stage 3; the stages keep their order. |
+| Where Server goes | In the sidebar by default, beside Benchmarks, not under More. |
+| Tests and retrieval runs together | They wait for each other, as Tests, Tune and Pre-screen already do. |
+| A report across groups | Allowed, with a warning. It compares pass rates, says what differs and leaves speed out. The groups are still never pooled or ranked together. |
+| A search while a model is served | The page asks, stops the model and starts. It does not serve the model again afterwards. |
+
 Every decision recorded in the four source plans still holds, except where
 the conflicts table above settles it differently. Most notably, Serve and
 Live leave the Run page for the Server page.
 
 ## Risks
 
-- **The mockup becomes the bottleneck.** Stage 2 does not wait for it, so
-  back-end work can go on while the layout is settled.
 - **Chat-mode runs are slower,** and the new benchmarks add items to every
   tier. The per-item time limit bounds each item; tier sizes are revisited
   after phase 11 if needed.

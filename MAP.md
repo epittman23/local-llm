@@ -150,7 +150,7 @@ Start here for "how do I run/use this."
   a mockup of the whole section, the chat harness, cloud targets and result
   keys, retrieval scoring and served embedders, MMLU statistics and DS-1000
   SciPy/Sklearn, then the Server, Run, Results, Tune and Retrieval pages, in
-  15 phases; planned),
+  15 phases; the layout approved 2027-01-01, the rest planned),
   `chat-tools.md` (new chat tools, 2026-12-19: tool search, background
   sandbox jobs, `fetch_url` paging, a `preview_data` tool, `replace_all`
   and PDF pages, and display widgets, in 10 phases; planned),
