@@ -18,6 +18,7 @@ Run from apps/server (any LLLM_SECRET_KEY of 32 characters or more):
 """
 
 import asyncio
+import math
 import re
 from types import SimpleNamespace
 
@@ -181,9 +182,11 @@ def test_a_1024_dimension_vector_survives_the_wider_column_on_postgres(client):
     client.insert(
         'dims', [{'id': name, 'text': name, 'vector': list(v), 'metadata': {}} for name, v in vectors.items()]
     )
-    for name, vector in vectors.items():
-        found = client.search('dims', vectors=[list(vector)], limit=2)
-        assert found is not None
-        assert found.ids[0][0] == name
-        # An identical vector scores 1, so the padding did not change the cosine.
-        assert found.distances[0][0] == pytest.approx(1.0, abs=1e-5)
+    a, b = vectors['a'], vectors['b']
+    cosine = sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))
+    assert 0.01 < abs(cosine) < 0.99
+    found = client.search('dims', vectors=[list(a)], limit=2)
+    assert found is not None
+    assert found.ids == [['a', 'b']]
+    # Scores are (1 + cosine) / 2. The second one moves if the padding is not zeros or a dimension is lost.
+    assert found.distances[0] == pytest.approx([1.0, (1 + cosine) / 2], abs=1e-5)

@@ -235,6 +235,8 @@ is free except where a phase names a dependency.
    Built 2027-01-01. What the code settled:
    - The query prefix follows the model's name rather than being one setting, so
      bge-m3 goes on getting none and a switch needs no second step.
+     A served model whose name lacks `qwen3-embedding` gets none either, so the
+     runner records the prefix actually sent with each run.
    - Qwen3-Embedding loads as bfloat16, which the laptop's CPU runs at a third
      of float32's speed (0.37 against 1.06 documents per second; bge-m3
      1.48; [report](../../experiments/embedding-throughput/report.md)). Phase 5
