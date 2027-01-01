@@ -341,7 +341,7 @@ def test_every_shutdown_stops_a_running_pre_screen(monkeypatch):
         monkeypatch.setattr(prescreen_router, '_sweep', sweep)
         monkeypatch.setattr(prescreen_router, '_task', asyncio.create_task(run()))
         await asyncio.sleep(0)
-        await benchmarks.stop_prescreen()
+        await benchmarks.stop_in_process_jobs()
         return sweep.cancel.is_set(), prescreen_router.running()
 
     assert asyncio.run(scenario()) == (True, False)
@@ -365,7 +365,7 @@ def test_the_flagged_shutdown_also_stops_the_dashboard(monkeypatch, tmp_path, ca
 def test_an_unflagged_shutdown_leaves_the_dashboard_running(tmp_path):
     proc = _stand_in(tmp_path / 'dash.pid')
     try:
-        asyncio.run(benchmarks.stop_prescreen())
+        asyncio.run(benchmarks.stop_in_process_jobs())
         time.sleep(0.3)
         assert proc.poll() is None
     finally:

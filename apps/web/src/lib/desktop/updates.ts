@@ -44,7 +44,8 @@ export const useUpdateStore = create<{ update: UpdateState }>(() => ({ update: N
 const JOBS: Record<RunningWork['jobs'][number], string> = {
 	tests: 'A Tests run',
 	tune: 'A Tune sweep, which you can resume',
-	prescreen: 'A pre-screen'
+	prescreen: 'A pre-screen',
+	retrieval: 'A retrieval run'
 };
 
 /**

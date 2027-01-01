@@ -5,7 +5,7 @@ import { errorBody } from '../errors';
 export type RunningWork = {
 	/** Chat replies being written. */
 	replies: number;
-	jobs: ('tests' | 'tune' | 'prescreen')[];
+	jobs: ('tests' | 'tune' | 'prescreen' | 'retrieval')[];
 	/** Uploaded files still being processed. */
 	uploads: number;
 	/** The served model's profile, or null. */

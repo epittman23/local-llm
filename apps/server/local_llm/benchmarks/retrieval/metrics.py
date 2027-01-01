@@ -50,3 +50,35 @@ def mean(scores: Sequence[dict[str, float | None]]) -> dict[str, float | None]:
         values = [value for row in scores if (value := row[name]) is not None]
         out[name] = sum(values) / len(values) if len(values) == len(scores) else None
     return out
+
+
+def paired(
+    baseline: dict[str, dict], other: dict[str, dict], *, resamples: int = 5000, seed: int = 0
+) -> dict[str, dict | None]:
+    """Each score's mean difference from the baseline over the same queries, with a 95% bootstrap interval.
+
+    Query by query, because queries differ far more in difficulty than setups
+    do in quality. None for a score either setup does not have.
+    """
+    import numpy as np
+
+    if set(baseline) != set(other):
+        raise ValueError('the two runs did not answer the same queries')
+    queries = sorted(baseline)
+    picks = np.random.default_rng(seed).integers(0, len(queries), (resamples, len(queries)))
+    out: dict[str, dict | None] = {}
+    for name in baseline[queries[0]]:
+        pairs = [(other[q][name], baseline[q][name]) for q in queries]
+        if any(a is None or b is None for a, b in pairs):
+            out[name] = None
+            continue
+        differences = np.array([a - b for a, b in pairs], dtype=float)
+        low, high = np.percentile(differences[picks].mean(axis=1), [2.5, 97.5])
+        out[name] = {
+            'mean': float(differences.mean()),
+            'low': float(low),
+            'high': float(high),
+            'better': int((differences > 0).sum()),
+            'worse': int((differences < 0).sum()),
+        }
+    return out

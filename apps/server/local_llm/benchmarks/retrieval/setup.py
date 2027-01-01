@@ -54,20 +54,20 @@ class SetupRefused(Exception):
 
 
 class RetrievalSetup(BaseModel):
-    label: str | None = Field(None, max_length=80)
-    embedding_model: str | None = Field(None, min_length=1)
+    label: str | None = Field(default=None, max_length=80)
+    embedding_model: str | None = Field(default=None, min_length=1)
     embedding_format: NumberFormat = 'stored'
     text_splitter: Literal['', 'character', 'token', 'token_transformers'] | None = None
     markdown_headers: bool | None = None
-    chunk_size: int | None = Field(None, ge=50, le=100_000)
-    chunk_overlap: int | None = Field(None, ge=0)
-    chunk_min_size_target: int | None = Field(None, ge=0)
+    chunk_size: int | None = Field(default=None, ge=50, le=100_000)
+    chunk_overlap: int | None = Field(default=None, ge=0)
+    chunk_min_size_target: int | None = Field(default=None, ge=0)
     hybrid: bool | None = None
-    keyword_weight: float | None = Field(None, ge=0, le=1)
+    keyword_weight: float | None = Field(default=None, ge=0, le=1)
     enriched_texts: bool | None = None
-    top_k: int | None = Field(None, ge=1, le=200)
-    top_k_reranker: int | None = Field(None, ge=1, le=200)
-    relevance_threshold: float | None = Field(None, ge=0, le=1)
+    top_k: int | None = Field(default=None, ge=1, le=200)
+    top_k_reranker: int | None = Field(default=None, ge=1, le=200)
+    relevance_threshold: float | None = Field(default=None, ge=0, le=1)
     #: '' is no reranker: a hybrid search then orders its candidates by embedding similarity.
     reranking_model: str | None = None
     reranking_format: NumberFormat = 'stored'

@@ -75,7 +75,7 @@ def running() -> bool:
 
 async def _gpu_busy() -> str | None:
     """What else is using the GPU, in words, or None."""
-    from local_llm.routers.benchmarks import serve, tests
+    from local_llm.routers.benchmarks import retrieval, serve, tests
 
     if serve._job is not None and serve._job.running:
         return 'a model is being served from the Serve page'
@@ -89,6 +89,8 @@ async def _gpu_busy() -> str | None:
         return 'a tune sweep is running'
     if tests.active():
         return 'a test job is running'
+    if retrieval.running():
+        return 'a retrieval job is running'
     if await recorded_run.active_run() is not None:
         return 'a recorded run is active on another process'
     return None

@@ -303,7 +303,7 @@ applies it in the same change.
   and its log, and the Tests page opens empty until the next job (checked
   2026-12-10). A tune sweep is such a task too and can be resumed. A
   pre-screen does not either: its orchestrator runs in the backend, so every shutdown stops it
-  (`stop_prescreen()`), once open responses close (the page's stream ends
+  (`stop_in_process_jobs()`), once open responses close (the page's stream ends
   every 30 s). A sweep a dead backend left open is closed at the next
   startup. Its optuna-dashboard outlives the backend like the served
   model.

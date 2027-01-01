@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import APIRouter
 
 from local_llm.benchmarks.serving import recorded_run
-from local_llm.routers.benchmarks import answers, compare, live, prescreen, profiles, report, serve, tests
+from local_llm.routers.benchmarks import answers, compare, live, prescreen, profiles, report, retrieval, serve, tests
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ router.include_router(compare.router, prefix='/compare')
 router.include_router(answers.router, prefix='/answers')
 router.include_router(report.router, prefix='/report')
 router.include_router(prescreen.router, prefix='/prescreen')
+router.include_router(retrieval.router, prefix='/retrieval')
 
 try:
     from local_llm.routers.benchmarks import tune
@@ -47,7 +48,7 @@ async def _stop_job(stop: Callable[[], Awaitable[None]]) -> None:
 
 
 def running_jobs() -> list[str]:
-    """The benchmark jobs running now: 'tests', 'tune' and 'prescreen'."""
+    """The benchmark jobs running now: 'tests', 'tune', 'prescreen' and 'retrieval'."""
     return serve._running_jobs()
 
 
@@ -68,19 +69,20 @@ async def shutdown(*, keep_served: bool = False) -> None:
     (utils/refresh.py): the next backend takes the served model back.
     """
     sweeping = tune is not None and tune.running()
-    if sweeping or tests.active() or prescreen.running() or prescreen.dashboard_running():
+    if sweeping or tests.active() or prescreen.running() or prescreen.dashboard_running() or retrieval.running():
         log.info('==> Stopping benchmark jobs')
         await _stop_job(tests.shutdown)
         if tune is not None:
             await _stop_job(tune.shutdown)
         await _stop_job(prescreen.shutdown)
+        await _stop_job(retrieval.stop_job)
         log.info('==> Stopped benchmark jobs')
     if not keep_served:
         await serve.shutdown()
 
 
 async def startup() -> None:
-    """At backend startup: take back the served model, close a run or pre-screen left open, stop its orphan."""
+    """At backend startup: take back the served model, close a run, pre-screen or retrieval run left open."""
     try:
         await serve.startup()
     except Exception:  # startup must go on; the model is then left as it runs
@@ -93,16 +95,24 @@ async def startup() -> None:
         await prescreen.startup()
     except Exception:  # startup must go on; the next pre-screen start retries it
         log.exception('the pre-screen startup check failed')
+    try:
+        await retrieval.startup()
+    except Exception:  # startup must go on; the next start of the backend retries it
+        log.exception('the retrieval startup check failed')
 
 
-async def stop_prescreen() -> None:
-    """Stop a running pre-screen at every backend shutdown, LLLM_STOP_JOBS_ON_SHUTDOWN or not.
+async def stop_in_process_jobs() -> None:
+    """Stop a running pre-screen or retrieval job at every backend shutdown, LLLM_STOP_JOBS_ON_SHUTDOWN or not.
 
     Unlike a served model, a pre-screen cannot outlive its backend: the
     orchestrator choosing the next point runs in this process. Left alone,
     its llama-bench would hold the GPU with nothing to record the result.
-    The dashboard is left running, as llama-server is.
+    The dashboard is left running, as llama-server is. A retrieval job runs in
+    this process altogether, and stopping it drops its collection.
     """
     if prescreen.running():
         log.info('Stopping the running pre-screen')
         await _stop_job(prescreen.stop_sweep)
+    if retrieval.running():
+        log.info('Stopping the running retrieval job')
+        await _stop_job(retrieval.stop_job)

@@ -294,12 +294,13 @@ def active() -> bool:
 def _start(kind: str, job) -> dict:
     """Run `job(log)` as the one Tests job, streamed by /stream.
 
-    One at a time, and never alongside a tune sweep or a pre-screen: a fetch
+    One at a time, and never alongside a tune sweep, a pre-screen or a retrieval job: a fetch
     would change the datasets under a run, and any of them would compete
     with a sweep for the server, the GPU and the CPU it is measuring.
     """
     global _task, _log, _cancel, _stop_reason
     from local_llm.routers.benchmarks import prescreen as prescreen_router
+    from local_llm.routers.benchmarks import retrieval as retrieval_router
     from local_llm.routers.benchmarks import tune as tune_router
 
     if active():
@@ -313,6 +314,10 @@ def _start(kind: str, job) -> dict:
     if prescreen_router.running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
+        )
+    if retrieval_router.running():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
     _refuse_during_a_switch()
     log = _log = _JobLog(kind)
