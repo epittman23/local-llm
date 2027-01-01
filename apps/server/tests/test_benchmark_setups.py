@@ -84,6 +84,8 @@ def test_every_setup_is_its_own_row_and_none_is_lost():
         ('m @ openrouter.ai, through coder (sha-clou), effort provider default', 4),
     ]
     _, table = compare.benchmark_rows(groups)
+    assert [row['config_id'] for row in table if row['target'] == 'openrouter.ai'] == [None]
+    assert [row['flags'] for row in rows if row['target'] == 'openrouter.ai'] == [{}]
     assert sorted(row['b_passed'] for row in table) == ['1/4', '2/4', '3/4', '4/4', '4/4']
     # Two entries are compared with each other, and two efforts; bare, app and cloud are never in one block.
     assert sorted(len(block['levels']) for block in blocks) == [1, 2, 2]

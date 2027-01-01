@@ -76,7 +76,6 @@ export function CompareBlocks({
 				const oneModel = new Set(blockRows.map((row) => row.model)).size <= 1;
 				const seKinds = new Set(blockRows.map((row) => row.se_kind));
 				const seKind = seKinds.size === 1 ? [...seKinds][0] : null;
-				const anyEntry = blockRows.some((row) => row.model_entry);
 				const anyEffort = blockRows.some((row) => row.effort);
 				const base = baselineRow(blockRows, baseline);
 				const anyNote = blockRows.some((row) => row.note);
@@ -99,7 +98,6 @@ export function CompareBlocks({
 							<TableHeader>
 								<TableRow>
 									<TableHead scope="col">Configuration</TableHead>
-									{anyEntry && <TableHead scope="col">Model entry</TableHead>}
 									{anyEffort && <TableHead scope="col">Reasoning effort</TableHead>}
 									<TableHead scope="col">Group</TableHead>
 									{varying.map((flag) => (
@@ -164,15 +162,14 @@ export function CompareBlocks({
 													</Tip>
 													{isBaseline && <Badge variant="secondary">Baseline</Badge>}
 												</span>
+												{/* With the configuration, so the two still name the row while the rest scrolls (DAT-6). */}
+												{row.model_entry && (
+													<span className="text-dense block">
+														through {row.model_entry}{' '}
+														<span className="text-muted-foreground font-mono">{row.harness_sha?.slice(0, 8)}</span>
+													</span>
+												)}
 											</TableCell>
-											{anyEntry && (
-												<TableCell>
-													{row.model_entry ?? '–'}
-													{row.harness_sha && (
-														<span className="text-muted-foreground font-mono"> {row.harness_sha.slice(0, 8)}</span>
-													)}
-												</TableCell>
-											)}
 											{anyEffort && <TableCell>{row.effort ?? '–'}</TableCell>}
 											<TableCell className="font-mono">{row.group}</TableCell>
 											{varying.map((flag) => (

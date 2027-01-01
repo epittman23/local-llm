@@ -203,12 +203,10 @@ describe('ComparePage', () => {
 
 		const region = await screen.findByRole('region', { name: 'Configurations, HumanEval+, smoke' });
 		const heads = within(region).getAllByRole('columnheader');
-		expect(heads.slice(0, 4).map((th) => th.textContent)).toEqual([
-			'Configuration',
-			'Model entry',
-			'Reasoning effort',
-			'Group'
-		]);
+		expect(heads.slice(0, 3).map((th) => th.textContent)).toEqual(['Configuration', 'Reasoning effort', 'Group']);
+		const first = (n: number) => within(within(region).getAllByRole('row')[n]).getAllByRole('cell')[0];
+		expect(first(1)).toHaveTextContent('47714ce1through coder 1a2b3c4d');
+		expect(first(2)).toHaveTextContent('47714ce1through writer 1a2b3c4d');
 		expect(screen.getByText('Answered by: The app, local model')).toBeTruthy();
 		fireEvent.click(within(region).getByRole('button', { name: `Set as baseline, ${setup('writer')}` }));
 		await waitFor(() => expect(new URLSearchParams(location.split('?')[1]).get('baseline')).toBe(setup('writer')));

@@ -699,7 +699,8 @@ def rows_for(
                 'system': g.system_label(),
                 'adapter': g.adapter_label(),
                 'item_window': g.item_window or None,
-                'flags': flags_of(blocks.get(g.config_id, [])),
+                # A cloud model has no serving flags, not unset ones.
+                'flags': {} if g.target == CLOUD else flags_of(blocks.get(g.config_id, [])),
                 'dataset_revision': g.revision(),
                 'group': block['letters'].get(g.level, ''),
                 'passed': passed,
@@ -761,7 +762,7 @@ def benchmark_rows(groups: list[Group]) -> tuple[list[str], list[dict]]:
         first = next(iter(per.values()))
         row: dict = {
             'model': model,
-            'config_id': config_id,
+            'config_id': None if first.target == CLOUD else config_id,
             **_answered_by(first),
             'tier': tier,
             'system': first.system_label(),
@@ -795,7 +796,7 @@ def failure_rows(groups: list[Group]) -> list[dict]:
                 continue
             rows.append(
                 {
-                    'config_id': g.config_id,
+                    'config_id': None if g.target == CLOUD else g.config_id,
                     'model': g.model,
                     **_answered_by(g),
                     'tier': g.tier,
