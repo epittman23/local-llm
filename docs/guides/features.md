@@ -693,13 +693,13 @@ A Tests run measures either the bare model or the assistant as deployed.
 What keeps a harness result trustworthy:
 
 - **It refuses before it starts** when the entry is not served by the
-  `llama-server` being measured, its base model is missing, it turns
+  `llama-server` being measured (with `target: cloud`, when it is), its base model is missing, it turns
   streaming off, uses legacy function calling or sets
   `max_completion_tokens`, or the sandbox is not ready: no manager, not
   ready, or an image with no known digest.
 - **Every upstream request is checked** (`utils/upstream_trace.py`): one
-  bound for anywhere but `127.0.0.1:<port>` is stopped before it is sent,
-  and nothing is recorded.
+  bound for anywhere but `127.0.0.1:<port>`, or the entry's own connection on
+  a `cloud` target, is stopped before it is sent, and nothing is recorded.
 - **The run is fingerprinted.** `harness_sha` is a sha of what every item
   shares, read back from the first request actually sent upstream (the
   entry, the system message, the tools, every param, the 8-round limit),
@@ -715,10 +715,10 @@ What keeps a harness result trustworthy:
 Where it stands:
 
 - It is reachable through the API only (`POST /api/v1/benchmarks/tests/run`
-  or `/item` with `harness_model`). The Tests page has no switch for it yet,
-  and Compare and Report leave harness rows out until they group by
-  `harness_sha`; both are planned in PR 2 of
-  [the plan](../plans/benchmarks-through-the-app.md).
+  or `/item` with `harness_model`, and `target` for a cloud entry). The Tests
+  page has no switch for it yet; the Run page of
+  [the plan](../plans/benchmarks.md) (phase 11) will. Compare and Report show
+  its results apart from bare ones, by entry, target and reasoning effort.
 - It needs a model that makes structured tool calls. On 2026-10-24, on
   the Jupyter engine (since removed), `qwen25c` wrote its `execute_code`
   call as JSON text, so no code ran and a harness run on it measured the bare model plus the entry's

@@ -121,12 +121,15 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   `llama-server` or, with `harness_model` (a Workspace model entry; API only
   so far), through the app's own chat pipeline with the entry's prompt and
   the builtin tools a chat offers, the web and a few others left out, as an account that owns nothing
-  (`benchmarks/evaluation/harness.py`; since 2027-01-01).
+  (`benchmarks/evaluation/harness.py`; since 2027-01-01). With `target: cloud`
+  the entry's own connection answers instead, which sends the items to that
+  provider and is paid for (API only so far, never run against a real provider yet).
   An answer may use the whole served context window (no `max_tokens`, since
   2026-12-10), and the run sets a time limit per item; an answer that runs
   out of either is recorded as `context_limit` or `timeout`, both failures,
-  and the run goes on. Compare ranks configurations by
-  pass rate and passes per minute; Report writes the statistical comparison,
+  and the run goes on. Compare ranks setups (configuration, model entry,
+  reasoning effort) by pass rate and passes per minute, bare and app answers,
+  and local and cloud ones, apart; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis and math are covered;
   statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
 - **Older served throughput** (historical, WSL2, llama.cpp build 10472; a

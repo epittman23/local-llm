@@ -1,7 +1,8 @@
 # Benchmarks: one plan for the section, chat mode, retrieval and math and statistics
 
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
-> harness, built 2027-01-01; phases 3 to 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
+> harness, and phase 3, targets and result keys, built 2027-01-01; phases 4 to
+> 15 are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -40,8 +41,8 @@ twice.
 | Piece | Today |
 |---|---|
 | The section | Eight tabs in workflow order: Serve, Live, Tests, Compare, Answers, Report, Tune, Pre-screen (#1053). The rework's phases 1 and 2 are built (#1192, #1225). |
-| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, local `llama-server` only) is reachable only through the API (`harness_model`). |
-| Results | Compare and Report leave harness results out until they group by `harness_sha`; `params.max_tokens = "context"` marks full-context results. |
+| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, the local `llama-server`, or a cloud connection since phase 3) is reachable only through the API (`harness_model`). |
+| Results | Compare and Report group by `harness_sha`, target, model entry and reasoning effort (phase 3); `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
 | Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
 | Serving | One `llama-server` on port 8090, started from Benchmarks > Serve. |
@@ -209,6 +210,19 @@ is free except where a phase names a dependency.
    Workspace entry also lets the Arena's ratings join later (see "Not in
    this plan"). (Chat mode phase 2, the back end of its phase 3, and
    #1264's benchmark decision.)
+
+   Built 2027-01-01. What the code settled:
+   - `target` is stated with the run, never read off the entry, since a cloud
+     run sends the items out and is paid for. Any OpenAI-compatible connection
+     but the measured `llama-server` will do, one on the home network included.
+   - Entry and effort are what is compared; bare or app, and local or cloud,
+     are the question, so those never share a block. The harness's sha could
+     not be: two entries never share one, and would never be compared.
+   - On Tune's axis, the configuration, only an effort the request named splits
+     a block: the default effort is part of the configuration.
+   - Older results get their effort from what they recorded, so they join new
+     ones of the same setup.
+   - A provider's failure stops a cloud run and records nothing.
 4. **Retrieval made ready to compare.** The code default moves to the
    configured bge-m3; Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B join the
    download guide; the query prefix; embedding throughput of both models
