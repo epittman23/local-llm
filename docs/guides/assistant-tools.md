@@ -121,6 +121,21 @@ an empty keyword result falls back to vector search. The index behind it,
 `idx_document_chunk_text_search_english`, is built at startup if missing,
 so the first start after an upgrade indexes every existing chunk.
 
+The vector half compares the question with every chunk of the collection
+(since 2027-01-01). Until then Postgres could use the approximate vector index,
+`idx_document_chunk_vector`, which reads one list of 100 and covers all
+collections at once. **Measured 2027-01-01** (pgvector 0.8.7 on Postgres 16 in a
+container, `ivfflat` with 100 lists and 1 probe, `bge-m3` vectors of the titles of
+SciFact's 5,183 abstracts, 100 of its claims as queries): after `ANALYZE`, which
+autovacuum runs by itself, a 5,183-chunk collection got 13.5% of its true 10
+nearest chunks, and 100% with the change. Collections of 500 to 3,000 chunks got
+100% before it too, because Postgres did not choose the index for them. The cost
+grows with the collection: about 0.14 s a search (median of 60) at 20,732 chunks, on the
+i9-12900H with turbo off. Setting `PGVECTOR_INDEX_METHOD`
+allows the index, and its misses, again. It must name the method the existing
+index has (`ivfflat` by default); to change method, drop
+`idx_document_chunk_vector` first, or the vector store refuses to start.
+
 The vector column stays `vector(1536)`: the app pads shorter embeddings
 with zeros, which leaves cosine similarity unchanged, so a 1024-dimension
 model needs no migration. **Changing the embedding model later means
