@@ -52,7 +52,6 @@ REVIEWED = {
     *('search_chats', 'view_chat', 'delegate_task'),
     *('search_memories', 'list_memory_paths', 'read_memory_path', 'list_memories'),
     *('update_memory', 'add_memory', 'replace_memory_content', 'delete_memory'),
-    *('generate_image', 'edit_image'),
     *('bash', 'view', 'write_file', 'str_replace'),
     *('search_notes', 'view_note', 'write_note', 'replace_note_content'),
     *('search_channels', 'search_channel_messages', 'view_channel_message', 'view_channel_thread'),
@@ -369,6 +368,46 @@ def test_an_item_reads_what_the_entry_attaches_and_no_other_knowledge():
     assert _run(go()) == ([True, True, False, True], [False] * 4)
 
 
+def test_what_is_shared_with_everyone_is_not_shared_with_an_item():
+    from local_llm.models.folders import Folders
+    from local_llm.models.knowledge import KnowledgeForm, Knowledges
+
+    async def go():
+        owner, other = await _person(), await _person('user')
+        await ensure_benchmark_user()
+        note = await Notes.insert_new_note(owner.id, NoteForm(title='zebra', data={'content': {'md': 'mine'}}))
+        kb = await Knowledges.insert_new_knowledge(owner.id, KnowledgeForm(name='zebra', description=''))
+        folder_id = str(uuid.uuid4())
+        for kind, resource_id in (('note', note.id), ('knowledge', kb.id), ('folder', folder_id)):
+            for permission in ('read', 'write'):
+                await AccessGrants.grant_access(kind, resource_id, 'user', '*', permission)
+
+        async def reached(user_id):
+            one = [
+                await AccessGrants.has_access(user_id, kind, resource_id, permission)
+                for kind, resource_id in (('note', note.id), ('knowledge', kb.id))
+                for permission in ('read', 'write')
+            ]
+            listed = await Notes.search_notes(user_id, filter={'query': 'zebra', 'user_id': user_id}, skip=0, limit=50)
+            return [
+                *one,
+                note.id in await AccessGrants.get_accessible_resource_ids(user_id, 'note', [note.id]),
+                note.id in {item.id for item in listed.items},
+                folder_id in await Folders.get_shared_folder_ids_for_user(user_id, set()),
+            ]
+
+        request = SimpleNamespace(state=SimpleNamespace(), app=None)
+        written = json.loads(
+            await builtin.replace_note_content(note.id, 'overwritten', __request__=request, __user__=ACCOUNT)
+        )
+        after = await Notes.get_note_by_id(note.id)
+        return await reached(other.id), await reached(BENCHMARK_USER_ID), written, after.data
+
+    everyone, item, written, data = _run(go())
+    assert everyone == [True] * 7 and item == [False] * 7
+    assert 'error' in written and data['content']['md'] == 'mine'
+
+
 # ---------------------------------------------------------------------------
 # what the spec records
 # ---------------------------------------------------------------------------
@@ -390,21 +429,29 @@ def test_the_spec_says_how_the_entry_reads_attached_files(monkeypatch, meta, eve
     assert _run(harness._file_context({'info': {'meta': meta}})) == expected
 
 
-@pytest.mark.parametrize(
-    ('on', 'defaults', 'expected'),
-    [
-        (False, ['image_generation', 'web_search'], {'code_interpreter'}),
-        (True, [], {'code_interpreter', 'memory'}),
-        (True, ['image_generation', 'web_search'], {'code_interpreter', 'memory', 'image_generation'}),
-    ],
-)
-def test_the_features_are_a_chats_and_never_web_search(monkeypatch, on, defaults, expected):
+@pytest.mark.parametrize(('on', 'expected'), [(False, {'code_interpreter'}), (True, {'code_interpreter', 'memory'})])
+def test_the_features_are_code_and_the_servers_memory_setting(monkeypatch, on, expected):
+    async def get(key, default=None):
+        return on
+
+    monkeypatch.setattr(Config, 'get', get)
+    assert set(_run(harness._chat_features())) == expected
+
+
+def test_changed_sub_agent_settings_change_the_spec(monkeypatch):
+    config = {'subagents.max_iterations': 30, 'subagents.max_output': -1, 'subagents.system_prompt': ''}
+
     async def get_many(*keys):
-        return dict.fromkeys(keys, on)
+        return {key: config[key] for key in keys}
 
     monkeypatch.setattr(Config, 'get_many', get_many)
-    meta = {'capabilities': {'image_generation': True, 'web_search': True}, 'defaultFeatureIds': defaults}
-    assert set(_run(harness._chat_features({'info': {'meta': meta}}))) == expected
+    first = _run(harness._subagent_spec())
+    assert (first['max_iterations'], first['max_output']) == (30, None)
+    for key, value in (('subagents.system_prompt', 'Be terse.'), ('subagents.max_iterations', 5)):
+        monkeypatch.setitem(config, key, value)
+        assert _run(harness._subagent_spec()) != first
+        monkeypatch.undo()
+        monkeypatch.setattr(Config, 'get_many', get_many)
 
 
 def test_a_benchmark_never_starts_a_memory_review(monkeypatch):
@@ -588,6 +635,7 @@ def test_an_item_can_delegate_to_a_sub_agent_that_answers(pipeline):
     assert spec['sandbox_images'] == {'data': 'sha256:data', 'web': 'sha256:web'} and 'sandbox_image' not in spec
     assert skill_id in spec['skills'] and skill_id in _text(bodies[0])
     assert spec['file_context'] == 'retrieval'
+    assert set(spec['subagents']) == {'system_sha', 'max_iterations', 'max_output'}
 
 
 def test_what_one_item_saves_never_reaches_the_next(pipeline):

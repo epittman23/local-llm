@@ -17,11 +17,12 @@ The pipeline was built for a browser, so this module drives it by hand:
     id and a message id; builtin tools are only offered with a session id.
     A `temporary:` chat id writes no chat row, and a synthetic session id
     never reaches a browser, because the sandbox engine needs no event caller.
-  * An item is offered what a chat with the entry offers, skills, memory
-    and sub-agents included, but for a short list that waits for a person,
-    reads the live web or reaches past the item (utils/tools.py
-    BENCHMARK_EXCLUDED_TOOLS). Until 2027-01 it was the sandbox's four code
-    tools alone (D3).
+  * An item is offered the builtin tools a chat with the entry offers,
+    skills, memory and sub-agents included, but for a short list that waits
+    for a person, reads the live web or reaches past the item (utils/tools.py
+    BENCHMARK_EXCLUDED_TOOLS). The entry's own Workspace tools, MCP servers
+    and filters are not offered. Until 2027-01 it was the sandbox's four
+    code tools alone (D3).
   * Those tools read the user's own notes, chats and memories, so an item
     runs as an account that owns nothing (utils/benchmark_account.py),
     emptied before and after each item: what one item saved must not reach
@@ -323,7 +324,7 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
         # The admin whose skills are offered, and the mark of a context whose
         # items are offered what a chat offers (spec_from_request).
         'started_by': user.id,
-        'features': await _chat_features(model),
+        'features': await _chat_features(),
         'file_context': await _file_context(model),
         'model_entry': model_entry,
         'base_model': base_id,
@@ -338,22 +339,14 @@ async def prepare(source: Request, user, model_entry: str, port: int, time_limit
     }
 
 
-async def _chat_features(model: dict) -> dict:
-    """The feature switches a chat with this entry starts with: memory as the server has it, images by the entry's
-    default, code always, and never web search."""
+async def _chat_features() -> dict:
+    """An item's feature switches: code always, memory as the server has it, and never the web or images
+    (BENCHMARK_EXCLUDED_TOOLS says why)."""
     from local_llm.models.config import Config
 
-    meta = (model.get('info') or {}).get('meta') or {}
-    on = await Config.get_many('memories.enable', 'image_generation.enable')
     features = {'code_interpreter': True}
-    if on.get('memories.enable'):
+    if await Config.get('memories.enable'):
         features['memory'] = True
-    if (
-        on.get('image_generation.enable')
-        and (meta.get('capabilities') or {}).get('image_generation')
-        and 'image_generation' in (meta.get('defaultFeatureIds') or [])
-    ):
-        features['image_generation'] = True
     return features
 
 
@@ -395,6 +388,14 @@ async def _fresh_account(hctx: dict):
     for kind, resource_id in readable:
         await AccessGrants.grant_access(kind, resource_id, 'user', account.id, 'read')
     return account
+
+
+async def _subagent_spec() -> dict:
+    """The sub-agent settings that shape an item's requests. Read for every item: a change mid-run stops the run."""
+    from local_llm.utils.subagents import request_settings
+
+    settings = await request_settings()
+    return {'system_sha': _sha(settings.pop('system')), **settings}
 
 
 async def _skill_shas(skill_ids: list[str]) -> dict[str, str]:
@@ -500,7 +501,7 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
         'tool_approval_mode': 'full',
     }
     if 'started_by' in hctx:
-        spec.update(_chat_spec(hctx))
+        spec.update(_chat_spec(hctx, tools))
     elif engine == 'sandbox':
         manager = hctx.get('sandbox')
         # The backend's last-seen id of the image, read for every item. An
@@ -515,9 +516,9 @@ def spec_from_request(hctx: dict, body: dict) -> dict:
     return spec
 
 
-def _chat_spec(hctx: dict) -> dict:
+def _chat_spec(hctx: dict, tools: list[str]) -> dict:
     """What a spec says since an item is offered what a chat offers: the features, the skills, both images, the
-    account, and how the entry reads attached files. `tools` already lists every tool offered."""
+    account, how the entry reads attached files, and what its sub-agents are sent. `tools` is every tool offered."""
     manager = hctx.get('sandbox')
     images = {image: manager.image_digest(image) if manager is not None else '' for image in SANDBOX_IMAGES}
     unknown = [image for image, digest in images.items() if not digest]
@@ -526,13 +527,16 @@ def _chat_spec(hctx: dict) -> dict:
             f"the sandbox's {' and '.join(unknown)} image has no known digest, so the spec cannot name it; "
             'the run stops'
         )
-    return {
+    spec = {
         'features': sorted(hctx['features']),
         'skills': hctx.get('skills') or {},
         'sandbox_images': images,
         'user': BENCHMARK_USER_ID,
         'file_context': hctx['file_context'],
     }
+    if 'delegate_task' in tools:
+        spec['subagents'] = hctx.get('subagents')
+    return spec
 
 
 def spec_sha(spec: dict) -> str:
@@ -706,13 +710,13 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     errors: list[str] = []
     finish: list[str] = []
     timed_out = False
-    t0 = time.monotonic()
     port = hctx['port']
     chat_id = _item_chat_id()
     skills: list[str] = []
     starter = hctx.get('started_by')
     if starter is not None:
         hctx = {**hctx, 'user': await _fresh_account(hctx)}
+    t0 = time.monotonic()
     try:
         # A request to anywhere else is stopped before it is sent, so neither
         # the item nor the entry's system prompt reaches that host.
@@ -783,7 +787,7 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     # for the entry's knowledge can go out before it.
     first = next((body for body in bodies if body.get('tools')), bodies[0])
     if starter is not None:
-        hctx = {**hctx, 'skills': await _skill_shas(skills)}
+        hctx = {**hctx, 'skills': await _skill_shas(skills), 'subagents': await _subagent_spec()}
     out.spec = spec_from_request(hctx, first)
 
     usage = (assistant or {}).get('usage') or {}

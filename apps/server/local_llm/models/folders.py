@@ -169,11 +169,11 @@ class FolderTable:
         Returns {folder_id: highest_permission} for all folders shared with user.
         Checks direct user grants, group grants, and public (user:*) grants.
         """
-        from local_llm.models.access_grants import AccessGrant
+        from local_llm.models.access_grants import AccessGrant, public_principal
 
         async with get_async_db_context(db) as db:
             conditions = [
-                and_(AccessGrant.principal_type == 'user', AccessGrant.principal_id == '*'),
+                and_(AccessGrant.principal_type == 'user', AccessGrant.principal_id == public_principal(user_id)),
                 and_(AccessGrant.principal_type == 'user', AccessGrant.principal_id == user_id),
             ]
             if user_group_ids:

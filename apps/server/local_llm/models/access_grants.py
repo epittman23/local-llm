@@ -7,6 +7,7 @@ from sqlalchemy import BigInteger, Column, Text, UniqueConstraint, and_, delete,
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.internal.db import Base, get_async_db_context
+from local_llm.utils.benchmark_account import BENCHMARK_USER_ID, is_benchmark_user
 
 log = logging.getLogger(__name__)
 
@@ -14,6 +15,17 @@ PRINCIPAL_TYPE_ANYONE = 'anyone'
 PRINCIPAL_TYPE_GROUP = 'group'
 PRINCIPAL_TYPE_USER = 'user'
 WILDCARD_PRINCIPAL_ID = '*'
+
+
+def public_principal(user_id: str | None) -> str:
+    """The user principal whose grants reach everyone, for `user_id`: the wildcard.
+
+    For the benchmark account it is its own id, so a grant to everyone is none
+    to it: otherwise a result would depend on what people had shared, and an
+    item could write to a note shared for writing, which emptying the account
+    does not undo (utils/benchmark_account.py).
+    """
+    return BENCHMARK_USER_ID if is_benchmark_user(user_id) else WILDCARD_PRINCIPAL_ID
 
 
 ####################
@@ -581,7 +593,7 @@ class AccessGrantsTable:
                 # Public access
                 and_(
                     AccessGrant.principal_type == 'user',
-                    AccessGrant.principal_id == '*',
+                    AccessGrant.principal_id == public_principal(user_id),
                 ),
                 # Direct user access
                 and_(
@@ -639,7 +651,7 @@ class AccessGrantsTable:
             conditions = [
                 and_(
                     AccessGrant.principal_type == 'user',
-                    AccessGrant.principal_id == '*',
+                    AccessGrant.principal_id == public_principal(user_id),
                 ),
                 and_(
                     AccessGrant.principal_type == 'user',
@@ -751,7 +763,7 @@ class AccessGrantsTable:
             principal_conditions.append(
                 and_(
                     AccessGrant.principal_type == 'user',
-                    AccessGrant.principal_id == '*',
+                    AccessGrant.principal_id == public_principal(user_id),
                 )
             )
 
@@ -791,7 +803,7 @@ class AccessGrantsTable:
                 or_(
                     and_(
                         AccessGrant.principal_type == 'user',
-                        AccessGrant.principal_id == '*',
+                        AccessGrant.principal_id == public_principal(user_id),
                     ),
                     *(
                         [
@@ -856,7 +868,7 @@ class AccessGrantsTable:
                 or_(
                     and_(
                         AccessGrant.principal_type == 'user',
-                        AccessGrant.principal_id == '*',
+                        AccessGrant.principal_id == public_principal(user_id),
                     ),
                     *(
                         [
@@ -893,7 +905,7 @@ class AccessGrantsTable:
                 or_(
                     and_(
                         AccessGrant.principal_type == 'user',
-                        AccessGrant.principal_id == '*',
+                        AccessGrant.principal_id == public_principal(user_id),
                     ),
                     *(
                         [

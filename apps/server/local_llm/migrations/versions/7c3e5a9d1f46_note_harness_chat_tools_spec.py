@@ -27,11 +27,11 @@ depends_on = None
 
 SCHEMA_NOTE = (
     'benchmark_harness specs now describe items offered what a chat offers: tools lists '
-    'every tool offered (all but the web, ask_user, timer, notify, automation and calendar '
-    'tools), features and skills (each id with a sha of its text and files) what the entry '
+    'every builtin tool offered (all but the web, image, ask_user, timer, notify, automation '
+    'and calendar tools), features and skills (each id with a sha of its text and files) what the entry '
     'and the starting admin bring, sandbox_images both image digests in place of '
-    'sandbox_image, user the account the items ran as (lllm-benchmark), and file_context how '
-    'the entry reads attached files. Earlier sandbox-engine specs offered bash, view, '
+    'sandbox_image, user the account the items ran as (lllm-benchmark), file_context how the '
+    'entry reads attached files, and subagents the prompt and limits of its sub-agents. Earlier sandbox-engine specs offered bash, view, '
     'write_file and str_replace on the data image alone, as the admin who started the run. '
     'Results with different harness_sha values are never pooled. config_id is unchanged.'
 )

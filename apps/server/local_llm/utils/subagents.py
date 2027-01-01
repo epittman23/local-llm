@@ -307,6 +307,17 @@ def _subagent_limits(config: dict) -> tuple[int, int, int | None, int | None]:
     )
 
 
+def _subagent_prompt(config: dict) -> str:
+    return str(config.get('subagents.system_prompt') or '').strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT
+
+
+async def request_settings() -> dict:
+    """The settings that shape what a sub-agent is sent and returns, for the benchmark harness's spec."""
+    config = await Config.get_many('subagents.max_iterations', 'subagents.max_output', 'subagents.system_prompt')
+    _, _, max_iterations, max_output = _subagent_limits(config)
+    return {'system': _subagent_prompt(config), 'max_iterations': max_iterations, 'max_output': max_output}
+
+
 async def _run_settings(metadata: dict, background: bool) -> dict:
     """What the sub-agent inherits from the parent's request.
 
@@ -565,9 +576,7 @@ class _SubagentRun:
     def _completion_form(self) -> dict:
         run = self.run
         parent_system_prompt = run.get('system_prompt') or ''
-        subagent_system_prompt = (
-            str(self.config.get('subagents.system_prompt') or '').strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT
-        )
+        subagent_system_prompt = _subagent_prompt(self.config)
         form_data = {
             'model': run['model_id'],
             'messages': [

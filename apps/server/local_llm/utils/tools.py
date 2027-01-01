@@ -592,7 +592,8 @@ def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
 #: What a benchmark item is not offered, of the tools a chat has (docs/plans/benchmarks.md, phase 2): the web, whose
 #: answers change and may hold the item's solution; what waits for a person; and what reaches past the item, by
 #: writing to a schedule or a calendar or sending a message. `timer` is one of those: it fires later, outside the
-#: item and the check on where its requests go.
+#: item and the check on where its requests go. The image tools call their own engine, which may be a cloud one, past
+#: that check, and no item is graded on a picture.
 BENCHMARK_EXCLUDED_TOOLS = frozenset(
     {
         'search_web',
@@ -600,6 +601,8 @@ BENCHMARK_EXCLUDED_TOOLS = frozenset(
         'ask_user',
         'timer',
         'notify',
+        'generate_image',
+        'edit_image',
         'create_automation',
         'update_automation',
         'toggle_automation',

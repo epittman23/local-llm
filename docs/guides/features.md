@@ -683,8 +683,8 @@ A Tests run measures either the bare model or the assistant as deployed.
 - **Harness mode.** With `harness_model` set to a Workspace model entry,
   `benchmarks/evaluation/harness.py` sends each item through the chat
   pipeline above: the entry's system prompt and params, native function
-  calling, and the tools, skills and sub-agents a chat offers, less the web
-  and the tools that wait for a person or reach past the item. Each item gets
+  calling, and the builtin tools, skills and sub-agents a chat offers, less the web,
+  images and the tools that wait for a person or reach past the item. Each item gets
   its own `temporary:` chat id and an ephemeral sandbox released when the item
   ends, and runs as an account that owns nothing, emptied before and after it
   ([benchmarks guide](benchmarks.md#through-the-app-harness-mode)). It

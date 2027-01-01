@@ -10,7 +10,8 @@ token for it is refused (`utils/auth.py`, `main.py`), so only code in this
 process acts as it. That is why the access checks may let it through by its id
 (`is_benchmark_user`): it can use any model, because the served one usually has
 no Workspace row and only admins may use such a model, and every feature, as
-the admin whose chat it stands in for may. Its sub-agents run as the same id,
+the admin whose chat it stands in for may. What is shared with everyone is not
+shared with it (`public_principal` in models/access_grants.py). Its sub-agents run as the same id,
 so they are covered too. It is never an admin, which would open the other
 users' data to its tools.
 

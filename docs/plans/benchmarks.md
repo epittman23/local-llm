@@ -40,7 +40,7 @@ twice.
 | Piece | Today |
 |---|---|
 | The section | Eight tabs in workflow order: Serve, Live, Tests, Compare, Answers, Report, Tune, Pre-screen (#1053). The rework's phases 1 and 2 are built (#1192, #1225). |
-| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the sandbox's four code tools, local `llama-server` only) is reachable only through the API (`harness_model`). |
+| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, local `llama-server` only) is reachable only through the API (`harness_model`). |
 | Results | Compare and Report leave harness results out until they group by `harness_sha`; `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
 | Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
@@ -183,7 +183,8 @@ is free except where a phase names a dependency.
    - The account is created by the first harness run, not by a migration: the
      first account on a fresh install becomes the admin.
    - `timer` is left out too. It writes a chat and calls the model later,
-     outside the item and the check on where its requests go.
+     outside the item and the check on where its requests go. So are the image
+     tools: their engine may be a cloud one, which that check does not see.
    - `delegate_task` stays: a test runs one through the real pipeline. A
      sub-agent asked for in the background runs while the item waits, and no
      sub-agent can delegate further.
@@ -194,6 +195,10 @@ is free except where a phase names a dependency.
      usually has no Workspace row, and only admins may use such a model. What
      the entry attaches is readable through grants that last for the item.
    - Skills are those the admin who started the run can read.
+   - What is shared with everyone is not shared with the account: an item could
+     otherwise write to a note shared for writing.
+   - Workspace tools, MCP servers and filters attached to an entry are not
+     offered; the phase covers the builtin tools.
 3. **Targets and result keys.** A `cloud` target for OpenRouter entries
    with its own routing check; Compare and Report group by `harness_sha`,
    target, Workspace entry and the reasoning effort a run used, so none of

@@ -342,9 +342,11 @@ bare model. With `harness_model` set on a Tests run (`POST
 each item is answered the way a chat answers it instead:
 
 - through that model entry, with its system prompt and params;
-- with the tools a chat with that entry offers, its skills, memory and
+- with the builtin tools a chat with that entry offers, skills, memory and
   sub-agents included, but for the few below (until 2027-01-01 only the
-  sandbox's `bash`, `view`, `write_file` and `str_replace`);
+  sandbox's `bash`, `view`, `write_file` and `str_replace`). Workspace tools,
+  MCP servers and filters attached to the entry are not offered, and the run
+  does not say so: an entry that relies on them is measured without them;
 - as an account of its own that owns nothing (below);
 - through the app's own chat pipeline (`benchmarks/evaluation/harness.py`),
   with a `temporary:` chat id of its own for each item
@@ -360,12 +362,14 @@ each item is answered the way a chat answers it instead:
 - `ask_user`: it waits for a person;
 - `timer`, `notify`, the automation tools and the calendar tools: they reach
   past the item. A timer would call the model later, outside the item and
-  outside the check on where its requests go.
+  outside the check on where its requests go;
+- `generate_image` and `edit_image`: they send the prompt to the image engine,
+  which may be a cloud one, past that check.
 
 `create_tasks` and `update_task` are not offered either, as in any chat that is
 not saved. A test holds the list of every builtin tool, so a new one has to be
-reviewed before it can reach an item. Memory and image generation are on where
-a chat with the entry has them on.
+reviewed before it can reach an item. Memory is on where
+the server has it on.
 
 **The account.** Those tools read the user's own notes, chats, memories and
 knowledge, so an item runs as `lllm-benchmark` (`utils/benchmark_account.py`),
@@ -376,7 +380,8 @@ app decides who is first. Admin > Users lists it as "Benchmark"; leave its role
 as `user`, or the next run refuses to start.
 Code in this process that acts as it may use any model and feature, as the
 admin whose chat it stands in for may, but it is not an admin, so its tools
-cannot open anyone else's data. It reads:
+cannot open anyone else's data. What is shared with everyone is not shared with
+it, for reading or writing. It reads:
 
 - the skills that the admin who started the run can read, private ones included;
 - the entry and the knowledge bases, files and notes attached to it, through
@@ -390,9 +395,13 @@ grants and the sub-agents' chats too.
 sub-agent asked for in the background runs while the item waits, since the
 item has no saved chat to post a later result into. And a sub-agent is held to
 the item's rules: the same tools left out, outputs listed and not stored, and
-every request to the measured server alone. An item out of time ends its
+every chat request to the measured server alone. An item out of time ends its
 sub-agents before the next item starts. Their requests count in
 `harness_stats.rounds`.
+
+**What the check does not cover.** It watches chat requests. Searching memories
+or knowledge sends its query to the embedding engine, so with an external one
+set in Admin > Settings > Documents, text from an item goes there.
 
 An item may use both sandbox images, as a chat does; switching keeps its files.
 Each item that runs code starts a fresh
@@ -494,7 +503,9 @@ for where it came from. The run stops, with `not recorded: ...`, when:
   offered skill's id with a sha of its text and files), `sandbox_images`
   (both images' ids as the backend last saw them, read again for every item),
   `user` (`lllm-benchmark`) and `file_context` (how the entry reads an attached
-  file: `whole_file`, `retrieval` or `none`; no item attaches one yet).
+  file: `whole_file`, `retrieval` or `none`; no item attaches one yet), and,
+  when `delegate_task` is offered, `subagents` (a sha of the sub-agent prompt,
+  and the iteration and output limits).
   Earlier sandbox specs had `sandbox_image`, the `data` image alone, and keep
   their shas; none equals a new one (migration `7c3e5a9d1f46`).
   The harness can no longer start a Jupyter run, but a stored Jupyter spec
