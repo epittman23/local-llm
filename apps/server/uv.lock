@@ -2231,7 +2231,7 @@ requires-dist = [
     { name = "python-multipart", specifier = "==0.0.37" },
     { name = "python-pptx", specifier = "==1.0.2" },
     { name = "python-socketio", specifier = "==5.20.0" },
-    { name = "pytube", specifier = "==15.0.0" },
+    { name = "pytube", specifier = "==17.0.0" },
     { name = "pytz", specifier = "==2026.6" },
     { name = "pyxlsb", specifier = "==1.0.10" },
     { name = "pyyaml", specifier = "==6.0.5" },
@@ -3770,11 +3770,11 @@ wheels = [
 
 [[package]]
 name = "pytube"
-version = "15.0.0"
+version = "17.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/e7/16fec46c8d255c4bbc4b185d89c91dc92cdb802836570d8004d0db169c91/pytube-15.0.0.tar.gz", hash = "sha256:076052efe76f390dfa24b1194ff821d4e86c17d41cb5562f3a276a8bcbfc9d1d", size = 67229, upload-time = "2023-05-07T19:39:01.903Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/60/59/a6434f460e4651ccaeccc9b08f68974f7c4562b0f3f134e1d97a83ec9b27/pytube-17.0.0.tar.gz", hash = "sha256:199874a7b5304909464ec48e0eb779887e8182cf38096cfba03c48f0767b1b32", size = 108917, upload-time = "2026-12-24T02:40:24.897Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/64/bcf8632ed2b7a36bbf84a0544885ffa1d0b4bcf25cc0903dba66ec5fdad9/pytube-15.0.0-py3-none-any.whl", hash = "sha256:07b9904749e213485780d7eb606e5e5b8e4341aa4dccf699160876da00e12d78", size = 57594, upload-time = "2023-05-07T19:38:59.191Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/ac/5f2bfef5e877e869efc84c1dc149f05648f2ee86d876966e13009496a8b3/pytube-17.0.0-py3-none-any.whl", hash = "sha256:eafed70b637caa30fbeac4d51c29c445e7cf1736028b3fd5ed4122e568fdbf08", size = 79314, upload-time = "2026-12-24T02:40:23.711Z" },
 ]
 
 [[package]]
