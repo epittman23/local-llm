@@ -49,6 +49,7 @@ from local_llm.models.notes import Notes
 from local_llm.models.users import UserModel
 from local_llm.retrieval.external import retrieve_external_knowledge
 from local_llm.retrieval.loaders.youtube import YoutubeLoader
+from local_llm.retrieval.prefixes import resolve as resolve_prefix
 from local_llm.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from local_llm.retrieval.vector.factory import VECTOR_DB_CLIENT
 from local_llm.retrieval.vector.main import GetResult, SearchResult
@@ -1258,6 +1259,7 @@ def get_embedding_function(
                     'SentenceTransformer model name, or configure an external '
                     'RAG_EMBEDDING_ENGINE (ollama, openai, azure_openai).'
                 )
+            prefix = resolve_prefix(prefix, embedding_model)
             return await asyncio.to_thread(
                 (
                     lambda query, prefix=None: embedding_function.encode(
@@ -1286,6 +1288,7 @@ def get_embedding_function(
             )
 
         async def async_embedding_function(query, prefix=None, user=None):
+            prefix = resolve_prefix(prefix, embedding_model)
             if isinstance(query, list):
                 # Create batches
                 batches = [query[i : i + embedding_batch_size] for i in range(0, len(query), embedding_batch_size)]

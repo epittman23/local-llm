@@ -236,7 +236,7 @@ describe('embedding', () => {
 		expect(embeddingError({ ...e, engine: '', model: 'm', concurrent: -1 })).toBeNull();
 	});
 	it('offers a model per engine', () => {
-		expect(embeddingModelFor('')).toBe('sentence-transformers/all-MiniLM-L6-v2');
+		expect(embeddingModelFor('')).toBe('BAAI/bge-m3');
 		expect(embeddingModelFor('ollama')).toBe('');
 		expect(embeddingModelFor('openai')).toBe('text-embedding-3-small');
 		expect(embeddingModelFor('azure_openai')).toBe('text-embedding-3-small');
