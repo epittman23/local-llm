@@ -130,9 +130,11 @@ SciFact's 5,183 abstracts, 100 of its claims as queries): after `ANALYZE`, which
 autovacuum runs by itself, a 5,183-chunk collection got 13.5% of its true 10
 nearest chunks, and 100% with the change. Collections of 500 to 3,000 chunks got
 100% before it too, because Postgres did not choose the index for them. The cost
-grows with the collection: about 0.15 s a search at 20,732 chunks, on the
-i9-12900H with turbo off. Setting `PGVECTOR_INDEX_METHOD` (`ivfflat` or `hnsw`)
-allows the index, and its misses, again.
+grows with the collection: about 0.14 s a search (median of 60) at 20,732 chunks, on the
+i9-12900H with turbo off. Setting `PGVECTOR_INDEX_METHOD`
+allows the index, and its misses, again. It must name the method the existing
+index has (`ivfflat` by default); to change method, drop
+`idx_document_chunk_vector` first, or the vector store refuses to start.
 
 The vector column stays `vector(1536)`: the app pads shorter embeddings
 with zeros, which leaves cosine similarity unchanged, so a 1024-dimension

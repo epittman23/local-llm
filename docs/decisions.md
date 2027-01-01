@@ -8,11 +8,11 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
 - **2027-01-01** (vector search): **A search compares every chunk of its
-  collection instead of using the approximate vector index** (owner decision;
-  found while preparing the retrieval runner). The index is built on an empty
+  collection instead of using the approximate vector index** (the
+  owner chose to fix it before the retrieval runner, whose preparation found it). The index is built on an empty
   table, covers all collections together and reads one list of 100. Once
   Postgres chose it, a 5,183-chunk collection got 13.5% of its true 10 nearest
-  chunks; now it gets all of them, at about 0.15 s a search for 20,000 chunks.
+  chunks; now it gets all of them, at about 0.14 s a search for 20,000 chunks.
   Setting `PGVECTOR_INDEX_METHOD` still chooses the index. It is kept and
   still built, unused by default; dropping it would touch every existing database for
   little gain. An index tuned for large collections was not pursued: this

@@ -463,7 +463,16 @@ class PgvectorClient(VectorDBBase):
             else:
                 result_fields.append(DocumentChunk.text)
                 result_fields.append(DocumentChunk.vmetadata)
-            result_fields.append((DocumentChunk.vector.cosine_distance(query_vectors.c.q_vector)).label('distance'))
+            distance = DocumentChunk.vector.cosine_distance(query_vectors.c.q_vector)
+            if not PGVECTOR_INDEX_METHOD:
+                # Compare every chunk of the collection. The vector index is approximate, covers all
+                # collections at once and is built while the table is empty, so once the planner used
+                # it a 5,183-chunk collection got 13.5% of its true top 10. Adding 0 leaves the order
+                # as it is and makes the expression one the index does not match.
+                distance = distance + 0
+            # One label for both the result and the order, so each distance is worked out once.
+            distance = distance.label('distance')
+            result_fields.append(distance)
 
             # Build the lateral subquery for each query vector
             where_clauses = [DocumentChunk.collection_name == collection_name]
@@ -498,13 +507,6 @@ class PgvectorClient(VectorDBBase):
                         else:
                             where_clauses.append(DocumentChunk.vmetadata[key].astext == str(value))
 
-            distance = DocumentChunk.vector.cosine_distance(query_vectors.c.q_vector)
-            if not PGVECTOR_INDEX_METHOD:
-                # Compare every chunk of the collection. The vector index is approximate, covers all
-                # collections at once and is built while the table is empty, so once the planner used
-                # it a 5,183-chunk collection got 13.5% of its true top 10. Adding 0 leaves the order
-                # as it is and makes the expression one the index does not match.
-                distance = distance + 0
             subq = select(*result_fields).where(*where_clauses).order_by(distance)
             if limit is not None:
                 subq = subq.limit(limit)
