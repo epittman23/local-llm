@@ -1174,7 +1174,9 @@ failed and the next one goes on.
 
 **The scores** are recall at 1, 3, 5 and 10, nDCG at 10, and the reciprocal rank,
 per query and as means. Chunks are first made into documents, each at the place of its
-best chunk. Recall at a depth the setup never returns is left empty: with the
+best chunk. So recall at k covers the first k different documents among the `depth` chunks
+returned. Smaller chunks give fewer documents for the same number of chunks (10 chunks came
+from 4 or 5 documents in one check), which matters when chunk sizes are compared. Recall at a depth the setup never returns is left empty: with the
 configured 5 candidates reranked to 3 there is no recall at 5. Such a setup's nDCG and reciprocal
 rank cover the 3 it returned, so read them beside `depth` when setups return
 different numbers.

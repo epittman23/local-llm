@@ -63,10 +63,10 @@ class _Letters:
     """An embedder whose vector is a text's letter counts."""
 
     def __init__(self):
-        self.calls = 0
+        self.prompts = []
 
     def encode(self, text, batch_size=1, prompt=None):
-        self.calls += 1
+        self.prompts.append(prompt)
         many = text if isinstance(text, list) else [text]
         rows = numpy.array([[t.count(chr(97 + i)) for i in range(26)] for t in many], dtype=float)
         return rows if isinstance(text, list) else rows[0]
@@ -198,13 +198,13 @@ def store(fresh_database, monkeypatch):
         engine.dispose()
 
 
-def _run(setup, *, reranker=None, should_stop=lambda: False, before_asking=lambda: None):
+def _run(setup, *, reranker=None, should_stop=lambda: False, before_asking=lambda: None, embedder=None):
     async def go():
-        embedder, config, name = _Letters(), _config(), 'benchmark-retrieval-t'
-        filled = setup.filled(config)
-        index = await runner.build_index(QUESTION, filled, embedder, config, name, _quiet, lambda: False)
+        config, name = _config(), 'benchmark-retrieval-t'
+        filled, model = setup.filled(config), embedder or _Letters()
+        index = await runner.build_index(QUESTION, filled, model, config, name, _quiet, lambda: False)
         before_asking()
-        answers = await runner.ask_all(QUESTION, filled, embedder, reranker, config, name, _quiet, should_stop)
+        answers = await runner.ask_all(QUESTION, filled, model, reranker, config, name, _quiet, should_stop)
         assert vars(config) == CONFIG
         return index, answers
 
@@ -221,6 +221,19 @@ def test_every_query_finds_its_document_first_on_postgres(store, hybrid):
     assert {a.scores['recall_at_5'] for a in answers} == ({None} if hybrid else {1.0})
     asyncio.run(runner.drop('benchmark-retrieval-t'))
     assert not store.has_collection('benchmark-retrieval-t')
+
+
+@pytest.mark.parametrize('hybrid', [True, False])
+def test_queries_alone_get_the_prefix_the_fingerprint_records_on_postgres(store, hybrid):
+    setup = RetrievalSetup(embedding_model='Qwen/Qwen3-Embedding-0.6B', hybrid=hybrid)
+    recorded = fingerprint(setup.filled(_config()), embedding_dtype='float32', reranking_dtype=None)['query_prefix']
+    model, indexing = _Letters(), []
+    _run(setup, embedder=model, before_asking=lambda: indexing.extend(model.prompts))
+    assert set(indexing) == {None}
+    asked = model.prompts[len(indexing) :]
+    # Without a reranker a hybrid search embeds its candidates too, as documents: those get none.
+    assert set(asked) == ({recorded, None} if hybrid else {recorded})
+    assert asked.count(recorded) >= len(QUESTION.queries)
 
 
 def test_a_reranker_that_fails_stops_the_run_where_a_chat_works_around_it_on_postgres(store):
