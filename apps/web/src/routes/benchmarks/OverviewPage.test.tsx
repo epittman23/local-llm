@@ -138,8 +138,13 @@ describe('Overview: what is running', () => {
 
 	it('names a running search and links to it, and offers no run meanwhile', async () => {
 		vi.mocked(api.getRecentSweeps).mockResolvedValue({
-			sweeps: [{ sweep_id: 't-1', verdict: 'running', profile: 'qwen4' }],
-			running: true
+			// A resumed sweep's row still has the verdict its last stop left, and is not the newest.
+			sweeps: [
+				{ sweep_id: 't-2', verdict: 'adopted', profile: 'ling3' },
+				{ sweep_id: 't-1', verdict: 'incomplete', profile: 'qwen4' }
+			],
+			running: true,
+			running_sweep: 't-1'
 		});
 		vi.mocked(api.getLeaders).mockResolvedValue({ tier: 'standard', leaders: [leader()] });
 		renderPage();

@@ -553,9 +553,11 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (`public/`: `/auth`, `/error` (`ErrorPage`, which polls until the server
   answers), `/watch`, `/s/:id`), which are top-level siblings because they
   must render without a session. `benchmarks/`
-  holds all eight Benchmarks pages plus their admin/feature-flag gate, and
-  their shared pieces: `BenchmarksLayout.tsx` (the grouped tabs and the
-  status chip), `OutcomeBadge.tsx` (the six graded outcomes as status
+  holds the Overview (`OverviewPage.tsx`) and the eight pages under Run, Tune
+  and Results, plus their admin/feature-flag gate, and
+  their shared pieces: `BenchmarksLayout.tsx` (the tabs, the strip of pages
+  under each, the line saying what is served and the status chip),
+  `useBenchmarksStatus.ts` (what is running and served, for all of them), `OutcomeBadge.tsx` (the six graded outcomes as status
   badges, for Tests, Answers and Compare), `resultLinks.ts` (Tune and
   Pre-screen results as Serve and profile-version links) and
   `ResultActions.tsx` (those links as buttons, plus the status badge),

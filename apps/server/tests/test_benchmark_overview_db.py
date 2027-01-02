@@ -69,8 +69,8 @@ def test_a_sweep_is_one_recent_entry_and_its_answers_do_not_lead_while_it_runs(m
         closed_ids = [r['id'] for r in await overview.recent(50)]
         # A resumed sweep: its row ended before, and it is going on again.
         monkeypatch.setattr(tune_router, 'running', lambda: True)
-        monkeypatch.setattr(tune_router, '_resumed', sweep)
-        resumed = [r['id'] for r in await overview.recent(50, None, await tune_router.running_sweep())]
+        monkeypatch.setattr(tune_router.tune, '_latest_here', sweep)
+        resumed = [r['id'] for r in await overview.recent(50, None, tune_router.running_sweep())]
         return open_ids, during, closed_ids, resumed
 
     open_ids, during, closed_ids, resumed = asyncio.run(scenario())

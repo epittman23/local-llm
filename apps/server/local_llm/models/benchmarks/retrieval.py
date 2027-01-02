@@ -31,6 +31,10 @@ from local_llm.internal.db import Base, get_async_db_context
 ####################
 
 
+#: The most setups one start may score.
+MAX_SETUPS = 20
+
+
 class BenchmarkRetrievalRun(Base):
     """One setup asked one question. A start with several setups writes one row each, sharing `batch_id`."""
 

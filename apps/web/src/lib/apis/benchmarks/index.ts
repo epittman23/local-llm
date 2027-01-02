@@ -310,7 +310,7 @@ export const streamServe = async (
 // Live
 // -----------------------------------------------------------------------------
 
-/** The run being recorded, by identity only (no samples): the section's status chip polls this. */
+/** The run being recorded, by identity only (no samples): the line above every Benchmarks page polls this. */
 export const getLiveStatus = async (
 	token: string = ''
 ): Promise<{ run: { run_id: string; model: string | null; config_id: string | null } | null }> => {

@@ -100,7 +100,9 @@ export const VERDICTS: Record<string, { label: string; tone: Tone }> = {
 	incomplete: { label: 'Incomplete', tone: 'warning' },
 	running: { label: 'In progress', tone: 'secondary' },
 	// No verdict, and no sweep task alive in this backend: a backend that died mid-sweep cut it off.
-	interrupted: { label: 'Interrupted', tone: 'warning' }
+	interrupted: { label: 'Interrupted', tone: 'warning' },
+	// The same sweep once the next Start or Resume has closed its row.
+	stale: { label: 'Interrupted', tone: 'warning' }
 };
 
 /** A round's stage, a pause's cause and its outcome in words (WRD-2; models/benchmarks/tune.py). */

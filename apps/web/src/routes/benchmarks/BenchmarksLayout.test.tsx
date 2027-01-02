@@ -159,15 +159,15 @@ describe('servedState', () => {
 
 describe('chipState', () => {
 	it('puts a pre-screen first, then a tune sweep, else nothing', () => {
-		const sweeps = { sweeps: [{ sweep_id: 't-1', verdict: 'running' }], running: true };
+		const sweeps = { running_sweep: 't-1', running: true };
 		expect(chipState({ tune: sweeps, prescreen: { running: true, active: { sweep_id: 'p 1' } } })).toEqual({
 			label: 'Pre-screen running',
 			to: '/benchmarks/prescreen?sweep=p+1'
 		});
 		expect(chipState({ tune: sweeps, prescreen: { running: true } })?.to).toBe('/benchmarks/prescreen');
 		expect(chipState({ tune: sweeps })).toEqual({ label: 'Tune sweep running', to: '/benchmarks/tune?sweep=t-1' });
-		expect(chipState({ tune: { sweeps: [{ sweep_id: 't-1', verdict: 'adopted' }] } })).toBeNull();
-		expect(chipState({ tune: { sweeps: [] } })).toBeNull();
+		expect(chipState({ tune: { running_sweep: null, running: false } })).toBeNull();
+		expect(chipState({ tune: null })).toBeNull();
 	});
 
 	it('names a running Tests job after a sweep, says how far it is, and links to Tests', () => {
@@ -178,7 +178,7 @@ describe('chipState', () => {
 		expect(chipState({ tests: { active: true, job: 'fetch' } })?.label).toBe('Fetching datasets');
 		expect(chipState({ tests: { active: true, job: 'selfcheck' } })?.label).toBe('Selfcheck running');
 		expect(chipState({ tests: { active: true, job: 'item' } })?.label).toBe('Testing one item');
-		expect(chipState({ tune: { sweeps: [], running: true }, tests: run })?.label).toBe('Tune sweep running');
+		expect(chipState({ tune: { running_sweep: null, running: true }, tests: run })?.label).toBe('Tune sweep running');
 		// A finished job names its kind but is not running.
 		expect(chipState({ tests: { active: false, job: 'run' } })).toBeNull();
 	});
@@ -204,18 +204,12 @@ describe('chipState', () => {
 
 	it('does not call a sweep running when no sweep task is alive, however its row reads (#1053)', () => {
 		// A backend that died mid-sweep leaves the row without a verdict, which the list reads as 'running'.
-		const dead = { sweeps: [{ sweep_id: 't-dead', verdict: 'running' }], running: false };
+		const dead = { running_sweep: 't-dead', running: false };
 		expect(chipState({ tune: dead })).toBeNull();
-		expect(chipState({ tune: { sweeps: dead.sweeps } })).toBeNull();
-		// A resumed older sweep is the open one, not the newest row.
-		const resumed = {
-			sweeps: [
-				{ sweep_id: 't-new', verdict: 'adopted' },
-				{ sweep_id: 't-old', verdict: 'running' }
-			],
-			running: true
-		};
+		expect(chipState({ tune: {} })).toBeNull();
+		// A resumed older sweep's row still has its last verdict; the server names it.
+		const resumed = { running_sweep: 't-old', running: true };
 		expect(chipState({ tune: resumed })?.to).toBe('/benchmarks/tune?sweep=t-old');
-		expect(chipState({ tune: { sweeps: [], running: true } })?.to).toBe('/benchmarks/tune');
+		expect(chipState({ tune: { running_sweep: null, running: true } })?.to).toBe('/benchmarks/tune');
 	});
 });

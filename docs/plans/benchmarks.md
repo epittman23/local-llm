@@ -315,7 +315,8 @@ is free except where a phase names a dependency.
    - A leader opens Compare on its tier; Compare cannot show one benchmark
      alone before phase 12.
    - A leader must have answered at least 95% as many items as the fullest
-     setup beside it, so a cancelled run or a slice cannot lead.
+     setup beside it, so a cancelled run or a slice cannot lead. The same holds
+     between ways of asking: a slice under a new prompt does not replace them.
    - A search under way shows its name and a link, not its progress, until
      phase 13.
 10. **The Server page**, `/server` in the sidebar: what Serve and Live do

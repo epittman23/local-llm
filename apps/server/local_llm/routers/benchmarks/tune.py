@@ -29,7 +29,6 @@ from pydantic import BaseModel, ConfigDict
 from local_llm.benchmarks.tuning import tune
 from local_llm.benchmarks.tuning.tune_schedule import GRID_DIR, TuneRefused
 from local_llm.constants import ERROR_MESSAGES
-from local_llm.models.benchmarks.tune import BenchmarkTuneSweeps
 from local_llm.utils.auth import get_admin_user
 
 log = logging.getLogger(__name__)
@@ -48,9 +47,6 @@ _task: asyncio.Task | None = None
 # from inside `_run_sweep` and surfaced through /status and /log so a
 # failed start is visible instead of silently doing nothing.
 _last_error: str | None = None
-
-#: The sweep the last Resume named; None after a Start, or when Resume was left to pick the newest open one.
-_resumed: str | None = None
 
 
 async def _run_sweep(start):
@@ -90,11 +86,9 @@ def running() -> bool:
     return _task is not None and not _task.done()
 
 
-async def running_sweep() -> str | None:
-    """The sweep going on now, or None. A resumed one still has the end time of its last stop."""
-    if not running():
-        return None
-    return _resumed or await BenchmarkTuneSweeps.latest_sweep(open_only=True)
+def running_sweep() -> str | None:
+    """The sweep going on now; None when none is, or while one is still being prepared."""
+    return tune.latest_here() if running() else None
 
 
 def _refuse_alongside_other_jobs() -> None:
@@ -131,28 +125,28 @@ def _refuse_alongside_other_jobs() -> None:
 
 @router.post('/start')
 async def start_tune(form_data: TuneStartForm, user=Depends(get_admin_user)):
-    global _task, _last_error, _resumed
+    global _task, _last_error
     if running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a sweep is already running')
         )
     _refuse_alongside_other_jobs()
     opts = form_data.to_options()
-    _last_error = _resumed = None
+    _last_error = None
     _task = asyncio.create_task(_run_sweep(lambda session: tune.start_sweep(opts, session)))
     return {'started': True}
 
 
 @router.post('/resume')
 async def resume_tune(sweep_id: str | None = None, user=Depends(get_admin_user)):
-    global _task, _last_error, _resumed
+    global _task, _last_error
     if running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a sweep is already running')
         )
     _refuse_alongside_other_jobs()
     defaults = tune.SweepOptions()
-    _last_error, _resumed = None, sweep_id
+    _last_error = None
     _task = asyncio.create_task(_run_sweep(lambda session: tune.resume_sweep(sweep_id, defaults, session)))
     return {'resumed': True}
 
@@ -205,7 +199,12 @@ async def get_grids(user=Depends(get_admin_user)):
 async def get_recent(limit: int = 20, user=Depends(get_admin_user)):
     # `running` is this backend's sweep task: a sweep row left without a
     # verdict by a backend that died reads 'running' in the list forever.
-    return {'sweeps': await tune.list_recent_sweeps(limit=limit), 'running': running()}
+    # A resumed sweep's row reads as its last stop left it, so the id says which one it is.
+    return {
+        'sweeps': await tune.list_recent_sweeps(limit=limit),
+        'running': running(),
+        'running_sweep': running_sweep(),
+    }
 
 
 @router.get('/log')

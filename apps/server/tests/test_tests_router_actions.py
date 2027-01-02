@@ -275,6 +275,17 @@ def test_selfcheck_counts_every_benchmark_against_one_total_sent_first(data_dir)
     assert refs == [('sample', 1, 2), ('sample', 2, 2), ('other', 1, 2), ('other', 2, 2)]
 
 
+def test_the_status_counts_the_references_a_selfcheck_graded(data_dir):
+    with _client() as client:
+        client.post('/tests/fetch', json={'benchmarks': ['sample']})
+        _events(client)
+        client.post('/tests/selfcheck', json={'benchmarks': ['sample']})
+        _events(client)
+        progress = client.get('/tests/status').json()['progress']
+    assert (progress['done'], progress['total']) == (2, 2)
+    assert progress['outcomes'] == {'pass': 1, 'fail_assert': 1}
+
+
 def test_a_cancelled_selfcheck_writes_no_calibration(data_dir, monkeypatch):
     real_grade = grading.grade
     grading_started, cancelled = threading.Event(), threading.Event()

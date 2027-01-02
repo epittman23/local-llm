@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 
 import pytest
 
 from local_llm.benchmarks.analysis import compare, overview, setups
 from local_llm.models.benchmarks.prescreen import BenchmarkPrescreenSweeps
-from local_llm.models.benchmarks.retrieval import BenchmarkRetrievals
+from local_llm.models.benchmarks.retrieval import MAX_SETUPS, BenchmarkRetrievals
 from local_llm.models.benchmarks.tests import BenchmarkHarnesses, BenchmarkResults
 from local_llm.models.benchmarks.tune import BenchmarkTuneSweeps
 
@@ -95,6 +96,13 @@ def test_two_ways_of_asking_are_never_mixed_and_the_latest_is_shown():
     assert row['system'].startswith('terse')
 
 
+@pytest.mark.parametrize('of', [1, 20])
+def test_a_slice_asked_another_way_does_not_take_over(of):
+    other = {'system_sha': 'p1', 'system_name': 'terse', 'suite_run_id': 'later'}
+    (row,) = _leaders(_rows('c1', 20), _rows('c2', 30), _rows('c3', of, of=of, at=5000, **other))
+    assert (row['leader']['config_id'], row['next_best']['config_id']) == ('c2', 'c1')
+
+
 def test_a_benchmark_nothing_was_graded_on_is_left_out():
     assert _leaders(_rows('c1', 0, outcome='skipped')) == []
 
@@ -169,6 +177,11 @@ def test_a_retrieval_start_still_scoring_setups_is_left_out(stored):
     assert 'R' not in [r['id'] for r in asyncio.run(overview.recent(10, running_batch='R'))]
 
 
+def test_recent_reads_enough_rows_for_starts_of_the_most_setups(stored):
+    asyncio.run(overview.recent(10))
+    assert stored['retrieval']['limit'] == 11 * MAX_SETUPS
+
+
 def test_recent_keeps_to_its_limit(stored):
     assert [r['id'] for r in asyncio.run(overview.recent(2, None))] == ['now', 'R']
 
@@ -181,3 +194,14 @@ def test_the_run_going_on_does_not_lead(monkeypatch):
     monkeypatch.setattr(compare, 'fetch_results', fetch)
     (row,) = asyncio.run(overview.leaders_for('standard', 'run-c2'))
     assert row['leader']['config_id'] == 'c1'
+
+
+def test_working_out_the_leaders_does_not_hold_up_the_event_loop(monkeypatch):
+    async def fetch(tier):
+        return []
+
+    worked_on = []
+    monkeypatch.setattr(compare, 'fetch_results', fetch)
+    monkeypatch.setattr(overview, 'leaders', lambda _records: worked_on.append(threading.get_ident()))
+    asyncio.run(overview.leaders_for('standard'))
+    assert worked_on and worked_on[0] != threading.get_ident()

@@ -645,12 +645,13 @@ assistive technology, between groups (Benchmarks: Overview | Run, Tune |
 Results). Such a section may end its strip with a status chip that says
 which job is running and how far it is, and links to the page that owns it: a
 success `Badge` with an icon ('Tests running · 112 of 300'), or a secondary
-'Nothing running' that is not a link. A lasting state that is not a job (what
+'Nothing running' that is not a link. The chip is a `role="status"` region,
+polls every 10 s, and on a narrow screen wraps above the strip (`StatusChip`
+in `routes/benchmarks/BenchmarksLayout.tsx`); its count is `aria-live="off"`,
+so only a job starting or ending is announced. A lasting state that is not a job (what
 is served) is a line of text above the page with its own link, not the chip. A
 tab that holds several pages lists them in a second `SectionTabs` strip above
-the content, named after the tab ('Run pages'). It is a `role="status"` region, polls every 10 s, and on a
-narrow screen wraps above the strip (`StatusChip` in
-`routes/benchmarks/BenchmarksLayout.tsx`).
+the content, named after the tab ('Run pages').
 
 **NAV-3. A link to something that no longer exists says so, in place:** "This
 chat no longer exists", with a way onward. It never silently opens something

@@ -38,18 +38,30 @@ const GROUP_LABEL: Record<AnswerGroup, string> = {
 	cloud: 'Cloud, as a chat'
 };
 
+/** Which job is running, so one that replaced another is told apart from it. */
+const jobKey = ({ tests, retrieval, prescreen, tune }: BenchmarksStatus): string =>
+	JSON.stringify([
+		!!prescreen?.running && (prescreen.active?.sweep_id ?? true),
+		!!tune?.running && (tune.running_sweep ?? true),
+		!!tests?.active && (tests.started_at ?? true),
+		!!retrieval?.active && (retrieval.started_at ?? true)
+	]);
+
 /** The section's first page: what is running, who leads each benchmark, and what ran lately (#1254). */
 export function OverviewPage() {
 	const status = useBenchmarksStatus();
 	const running = chipState(status);
 	const client = useQueryClient();
 
-	// A job that ends changes both lists; nothing else does, so they are not polled.
-	const was = useRef(false);
+	// A job that ends changes both lists; nothing else does, so they are not
+	// polled. Another may have started between two polls, so the job is told
+	// by its identity, not by whether one runs.
+	const job = running ? jobKey(status) : null;
+	const was = useRef<string | null>(null);
 	useEffect(() => {
-		if (was.current && !running) client.invalidateQueries({ queryKey: ['overview'] });
-		was.current = !!running;
-	}, [running, client]);
+		if (was.current && was.current !== job) client.invalidateQueries({ queryKey: ['overview'] });
+		was.current = job;
+	}, [job, client]);
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -184,7 +196,7 @@ function NowPanel({ status }: { status: BenchmarksStatus }) {
 	if (prescreen?.running || tune?.running) {
 		const sweep = prescreen?.running
 			? prescreen.sweeps?.find((s: { sweep_id: string }) => s.sweep_id === prescreen.active?.sweep_id)
-			: tune?.sweeps?.find((s: { verdict?: string | null }) => s.verdict === 'running');
+			: tune?.sweeps?.find((s: { sweep_id: string }) => s.sweep_id === tune.running_sweep);
 		return (
 			<Panel id="now" title={`${job.label}${sweep?.profile ? ` on ${sweep.profile}` : ''}`}>
 				<p className="text-foreground-muted text-dense">

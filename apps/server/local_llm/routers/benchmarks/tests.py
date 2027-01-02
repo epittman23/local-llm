@@ -665,7 +665,8 @@ async def tests_status(user=Depends(get_admin_user)):
 
 
 def _graded_so_far(events: list[dict], start: dict) -> dict:
-    outcomes = Counter(e['outcome'] for e in events if e['type'] == 'item' and e.get('outcome'))
+    # A self-check grades reference answers, which it logs as `reference`.
+    outcomes = Counter(e['outcome'] for e in events if e['type'] in ('item', 'reference') and e.get('outcome'))
     return {
         'done': outcomes.total(),
         'total': start.get('total') or 0,

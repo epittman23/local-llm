@@ -1,21 +1,25 @@
 """benchmarks/analysis/overview.py - what the Overview page shows: who leads, and what ran lately.
 
 Both are read from what Compare and the searches already record. A leader is
-judged by Compare's own block comparison, so the two pages never disagree.
+judged by Compare's own block comparison. A run still going on is left out here
+and not there, so the two can differ until it ends.
 """
 
 from __future__ import annotations
 
+import asyncio
+
 from local_llm.benchmarks.analysis import compare
 from local_llm.benchmarks.evaluation.harness import CLOUD
 from local_llm.models.benchmarks.prescreen import BenchmarkPrescreenSweeps
-from local_llm.models.benchmarks.retrieval import BenchmarkRetrievals
+from local_llm.models.benchmarks.retrieval import MAX_SETUPS, BenchmarkRetrievals
 from local_llm.models.benchmarks.tests import BenchmarkHarnesses, BenchmarkResults
 from local_llm.models.benchmarks.tune import BenchmarkTuneSweeps
 
-#: The share of the block's most-answered setup a setup must have answered to
-#: lead or be next best. A cancelled run or a slice answered too few; a run
-#: that lost a question or two to a server error did not.
+#: The share of the most-answered setup a setup must have answered to lead or
+#: be next best, and a block's fullest setup must have for the block to be
+#: shown. A cancelled run or a slice answered too few; a run that lost a
+#: question or two to a server error did not.
 FULL_SHARE = 0.95
 
 #: The three kinds of answer that are never compared, in the order shown.
@@ -44,28 +48,37 @@ def _setup(g: compare.Group) -> dict:
     }
 
 
+def _fullest(members: list[compare.Group]) -> int:
+    return max(g.summary().rate.n for g in members)
+
+
 def leaders(records: list[dict]) -> list[dict]:
     """The best setup on each benchmark, one per kind of answer, with its test against the next best.
 
     A benchmark can have been asked in several ways (another prompt, budget,
     date window or version), which are never compared: the way asked last is
-    the one shown. The comparison covers every setup of that block, because
+    the one shown, once some setup has answered nearly as many items that way
+    as any did another way. Until then a slice or a cancelled run would lead
+    alone. The comparison covers every setup of that block, because
     its correction depends on how many were compared.
     """
-    newest: dict[tuple[str, str], list[compare.Group]] = {}
+    asked: dict[tuple[str, str], list[list[compare.Group]]] = {}
     for members in compare.blocks_of(compare.group_records(records)).values():
         if not any(g.summary().rate.n for g in members):
             continue
         g = members[0]
-        key = (g.benchmark, group_of(g.harness_sha, g.target))
-        if key not in newest or max(m.when() for m in members) > max(m.when() for m in newest[key]):
-            newest[key] = members
+        asked.setdefault((g.benchmark, group_of(g.harness_sha, g.target)), []).append(members)
 
     names = compare._benchmark_names()
     out = []
-    for (benchmark, group), members in newest.items():
+    for (benchmark, group), ways in asked.items():
+        most = max(_fullest(members) for members in ways)
+        members = max(
+            (m for m in ways if _fullest(m) >= FULL_SHARE * most),
+            key=lambda m: max(g.when() for g in m),
+        )
         block = compare.compare_block(members)
-        fullest = max(g.summary().rate.n for g in members)
+        fullest = _fullest(members)
         full = [g for g in sorted(members, key=compare._sort_key) if g.summary().rate.n >= FULL_SHARE * fullest]
         leader, second = full[0], full[1] if len(full) > 1 else None
         pair = second and next((p for p in block['pairs'] if {p['a'], p['b']} == {leader.level, second.level}), None)
@@ -91,7 +104,9 @@ async def leaders_for(tier: str, running_run: str | None = None, running_sweep: 
     skip = {running_run} if running_run else set()
     if running_sweep:
         skip |= await BenchmarkResults.tune_runs(running_sweep)
-    return leaders([r for r in await compare.fetch_results(tier=tier) if r['suite_run_id'] not in skip])
+    records = [r for r in await compare.fetch_results(tier=tier) if r['suite_run_id'] not in skip]
+    # The intervals are resampled, about a second of work that would hold up every open chat.
+    return await asyncio.to_thread(leaders, records)
 
 
 def _retrieval_entry(runs: list) -> dict:
@@ -158,8 +173,8 @@ async def recent(
             {'kind': 'prescreen', 'id': p.sweep_id, 'ended_at': p.ended_at, 'subject': p.profile, 'result': p.status}
         )
     batches: dict[str, list] = {}
-    # A start rarely scores more than a few setups; these are enough rows for `limit` starts of five.
-    for q in await BenchmarkRetrievals.runs(limit=limit * 5, ended=True):
+    # Enough rows for `limit` whole starts beside the one going on, at the most setups a start may have.
+    for q in await BenchmarkRetrievals.runs(limit=(limit + 1) * MAX_SETUPS, ended=True):
         if q.batch_id != running_batch:
             batches.setdefault(q.batch_id, []).append(q)
     out += [_retrieval_entry(batch) for batch in batches.values()]

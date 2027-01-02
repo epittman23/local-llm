@@ -183,7 +183,10 @@ function RunningBadge({ state }: { state: ChipState }) {
 			{state.detail && (
 				<>
 					{' · '}
-					<span className="tabular-nums">{state.detail}</span>
+					{/* The count moves every poll; only a job starting or ending is worth announcing. */}
+					<span aria-live="off" className="tabular-nums">
+						{state.detail}
+					</span>
 				</>
 			)}
 		</Badge>
@@ -208,7 +211,7 @@ export function chipState({
 	tests,
 	retrieval
 }: {
-	tune?: { sweeps?: { sweep_id: string; verdict?: string | null }[]; running?: boolean } | null;
+	tune?: { running?: boolean; running_sweep?: string | null } | null;
 	prescreen?: { running?: boolean; active?: { sweep_id?: string } | null } | null;
 	tests?: Pick<TestsStatus, 'active' | 'job' | 'progress'> | null;
 	retrieval?: Pick<RetrievalStatus, 'active' | 'job' | 'progress'> | null;
@@ -217,11 +220,10 @@ export function chipState({
 	if (prescreen?.running) {
 		return { label: 'Pre-screen running', to: sweepLink(routePaths.benchmarksPrescreen, prescreen.active?.sweep_id) };
 	}
-	// The recent list reads an open sweep's missing verdict as 'running', and
-	// so does a sweep a dead backend left open: only the live task counts.
+	// The rows cannot say which sweep runs: one a dead backend left open reads
+	// 'running', and a resumed one reads as its last stop left it.
 	if (tune?.running) {
-		const open = tune.sweeps?.find((s) => s.verdict === 'running') ?? tune.sweeps?.[0];
-		return { label: 'Tune sweep running', to: sweepLink(routePaths.benchmarksTune, open?.sweep_id) };
+		return { label: 'Tune sweep running', to: sweepLink(routePaths.benchmarksTune, tune.running_sweep ?? undefined) };
 	}
 	if (tests?.active && tests.job) {
 		return { label: TESTS_JOB_LABEL[tests.job], detail: count(tests.progress), to: routePaths.benchmarksTests };

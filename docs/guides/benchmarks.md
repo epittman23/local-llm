@@ -66,7 +66,7 @@ on every page, so they read light answers only: `GET
 (`{active, job, suite_run_id, started_at, progress}`, from the job's log,
 without holding its stream open), and `GET
 /benchmarks/tune/recent` carries `running`, whether this backend's sweep task
-is alive. A sweep a dead backend left without a verdict reads `running` in the
+is alive, and `running_sweep`, which sweep that is. A sweep a dead backend left without a verdict reads `running` in the
 list until it is resumed, and the chip goes by the task, not the row; Tune
 calls such a sweep Interrupted, in its picker and its result, and enables
 Resume sweep for it (resume closes it first and continues from the rounds
@@ -82,7 +82,9 @@ another process, such as a second backend on the same database):
   cloud models each have their own leader, since their results are never
   compared. Where a benchmark was asked in more than one way (another system
   prompt, answer budget, date window or dataset version), the way asked last
-  is shown. A setup must have answered at least 95% as many items as the
+  is shown, once a setup has answered at least 95% as many items that way as
+  any did another way; a shorter tier or date window therefore keeps the older
+  way in view, and Compare shows both. A setup must have answered at least 95% as many items as the
   fullest one beside it to lead or come next, so a cancelled run or a slice
   does not; a run or sweep still going on is left out. *Recent* (`GET
   /benchmarks/overview/recent`) lists what finished, the last first. A tune
