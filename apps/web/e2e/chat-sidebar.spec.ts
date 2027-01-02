@@ -184,7 +184,16 @@ test.describe('on a touch phone', () => {
 		await page.getByRole('button', { name: 'Open navigation menu' }).click();
 		const drawer = page.getByRole('dialog', { name: 'Navigation' });
 		const rows = drawer.getByRole('list', { name: 'Pages' }).getByRole('listitem');
-		await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'Server', 'More']);
+		await expect(rows).toHaveText([
+			'New chat',
+			'Search',
+			'Workspace',
+			'Notes',
+			'Automations',
+			'Benchmarks',
+			'Server',
+			'More'
+		]);
 		for (const row of await rows.all()) {
 			expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 			// Every box in the row, since a name is cut off inside its own.
@@ -217,7 +226,16 @@ test('a row is hidden, moved and dragged in Customize sidebar, and saved with th
 	});
 	await page.goto('/');
 	const rows = page.getByRole('list', { name: 'Pages' }).getByRole('listitem');
-	await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'Server', 'More']);
+	await expect(rows).toHaveText([
+		'New chat',
+		'Search',
+		'Workspace',
+		'Notes',
+		'Automations',
+		'Benchmarks',
+		'Server',
+		'More'
+	]);
 
 	const more = page.getByRole('button', { name: 'More', exact: true });
 	await more.click();
