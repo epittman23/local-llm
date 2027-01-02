@@ -77,7 +77,7 @@ export function OverviewPage() {
 				) : (
 					!running && (
 						<Button asChild>
-							<Link to={routePaths.benchmarksTests}>
+							<Link to={routePaths.benchmarksRun}>
 								<PlayIcon aria-hidden data-icon="inline-start" />
 								Set up a run
 							</Link>
@@ -337,7 +337,7 @@ function LeadersPanel() {
 			) : rows.length === 0 ? (
 				<p className="text-foreground-muted">
 					Nothing has been tested on the {tier} tier yet.{' '}
-					<Link to={routePaths.benchmarksTests} className="text-brand underline-offset-4 hover:underline">
+					<Link to={routePaths.benchmarksRun} className="text-brand underline-offset-4 hover:underline">
 						Set up a run
 					</Link>
 				</p>

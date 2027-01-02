@@ -76,7 +76,7 @@ describe('BenchmarksLayout', () => {
 		const links = within(nav).getAllByRole('link');
 		expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
 			['Overview', '/benchmarks'],
-			['Run', '/benchmarks/tests'],
+			['Run', '/benchmarks/run'],
 			['Tune', '/benchmarks/prescreen'],
 			['Results', '/benchmarks/compare']
 		]);
@@ -113,7 +113,7 @@ describe('BenchmarksLayout', () => {
 	it('shows a skeleton, not "Loading…", while the session loads (STA-2)', () => {
 		useAuthStore.setState({ status: 'pending', user: null } as never);
 		useConfigStore.setState({ config: null });
-		renderAt('/benchmarks/tests');
+		renderAt('/benchmarks/run');
 		expect(screen.getByRole('status').textContent).toBe('Loading benchmarks');
 		expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
 		expect(api.checkServe).not.toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe('BenchmarksLayout', () => {
 		vi.mocked(api.checkServe).mockRejectedValue('backend restarting');
 		vi.mocked(api.getTestsStatus).mockRejectedValue('backend restarting');
 		signIn();
-		renderAt('/benchmarks/tests');
+		renderAt('/benchmarks/run');
 		expect(await screen.findByText('Status unavailable')).toBeInTheDocument();
 		expect(await screen.findByText(/Can't tell what is served/)).toBeInTheDocument();
 	});
@@ -197,7 +197,7 @@ describe('chipState', () => {
 	it('names a running Tests job after a sweep, says how far it is, and links to Tests', () => {
 		const run = { active: true, job: 'run' } as const;
 		const progress = { done: 112, total: 1200, outcomes: {}, tier: 'full', model: 'm', model_entry: null };
-		expect(chipState({ tests: run })).toEqual({ label: 'Tests running', detail: undefined, to: '/benchmarks/tests' });
+		expect(chipState({ tests: run })).toEqual({ label: 'Tests running', detail: undefined, to: '/benchmarks/run' });
 		expect(chipState({ tests: { ...run, progress } })?.detail).toBe('112 of 1,200');
 		expect(chipState({ tests: { active: true, job: 'fetch' } })?.label).toBe('Fetching datasets');
 		expect(chipState({ tests: { active: true, job: 'selfcheck' } })?.label).toBe('Selfcheck running');
@@ -223,7 +223,7 @@ describe('chipState', () => {
 			started_at: 1
 		});
 		renderAt('/benchmarks/answers');
-		expect(await screen.findByRole('link', { name: /Tests running/ })).toHaveAttribute('href', '/benchmarks/tests');
+		expect(await screen.findByRole('link', { name: /Tests running/ })).toHaveAttribute('href', '/benchmarks/run');
 	});
 
 	it('does not call a sweep running when no sweep task is alive, however its row reads (#1053)', () => {

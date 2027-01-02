@@ -1,7 +1,7 @@
 import type { DatasetStatus, WindowIncrement } from '@/lib/apis/benchmarks';
 
 /**
- * Pure formatting rules for the Tests page, kept apart from the component so
+ * Pure formatting rules for the Run page, kept apart from the component so
  * they can be unit-tested.
  */
 

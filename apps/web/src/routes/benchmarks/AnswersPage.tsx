@@ -339,9 +339,9 @@ export function AnswersPage() {
 			) : !runsQuery.isLoading && runs.length === 0 && !gradingRun ? (
 				<div className="mx-auto flex max-w-sm flex-col items-center gap-2 py-16 text-center">
 					<p className="text-title font-title">No runs yet</p>
-					<p className="text-foreground-muted">A run on Tests records every answer, and they can be read here.</p>
+					<p className="text-foreground-muted">A run records every answer, and they can be read here.</p>
 					<Button asChild variant="outline">
-						<Link to="/benchmarks/tests">Open Tests</Link>
+						<Link to="/benchmarks/run">Open Run</Link>
 					</Button>
 				</div>
 			) : (

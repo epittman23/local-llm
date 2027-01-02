@@ -758,7 +758,7 @@ export function DataSection() {
 			</Example>
 			<Example
 				title="Graded outcomes"
-				note="A benchmark item's outcome is a status badge with one word per outcome, the same on Tests, Answers and Compare: passed in success; assert failed, error, timed out and no code in danger; skipped in secondary."
+				note="A benchmark item's outcome is a status badge with one word per outcome, the same on Run, Answers and Compare: passed in success; assert failed, error, timed out and no code in danger; skipped in secondary."
 			>
 				<OutcomeBadgesDemo />
 			</Example>

@@ -16,7 +16,7 @@ import { type BenchmarksStatus, useBenchmarksStatus } from './useBenchmarksStatu
  */
 const TABS: { to: string; label: string; group: string; pages?: { to: string; label: string }[] }[] = [
 	{ to: routePaths.benchmarks, label: 'Overview', group: 'Now' },
-	{ to: routePaths.benchmarksTests, label: 'Run', group: 'Measure' },
+	{ to: routePaths.benchmarksRun, label: 'Run', group: 'Measure' },
 	{
 		to: routePaths.benchmarksPrescreen,
 		label: 'Tune',
@@ -211,7 +211,7 @@ export function chipState({
 		return { label: 'Tune sweep running', to: sweepLink(routePaths.benchmarksTune, tune.running_sweep ?? undefined) };
 	}
 	if (tests?.active && tests.job) {
-		return { label: TESTS_JOB_LABEL[tests.job], detail: count(tests.progress), to: routePaths.benchmarksTests };
+		return { label: TESTS_JOB_LABEL[tests.job], detail: count(tests.progress), to: routePaths.benchmarksRun };
 	}
 	// Its page comes with phase 14; until then the API alone starts one.
 	if (retrieval?.active) {

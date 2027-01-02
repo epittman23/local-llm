@@ -544,11 +544,20 @@ export const getTestOptions = async (token: string = ''): Promise<TestOptions> =
 	return res;
 };
 
-export type TestRunForm = {
+/** What answers, and where the items go: none of it is the served model, bare. */
+type Answering = {
+	/** A Workspace model entry to answer through, as a chat would; it brings its own system prompt. */
+	harness_model?: string;
+	/** `cloud` sends the items to the entry's own provider, which is paid for, so the caller says it. */
+	target?: 'local' | 'cloud';
+	system?: string;
+};
+
+export type TestRunForm = Answering & {
 	suite: string;
 	profile?: string;
-	benchmark?: string;
-	system?: string;
+	/** Some of the tier's benchmarks; left out, all of them. */
+	benchmarks?: string[];
 	slice?: string;
 	resume?: boolean;
 	/** The release-date window a windowed benchmark (LiveCodeBench) draws from, YYYY-MM-DD. */
@@ -605,7 +614,7 @@ export const startTestRun = async (token: string = '', form: TestRunForm) => {
 	return res;
 };
 
-/** One of the Tests page's dataset requests; rejects with the server's reason. */
+/** One of the Run page's dataset requests; rejects with the server's reason. */
 const testsRequest = async (token: string, path: string, body?: object) => {
 	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/${path}`, {
 		method: body === undefined ? 'GET' : 'POST',
@@ -651,11 +660,10 @@ export const fetchDatasets = (
 export const runSelfcheck = (token: string = '', form: { benchmarks?: string[] } = {}) =>
 	testsRequest(token, 'selfcheck', form);
 
-export type OneItemForm = {
+export type OneItemForm = Answering & {
 	benchmark: string;
 	item_id: string;
 	profile?: string;
-	system?: string;
 	time_limit_s?: number;
 };
 
