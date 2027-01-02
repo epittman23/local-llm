@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ModelSelector } from './ModelSelector';
 import { groupModels, notServed } from './localModels';
+import { ModelSelector } from './ModelSelector';
 import { LOAD_LIMIT_MS, LOAD_POLL_MS, ServeModelDialog } from './ServeModelDialog';
 import type { ChatModel } from './useModels';
 
@@ -137,10 +137,7 @@ describe('ServeModelDialog (#1240)', () => {
 	it('names the model it stops, and the Server page link fills its form', async () => {
 		show();
 		expect(await screen.findByText('Serving it stops qwen4-35b-a3b, and any reply it is writing.')).toBeVisible();
-		expect(screen.getByRole('link', { name: 'Open the Server page' })).toHaveAttribute(
-			'href',
-			'/benchmarks/serve?profile=ling3'
-		);
+		expect(screen.getByRole('link', { name: 'Open the Server page' })).toHaveAttribute('href', '/server?profile=ling3');
 		expect(screen.getByRole('button', { name: 'Serve now' })).toBeEnabled();
 	});
 

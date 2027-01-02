@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-// The Serve page's and the profile form's own field parts, beside the shared
+// The Server page's and the profile form's own field parts, beside the shared
 // FormField (components/settings/formFields.tsx).
 
 /** WRD-2: a setting's name in words, with its flag in mono beside it and out of the accessible name. */

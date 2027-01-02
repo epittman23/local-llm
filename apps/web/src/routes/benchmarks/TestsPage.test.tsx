@@ -68,7 +68,13 @@ const renderPage = (url = '/benchmarks/tests') =>
 	);
 
 const serving = () => {
-	vi.mocked(api.checkServe).mockResolvedValue({ port: 8090, model: 'qwen3.8-27b', profile: 'qwen38', running: true });
+	vi.mocked(api.checkServe).mockResolvedValue({
+		port: 8090,
+		model: 'qwen3.8-27b',
+		profile: 'qwen38',
+		running: true,
+		ready: true
+	});
 	vi.mocked(api.getLive).mockResolvedValue({ run: { config_id: 'c98ef02c', model: 'qwen3.8-27b' } });
 };
 
@@ -318,7 +324,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		expect(notice.textContent).toBe(
 			'Tests run against this server · profile qwen38 · configuration c98ef02c · port 8090.'
 		);
-		expect(screen.getByRole('link', { name: 'Open Live' }).getAttribute('href')).toBe('/benchmarks/live');
+		expect(screen.getByRole('link', { name: 'Open Server' }).getAttribute('href')).toBe('/server');
 	});
 
 	it('says nothing is served and holds Run and Run item, but not Selfcheck', async () => {
@@ -326,7 +332,8 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 			port: 8090,
 			model: 'qwen3.8-27b',
 			profile: 'qwen38',
-			running: false
+			running: false,
+			ready: false
 		});
 		vi.mocked(api.getLive).mockResolvedValue({ run: null });
 		renderPage();
@@ -615,7 +622,7 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 				<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 					<Routes>
 						<Route path="/benchmarks/tests" element={<TestsPage />} />
-						<Route path="/benchmarks/serve" element={<Link to="/benchmarks/tests">Back to Tests</Link>} />
+						<Route path="/server" element={<Link to="/benchmarks/tests">Back to Tests</Link>} />
 					</Routes>
 				</QueryClientProvider>
 			</MemoryRouter>
@@ -625,7 +632,7 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 			expect(screen.getByRole('progressbar', { name: 'Run progress' }).getAttribute('aria-valuenow')).toBe('1')
 		);
 
-		fireEvent.click(screen.getByRole('link', { name: 'Open Serve' }));
+		fireEvent.click(screen.getByRole('link', { name: 'Open Server' }));
 		fireEvent.click(await screen.findByRole('link', { name: 'Back to Tests' }));
 
 		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });

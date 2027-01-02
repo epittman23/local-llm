@@ -1,7 +1,7 @@
 """routers/benchmarks/profiles.py - CRUD for stored serving profiles.
 
 Backs decision 11 in docs/history/migration-plan.md: full profile CRUD (list,
-create, clone, edit, archive, set default) from the Serve page. Thin over
+create, clone, edit, archive, set default) from the Server page. Thin over
 models/benchmarks/profiles.py.BenchmarkProfileTable, which already carries
 the actual rules (versioning, the default-profile guard rails); this file's
 only job is turning those into HTTP.

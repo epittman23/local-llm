@@ -69,7 +69,7 @@ test('a local model not served is listed under Local, and Serve now loads it and
 	await expect(dialog).toContainText('The Tests run on ling-3.0-tiny will stop.');
 	await expect(dialog.getByRole('link', { name: 'Open the Server page' })).toHaveAttribute(
 		'href',
-		'/benchmarks/serve?profile=qwen4'
+		'/server?profile=qwen4'
 	);
 	await dialog.getByRole('button', { name: 'Serve now' }).click();
 	await expect(dialog).toContainText('Loading Qwen 4.');

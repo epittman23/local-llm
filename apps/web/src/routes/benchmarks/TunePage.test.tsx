@@ -445,12 +445,12 @@ describe('TunePage sweeps, results and form', () => {
 		expect(result.textContent).toContain('Generation +33.6% against the profile');
 		expect(result.textContent).toContain('19 passed against the baseline');
 		const serve = within(result).getByRole('link', { name: 'Serve with these overrides' });
-		expect(serve.getAttribute('href')).toBe('/benchmarks/serve?profile=qwen38&ngl=22');
+		expect(serve.getAttribute('href')).toBe('/server?profile=qwen38&ngl=22');
 		const version = new URL(
 			within(result).getByRole('link', { name: 'Create profile version' }).getAttribute('href') ?? '',
 			'http://x'
 		);
-		expect(version.pathname).toBe('/benchmarks/serve');
+		expect(version.pathname).toBe('/server');
 		expect(Object.fromEntries(version.searchParams)).toEqual({
 			edit: 'qwen38',
 			'def.ngl': '22',

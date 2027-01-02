@@ -2,7 +2,7 @@
 
 `ServeProcess.start()` (`serving/launcher.py`) spawns the telemetry recorder
 itself as soon as `llama-server` starts, so every serving run started from
-the Serve page leaves a record of what the GPU actually did and how fast the
+the Server page leaves a record of what the GPU actually did and how fast the
 model answered. There is no shell wrapper resolving the profile or computing
 the fingerprint any more (that was `scripts/shell/vram-log.sh`, deleted in
 Phase 2c) — `telemetry_argv()` builds the recorder's argv directly from the
@@ -229,7 +229,7 @@ draft head — and on this hardware it is a large share of the total. The fit ne
 at least two configurations at different layer counts and is simply absent
 otherwise.
 
-The Live page (`/benchmarks/live`) is the run that is serving right now — its
+The Live part of the Server page (`/server`) is the run that is serving right now — its
 GPU statistics, its `/metrics` deltas and its most recent samples, refreshed
 every 5 seconds; that view is possible because samples land in the database
 as they are taken rather than being folded in when the recorder exits. That
@@ -357,7 +357,7 @@ There is no marker file. A run whose `ended_at IS NULL` **is** the active run,
 which is how the Benchmarks section's Tests page knows which run its timings
 belong to, and a run whose
 recorded `pid` is no longer a live recorder is detectably stale and is closed (as
-`stale`) at backend startup, by the Live page, and by whatever checks for an active
+`stale`) at backend startup, by the Server page's Live part, and by whatever checks for an active
 run before starting: Serve, a model switch, a pre-screen, a tune sweep. This is strictly more robust than the `logs/.active-run.json`
 it replaces: that file was removed by an EXIT trap, which a `kill -9` skips,
 leaving a stale marker that later results were filed under. Samples are written as
@@ -373,7 +373,7 @@ Postgres, reached via `DATABASE_URL` (loaded from `infra/.env` by
 process rather than re-deriving it, see the top of this page). There
 is no `LLAMA_VRAM_LOG=0`-style opt-out and no way to attach a recorder to a
 server started some other way any more — those were `scripts/shell/
-vram-log.sh`'s job, and serving itself now only happens through the Serve
+vram-log.sh`'s job, and serving itself now only happens through the Server
 page's `ServeProcess`, which always attempts telemetry and degrades to a
 `telemetry_warning` rather than refusing to serve if `DATABASE_URL` is
 missing (see the 2026-09-17 fix in [docs/decisions.md](../decisions.md)).

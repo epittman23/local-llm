@@ -83,8 +83,8 @@ function Host({ initial = true }: { initial?: boolean }) {
 	);
 }
 
-const renderPanel = (url = '/benchmarks/serve') => {
-	const router = createMemoryRouter([{ path: '/benchmarks/serve', element: <Host /> }], { initialEntries: [url] });
+const renderPanel = (url = '/server') => {
+	const router = createMemoryRouter([{ path: '/server', element: <Host /> }], { initialEntries: [url] });
 	render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<RouterProvider router={router} />
@@ -186,7 +186,7 @@ describe('ProfilesPanel', () => {
 	});
 
 	it('opens a prefilled new version from a link (B-D8)', async () => {
-		renderPanel('/benchmarks/serve?edit=qwen38&def.ngl=22&def.batch=1024&note=From%20pre-screen');
+		renderPanel('/server?edit=qwen38&def.ngl=22&def.batch=1024&note=From%20pre-screen');
 		const ngl = await screen.findByRole('textbox', { name: 'GPU layers' });
 		expect((ngl as HTMLInputElement).value).toBe('22');
 		expect((screen.getByRole('textbox', { name: 'Batch size' }) as HTMLInputElement).value).toBe('1024');

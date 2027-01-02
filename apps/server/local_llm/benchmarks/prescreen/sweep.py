@@ -247,7 +247,7 @@ def rank(points: list[BenchmarkPrescreenPointModel], objective: str, baseline: d
     A point's re-measurement (a `remeasure` row pointing at it) is averaged
     with the original. `tg` and `pp` rank by that mean; `both` ranks by
     Pareto layer, then by generation. `changes` is what differs from the
-    profile, under the profile's own field names, for the Serve page or a new
+    profile, under the profile's own field names, for the Server page or a new
     profile version.
     """
     by_point: dict[int, list[BenchmarkPrescreenPointModel]] = {}

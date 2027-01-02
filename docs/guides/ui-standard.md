@@ -189,7 +189,7 @@ without a legend, an axis and Show as table. A key-figure tile is a
 `--surface-1` panel with the figure's name, the figure with its unit
 (WRD-5), a line saying what it means (headroom, the busy share), and the
 sparkline under them (`Kpi` and `Sparkline` in
-`routes/benchmarks/LivePage.tsx`). A process's log is a bordered panel: a
+`routes/benchmarks/LivePanel.tsx`). A process's log is a bordered panel: a
 header with its state, Follow and Copy over a named scroll region the
 keyboard can scroll (DAT-6); lines wrap, warnings and errors are tinted in
 their status colours (COL-3), and Follow keeps the newest line in view until
@@ -876,7 +876,7 @@ offered behind "Details". It does not apologise and does not blame. A failed
 reply is `routes/chat/ErrorReply.tsx`: the heading 'The model didn't answer',
 the provider's own words, a next step for the causes it recognises (a refused
 API key: Admin > Settings > Connections; an error naming the local server's
-port, 127.0.0.1:8090: Benchmarks > Serve), and Retry and Try another model. An error-only reply offers no Copy,
+port, 127.0.0.1:8090: the Server page), and Retry and Try another model. An error-only reply offers no Copy,
 Edit, Read aloud or rating. Run on a host without the sandbox says "The code
 sandbox isn't set up on this machine", what it needs, and links the guide;
 Run is then disabled for the session with that reason (ACT-5).

@@ -117,7 +117,16 @@ describe('SidebarContent layout', () => {
 	it('starts with the default rows, the rest in More with Customize sidebar', async () => {
 		asAdmin();
 		show();
-		expect(rowNames()).toEqual(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+		expect(rowNames()).toEqual([
+			'New chat',
+			'Search',
+			'Workspace',
+			'Notes',
+			'Automations',
+			'Benchmarks',
+			'Server',
+			'More'
+		]);
 		press(screen.getByRole('button', { name: 'More' }));
 		expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent?.trim())).toEqual([
 			'Home',
@@ -132,6 +141,7 @@ describe('SidebarContent layout', () => {
 	it('leaves out what the account may not open, and closes the drawer when a row or an item of More is chosen', async () => {
 		show();
 		expect(rowNames()).not.toContain('Benchmarks');
+		expect(rowNames()).not.toContain('Server');
 		cleanup();
 		asAdmin();
 		const onNavigate = vi.fn();

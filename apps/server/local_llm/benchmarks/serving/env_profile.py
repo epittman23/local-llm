@@ -10,7 +10,7 @@ the outer local-llm repo's own serving-profile layer, because that script was
 the single source of truth for serving configuration. It no longer is: the
 profiles live in this app's own database now (models/benchmarks/profiles.py),
 seeded from main.sh's profile table by migration 5a1f0c3e9b27 and editable
-from the Serve page (routers/benchmarks/profiles.py) -- see
+from the Server page (routers/benchmarks/profiles.py) -- see
 docs/history/migration-plan.md's Phase 2. `profile()` reads a profile from there and
 resolves it through benchmarks/serving/profiles.resolve(), the same function
 benchmarks/serving/launcher.py uses to build a server's actual argv, so what
@@ -83,7 +83,7 @@ async def profile(name: str | None) -> dict:
 def _to_profile_json(config: ResolvedConfig) -> dict:
     """The shape `lllm-profile-json` produced, field for field and (mostly)
     type for type: `benchmarks/tuning/tune_schedule.py`'s `profile_key()`/
-    `Grid.violated()` and the Serve page's frontend both still read this
+    `Grid.violated()` and the Server page's frontend both still read this
     dict by those exact keys, and the knob values are still strings (as
     `jq`'s `--arg` always produced) rather than the native ints `resolve()`
     itself carries, so neither caller needs to change to keep working.

@@ -4,11 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { figure, LivePage, Sparkline, throughput } from './LivePage';
+import { figure, LivePanel, Sparkline, throughput } from './LivePanel';
 
 vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@/lib/apis/benchmarks')>();
-	return { ...real, getLive: vi.fn(), killLive: vi.fn() };
+	return { ...real, checkServe: vi.fn(), getLive: vi.fn(), killLive: vi.fn() };
 });
 
 const now = Math.floor(Date.now() / 1000);
@@ -42,13 +42,13 @@ const recording = (from = 0) => ({
 		throttle: ''
 	},
 	deltas: {
-		'llamacpp:prompt_tokens_total': 48211,
-		'llamacpp:prompt_seconds_total': 642.1,
-		'llamacpp:tokens_predicted_total': 131077,
-		'llamacpp:tokens_predicted_seconds_total': 36410.5,
-		'llamacpp:spec_decode_num_draft_tokens_total': 1000,
-		'llamacpp:spec_decode_num_accepted_tokens_total': 640,
-		'llamacpp:something_new': 3
+		prompt_tokens_total: 48211,
+		prompt_seconds_total: 642.1,
+		tokens_predicted_total: 131077,
+		tokens_predicted_seconds_total: 36410.5,
+		spec_decode_num_draft_tokens_total: 1000,
+		spec_decode_num_accepted_tokens_total: 640,
+		something_new: 3
 	},
 	requests: 37,
 	recent_samples: samples(from),
@@ -59,27 +59,71 @@ const renderPage = (client = new QueryClient({ defaultOptions: { queries: { retr
 	render(
 		<QueryClientProvider client={client}>
 			<MemoryRouter>
-				<LivePage />
+				<LivePanel />
 			</MemoryRouter>
 		</QueryClientProvider>
 	);
 	return client;
 };
 
-describe('LivePage', () => {
-	beforeEach(() => useAuthStore.setState({ token: 'test-token' }));
+describe('LivePanel', () => {
+	/** Whether Serve has a model up: it is what is recorded then, and Stop model reaches it. */
+	const serving = (running: boolean) =>
+		vi
+			.mocked(api.checkServe)
+			.mockResolvedValue({ running, ready: running, port: 8090, model: null, profile: running ? 'qwen38' : null });
+	const openAll = async () => fireEvent.click(await screen.findByRole('button', { name: /^Every measurement/ }));
+	beforeEach(() => {
+		useAuthStore.setState({ token: 'test-token' });
+		serving(true);
+	});
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
 		useAuthStore.setState({ token: null });
 	});
 
-	it('says nothing is being recorded, with the way to Serve', async () => {
+	it('says nothing is being recorded for a model that is served without a recorder', async () => {
 		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
 		renderPage();
-		expect(await screen.findByText('Nothing is being recorded')).toBeInTheDocument();
-		expect(screen.getByRole('link', { name: 'Open Serve' }).getAttribute('href')).toBe('/benchmarks/serve');
+		expect(await screen.findByText(/Nothing is being recorded yet/)).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Kill server' })).toBeNull();
+	});
+
+	it('is not on the page while nothing is served or recorded', async () => {
+		serving(false);
+		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
+		const client = renderPage();
+		await waitFor(() => {
+			expect(client.getQueryState(['live'])?.status).toBe('success');
+			expect(client.getQueryState(['serve-check'])?.status).toBe('success');
+		});
+		await act(async () => {});
+		expect(screen.queryByRole('heading', { name: 'Live' })).toBeNull();
+	});
+
+	it('never offers Kill for the model that was served until now, while its run is still open', async () => {
+		vi.mocked(api.getLive).mockResolvedValue(recording() as never);
+		const client = renderPage();
+		await screen.findByText('37');
+		serving(false); // stopped, or crashed, before the next poll of the telemetry
+		await act(() => client.refetchQueries({ queryKey: ['serve-check'] }));
+		expect(screen.queryByRole('button', { name: 'Kill server' })).toBeNull();
+		expect(screen.queryByText(/not started here/)).toBeNull();
+
+		// Another run, such as a Tune candidate's, is another server's.
+		const other = recording();
+		vi.mocked(api.getLive).mockResolvedValue({ ...other, run: { ...other.run, run_id: 13 } } as never);
+		await act(() => client.refetchQueries({ queryKey: ['live'] }));
+		expect(await screen.findByRole('button', { name: 'Kill server' })).toBeInTheDocument();
+	});
+
+	it('leaves out Kill, and what the chat model already says, for the model Serve started', async () => {
+		vi.mocked(api.getLive).mockResolvedValue(recording() as never);
+		renderPage();
+		expect(await screen.findByText('37')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Kill server' })).toBeNull();
+		expect(screen.queryByText('c98ef02c')).toBeNull();
 	});
 
 	it('shows a failed load in place of the page, with the reason and Try again, never the empty state (#1050)', async () => {
@@ -88,7 +132,7 @@ describe('LivePage', () => {
 		expect(await screen.findByText("Couldn't load live telemetry")).toBeInTheDocument();
 		expect(screen.getByText('database unavailable')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-		expect(screen.queryByText('Nothing is being recorded')).toBeNull();
+		expect(screen.queryByText(/Nothing is being recorded/)).toBeNull();
 	});
 
 	it('leads with four figures with units, worked-out speeds and named counters (#1049)', async () => {
@@ -99,12 +143,13 @@ describe('LivePage', () => {
 		expect(screen.getByText('94.1 %')).toBeInTheDocument();
 		expect(screen.getByText('78.4 W')).toBeInTheDocument();
 		expect(screen.getByText('70.3 °C')).toBeInTheDocument();
-		expect(screen.getByText('1 h 06 min')).toBeInTheDocument();
 		expect(screen.getByText('75.1 tokens/s')).toBeInTheDocument();
 		expect(screen.getByText('3.60 tokens/s')).toBeInTheDocument();
+		expect(screen.queryByText('Prompt tokens')).toBeNull();
+		await openAll();
 		expect(screen.getByText('Prompt tokens')).toBeInTheDocument();
 		expect(screen.getByText('48,211')).toBeInTheDocument();
-		expect(screen.getByText('llamacpp:something_new')).toBeInTheDocument();
+		expect(screen.getByText('something_new')).toBeInTheDocument();
 		expect(screen.getByText('64.0')).toBeInTheDocument();
 		expect(screen.getByText(/Throttling: none seen/)).toBeInTheDocument();
 		expect(screen.getByText('Little VRAM to spare')).toBeInTheDocument();
@@ -134,9 +179,12 @@ describe('LivePage', () => {
 	it('kills only after the confirmation, with a danger button that names the action (ACT-3)', async () => {
 		vi.mocked(api.getLive).mockResolvedValue(recording() as never);
 		vi.mocked(api.killLive).mockResolvedValue({ killed: true } as never);
+		serving(false); // a Tune sweep's server, which Serve cannot stop
 		renderPage();
+		expect(await screen.findByText('c98ef02c')).toBeInTheDocument();
+		expect(screen.getByText('1 h 06 min')).toBeInTheDocument();
 		const trigger = await screen.findByRole('button', { name: 'Kill server' });
-		// An outline danger button, set apart from Open Serve; the confirm is the filled one.
+		// An outline danger button, and the confirm is the filled one.
 		expect(trigger.getAttribute('data-variant')).toBe('outline');
 		expect(trigger.className).toContain('text-danger');
 		fireEvent.click(trigger);
@@ -158,7 +206,7 @@ describe('Live helpers', () => {
 
 	it('works out the speeds only when their time is known', () => {
 		expect(throughput({})).toEqual({ prompt: null, generation: null, acceptance: null });
-		expect(throughput({ 'llamacpp:prompt_tokens_total': 10, 'llamacpp:prompt_seconds_total': 2 }).prompt).toBe(5);
+		expect(throughput({ prompt_tokens_total: 10, prompt_seconds_total: 2 }).prompt).toBe(5);
 	});
 
 	it('waits for two samples before drawing', () => {

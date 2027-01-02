@@ -155,7 +155,18 @@ def test_a_server_that_ends_by_itself_is_gone_and_its_last_words_are_kept(client
             break
         time.sleep(0.1)
     assert status['running'] is False and 'stand-in started' in status['log'][0]
+    assert status['ended'] is True  # nobody asked it to stop
     assert not embedder.RECORD.exists()
+
+
+def test_one_that_was_stopped_did_not_end_on_its_own(client):
+    assert client.get('/embedder/status').json()['ended'] is False
+    client.post('/embedder/start', json={'profile': 'e'})
+    _ready(client)
+    assert client.get('/embedder/status').json()['ended'] is False
+    client.post('/embedder/stop')
+    status = client.get('/embedder/status').json()
+    assert (status['running'], status['ended']) == (False, False)
 
 
 def test_one_that_cannot_load_says_why(client, monkeypatch):

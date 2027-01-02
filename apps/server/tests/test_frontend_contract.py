@@ -13,6 +13,7 @@ test fails if their count grows past UNRESOLVED_LIMIT, so new calls keep
 being checked.
 """
 
+import io
 import re
 from pathlib import Path
 
@@ -231,3 +232,18 @@ def test_every_frontend_call_has_a_backend_route(routes):
         f'{unresolved} fetch() calls whose URL this test cannot resolve (limit {UNRESOLVED_LIMIT}). '
         'Build backend URLs as `${WEBUI_API_BASE_URL}/...` template literals so they are checked.'
     )
+
+
+def test_live_names_every_counter_as_the_recorder_stores_it(monkeypatch):
+    """Live read them under llama.cpp's own prefixed names until 2027-01-02, and so never showed a speed."""
+    from local_llm.benchmarks.serving import telemetry_recorder
+
+    body = '# HELP\n' + ''.join(f'{name} 1\n' for name in telemetry_recorder.COUNTERS)
+    monkeypatch.setattr(telemetry_recorder.urllib.request, 'urlopen', lambda *a, **k: io.BytesIO(body.encode()))
+    stored = telemetry_recorder.scrape_metrics(8090)
+    assert stored is not None
+    assert len(stored) == len(telemetry_recorder.COUNTERS)
+
+    panel = (WEB_SRC / 'routes/benchmarks/LivePanel.tsx').read_text()
+    names = panel[panel.index('const COUNTER_NAMES') : panel.index('};', panel.index('const COUNTER_NAMES'))]
+    assert set(re.findall(r'^\t(\S+): ', names, flags=re.M)) == set(stored)

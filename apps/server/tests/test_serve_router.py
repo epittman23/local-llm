@@ -73,6 +73,7 @@ class _StubServeProcess:
         self.config = config
         self.kwargs = kwargs
         self.warning = None
+        self.server_proc = None
         self._running = False
         self.stopped = False
         self._exited = asyncio.Event()
@@ -81,6 +82,7 @@ class _StubServeProcess:
     async def start(self):
         if _StubServeProcess.fail_with is not None:
             raise _StubServeProcess.fail_with
+        self.server_proc = object()
         self._running = True
 
     @property

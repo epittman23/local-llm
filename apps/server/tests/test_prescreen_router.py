@@ -80,7 +80,7 @@ def _start(client, **form):
 @pytest.mark.parametrize(
     ('setup', 'message'),
     [
-        (lambda mp: mp.setattr(serve_router, '_job', _RunningJob()), 'served from the Serve page'),
+        (lambda mp: mp.setattr(serve_router, '_job', _RunningJob()), 'served from the Server page'),
         (lambda mp: mp.setattr(tune_router, 'running', lambda: True), 'a tune sweep is running'),
         (lambda mp: mp.setattr(tests_router, 'active', lambda: True), 'a test job is running'),
     ],
@@ -426,7 +426,7 @@ def test_start_refuses_while_the_serve_page_is_starting_a_model(client, monkeypa
         async with serve_router._start_lock:
             return await prescreen_router._gpu_busy()
 
-    assert asyncio.run(scenario()) == 'a model is being started from the Serve page'
+    assert asyncio.run(scenario()) == 'a model is being started or stopped on the Server page'
 
 
 def test_a_long_stream_ends_and_asks_the_page_to_reconnect(client, monkeypatch):

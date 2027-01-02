@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router';
 import { SectionTabs } from '@/components/layout/SectionTabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { StatusChip } from '@/routes/benchmarks/BenchmarksLayout';
-import { Sparkline } from '@/routes/benchmarks/LivePage';
+import { Sparkline } from '@/routes/benchmarks/LivePanel';
 import { OUTCOMES, OutcomeBadge } from '@/routes/benchmarks/OutcomeBadge';
 
 // Benchmarks' patterns on /ui: the graded outcomes, a long table whose

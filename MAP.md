@@ -553,15 +553,17 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   (`public/`: `/auth`, `/error` (`ErrorPage`, which polls until the server
   answers), `/watch`, `/s/:id`), which are top-level siblings because they
   must render without a session. `benchmarks/`
-  holds the Overview (`OverviewPage.tsx`) and the eight pages under Run, Tune
-  and Results, plus their admin/feature-flag gate, and
+  holds the Overview (`OverviewPage.tsx`) and the six pages under Run, Tune
+  and Results; the Server page at `/server` (`ServerPage.tsx`, with
+  `ChatModelPanel.tsx`, `LivePanel.tsx` and `EmbeddingPanel.tsx`, whose shared
+  parts are in `serverParts.tsx`); the admin/feature-flag gate of both, and
   their shared pieces: `BenchmarksLayout.tsx` (the tabs, the strip of pages
   under each, the line saying what is served and the status chip),
   `useBenchmarksStatus.ts` (what is running and served, for all of them), `OutcomeBadge.tsx` (the six graded outcomes as status
   badges, for Tests, Answers and Compare), `resultLinks.ts` (Tune and
-  Pre-screen results as Serve and profile-version links) and
+  Pre-screen results as Server and profile-version links) and
   `ResultActions.tsx` (those links as buttons, plus the status badge),
-  `ServeLog.tsx` (the served model's log panel), `fields.tsx` (the Serve and
+  `ServeLog.tsx` (the served model's log panel), `fields.tsx` (the chat model's and
   profile forms' shared fields: a setting's name with its flag, a select
   whose empty choice is the profile's own) and `profileForm.ts` (a profile definition's
   fields, enumerations and argv text).
@@ -797,7 +799,7 @@ the migration, 2026-09-18 — see `docs/decisions.md`), which held
 a shell orchestrator, `lllm-*` commands, and a Rich/plain terminal CLI
 (`llama_console.py`, backing `lllm-profiles`/`lllm-check`/`lllm-vram`) with
 no replacement of its own; those diagnostics now live in the app's own
-Benchmarks section (Serve/Live pages), same as serving itself since
+Server page, same as serving itself since
 Phase 2a/2b. What each target does is in [`AGENTS.md`](AGENTS.md)'s
 "Commands" section and `make help`, and the check targets in
 [`docs/guides/testing.md`](docs/guides/testing.md); this entry is a

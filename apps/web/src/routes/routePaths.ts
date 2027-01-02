@@ -36,6 +36,8 @@ export const routePaths = {
 	automations: '/automations',
 	playground: '/playground',
 	benchmarks: '/benchmarks',
+	server: '/server',
+	// Both are the Server page now; they redirect to it with their query kept.
 	benchmarksServe: '/benchmarks/serve',
 	benchmarksLive: '/benchmarks/live',
 	benchmarksTests: '/benchmarks/tests',

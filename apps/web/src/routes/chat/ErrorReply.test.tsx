@@ -84,30 +84,30 @@ describe('ErrorReply', () => {
 		expect(screen.queryByRole('button', { name: 'Open Connections' })).toBeNull();
 	});
 
-	it('points a refused local connection at Benchmarks > Serve', () => {
+	it('points a refused local connection at the Server page', () => {
 		show('Cannot connect to host localhost:8090');
 		expect(
-			screen.getByText('If this is the local server, it may not be running: start it from Benchmarks > Serve.')
+			screen.getByText('If this is the local server, it may not be running: start it on the Server page.')
 		).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Open Serve' }).getAttribute('href')).toBe('/benchmarks/serve');
+		expect(screen.getByRole('link', { name: 'Open Server' }).getAttribute('href')).toBe('/server');
 	});
 
-	it('offers Open Serve only to an admin with Benchmarks on', () => {
+	it('offers Open Server only to an admin with Benchmarks on', () => {
 		auth.role = 'user';
 		show('Cannot connect to host 127.0.0.1:8090');
 		expect(screen.getByText(/If this is the local server/)).toBeTruthy();
-		expect(screen.queryByRole('link', { name: 'Open Serve' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Open Server' })).toBeNull();
 		cleanup();
 		auth.role = 'admin';
 		features.value = { enable_benchmarks: false };
 		show('Cannot connect to host 127.0.0.1:8090');
-		expect(screen.queryByRole('link', { name: 'Open Serve' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Open Server' })).toBeNull();
 	});
 
 	it('gives an offline provider no misleading hint', () => {
 		show('Cannot connect to host openrouter.ai:443 ssl:default [Temporary failure in name resolution]');
 		expect(screen.queryByText(/local server/)).toBeNull();
 		expect(screen.queryByText(/API key/)).toBeNull();
-		expect(screen.queryByRole('link', { name: 'Open Serve' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Open Server' })).toBeNull();
 	});
 });

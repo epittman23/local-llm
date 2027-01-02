@@ -1,6 +1,6 @@
 {
 	"_comment": "biome findings allowed per file and rule; may only shrink. See .github/scripts/lint_ratchet.py.",
-	"total": 621,
+	"total": 618,
 	"counts": {
 		"apps/web/biome.jsonc": {
 			"lint/suspicious/useBiomeIgnoreFolder": 1
@@ -473,9 +473,6 @@
 		},
 		"apps/web/src/routes/automations/automationModel.test.ts": {
 			"lint/suspicious/noExplicitAny": 2
-		},
-		"apps/web/src/routes/benchmarks/ServePage.tsx": {
-			"lint/correctness/useExhaustiveDependencies": 3
 		},
 		"apps/web/src/routes/benchmarks/TestsPage.tsx": {
 			"lint/suspicious/noArrayIndexKey": 2

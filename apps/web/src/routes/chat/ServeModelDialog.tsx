@@ -110,7 +110,7 @@ export function ServeModelDialog({
 		for (;;) {
 			await new Promise((resolve) => setTimeout(resolve, LOAD_POLL_MS));
 			if (gone.current) return;
-			let check: { running?: boolean; profile?: string; ready?: boolean };
+			let check: { running?: boolean; profile?: string | null; ready?: boolean };
 			try {
 				check = await checkServe(token);
 			} catch (error) {
@@ -154,7 +154,7 @@ export function ServeModelDialog({
 	};
 
 	const blocked = preview.data?.blocked ?? null;
-	const serverPage = `${routePaths.benchmarksServe}?${new URLSearchParams({ profile })}`;
+	const serverPage = `${routePaths.server}?${new URLSearchParams({ profile })}`;
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>

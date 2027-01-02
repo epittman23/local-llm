@@ -6,7 +6,7 @@ themselves, independently, into the fork's own DATA_DIR (see
 AGENTS.md); this is the GGUF a serving profile points at.
 
 Per docs/history/migration-plan.md's "Assumptions requiring confirmation" section,
-this is meant to back a "Download weights" action on the Serve page (a
+this is meant to back a "Download weights" action on the Server page (a
 backend endpoint, Phase 5's UI) rather than be called directly -- hence
 `FetchProcess` following the same start()/lines()/wait() shape as
 benchmarks/tuning/proc.py's `Command` and launcher.py's `ServeProcess`, so a router
