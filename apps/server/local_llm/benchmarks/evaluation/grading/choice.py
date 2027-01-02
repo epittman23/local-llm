@@ -39,8 +39,8 @@ LETTER = re.compile(
 ALONE = re.compile(r'[\W_]*')
 MARKED = re.compile(r'[*_`$})\].:,]|\\[)\]]|\s+[(\u2013\u2014-]|\s+because\b', re.IGNORECASE)
 # A second letter joined to the first: `B or C`, `(A), (B)`, `A, and C`.
-# Up to J, since `C, P(t > 1.54)` is a choice and its text.
-ANOTHER = re.compile(r'[\W_]*(?:(?:or|and)[\W_]+|[,/&][\W_]*(?:(?:or|and)[\W_]+)?)[A-J](?![A-Za-z0-9])', re.IGNORECASE)
+# Up to H, since `C, P(t > 1.54)` and `D, I and II` are a choice and its text.
+ANOTHER = re.compile(r'[\W_]*(?:(?:or|and)[\W_]+|[,/&][\W_]*(?:(?:or|and)[\W_]+)?)[A-H](?![A-Za-z0-9])', re.IGNORECASE)
 
 
 def choice_lines(choices: list) -> str:
