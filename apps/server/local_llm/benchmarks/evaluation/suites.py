@@ -13,6 +13,7 @@ import datetime as dt
 import hashlib
 import random
 import tomllib
+from collections.abc import Collection
 
 from local_llm.benchmarks.evaluation import grading, livecodebench_data
 from local_llm.benchmarks.evaluation.datasets import dotted, item_id, read_items
@@ -77,11 +78,14 @@ def sample(items: list[dict], n: int, seed: int, adapter: dict) -> list[dict]:
 def build_suite(
     suite: dict,
     adapters: dict[str, dict],
-    only: str | None = None,
+    only: str | Collection[str] | None = None,
     window: tuple[dt.date, dt.date | None] | None = None,
     notes: list[str] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """Resolve a tier into the concrete list of items to run.
+
+    `only` keeps the tier to one benchmark or to several; naming one the tier
+    does not have is an error, and so is naming none.
 
     Returns (selected, skipped). Skipped entries carry their reason so a run
     records what it could not attempt rather than quietly shrinking.
@@ -93,6 +97,11 @@ def build_suite(
     pass no window. Asking for it by name without one is an error.
     """
     seed = int(suite.get('seed', 0))
+    wanted = None if only is None else {only} if isinstance(only, str) else set(only)
+    if wanted is not None:
+        missing = sorted(wanted - {entry['id'] for entry in suite.get('benchmark', [])})
+        if missing or not wanted:
+            raise SystemExit(f"benchmarks: suite '{suite['id']}' has no benchmark {', '.join(missing) or 'named'}")
     selected: list[dict] = []
     skipped: list[dict] = []
     notes = notes if notes is not None else []
@@ -100,7 +109,7 @@ def build_suite(
 
     for entry in suite.get('benchmark', []):
         bench = entry['id']
-        if only and bench != only:
+        if wanted is not None and bench not in wanted:
             continue
         adapter = adapters.get(bench)
         if adapter is None:
@@ -108,7 +117,7 @@ def build_suite(
         item_window = None
         if adapter.get('window'):
             if window is None:
-                if only == bench:
+                if wanted is not None:
                     raise SystemExit(f'{bench} is drawn from a release-date window: give its first date (window_min)')
                 notes.append(f'{bench} left out: no release-date window given')
                 continue

@@ -61,11 +61,13 @@ class _JobLog:
     through `loop.call_soon_threadsafe`.
     """
 
-    def __init__(self, kind: str, *, on_served: bool = False) -> None:
+    def __init__(self, kind: str, *, on_served: bool = False, asked: dict | None = None) -> None:
         self.kind = kind
+        # `asked` is what the job was started with, in its header: a page opened before
+        # the suite is prepared, or on a job that was refused, can then still name it.
         #: Whether its items are answered by the model Serve is serving.
         self.on_served = on_served
-        self.events: list[dict] = [{'type': 'job', 'job': kind, 'started_at': _now_ms()}]
+        self.events: list[dict] = [{'type': 'job', 'job': kind, 'started_at': _now_ms(), **(asked or {})}]
         self._changed = asyncio.Event()
 
     def put_nowait(self, event: dict) -> None:
@@ -123,7 +125,13 @@ Target = Literal['local', 'cloud']
 
 
 class _Targeted(BaseModel):
-    """What both forms say about where the items go."""
+    """What both forms say about what answers, and where the items go."""
+
+    # The system prompt file of a bare run; an entry brings its own.
+    system: str | None = None
+    # How long one item may take, in seconds; past it the item is recorded as
+    # `timeout` and the run goes on. None is LLAMA_TEST_TIMEOUT, else 15 min.
+    time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     # A Workspace model entry to answer through the app's chat pipeline
     # (benchmarks/evaluation/harness.py); None sends the item straight to
@@ -142,8 +150,6 @@ class ItemForm(_Targeted):
     benchmark: str
     item_id: str
     profile: str | None = None
-    system: str | None = None
-    time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     model_config = ConfigDict(extra='forbid')
 
@@ -151,8 +157,9 @@ class ItemForm(_Targeted):
 class TestsRunForm(_Targeted):
     suite: str
     profile: str | None = None
+    # Some of the tier's benchmarks; None is all of them. `benchmark` is the older way to name one.
+    benchmarks: list[str] | None = Field(None, min_length=1)
     benchmark: str | None = None
-    system: str | None = None
     slice: str | None = None
     resume: bool = False
     # The release-date window a windowed benchmark (LiveCodeBench) draws its
@@ -160,11 +167,17 @@ class TestsRunForm(_Targeted):
     # tier; window_max None means no upper bound.
     window_min: str | None = None
     window_max: str | None = None
-    # How long one item may take, in seconds; past it the item is recorded as
-    # `timeout` and the run goes on. None is LLAMA_TEST_TIMEOUT, else 15 min.
-    time_limit_s: int | None = Field(None, ge=TIME_LIMIT_MIN_S, le=TIME_LIMIT_MAX_S)
 
     model_config = ConfigDict(extra='forbid')
+
+    @model_validator(mode='after')
+    def _names_its_benchmarks_once(self):
+        if self.benchmark and self.benchmarks is not None:
+            raise ValueError('give benchmarks or benchmark, not both')
+        return self
+
+    def chosen(self) -> list[str] | None:
+        return [self.benchmark] if self.benchmark else self.benchmarks
 
 
 def _windows() -> dict[str, dict]:
@@ -216,7 +229,7 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                 session,
                 suite_name=form.suite,
                 profile_name=form.profile,
-                benchmark=form.benchmark,
+                benchmarks=form.chosen(),
                 item_slice=form.slice,
                 system_name=form.system,
                 resume=form.resume,
@@ -242,6 +255,11 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                 }
             )
 
+            async def on_ask(row: dict) -> None:
+                await log.put(
+                    {'type': 'asking', 'benchmark': row['benchmark'], 'item_id': row['item_id'], 'at': _now_ms()}
+                )
+
             async def on_record(record: dict) -> None:
                 nonlocal passed, attempted
                 if record['outcome'] != 'skipped':
@@ -255,6 +273,10 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                         'item_id': record['item_id'],
                         'outcome': record['outcome'],
                         'reason': record.get('reason', ''),
+                        'at': _now_ms(),
+                        'wall_ms': record.get('wall_ms'),
+                        # Null for a bare item, which has no tools to call.
+                        'tool_calls': (record.get('harness_stats') or {}).get('tool_calls'),
                         'i': attempted,
                         'total': total,
                         'passed': passed,
@@ -265,7 +287,7 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
             def should_stop() -> bool:
                 return _cancel
 
-            await runner.run_items(session, todo, ctx, on_record=on_record, should_stop=should_stop)
+            await runner.run_items(session, todo, ctx, on_ask=on_ask, on_record=on_record, should_stop=should_stop)
         await log.put({'type': 'done', 'passed': passed, 'attempted': attempted, 'cancelled': _cancel})
     except runner.SuiteLoadError as exc:
         await log.put({'type': 'error', 'message': str(exc)})
@@ -320,7 +342,18 @@ def running_run() -> str | None:
     return next((e.get('suite_run_id') for e in _log.events if e['type'] == 'start'), None)
 
 
-def _start(kind: str, job, *, on_served: bool = False) -> dict:
+def _asked(form: _Targeted, **more) -> dict:
+    """What a job asks and of whom, for its header."""
+    return {
+        'model_entry': form.harness_model,
+        'target': form.target,
+        'system': form.system,
+        'time_limit_s': form.time_limit_s,
+        **more,
+    }
+
+
+def _start(kind: str, job, *, on_served: bool = False, asked: dict | None = None) -> dict:
     """Run `job(log)` as the one Tests job, streamed by /stream.
 
     One at a time, and never alongside a tune sweep, a pre-screen or a retrieval job: a fetch
@@ -349,7 +382,7 @@ def _start(kind: str, job, *, on_served: bool = False) -> dict:
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
     _refuse_during_a_switch()
-    log = _log = _JobLog(kind, on_served=on_served)
+    log = _log = _JobLog(kind, on_served=on_served, asked=asked)
     _cancel = False
     _stop_reason = _STOPPED_WITH_THE_BACKEND
 
@@ -385,7 +418,15 @@ def _benchmarks(names: list[str] | None) -> list[str]:
 
 @router.post('/run')
 async def start_run(request: Request, form_data: TestsRunForm, user=Depends(get_admin_user)):
-    return _start('run', lambda log: _run_suite(form_data, log, request, user), on_served=form_data.target == 'local')
+    chosen = form_data.chosen()
+    if chosen is not None:
+        chosen = _benchmarks(chosen)
+    return _start(
+        'run',
+        lambda log: _run_suite(form_data, log, request, user),
+        on_served=form_data.target == 'local',
+        asked=_asked(form_data, tier=form_data.suite, benchmarks=chosen),
+    )
 
 
 def _short_revision(manifest: dict) -> str:
@@ -608,7 +649,12 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
         except Exception as exc:  # noqa: BLE001 - reported to the client
             await log.put({'type': 'error', 'message': str(exc)})
 
-    return _start('item', job, on_served=form_data.target == 'local')
+    return _start(
+        'item',
+        job,
+        on_served=form_data.target == 'local',
+        asked=_asked(form_data, benchmark=name, item_id=form_data.item_id),
+    )
 
 
 async def shutdown(reason: str = 'the backend stopped this job') -> None:

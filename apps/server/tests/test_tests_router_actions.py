@@ -22,8 +22,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from local_llm.benchmarks.evaluation import adapters, datasets, grading, runner
+from local_llm.benchmarks.evaluation import adapters, datasets, grading, harness, runner
 from local_llm.benchmarks.evaluation.datasets import DatasetError
+from local_llm.benchmarks.evaluation.suites import build_suite, load_suite
 from local_llm.routers.benchmarks import tests as tests_router
 from local_llm.routers.benchmarks import tune as tune_router
 from local_llm.utils.auth import get_admin_user
@@ -515,3 +516,113 @@ def test_a_second_job_or_a_running_sweep_is_refused(data_dir, monkeypatch):
     with _client() as client:
         assert client.post('/tests/selfcheck', json={}).status_code == 409
         assert client.post('/tests/run', json={'suite': 'smoke'}).status_code == 409
+
+
+# --- what a run is asked to do, and says while it goes on ------------------------------------
+
+
+def _run(monkeypatch, client, form: dict, records=()) -> tuple[dict, list[dict]]:
+    """Start a run whose items are `records`; what prepare_suite was given, and every event, the header included."""
+    given: dict = {}
+
+    async def prepare_suite(session, **kwargs):
+        given.update(kwargs)
+        rows = [{'benchmark': r['benchmark'], 'item_id': r['item_id'], 'record': r} for r in records]
+        return {'suite_run_id': 'S1', 'tier': 'smoke', 'model': 'm'}, rows, []
+
+    async def run_item(session, row, ctx):
+        return row['record']
+
+    monkeypatch.setattr(runner, 'prepare_suite', prepare_suite)
+    monkeypatch.setattr(runner, 'run_item', run_item)
+    response = client.post('/tests/run', json=form)
+    assert response.status_code == 200, response.text
+    with client.stream('GET', '/tests/stream') as stream:
+        lines = [line[6:] for line in stream.iter_lines() if line.startswith('data: {')]
+    return given, [json.loads(line) for line in lines]
+
+
+def test_a_run_keeps_to_the_benchmarks_named_and_says_what_it_was_asked(data_dir, monkeypatch):
+    form = {'suite': 'smoke', 'benchmarks': ['other', 'sample'], 'harness_model': 'coder', 'time_limit_s': 120}
+    with _client() as client:
+        given, events = _run(monkeypatch, client, form)
+    assert given['benchmarks'] == ['other', 'sample']
+    header = events[0]
+    assert header.pop('started_at')
+    assert header == {
+        'type': 'job',
+        'job': 'run',
+        'model_entry': 'coder',
+        'target': 'local',
+        'system': None,
+        'time_limit_s': 120,
+        'tier': 'smoke',
+        'benchmarks': ['other', 'sample'],
+    }
+
+
+@pytest.mark.parametrize(
+    ('form', 'expected'),
+    [({}, None), ({'benchmark': 'sample'}, ['sample'])],
+)
+def test_a_run_of_the_whole_tier_or_of_one_benchmark_named_the_older_way(data_dir, monkeypatch, form, expected):
+    with _client() as client:
+        given, events = _run(monkeypatch, client, {'suite': 'smoke', **form})
+    assert given['benchmarks'] == expected
+    assert events[0]['benchmarks'] == expected
+
+
+@pytest.mark.parametrize(
+    ('form', 'status'),
+    [
+        ({'benchmarks': []}, 422),
+        ({'benchmarks': ['sample'], 'benchmark': 'other'}, 422),
+        ({'benchmarks': ['sample', '../x']}, 404),
+    ],
+)
+def test_a_choice_of_benchmarks_that_is_not_one_is_refused_before_anything_runs(data_dir, form, status):
+    with _client() as client:
+        assert client.post('/tests/run', json={'suite': 'smoke', **form}).status_code == status
+        assert client.get('/tests/stream').status_code == 404
+
+
+def test_a_run_names_the_item_being_asked_and_what_each_answer_took(data_dir, monkeypatch):
+    records = [
+        {'benchmark': 'sample', 'item_id': '1', 'outcome': 'pass', 'wall_ms': 900, 'harness_stats': {'tool_calls': 2}},
+        {'benchmark': 'other', 'item_id': '2', 'outcome': 'timeout', 'wall_ms': 60000},
+    ]
+    with _client() as client:
+        _, events = _run(monkeypatch, client, {'suite': 'smoke'}, records)
+    told = [e for e in events if e['type'] in ('asking', 'item')]
+    assert [(e['type'], e['item_id']) for e in told] == [('asking', '1'), ('item', '1'), ('asking', '2'), ('item', '2')]
+    assert all(e['at'] for e in told)
+    assert [(e['wall_ms'], e['tool_calls']) for e in told if e['type'] == 'item'] == [(900, 2), (60000, None)]
+
+
+def test_one_item_says_which_it_is_before_it_is_answered(data_dir, monkeypatch):
+    async def run_one(session, **kwargs):
+        raise harness.HarnessRefused('the sandbox is not ready')
+
+    monkeypatch.setattr(runner, 'run_one', run_one)
+    form = {'benchmark': 'sample', 'item_id': '1', 'harness_model': 'coder', 'target': 'cloud'}
+    with _client() as client:
+        assert client.post('/tests/item', json=form).status_code == 200
+        with client.stream('GET', '/tests/stream') as stream:
+            events = [json.loads(line[6:]) for line in stream.iter_lines() if line.startswith('data: {')]
+    header = events[0]
+    assert (header['benchmark'], header['item_id'], header['model_entry'], header['target']) == (
+        'sample',
+        '1',
+        'coder',
+        'cloud',
+    )
+    assert events[-1]['message'] == 'not recorded: the sandbox is not ready'
+
+
+def test_a_tier_keeps_to_several_benchmarks_and_refuses_one_it_does_not_have():
+    known, smoke = adapters.load_adapters(), load_suite('smoke')
+    selected, _ = build_suite(smoke, known, only=['math500', 'mmlu-stats'])
+    assert {row['benchmark'] for row in selected} == {'math500', 'mmlu-stats'}
+    for only, said in ((['math500', 'nothing'], 'nothing'), ([], 'named')):
+        with pytest.raises(SystemExit, match=f'has no benchmark {said}'):
+            build_suite(smoke, known, only=only)

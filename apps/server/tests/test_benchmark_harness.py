@@ -341,7 +341,8 @@ def _pipeline(monkeypatch, *, urls=(LOCAL,), assistant=None, errors=(), runs=(),
 
 
 def test_an_answer_is_graded_on_its_final_message_with_stats_and_a_spec(monkeypatch):
-    output = [_message('trying'), {'type': 'function_call_output', 'output': '4'}, _message('final')]
+    call = {'type': 'function_call', 'name': 'execute_code', 'arguments': '{}'}
+    output = [_message('trying'), call, {'type': 'function_call_output', 'output': '4'}, _message('final')]
     _pipeline(
         monkeypatch,
         urls=(LOCAL, LOCAL),
@@ -351,7 +352,13 @@ def test_an_answer_is_graded_on_its_final_message_with_stats_and_a_spec(monkeypa
     ans = asyncio.run(harness.ask(HCTX, 'item'))
 
     assert (ans.content, ans.error, ans.gone) == ('final', '', False)
-    assert ans.stats == {'rounds': 2, 'code_runs': 2, 'code_ms': 201, 'output_tokens': 31}
+    assert ans.stats == {
+        'rounds': 2,
+        'code_runs': 2,
+        'code_ms': 201,
+        'tool_calls': 1,
+        'output_tokens': 31,
+    }
     assert ans.spec['tools'] == ['execute_code']
     # Every key of the body but the conversation and the tools.
     assert ans.spec['params'] == {'model': 'qwen25c', 'temperature': 0, 'max_tokens': 2048, 'stream': True}

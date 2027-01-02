@@ -483,7 +483,7 @@ def test_the_tests_job_reports_that_message_and_ends(monkeypatch, without_math_v
     queue: asyncio.Queue = asyncio.Queue()
     asyncio.run(tests_router._run_suite(tests_router.TestsRunForm(suite='smoke'), queue))
     events = [queue.get_nowait() for _ in range(queue.qsize())]
-    assert [e['type'] for e in events] == ['start', 'error']
+    assert [e['type'] for e in events] == ['start', 'asking', 'error']
     assert 'math_verify cannot be imported' in events[-1]['message']
     assert stub.records == []
 
