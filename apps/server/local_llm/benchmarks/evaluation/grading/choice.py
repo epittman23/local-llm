@@ -58,7 +58,8 @@ def extract_letter(answer: str, n_choices: int) -> tuple[str | None, str]:
     if found is None:
         return None, 'the last "Answer:" is not followed by a letter'
     after = rest[found.end() :].split('\n', 1)[0]
-    if ANOTHER.match(after) or not (ALONE.fullmatch(after) or MARKED.match(after)):
+    # Only the start: on a long run of commas ANOTHER takes quadratic time, holding the GIL.
+    if ANOTHER.match(after[:40]) or not (ALONE.fullmatch(after) or MARKED.match(after)):
         return None, 'the last "Answer:" is not followed by one letter alone'
     letter = found[1].upper()
     if letter not in LETTERS[:n_choices]:

@@ -47,6 +47,7 @@ ITEM = {'id': 'x/test/0', 'question': 'Which?', 'choices': ['one', 'two', 'three
         ('Answer: B, 2P(t > 1.54)', 'B'),
         ('Answer: C, P(t > 1.54) with df = 7', 'C'),
         ('Answer: D, I and II', 'D'),
+        pytest.param('Answer: B' + ',' * 200_000, 'B', id='a long run of commas, which must not stall the backend'),
     ],
 )
 def test_the_last_answers_letter_is_read_through_its_formatting(answer, letter):
