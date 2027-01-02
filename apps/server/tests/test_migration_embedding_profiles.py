@@ -9,12 +9,13 @@ test_embedding_profiles.py.
 import os
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from test_schema_drift import fresh_database
+
+__all__ = ['fresh_database']
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
 BEFORE = 'b5d20c8e7f31'
@@ -35,31 +36,11 @@ getattr(command, action)(cfg, revision)
 
 
 @pytest.fixture
-def database_url():
-    """A new database on the TEST_DATABASE_URL server, dropped afterwards."""
-    url = os.environ.get('TEST_DATABASE_URL')
-    if not url:
-        if os.environ.get('CI'):
-            pytest.fail('TEST_DATABASE_URL is not set; CI must run this test')
-        pytest.skip('set TEST_DATABASE_URL to a throwaway Postgres + pgvector database to run this test')
-    name = f'lllm_embedders_{uuid.uuid4().hex[:12]}'
-    admin = create_engine(url, isolation_level='AUTOCOMMIT')
-    with admin.connect() as conn:
-        conn.execute(text(f'CREATE DATABASE {name}'))
-    try:
-        yield make_url(url).set(database=name).render_as_string(hide_password=False)
-    finally:
-        with admin.connect() as conn:
-            conn.execute(text(f'DROP DATABASE IF EXISTS {name} WITH (FORCE)'))
-        admin.dispose()
-
-
-@pytest.fixture
-def alembic(database_url, tmp_path):
+def alembic(fresh_database, tmp_path):
     def run(action: str, revision: str) -> None:
         env = {
             **os.environ,
-            'DATABASE_URL': database_url,
+            'DATABASE_URL': fresh_database,
             'DATA_DIR': str(tmp_path),
             'HF_HUB_OFFLINE': '1',
             'ENABLE_DB_MIGRATIONS': 'false',
@@ -78,9 +59,9 @@ def alembic(database_url, tmp_path):
 
 
 @pytest.fixture
-def engine(database_url, alembic):
+def engine(fresh_database, alembic):
     alembic('upgrade', BEFORE)
-    engine = create_engine(database_url)
+    engine = create_engine(fresh_database)
     yield engine
     engine.dispose()
 
