@@ -52,7 +52,9 @@ export const blockerOf = (bare: boolean, entry: ChatModel | undefined, serving: 
 	const now = serving.running ? (serving.profile ?? serving.model) : null;
 	return {
 		title: now ? `${entry.name} is not the served model` : `${entry.name} is not served`,
-		why: now ? `Server is serving ${now}; this entry needs ${profile}.` : `This entry needs ${profile}.`,
+		why: now
+			? `Server is serving ${now}; this entry needs the ${profile} profile.`
+			: `This entry needs the ${profile} profile.`,
 		profile
 	};
 };

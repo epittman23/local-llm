@@ -23,7 +23,6 @@ export function JobProgress({ job }: { job: TestsJob }) {
 	const checking = log.job === 'selfcheck';
 	const progress = runProgress(log.items, log.total, elapsedMs);
 	const passWord = checking ? 'reference solutions pass' : 'passed';
-	const skipped = progress.skipped + log.skipped;
 	const counts = [...new Set(log.items.map((item) => item.outcome))].map(
 		(outcome) => [outcome, log.items.filter((item) => item.outcome === outcome).length] as const
 	);
@@ -53,13 +52,18 @@ export function JobProgress({ job }: { job: TestsJob }) {
 						<>
 							{progress.done} of {progress.total || '–'} items ·{' '}
 							{passText(progress.passed, progress.attempted, passWord)}
-							{skipped > 0 && ` · ${skipped} skipped, not counted`}
+							{progress.skipped > 0 && ` · ${progress.skipped} skipped, not counted`}
 						</>
 					)}
 					{log.startedAt !== null && ` · ${formatDuration(elapsedMs)} elapsed`}
 					{running && progress.leftMs !== null && ` · about ${formatDuration(progress.leftMs)} left`}
 					{log.window && ` · release-date window ${log.window}`}
 				</p>
+				{log.skipped > 0 && (
+					<p className="text-foreground-muted text-dense">
+						{log.skipped.toLocaleString('en')} problems were left out of the draw: they can't be graded on this machine.
+					</p>
+				)}
 				{running && log.asking && (
 					<p className="text-dense">
 						Now answering <span className="font-mono break-all">{log.asking.item_id}</span>, for{' '}

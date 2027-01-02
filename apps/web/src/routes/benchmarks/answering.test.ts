@@ -42,12 +42,12 @@ describe('what answers a run', () => {
 	it('names the profile a local entry needs, whatever is served now', () => {
 		expect(blockerOf(false, ling, nothing)).toEqual({
 			title: 'Ling is not served',
-			why: 'This entry needs ling3.',
+			why: 'This entry needs the ling3 profile.',
 			profile: 'ling3'
 		});
 		expect(blockerOf(false, ling, serving('qwen4'))).toEqual({
 			title: 'Ling is not the served model',
-			why: 'Server is serving qwen4; this entry needs ling3.',
+			why: 'Server is serving qwen4; this entry needs the ling3 profile.',
 			profile: 'ling3'
 		});
 		expect(blockerOf(false, ling, serving('ling3', false))?.title).toBe('Ling is still loading');

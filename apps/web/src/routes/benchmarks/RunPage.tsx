@@ -345,7 +345,7 @@ function AnswerAs({
 function Shown({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-1">
-			<p className="font-strong">{label}</p>
+			<p className="text-body font-strong">{label}</p>
 			<div className="flex min-h-9 flex-wrap items-center gap-2">{children}</div>
 			{help && <p className="text-foreground-muted text-dense">{help}</p>}
 		</div>
@@ -532,7 +532,7 @@ function Forms({
 					</FormField>
 				</div>
 				<fieldset className="flex flex-col" aria-describedby="tests-benchmarks-help">
-					<legend className="font-strong mb-1">Benchmarks</legend>
+					<legend className="text-body font-strong mb-1">Benchmarks</legend>
 					<div className="flex flex-wrap gap-x-6">
 						{benchmarks.map((b) => (
 							<div key={b} className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">

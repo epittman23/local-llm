@@ -130,7 +130,7 @@ describe('Run answers as a chat', () => {
 	it('names the profile an entry needs and opens Server on it', async () => {
 		renderPage('/benchmarks/run?entry=ling');
 		expect(await screen.findByText('Ling is not the served model')).toBeInTheDocument();
-		expect(screen.getByText('Server is serving qwen4; this entry needs ling3.')).toBeInTheDocument();
+		expect(screen.getByText('Server is serving qwen4; this entry needs the ling3 profile.')).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: 'Open Server' })).toHaveAttribute('href', '/server?profile=ling3');
 		expect(await runButton()).toBeDisabled();
 	});
@@ -227,7 +227,7 @@ describe('Run while a job goes on', () => {
 			streamOf(
 				[
 					header(),
-					{ type: 'start', suite_run_id: 'S1', total: 3, skipped: 0 },
+					{ type: 'start', suite_run_id: 'S1', total: 3, skipped: 1270 },
 					{ ...item, item_id: 'a', outcome: 'pass', wall_ms: 1500, tool_calls: 2, i: 1, passed: 1, attempted: 1 },
 					{ ...item, item_id: 'b', outcome: 'timeout', wall_ms: 900_000, tool_calls: 0, i: 2, passed: 1, attempted: 2 },
 					{ type: 'asking', benchmark: 'math500', item_id: 'c', at: Date.now() - 65_000 }
@@ -237,6 +237,9 @@ describe('Run while a job goes on', () => {
 		);
 		renderPage();
 		expect(await screen.findByText(/Now answering/)).toHaveTextContent(/Now answering c, for 1 min \d+ s\./);
+		// Problems no run here could draw are not items of this one.
+		expect(screen.getByText(/2 of 3 items/)).not.toHaveTextContent('skipped');
+		expect(screen.getByText(/^1,270 problems were left out of the draw/)).toBeInTheDocument();
 		const counts = screen.getByRole('list', { name: 'Graded so far' });
 		expect(
 			within(counts)
