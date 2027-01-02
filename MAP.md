@@ -140,6 +140,8 @@ Start here for "how do I run/use this."
   Tailscale, with reply notifications, then a React Native experiment;
   phase 1 of 6 done, phases 2 and 3 built and used on an iPhone, phases 4
   and 5 built, phase 6 written and not yet run on a phone, 2026-12-30),
+  `mobile-review.md` (a review of every page at phone size, mockups of three
+  phone layouts, then the fixes; planned, 2027-01-02),
   `agent-account.md` (the test agents' admin account on the real stack:
   hour-long tokens, a guard on what it may change, per-session tokens from a
   token service, and a separate Linux user later; phases 1 and 2 built

@@ -7,6 +7,15 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-02** (phone review planned): **The whole app is to be reviewed at
+  phone size, and how it is laid out and navigated there may change; nothing is
+  built ([the plan](plans/mobile-review.md)).** Owner decisions: every page at equal
+  depth, mockups of three directions before the layout changes, then the fixes,
+  the desktop left as it is. A pilot found the basics sound (nothing scrolls
+  sideways) and the trouble in shared pieces: 28 px menu rows, headers that
+  take a third of the screen, past chats at the bottom of the drawer. A phone is
+  to be used upright only: the manifest should lock Android (untested), and an
+  iPhone, where a web app cannot, is to show a screen asking to turn it back.
 - **2027-01-02** (the Run page): **Tests becomes the Run page, and a run answers
   as a chat unless the bare model is chosen** (phase 11 of
   [the plan](plans/benchmarks.md)). The owner uses models through the app's chats, so that is
