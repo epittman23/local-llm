@@ -1,5 +1,6 @@
 """DS-1000 SciPy/Sklearn: a second benchmark over the vendored DS-1000 file (#1260)."""
 
+import textwrap
 from collections import Counter
 
 import pytest
@@ -85,6 +86,25 @@ def test_a_functions_body_is_graded_however_it_is_laid_out(reply):
     assert grading.grade(ADAPTER, item, fenced) == (grading.PASS, '')
     wrong = fenced.replace('sA.multiply(sB)', 'sA')
     assert grading.grade(ADAPTER, item, wrong)[0] in grading.FAILURES
+
+
+IN_FUNCTION = [i for i, item in BY_ID.items() if grading.ds1000.IN_FUNCTION.search(item['prompt'])]
+
+
+@pytest.mark.parametrize('problem', [i for i in IN_FUNCTION if i != '795'])  # 795 fails on its own reference
+def test_every_function_problem_passes_as_its_body_unindented_or_restated_as_the_prompt_shows_it(problem):
+    item = BY_ID[problem]
+    prompt, body = item['prompt'], item['reference_code']
+    shown = prompt[prompt.rindex('\ndef ') + 1 : prompt.rindex('\n    ### BEGIN SOLUTION')]
+    unindented = textwrap.dedent('\n'.join(line for line in body.split('\n') if not line.startswith('#')))
+    for reply in (f'{shown}\n{body}', unindented):
+        assert grading.grade(ADAPTER, item, f'```python\n{reply}\n```') == (grading.PASS, '')
+
+
+def test_a_name_the_program_defines_is_not_replaced():
+    laid_out = grading.ds1000.fit_function_body(BY_ID['723'], 'def f(sA=sA, sB=2, *, c=d.e):\n    return sA')
+    assert laid_out.startswith("    pass\nsA = globals().get('sA')\ndef f(")
+    assert grading.ds1000.fit_function_body(BY_ID['723'], 'def f(sA:\n') == '    pass\ndef f(sA:\n'
 
 
 def test_only_this_benchmark_and_only_code_inside_a_function_is_laid_out():

@@ -42,10 +42,31 @@ def fit_function_body(item: dict, code: str) -> str:
         return code
     function = DEF.findall(item['code_context'].split('[insert]')[0])[-1]
     if function in DEF.findall(code):
-        return f'    pass\n{code}'
+        return f'    pass\n{_example_names(code, function)}{code}'
     # extract_code() strips an unfenced reply, which takes the indentation off its first line alone.
     whole, first_line = textwrap.indent(code, '    '), f'    {code}'
     return first_line if not _is_body(whole) and _is_body(first_line) else whole
+
+
+def _example_names(code: str, function: str) -> str:
+    """Definitions of the names a restated function's defaults use and nothing defines.
+
+    A prompt shows `def f(sA = example_sA):` with the example above it, which
+    the program around the reply leaves out: it passes every argument. A name
+    that is defined keeps its value.
+    """
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return ''
+    names = {
+        default.id
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == function
+        for default in node.args.defaults
+        if isinstance(default, ast.Name)
+    }
+    return ''.join(f'{name} = globals().get({name!r})\n' for name in sorted(names))
 
 
 def _is_body(code: str) -> bool:

@@ -202,7 +202,7 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 
 | Page / action | What it does |
 | --- | --- |
-| Tests → run one item | Ask and grade one item against what is being served, with the run's system prompt, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, or a reference solution that fails here) |
+| Tests → run one item | Ask and grade one item against what is being served, with the run's system prompt, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, an item the adapter names to leave out, or a reference solution that fails here) |
 | Tests → run a tier | A whole `smoke`/`standard`/`full` tier. A benchmark filter restricts it, a resume action continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
 | Tests → system prompt | Send the selected system prompt with every item of that run — see below |
 | Tests → Datasets panel | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
@@ -1388,7 +1388,7 @@ files.
 | --- | --- | --- |
 | `benchmark_result` | attempted item | `suite_run_id`, timestamp, model, profile, benchmark, `item_id`, dataset revision, tier, seed, outcome, reason, `reasoning_chars`, `wall_ms`, the `system_name`/`system_sha` of the system prompt sent (NULL when none was), the `adapter_sha` of the adapter it was asked under (NULL when it predates the fingerprint, which here means *unknown*), the `cluster` the problem belongs to (NULL when the benchmark's problems are independent), the request `params` and the full llama.cpp `timings` — plus foreign keys to the `benchmark_request`, the `benchmark_run` and the `benchmark_config` it was measured under |
 | `benchmark_answer` | result | the prompt, the answer that was graded, and the reasoning that was not, as three fields rather than one rendered blob |
-| `benchmark_suite_exclusion` | item | what no run can attempt: outside an adapter's library filter, or marked ungradeable by calibration |
+| `benchmark_suite_exclusion` | item | what no run can attempt: outside an adapter's library filter, named by the adapter to be left out, or marked ungradeable by calibration |
 
 Three constraints do work a comment used to do:
 
