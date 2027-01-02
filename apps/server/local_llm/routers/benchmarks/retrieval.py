@@ -66,6 +66,11 @@ def running() -> bool:
     return _starting or (_task is not None and not _task.done())
 
 
+def running_batch() -> str | None:
+    """The batch being scored now, or None; the setups it has finished are not a finished run."""
+    return _job.batch_id if running() and _job is not None else None
+
+
 def _conflict(words: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT(words))
 

@@ -641,12 +641,14 @@ landmark, with counts as secondary badges. A show/hide toggle is not a menu trig
 it keeps the ghost button's resting look (`aria-expanded:bg-transparent`).
 A section whose tabs are steps of one workflow groups them in that order:
 `SectionTabs` takes a `group` per tab and draws a divider line, hidden from
-assistive technology, between groups (Benchmarks: Pre-screen, Tune | Serve,
-Live, Tests | Compare, Answers, Report). Such a section may end its strip
-with a status chip that says what is running, in order of precedence, and
-links to the page that owns it: a success `Badge` with an icon ('Serving
-qwen38 · c98ef02c', the id in mono), or a secondary 'Nothing running' that
-is not a link. It is a `role="status"` region, polls every 10 s, and on a
+assistive technology, between groups (Benchmarks: Overview | Run, Tune |
+Results). Such a section may end its strip with a status chip that says
+which job is running and how far it is, and links to the page that owns it: a
+success `Badge` with an icon ('Tests running · 112 of 300'), or a secondary
+'Nothing running' that is not a link. A lasting state that is not a job (what
+is served) is a line of text above the page with its own link, not the chip. A
+tab that holds several pages lists them in a second `SectionTabs` strip above
+the content, named after the tab ('Run pages'). It is a `role="status"` region, polls every 10 s, and on a
 narrow screen wraps above the strip (`StatusChip` in
 `routes/benchmarks/BenchmarksLayout.tsx`).
 

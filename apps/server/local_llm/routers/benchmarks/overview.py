@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 
 from local_llm.benchmarks.analysis import overview
-from local_llm.routers.benchmarks import tests, tune
+from local_llm.routers.benchmarks import retrieval, tests, tune
 from local_llm.utils.auth import get_admin_user
 
 router = APIRouter()
@@ -19,4 +19,5 @@ async def get_leaders(tier: str = Query('standard'), user=Depends(get_admin_user
 
 @router.get('/recent')
 async def get_recent(limit: int = Query(10, ge=1, le=50), user=Depends(get_admin_user)):
-    return {'recent': await overview.recent(limit, tests.running_run(), await tune.running_sweep())}
+    running = (tests.running_run(), await tune.running_sweep(), retrieval.running_batch())
+    return {'recent': await overview.recent(limit, *running)}

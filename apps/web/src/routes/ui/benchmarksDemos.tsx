@@ -78,24 +78,27 @@ export function StickyTableDemo() {
 }
 
 const WORKFLOW_TABS = [
-	{ to: '#ui-bench-prescreen', label: 'Pre-screen', group: 'Configure' },
-	{ to: '#ui-bench-tune', label: 'Tune', group: 'Configure' },
-	{ to: '#ui-bench-serve', label: 'Serve', group: 'Run', active: true },
-	{ to: '#ui-bench-live', label: 'Live', group: 'Run' },
-	{ to: '#ui-bench-tests', label: 'Tests', group: 'Run' },
-	{ to: '#ui-bench-compare', label: 'Compare', group: 'Analyse' },
-	{ to: '#ui-bench-answers', label: 'Answers', group: 'Analyse' },
-	{ to: '#ui-bench-report', label: 'Report', group: 'Analyse' }
+	{ to: '#ui-bench-overview', label: 'Overview', group: 'Now' },
+	{ to: '#ui-bench-run', label: 'Run', group: 'Measure', active: true },
+	{ to: '#ui-bench-tune', label: 'Tune', group: 'Measure' },
+	{ to: '#ui-bench-results', label: 'Results', group: 'Read' }
 ];
 
-/** NAV-2: a workflow's tabs in groups, ended by the chip that says what is running, in its two looks. */
+const RUN_PAGES = [
+	{ to: '#ui-bench-tests', label: 'Tests', active: true },
+	{ to: '#ui-bench-serve', label: 'Serve' },
+	{ to: '#ui-bench-live', label: 'Live' }
+];
+
+/** NAV-2: a workflow's tabs in groups, ended by the chip in its two looks, and the pages of the open tab. */
 export function WorkflowTabsDemo() {
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-wrap-reverse items-center justify-end gap-x-4 gap-y-1 border-b">
 				<SectionTabs label="Benchmarks, demo" tabs={WORKFLOW_TABS} className="min-w-0 flex-[1_1_28rem]" />
-				<StatusChip state={{ label: 'Serving demo-model', detail: 'demo1a2b', to: '#ui-bench-serve' }} />
+				<StatusChip state={{ label: 'Tests running', detail: '112 of 300', to: '#ui-bench-tests' }} />
 			</div>
+			<SectionTabs label="Run pages, demo" tabs={RUN_PAGES} className="min-w-0" />
 			<div className="flex justify-end">
 				<StatusChip state={null} />
 			</div>

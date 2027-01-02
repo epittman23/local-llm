@@ -406,9 +406,9 @@ export type RecentEntry =
 	| (Ended & { kind: 'prescreen'; result: string })
 	| (Ended & {
 			kind: 'retrieval';
-			dataset: string | null;
 			result: string;
-			scores: Record<string, number | null> | null;
+			setups: number;
+			best_recall_at_5: number | null;
 	  });
 
 export const getRecent = (token: string = '') => getStatus<{ recent: RecentEntry[] }>(token, 'overview/recent');

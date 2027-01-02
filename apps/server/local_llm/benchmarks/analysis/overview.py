@@ -94,10 +94,31 @@ async def leaders_for(tier: str, running_run: str | None = None, running_sweep: 
     return leaders([r for r in await compare.fetch_results(tier=tier) if r['suite_run_id'] not in skip])
 
 
-async def recent(limit: int, running_run: str | None = None, running_sweep: str | None = None) -> list[dict]:
+def _retrieval_entry(runs: list) -> dict:
+    """One start of the retrieval benchmark: every setup it scored, and the best share found in the top 5."""
+    last = max(runs, key=lambda r: r.ended_at)
+    found = [top for r in runs if r.status == 'done' and (top := (r.scores or {}).get('recall_at_5')) is not None]
+    return {
+        'kind': 'retrieval',
+        'id': last.batch_id,
+        'ended_at': last.ended_at,
+        'subject': last.question.get('dataset') or 'unrecorded',
+        'setups': len(runs),
+        'best_recall_at_5': max(found) if found else None,
+        'result': 'done' if any(r.status == 'done' for r in runs) else last.status,
+    }
+
+
+async def recent(
+    limit: int,
+    running_run: str | None = None,
+    running_sweep: str | None = None,
+    running_batch: str | None = None,
+) -> list[dict]:
     """Finished test runs, searches and retrieval runs, latest end first.
 
-    A tune sweep is one entry, not one per candidate it ran. What has no end
+    A tune sweep is one entry, not one per candidate it ran, and so is a
+    retrieval start, however many setups it scored. What has no end
     is left out: it is running now, or a backend died with it open.
     """
     runs = [
@@ -136,16 +157,10 @@ async def recent(limit: int, running_run: str | None = None, running_sweep: str 
         out.append(
             {'kind': 'prescreen', 'id': p.sweep_id, 'ended_at': p.ended_at, 'subject': p.profile, 'result': p.status}
         )
-    for q in await BenchmarkRetrievals.runs(limit=limit, ended=True):
-        out.append(
-            {
-                'kind': 'retrieval',
-                'id': q.run_id,
-                'ended_at': q.ended_at,
-                'subject': q.label or q.setup_sha[:8],
-                'dataset': q.question.get('dataset'),
-                'result': q.status,
-                'scores': q.scores,
-            }
-        )
+    batches: dict[str, list] = {}
+    # A start rarely scores more than a few setups; these are enough rows for `limit` starts of five.
+    for q in await BenchmarkRetrievals.runs(limit=limit * 5, ended=True):
+        if q.batch_id != running_batch:
+            batches.setdefault(q.batch_id, []).append(q)
+    out += [_retrieval_entry(batch) for batch in batches.values()]
     return sorted(out, key=lambda r: r['ended_at'], reverse=True)[:limit]

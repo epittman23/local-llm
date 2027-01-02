@@ -119,7 +119,7 @@ Start here for "how do I run/use this."
   diagrams whose sources are the `features-*.mmd` files beside it),
   `llama-cpp.md` (building llama.cpp, serving profiles, measurements),
   `telemetry.md` (the recorded GPU/throughput tables and how to read them),
-  `benchmarks.md` (the Benchmarks section: tests, grading, compare, report),
+  `benchmarks.md` (the Benchmarks section: overview, tests, grading, compare, report),
   `testing.md` (the app's own test suites), `dependencies.md` (the backend
   venv and offline model cache), `frontend.md` (`apps/web` dev server,
   build, rough edges), `ui-standard.md` (the interface standard: the

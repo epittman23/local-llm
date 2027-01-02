@@ -254,23 +254,22 @@ function Setup({ setup, group }: { setup: LeaderSetup; group?: AnswerGroup }) {
 	return (
 		<>
 			{setup.model_entry ?? setup.model}
+			{group && <span className="text-foreground-muted text-dense block">{GROUP_LABEL[group]}</span>}
 			<span className="text-foreground-muted text-dense block">
-				{group && GROUP_LABEL[group]}
-				{setup.config_id && (
-					<>
-						{group && ' · '}
-						<span className="font-mono">{setup.config_id.slice(0, 8)}</span>
-					</>
-				)}
-				{setup.effort && setup.effort !== 'provider default' && ` · ${setup.effort} effort`}
+				{setup.config_id && <span className="font-mono">{setup.config_id.slice(0, 8)}</span>}
+				{setup.effort && setup.effort !== 'provider default' && `${setup.config_id ? ' · ' : ''}${setup.effort} effort`}
 			</span>
 		</>
 	);
 }
 
-/** What else tells a benchmark's block apart, when something does: its system prompt and release dates. */
+/**
+ * What else tells a benchmark's block apart, when something does: its system
+ * prompt and release dates. A chat's prompt is its model entry's own, which
+ * the leader's name already says.
+ */
 const askedWith = (l: Leader): string =>
-	[l.system && l.system !== '-' ? `prompt ${l.system.split('@')[0]}` : '', l.item_window ?? '']
+	[l.group === 'bare' && l.system !== '-' ? `prompt ${l.system.split('@')[0]}` : '', l.item_window ?? '']
 		.filter(Boolean)
 		.join(', ');
 
@@ -361,7 +360,10 @@ function LeadersPanel() {
 								<TableCell className="text-right tabular-nums">
 									{l.leader.pass_rate === null ? '–' : formatRate(l.leader.pass_rate)}
 									<span className="text-foreground-muted text-dense block">
-										{formatInterval(l.leader.pass_rate_ci)}, {l.leader.n_problems.toLocaleString('en')} items
+										{formatInterval(l.leader.pass_rate_ci)}
+									</span>
+									<span className="text-foreground-muted text-dense block">
+										{l.leader.n_problems.toLocaleString('en')} items
 									</span>
 								</TableCell>
 								<TableCell>
@@ -422,12 +424,12 @@ export function recentText(r: RecentEntry): { result: string; to?: string } {
 				to: link(routePaths.benchmarksPrescreen, 'sweep')
 			};
 		case 'retrieval': {
-			const top5 = r.scores?.recall_at_5;
+			const setups = `${r.setups} ${r.setups === 1 ? 'setup' : 'setups'}`;
 			const outcome =
-				r.result === 'done' && typeof top5 === 'number'
-					? `${formatRate(top5)}% found in the top 5`
-					: (SWEEP_STATUS[r.result]?.label ?? r.result);
-			return { result: r.dataset ? `${r.dataset}: ${outcome}` : outcome };
+				r.best_recall_at_5 === null
+					? (SWEEP_STATUS[r.result]?.label ?? r.result)
+					: `${r.setups === 1 ? '' : 'the best '}found ${formatRate(r.best_recall_at_5)}% in its top 5`;
+			return { result: `${setups}: ${outcome}` };
 		}
 	}
 }

@@ -183,10 +183,10 @@ describe('Overview: leaders', () => {
 				leader({ pair, next_best: setup({ model: 'qwen4' }) }),
 				leader({
 					group: 'cloud',
-					system: 'terse@ab12',
+					system: "the entry's",
 					leader: setup({ model_entry: 'Cloud coder', config_id: null })
 				}),
-				leader({ group: 'chat', partial: 1 })
+				leader({ benchmark: 'humanevalplus', system: 'terse@ab12', partial: 1 })
 			]
 		});
 		renderPage();
@@ -196,14 +196,15 @@ describe('Overview: leaders', () => {
 			'href',
 			'/benchmarks/compare?tier=standard'
 		);
-		expect(first).toHaveTextContent('Local, bare model · c98ef02c · medium effort');
+		expect(first).toHaveTextContent('Local, bare modelc98ef02c · medium effort');
 		expect(first).toHaveTextContent('90.0');
 		expect(first).toHaveTextContent('100 items');
 		expect(within(first).getByText('different')).toBeInTheDocument();
 		expect(first).toHaveTextContent('qwen4');
 		expect(second).toHaveTextContent('Cloud coder');
-		expect(second).toHaveTextContent('prompt terse');
+		expect(second).not.toHaveTextContent('prompt');
 		expect(second).toHaveTextContent('The only one tested');
+		expect(third).toHaveTextContent('prompt terse');
 		expect(third).toHaveTextContent('The others answered only part of it');
 	});
 
@@ -243,11 +244,14 @@ describe('recentText', () => {
 		});
 	});
 
-	it('gives a retrieval run its share found, without a link', () => {
-		const run = { ...at, kind: 'retrieval', id: 'R', dataset: 'scifact' } as const;
-		expect(recentText({ ...run, result: 'done', scores: { recall_at_5: 0.8 } })).toEqual({
-			result: 'scifact: 80.0% found in the top 5'
+	it('gives a retrieval start its best share found, without a link', () => {
+		const run = { ...at, kind: 'retrieval', id: 'R' } as const;
+		expect(recentText({ ...run, result: 'done', setups: 1, best_recall_at_5: 0.8 })).toEqual({
+			result: '1 setup: found 80.0% in its top 5'
 		});
-		expect(recentText({ ...run, result: 'failed', scores: null })).toEqual({ result: 'scifact: Failed' });
+		expect(recentText({ ...run, result: 'done', setups: 4, best_recall_at_5: 1 }).result).toBe(
+			'4 setups: the best found 100.0% in its top 5'
+		);
+		expect(recentText({ ...run, result: 'failed', setups: 2, best_recall_at_5: null }).result).toBe('2 setups: Failed');
 	});
 });

@@ -129,11 +129,13 @@ def stored(monkeypatch):
     monkeypatch.setattr(BenchmarkTuneSweeps, 'list_sweeps', answers('tune', [sweep]))
     screen = _Row(sweep_id='P', ended_at=200, profile='qwen4', status='done')
     monkeypatch.setattr(BenchmarkPrescreenSweeps, 'list_sweeps', answers('prescreen', [screen]))
-    run = _Row(
-        run_id='R', ended_at=500, label='Today', setup_sha='s' * 12, question={'dataset': 'scifact'}, status='done'
-    )
-    run.scores = {'recall@5': 0.8}
-    monkeypatch.setattr(BenchmarkRetrievals, 'runs', answers('retrieval', [run]))
+    done = {'batch_id': 'R', 'question': {'dataset': 'scifact'}, 'status': 'done'}
+    batch = [
+        _Row(ended_at=500, scores={'recall_at_5': 0.8}, **done),
+        _Row(ended_at=450, scores={'recall_at_5': 0.9}, **done),
+        _Row(ended_at=440, scores=None, **{**done, 'status': 'failed'}),
+    ]
+    monkeypatch.setattr(BenchmarkRetrievals, 'runs', answers('retrieval', batch))
     return asked
 
 
@@ -155,6 +157,16 @@ def test_recent_orders_every_kind_by_when_it_ended_without_the_run_going_on(stor
 
 def test_a_resumed_sweep_is_left_out_while_it_runs(stored):
     assert 'T' not in [r['id'] for r in asyncio.run(overview.recent(10, None, 'T'))]
+
+
+def test_one_retrieval_start_is_one_entry_with_its_best_setup(stored):
+    (entry,) = [r for r in asyncio.run(overview.recent(10)) if r['kind'] == 'retrieval']
+    assert (entry['subject'], entry['setups'], entry['best_recall_at_5']) == ('scifact', 3, 0.9)
+    assert (entry['result'], entry['ended_at']) == ('done', 500)
+
+
+def test_a_retrieval_start_still_scoring_setups_is_left_out(stored):
+    assert 'R' not in [r['id'] for r in asyncio.run(overview.recent(10, running_batch='R'))]
 
 
 def test_recent_keeps_to_its_limit(stored):
