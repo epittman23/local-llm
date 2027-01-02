@@ -206,7 +206,8 @@ because an older run may predate a llama.cpp rebuild or have shared the machine
 with something else, and averaging would hide the change being looked for.
 Configurations never measured sort last rather than as zero: they are unknown, not
 slow. **Speed from** says where a row's speeds come from: *Tests*, or *Server
-counters* for a run no test was measured on. The counters cover every client and
+counters* for a run with no per-request timings, which no test used or only
+tests through the app's own chat pipeline did. The counters cover every client and
 whatever prompts they sent, so such a row answers a looser question than one
 measured on the version-controlled prompt. Until 2027-01-02 these rows showed no
 speed, because the counters were looked up under names the recorder does not store.

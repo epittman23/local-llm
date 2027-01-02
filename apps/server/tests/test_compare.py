@@ -413,7 +413,14 @@ def test_a_run_no_test_was_measured_on_takes_its_speed_from_the_servers_counters
         prompt_tokens_total=8000,
         prompt_seconds_total=4,
     )
-    _served(monkeypatch, {10: 'tested', 20: 'chatted', 30: 'idle'}, aggregates={10: TESTED}, deltas={20: counters})
+    # Stopped during its first answer: llama.cpp counts the prompt then, and the generation only at the end.
+    cut_off = {'prompt_tokens_total': 900.0, 'prompt_seconds_total': 3.0}
+    _served(
+        monkeypatch,
+        {10: 'tested', 20: 'chatted', 30: 'idle', 40: 'cut off'},
+        aggregates={10: TESTED},
+        deltas={20: counters, 40: cut_off},
+    )
 
     rows, derived, _ = _by_serving()
 
@@ -422,12 +429,14 @@ def test_a_run_no_test_was_measured_on_takes_its_speed_from_the_servers_counters
         'chatted': (150.0, 2000.0, 'metrics'),
         'tested': (30.0, 100.0, 'requests'),
         'idle': (None, None, None),
+        'cut off': (None, 300.0, 'metrics'),
     }
     # The table of derived figures says it too, since they rest on the same speeds.
     assert {r['config_id']: r['source'] for r in derived} == {
         'chatted': 'metrics',
         'tested': 'requests',
         'idle': None,
+        'cut off': 'metrics',
     }
 
 
