@@ -315,7 +315,7 @@ def test_selfcheck_of_a_dataset_not_fetched_is_an_error(data_dir):
         client.post('/tests/selfcheck', json={'benchmarks': ['sample']})
         events = _events(client)
     assert events[-1]['type'] == 'error'
-    assert 'not downloaded yet' in events[-1]['message'] and 'Tests page' in events[-1]['message']
+    assert 'not downloaded yet' in events[-1]['message'] and 'Run page' in events[-1]['message']
 
 
 # --- the stream replays the job, so a page can leave and come back ---------------------------
@@ -467,6 +467,30 @@ def test_one_item_streams_its_result(data_dir, monkeypatch):
         events = _events(client)
     assert events[0] == {'type': 'result', 'benchmark': 'sample', 'item_id': '1', 'outcome': 'pass', 'content': 'x'}
     assert events[-1] == {'type': 'done', 'cancelled': False}
+
+
+def test_stopping_one_item_ends_it_at_once_and_says_it_was_stopped(data_dir, monkeypatch):
+    cleaned_up = []
+
+    async def run_one(session, **kwargs):
+        try:
+            await asyncio.sleep(60)
+        finally:
+            # A chat's cleanup, which a second Stop must not interrupt.
+            await asyncio.sleep(0.2)
+            cleaned_up.append(kwargs['item'])
+
+    monkeypatch.setattr(runner, 'run_one', run_one)
+    with _client() as client:
+        client.post('/tests/item', json={'benchmark': 'sample', 'item_id': '1'})
+        assert client.post('/tests/cancel').status_code == 200
+        client.post('/tests/cancel')
+        events = _events(client)
+        assert events[-1] == {'type': 'done', 'cancelled': True}
+        assert not any(e['type'] in ('result', 'error') for e in events)
+        # The next job ends by its own word, not by this one's.
+        client.post('/tests/fetch', json={'benchmarks': ['sample']})
+        assert _events(client)[-1] == {'type': 'done', 'cancelled': False}
 
 
 def test_one_item_of_a_missing_id_is_an_error(data_dir):

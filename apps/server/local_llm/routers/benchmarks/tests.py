@@ -390,8 +390,11 @@ def _start(kind: str, job, *, on_served: bool = False, asked: dict | None = None
         try:
             await job(log)
         except asyncio.CancelledError:
-            # Stopped with the backend: end the log, so no reader waits on it forever.
-            log.put_nowait({'type': 'error', 'message': _stop_reason})
+            # End the log, so no reader waits on it forever. No reason: the user stopped it.
+            if _stop_reason is None:
+                log.put_nowait({'type': 'done', 'cancelled': True})
+            else:
+                log.put_nowait({'type': 'error', 'message': _stop_reason})
             raise
 
     _task = asyncio.create_task(run())
@@ -676,9 +679,14 @@ async def shutdown(reason: str = 'the backend stopped this job') -> None:
 
 @router.post('/cancel')
 async def cancel_run(user=Depends(get_admin_user)):
-    global _cancel
-    if not active():
+    """Stop the running job: between items, or at once for one item, which has no between."""
+    global _cancel, _stop_reason
+    if _task is None or _task.done():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    # Once: a second cancel would interrupt the first one's cleanup.
+    if not _cancel and _log is not None and _log.events[0]['job'] == 'item':
+        _stop_reason = None
+        _task.cancel()
     _cancel = True
     return {'cancelling': True}
 

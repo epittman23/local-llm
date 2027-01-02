@@ -198,6 +198,15 @@ export type JobRequest =
 	| { job: 'fetch'; form: { force?: boolean; increments?: string[] } }
 	| { job: 'selfcheck' };
 
+function askedOf(request: JobRequest): Asked {
+	if (request.job !== 'run' && request.job !== 'item') return {};
+	const { target, system, harness_model, time_limit_s } = request.form;
+	const whom = { target, system, time_limit_s, model_entry: harness_model };
+	return request.job === 'run'
+		? { ...whom, tier: request.form.suite, benchmarks: request.form.benchmarks }
+		: { ...whom, benchmark: request.form.benchmark, item_id: request.form.item_id };
+}
+
 /**
  * The one Tests job: what it has said so far, starting one and stopping it.
  * Opening the page picks up the job the server is running, or the last one it
@@ -300,9 +309,9 @@ export function useTestsJob(token: string) {
 			return startTestRun(token, request.form);
 		},
 		// Stop following the job the page opened on first, or its replay would land in this one.
-		onMutate: ({ job }) => {
+		onMutate: (request) => {
 			stopStream();
-			setLog({ ...EMPTY, job });
+			setLog({ ...EMPTY, job: request.job, asked: askedOf(request) });
 		},
 		onSuccess: () => {
 			statusChanged();

@@ -258,12 +258,13 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 
 | Page / action | What it does |
 | --- | --- |
-| Tests → run one item | Ask and grade one item against what is being served, with the run's system prompt, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, an item the adapter names to leave out, or a reference solution that fails here) |
-| Tests → run a tier | A whole `smoke`/`standard`/`full` tier. A benchmark filter restricts it, a resume action continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
-| Tests → system prompt | Send the selected system prompt with every item of that run — see below |
-| Tests → Datasets panel | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
-| Tests → Fetch / Force refetch | A vendored dataset (every one but LiveCodeBench) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Force refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
-| Tests → Selfcheck | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
+| Run → One item | Ask and grade one item, answered as chosen under What answers, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). Stop ends it at once. **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, an item the adapter names to leave out, or a reference solution that fails here) |
+| Run → Tests | A whole `smoke`/`standard`/`full` tier. Any of its benchmarks can be left out, and Resume the previous run continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
+| Run → What answers | Chat, through a Workspace model entry ([harness mode](#through-the-app-harness-mode)), or Bare model |
+| Run → Bare model → System prompt | Send the selected system prompt with every item of that run — see below |
+| Run → Datasets | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
+| Run → Datasets → Fetch datasets / Refetch datasets | A vendored dataset (every one but LiveCodeBench) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
+| Run → Datasets → Check reference solutions | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
 | Compare | Rank models and configurations — see below |
 | Compare → export answers | Write a whole suite run's stored answers back out as flat markdown files, for grepping/diffing/archiving outside the app |
 | Answers → view one | Render one stored answer as markdown directly in the browser |

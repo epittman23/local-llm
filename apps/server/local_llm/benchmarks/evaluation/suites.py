@@ -194,7 +194,7 @@ def _check_coverage(adapter: dict, window: tuple[dt.date, dt.date | None]) -> No
     if missing:
         raise SystemExit(
             f'{adapter["id"]}: the window {livecodebench_data.window_text(window)} needs '
-            f'{", ".join(missing)}, not fetched yet (Tests page, Datasets)'
+            f'{", ".join(missing)}, not fetched yet (Run page, Datasets)'
         )
 
 

@@ -102,7 +102,7 @@ def read_items(bench: str, base: Path | None = None) -> list[dict]:
         return livecodebench_data.read_items(increments, base)
     path = items_path(bench, base)
     if not path.exists():
-        raise DatasetError(f'{bench} is not downloaded yet: fetch it from the Tests page (Datasets, Fetch)')
+        raise DatasetError(f'{bench} is not downloaded yet: fetch it from the Run page (Datasets, Fetch)')
     return _parse_jsonl(path.read_bytes())
 
 
@@ -121,7 +121,7 @@ def dataset_identity(bench: str, base: Path | None = None) -> dict | None:
     For a vendored dataset it is built from the adapter's `[source]`, after
     the file's hash has been checked; for a fetched one it is the manifest the
     fetch wrote. Both carry `revision`, `content_sha256` and `n_items`, which
-    is what the runner, the calibration and the Tests page read.
+    is what the runner, the calibration and the Run page read.
     """
     source = _vendored_source(bench)
     if source is None:

@@ -125,8 +125,9 @@ export function RunPage() {
 	const off = job.busy || !!held || !settled || !!blocker;
 
 	const entryName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
-	const showRun = job.log.job === 'run' && (job.busy || !!job.log.done || !!job.log.error || job.log.items.length > 0);
-	const testing = job.log.job === 'run' && job.busy;
+	const showRun =
+		job.log.job === 'run' && (job.running || !!job.log.done || !!job.log.error || job.log.items.length > 0);
+	const testing = job.log.job === 'run' && job.running;
 
 	return (
 		<div className="flex min-w-0 flex-col gap-6">
@@ -137,111 +138,110 @@ export function RunPage() {
 				</p>
 			</div>
 			{showRun && <RunPanel job={job} entryName={entryName} />}
-			{!testing && (
-				<>
-					<Panel id="answering" title="What answers" description="Used by both the tests and a single item below.">
-						<AnswerAs
-							bare={bare}
-							onBare={(next) => {
-								setParams(
-									(prev) => {
-										const now = new URLSearchParams(prev);
-										now.delete('system');
-										if (next) now.set('as', 'bare');
-										else now.delete('as');
-										return now;
-									},
-									{ replace: true }
-								);
-							}}
-							entries={entries}
-							entry={entry}
-							onEntry={(id) => setParam('entry', id)}
-							entriesFailed={modelsFailed}
-							served={serving.running || serving.recorded ? (serving.profile ?? serving.model ?? 'A model') : null}
-							systems={systems}
-							system={system}
-							onSystem={(name) =>
-								setParams(
-									(prev) => {
-										const now = new URLSearchParams(prev);
-										now.set('as', 'bare');
-										if (name) now.set('system', name);
-										else now.delete('system');
-										return now;
-									},
-									{ replace: true }
-								)
-							}
-						/>
-						{(serveQuery.isError || liveQuery.isError) && (
-							<p role="alert" className="text-danger text-dense">
-								Couldn't tell what is being served: {String(serveQuery.error ?? liveQuery.error)}
-							</p>
-						)}
-						<div id="run-held" className="contents">
-							{held ? (
+			{/* Hidden, not removed: what was filled in, such as a slice, must still be there for the next run. */}
+			<div hidden={testing} className={testing ? undefined : 'flex min-w-0 flex-col gap-6'}>
+				<Panel id="answering" title="What answers" description="Used by both the tests and a single item below.">
+					<AnswerAs
+						bare={bare}
+						onBare={(next) => {
+							setParams(
+								(prev) => {
+									const now = new URLSearchParams(prev);
+									now.delete('system');
+									if (next) now.set('as', 'bare');
+									else now.delete('as');
+									return now;
+								},
+								{ replace: true }
+							);
+						}}
+						entries={entries}
+						entry={entry}
+						onEntry={(id) => setParam('entry', id)}
+						entriesFailed={modelsFailed}
+						served={serving.running || serving.recorded ? (serving.profile ?? serving.model ?? 'A model') : null}
+						systems={systems}
+						system={system}
+						onSystem={(name) =>
+							setParams(
+								(prev) => {
+									const now = new URLSearchParams(prev);
+									now.set('as', 'bare');
+									if (name) now.set('system', name);
+									else now.delete('system');
+									return now;
+								},
+								{ replace: true }
+							)
+						}
+					/>
+					{(serveQuery.isError || liveQuery.isError) && (
+						<p role="alert" className="text-danger text-dense">
+							Couldn't tell what is being served: {String(serveQuery.error ?? liveQuery.error)}
+						</p>
+					)}
+					<div id="run-held" className="contents">
+						{held ? (
+							<StatusNotice
+								tone="pending"
+								title="Another job is using the machine"
+								action={
+									<Button asChild size="sm" variant="outline">
+										<Link to={held.to ?? routePaths.benchmarks}>Open it</Link>
+									</Button>
+								}
+							>
+								<p>{held.label}. Tests can start when it ends.</p>
+							</StatusNotice>
+						) : (
+							blocker && (
 								<StatusNotice
-									tone="pending"
-									title="Another job is using the machine"
+									tone="warning"
+									title={blocker.title}
 									action={
-										<Button asChild size="sm" variant="outline">
-											<Link to={held.to ?? routePaths.benchmarks}>Open it</Link>
-										</Button>
+										entry || bare ? (
+											<Button asChild size="sm" variant="outline">
+												<Link
+													to={
+														blocker.profile
+															? `${routePaths.server}?profile=${encodeURIComponent(blocker.profile)}`
+															: routePaths.server
+													}
+												>
+													Open Server
+												</Link>
+											</Button>
+										) : undefined
 									}
 								>
-									<p>{held.label}. Tests can start when it ends.</p>
+									<p>{blocker.why}</p>
 								</StatusNotice>
-							) : (
-								blocker && (
-									<StatusNotice
-										tone="warning"
-										title={blocker.title}
-										action={
-											entry || bare ? (
-												<Button asChild size="sm" variant="outline">
-													<Link
-														to={
-															blocker.profile
-																? `${routePaths.server}?profile=${encodeURIComponent(blocker.profile)}`
-																: routePaths.server
-														}
-													>
-														Open Server
-													</Link>
-												</Button>
-											) : undefined
-										}
-									>
-										<p>{blocker.why}</p>
-									</StatusNotice>
-								)
-							)}
-						</div>
-					</Panel>
-					{optionsQuery.isError ? (
-						<p role="alert" className="text-danger text-dense">
-							Couldn't load the tiers and benchmarks: {String(optionsQuery.error)}
-						</p>
-					) : !options ? (
-						<p className="text-foreground-muted text-dense">Loading…</p>
-					) : (
-						<Forms
-							job={job}
-							off={off}
-							tiers={tiers}
-							benchmarks={benchmarks}
-							windowed={windowed}
-							tierParam={params.get('tier') ?? ''}
-							onTier={(tier) => setParam('tier', tier)}
-							benchmarkParam={params.get('benchmark')}
-							onBenchmarks={(names) => setParam('benchmark', names)}
-							answering={answering}
-							paidEntry={cloud ? entry : undefined}
-						/>
-					)}
-				</>
-			)}
+							)
+						)}
+					</div>
+				</Panel>
+				{optionsQuery.isError ? (
+					<p role="alert" className="text-danger text-dense">
+						Couldn't load the tiers and benchmarks: {String(optionsQuery.error)}
+					</p>
+				) : !options ? (
+					<p className="text-foreground-muted text-dense">Loading…</p>
+				) : (
+					<Forms
+						job={job}
+						off={off}
+						tiers={tiers}
+						benchmarks={benchmarks}
+						windowed={windowed}
+						tierParam={params.get('tier') ?? ''}
+						onTier={(tier) => setParam('tier', tier)}
+						benchmarkParam={params.get('benchmark')}
+						onBenchmarks={(names) => setParam('benchmark', names)}
+						answering={answering}
+						paidEntry={cloud ? entry : undefined}
+					/>
+				)}
+			</div>
 			<DatasetsPanel datasets={datasetsQuery.data ?? []} windowed={windowed} job={job} held={!!held} />
 		</div>
 	);
@@ -647,6 +647,9 @@ function Forms({
 						{job.log.error}
 					</p>
 				)}
+				{itemJob && job.log.done?.cancelled && !job.log.result && (
+					<p className="text-foreground-muted text-dense">Stopped before it was graded.</p>
+				)}
 				{itemJob && job.log.result && <ItemAnswer result={job.log.result} />}
 			</Panel>
 			<ConfirmDialog
@@ -659,7 +662,12 @@ function Forms({
 					run();
 				}}
 			>
-				This sends {slice.trim() ? `items ${slice.trim()} of the tier` : (TIER_SIZE[suite] ?? 'every item of the tier')}{' '}
+				This sends{' '}
+				{slice.trim()
+					? `items ${slice.trim()} of the tier`
+					: suite === 'full'
+						? 'every item'
+						: (TIER_SIZE[suite] ?? 'every item of the tier')}{' '}
 				from {picked.length} {picked.length === 1 ? 'benchmark' : 'benchmarks'} to the entry's provider, which charges
 				for every answer. An item that uses tools is charged for several requests.
 			</ConfirmDialog>

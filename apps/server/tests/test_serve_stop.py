@@ -124,7 +124,10 @@ def test_the_target_says_whether_a_job_uses_the_served_model(monkeypatch, route,
 
     asyncio.run(getattr(tests_router, route)(None, getattr(tests_router, form)(**target, **item), user=ADMIN))
 
-    assert started == {'on_served': on_served}
+    assert set(started) == {'on_served', 'asked'}
+    assert started['on_served'] is on_served
+    assert started['asked']['target'] == ('local' if on_served else 'cloud')
+    assert started['asked']['model_entry'] == (None if on_served else 'coder')
 
 
 def test_start_is_refused_between_two_candidates_of_a_sweep(client, world):

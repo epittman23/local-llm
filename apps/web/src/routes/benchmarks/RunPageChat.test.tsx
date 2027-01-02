@@ -263,6 +263,54 @@ describe('Run while a job goes on', () => {
 		await waitFor(async () => expect(await runButton()).toBeEnabled());
 	});
 
+	it('keeps what was filled in through a refused start and through a run', async () => {
+		vi.mocked(api.startTestRun).mockRejectedValueOnce('a tune sweep is running');
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: /^Advanced/ }));
+		fireEvent.change(screen.getByLabelText(/^Slice/), { target: { value: '0:10' } });
+		await waitFor(async () => expect(await runButton()).toBeEnabled());
+		fireEvent.click(await runButton());
+		expect(await screen.findByText(/a tune sweep is running/)).toBeInTheDocument();
+		expect(screen.getByLabelText(/^Slice/)).toHaveValue('0:10');
+
+		// The retry asks for the same ten items, and so does the run after it.
+		vi.mocked(api.streamTestRun).mockResolvedValueOnce(streamOf([header(), { type: 'done', cancelled: false }]));
+		await waitFor(async () => expect(await runButton()).toBeEnabled());
+		fireEvent.click(await runButton());
+		expect(await screen.findByRole('region', { name: 'Last run, on Ling' })).toBeInTheDocument();
+		expect(vi.mocked(api.startTestRun).mock.calls[1][1]).toMatchObject({ slice: '0:10' });
+		await waitFor(() => expect(screen.getByLabelText(/^Slice/)).toHaveValue('0:10'));
+	});
+
+	it('says what was asked before the server does', async () => {
+		vi.mocked(api.streamTestRun).mockResolvedValueOnce(noJob()).mockResolvedValueOnce(streamOf([], true));
+		renderPage();
+		await waitFor(async () => expect(await runButton()).toBeEnabled());
+		fireEvent.click(await runButton());
+		const panel = await screen.findByRole('region', { name: 'Tests on Qwen' });
+		expect(panel).not.toHaveTextContent('Bare model');
+		expect(screen.queryByRole('button', { name: 'Run smoke' })).toBeNull();
+	});
+
+	it('says one item was stopped', async () => {
+		const asked = header({ job: 'item', benchmark: 'math500', item_id: 'x', tier: undefined, benchmarks: undefined });
+		vi.mocked(api.streamTestRun).mockResolvedValueOnce(streamOf([asked, { type: 'done', cancelled: true }]));
+		renderPage();
+		expect(await screen.findByText('Stopped before it was graded.')).toBeInTheDocument();
+	});
+
+	it('sends one item to a cloud entry only once it is chosen, and says it is paid for', async () => {
+		renderPage('/benchmarks/run?entry=maths');
+		const one = await screen.findByRole('region', { name: 'One item' });
+		expect(one).toHaveTextContent('The answer is paid for.');
+		fireEvent.change(within(one).getByLabelText('Item id'), { target: { value: 'x' } });
+		const ask = within(one).getByRole('button', { name: 'Run item' });
+		await waitFor(() => expect(ask).toBeEnabled());
+		fireEvent.click(ask);
+		await waitFor(() => expect(api.runOneItem).toHaveBeenCalled());
+		expect(vi.mocked(api.runOneItem).mock.calls[0][1]).toMatchObject({ target: 'cloud', harness_model: 'maths' });
+	});
+
 	it('leaves the forms in place for one item, and says there why it was refused', async () => {
 		const asked = header({ job: 'item', benchmark: 'math500', item_id: 'x', tier: undefined, benchmarks: undefined });
 		vi.mocked(api.streamTestRun).mockResolvedValueOnce(streamOf([asked, { type: 'error', message: 'no item x' }]));
