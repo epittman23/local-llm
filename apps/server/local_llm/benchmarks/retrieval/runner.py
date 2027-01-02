@@ -87,6 +87,17 @@ async def check_served(served: ServedEmbedder) -> None:
         raise SetupRefused(f'the embedding server answers as {", ".join(names)}, not as {served.alias}')
 
 
+async def served_build(served: ServedEmbedder) -> str:
+    """The llama.cpp build the server is running, as it says itself: the one on disk may be newer."""
+    import aiohttp
+
+    async with (
+        aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10), raise_for_status=True) as session,
+        session.get(f'{served.url.removesuffix("/v1")}/props') as response,
+    ):
+        return (await response.json())['build_info']
+
+
 def _as_format(model: Any, number_format: str) -> tuple[Any, str]:
     """The model in the number format asked for, and the format it then has."""
     if not hasattr(model, 'parameters'):

@@ -298,7 +298,8 @@ model in two number formats:
 
 Both run on the CPU alone (`-ngl 0 --device none`, so they take no GPU memory from the chat
 model), at an 8192 context with 6 threads, batches of 512 and an f16 KV cache, with
-`--embedding --pooling last` and without `--jinja`. Their fingerprint has one more line, for the pooling;
+`--embedding --pooling last` and without `--jinja`. Any embedding profile is held to that: saving one
+with a `-ngl` other than 0, or with a host, port or GPU option in its extra arguments, is refused. Their fingerprint has one more line, for the pooling;
 chat profiles' ids are unchanged.
 
 `routers/benchmarks/embedder.py` serves one at a time beside the chat model, always on `127.0.0.1` and
@@ -307,7 +308,7 @@ chat profiles' ids are unchanged.
 `/status`, for admins. It records no run and no telemetry. Like the chat model it outlives the
 backend, the next one takes it back (`DATA_DIR/serving/embedder.json`), and a shutdown with
 `LLLM_STOP_JOBS_ON_SHUTDOWN` stops it. It does not start during a Tests, Tune, pre-screen or retrieval
-job. So far only the Retrieval benchmark embeds with it
+job, and none of them starts while it is being started or stopped. So far only the Retrieval benchmark embeds with it
 ([benchmarks.md](benchmarks.md#a-served-embedding-model)); chats do not.
 
 **How close the vectors are**, checked 2027-01-01 on the laptop's CPU, llama.cpp build 13085, with

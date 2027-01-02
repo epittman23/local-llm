@@ -26,7 +26,8 @@ from local_llm.internal.db import Base, get_async_db_context
 # How well the app's document search finds the judged documents of a public
 # dataset (local_llm/benchmarks/retrieval/), migration b5d20c8e7f31. Kept
 # apart from benchmark_run and benchmark_result: no language model answers
-# here, and nothing of the serving configuration decides the result.
+# here. A served embedding model is named in `setup` by its config_id, and its
+# llama.cpp build is in `environment`.
 ####################
 
 

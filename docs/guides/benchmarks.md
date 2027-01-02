@@ -1209,7 +1209,8 @@ Leave `embedding_model` and `embedding_format` out: the profile decides both. Th
 app's `openai` engine, always at that server's loopback address and without a
 key, whatever address and key Admin > Settings > Documents holds. The server's
 `config_id` is part of `setup_sha`, so two files of one model are two setups. That id leaves out the
-power caps, which change speed and not vectors; CPU turbo is recorded with the times.
+power caps, which change speed and not vectors; CPU turbo and the server's llama.cpp build are
+recorded with the times.
 
 The model cannot be started or stopped during a run, and only one is served at a time, so
 comparing two files takes two runs. They compare when they ask the same question

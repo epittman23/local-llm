@@ -52,7 +52,6 @@ def test_an_embedding_model_is_launched_as_one_and_kept_off_the_gpu():
     assert argv[argv.index('--pooling') + 1] == 'last'
     assert '--embedding' in argv and '--jinja' not in argv
     assert argv[argv.index('--device') + 1] == 'none'
-    assert '--device' not in build_argv(_config({**EMBEDDER, 'ngl': 99}))
     assert dense_partial_offload_warning(_config(EMBEDDER)) is None
 
 
@@ -64,7 +63,7 @@ def test_a_chat_model_gets_none_of_the_embedding_flags_or_lines():
 
 
 def test_pooling_is_part_of_the_fingerprint():
-    last, mean = _config(EMBEDDER), _config({**EMBEDDER, 'pooling': 'mean', 'ubatch': 8192})
+    last, mean = _config(EMBEDDER), _config({**EMBEDDER, 'pooling': 'mean', 'batch': 8192, 'ubatch': 8192})
     assert config_lines(last, caps=UNCAPPED)[-1] == 'embedding: pooling=last'
     assert len({config_id(last), config_id(mean), config_id(_config({**EMBEDDER, 'pooling': None}))}) == 3
 
@@ -74,10 +73,14 @@ def test_pooling_is_part_of_the_fingerprint():
     [
         ({'pooling': 'rank'}, 'pooling must be one of'),
         ({'pooling': 'mean'}, 'ubatch'),
+        ({'pooling': 'mean', 'batch': 512, 'ubatch': 8192}, 'batch and ubatch'),
+        ({'ngl': 99}, 'runs on the CPU'),
         ({'samplers': ['--temp', '0']}, 'samplers'),
         ({'reasoning_effort_default': 'low'}, 'reasoning_effort_default'),
         ({'extra': ['--pooling=cls']}, 'set by the launcher'),
         ({'extra': ['-dev', 'CUDA0']}, 'set by the launcher'),
+        ({'extra': ['--host', '0.0.0.0']}, 'set by the launcher'),
+        ({'extra': ['--n-gpu-layers=99']}, 'set by the launcher'),
     ],
 )
 def test_an_embedding_definition_that_cannot_work_is_refused(change, message):

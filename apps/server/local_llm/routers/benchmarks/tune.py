@@ -103,8 +103,14 @@ def _refuse_alongside_other_jobs() -> None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
+    from local_llm.routers.benchmarks import embedder
     from local_llm.routers.benchmarks import serve as serve_router
 
+    if embedder.busy():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=ERROR_MESSAGES.DEFAULT('the embedding model is being started or stopped'),
+        )
     if serve_router._start_lock.locked():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

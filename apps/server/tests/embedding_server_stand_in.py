@@ -27,7 +27,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self):
-        self._answer({'data': [{'id': option('--alias')}]} if self.path == '/v1/models' else {'status': 'ok'})
+        answers = {'/v1/models': {'data': [{'id': option('--alias')}]}, '/props': {'build_info': 'b1-stand-in'}}
+        self._answer(answers.get(self.path, {'status': 'ok'}))
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -46,5 +47,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    if 'STAND_IN_FAILS_TO_LOAD' in os.environ:
+        sys.exit('the stand-in could not load')
     print('stand-in started with', *sys.argv[1:], flush=True)
     HTTPServer((option('--host'), int(option('--port'))), Handler).serve_forever()

@@ -40,7 +40,7 @@ _job: ServeProcess | None = None
 _reader: asyncio.Task | None = None
 #: The last lines the server printed, kept after it ends so that a failed load can be explained.
 _log: collections.deque[str] = collections.deque(maxlen=200)
-# Held across a start or a stop. The Retrieval benchmark refuses to start meanwhile.
+# Held across a start or a stop. Every benchmark job refuses to start meanwhile.
 _lock = asyncio.Lock()
 
 
@@ -121,7 +121,9 @@ async def start_embedder(form_data: EmbedderStartForm, user=Depends(get_admin_us
         if await _port_answers(LLLM_EMBED_PORT):
             raise _conflict(f'something this backend did not start is using port {LLLM_EMBED_PORT} (LLLM_EMBED_PORT)')
         if _reader is not None and not _reader.done():
-            await asyncio.wait({_reader}, timeout=5)  # the last server's log is still being read
+            # The last server's log is still being read, and would end up in this one's.
+            await asyncio.wait({_reader}, timeout=5)
+            _reader.cancel()
         _refuse_during_jobs()
         # Host and port are given: LLAMA_HOST and LLAMA_PORT are the chat model's.
         job = ServeProcess(
@@ -161,16 +163,18 @@ async def get_status(user=Depends(get_admin_user)):
 
     up = served()
     ready = False
+    # One taken back may have been started on another port.
+    port = (_job.port if up is not None and _job is not None else None) or LLLM_EMBED_PORT
     if up is not None:
         async with aiohttp.ClientSession() as session:
-            ready = await _health_ok(session, LLLM_EMBED_PORT if _job is None else _job.port or LLLM_EMBED_PORT)
+            ready = await _health_ok(session, port)
     return {
         'running': up is not None,
         'ready': ready,
         'profile': up.profile if up else None,
         'model': up.alias if up else None,
         'config_id': up.config_id if up else None,
-        'port': LLLM_EMBED_PORT,
+        'port': port,
         'log': list(_log)[-50:],
     }
 

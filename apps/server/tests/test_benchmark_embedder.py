@@ -12,12 +12,13 @@ import time
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from test_embedding_profiles import EMBEDDER
+from test_retrieval_benchmark_job import _done, _job, _migrated, app_database
 from test_retrieval_benchmark_runner import QUESTION, _config, _quiet, fresh_database, store
 
-from local_llm.benchmarks.retrieval import runner
+from local_llm.benchmarks.retrieval import dataset, runner
 from local_llm.benchmarks.retrieval.setup import RetrievalSetup, ServedEmbedder, SetupRefused, fingerprint, sha
 from local_llm.benchmarks.serving.launcher import ServeProcess
 from local_llm.models.benchmarks.profiles import (
@@ -31,7 +32,7 @@ from local_llm.routers import benchmarks
 from local_llm.routers.benchmarks import embedder, prescreen, retrieval, serve, tests, tune
 from local_llm.utils.auth import get_admin_user, get_current_user
 
-__all__ = ['fresh_database', 'store']
+__all__ = ['_migrated', 'app_database', 'fresh_database', 'store']
 
 ALIAS = EMBEDDER['alias']
 
@@ -150,10 +151,30 @@ def test_a_server_that_ends_by_itself_is_gone_and_its_last_words_are_kept(client
     job.interrupt()
     for _ in range(100):
         status = client.get('/embedder/status').json()
-        if not status['running']:
+        if not status['running'] and not embedder.RECORD.exists():
             break
         time.sleep(0.1)
     assert status['running'] is False and 'stand-in started' in status['log'][0]
+    assert not embedder.RECORD.exists()
+
+
+def test_one_that_cannot_load_says_why(client, monkeypatch):
+    monkeypatch.setenv('STAND_IN_FAILS_TO_LOAD', '1')
+    client.post('/embedder/start', json={'profile': 'e'})
+    for _ in range(100):
+        status = client.get('/embedder/status').json()
+        if not status['running'] and status['log']:
+            break
+        time.sleep(0.1)
+    assert status['running'] is False and 'could not load' in status['log'][-1]
+
+
+def test_no_job_starts_while_it_is_being_started(monkeypatch):
+    monkeypatch.setattr(embedder, 'busy', lambda: True)
+    for refuse in (tests._refuse_during_a_switch, tune._refuse_alongside_other_jobs):
+        with pytest.raises(HTTPException, match='embedding model'):
+            refuse()
+    assert 'embedding model' in str(asyncio.run(prescreen._gpu_busy()))
 
 
 def test_the_next_backend_takes_it_back_and_a_full_shutdown_stops_it(sent, monkeypatch):
@@ -207,7 +228,8 @@ def test_a_served_setup_is_named_by_the_configuration_served():
 
 def test_a_setup_without_a_server_keeps_the_fingerprint_it_had():
     setup = RetrievalSetup().filled(_config())
-    assert 'embedding_server' not in fingerprint(setup, embedding_dtype='float32', reranking_dtype=None)
+    # Computed by the code from before a setup could name a server (03cdd4c1).
+    assert sha(fingerprint(setup, embedding_dtype='float32', reranking_dtype=None)) == '4210aa4b23a38245'
 
 
 @pytest.mark.parametrize(
@@ -273,6 +295,27 @@ def test_everything_is_embedded_by_the_server_and_only_queries_get_the_instructi
     assert asked >= {QWEN3_QUERY_PREFIX + query for query in QUESTION.queries.values()}
     assert set(texts) >= set(QUESTION.documents.values())
     assert not asked & {QWEN3_QUERY_PREFIX + text for text in QUESTION.documents.values()}
+
+
+def test_a_job_records_which_server_and_build_answered_on_postgres(app_database, store, sent, monkeypatch):
+    data = dataset.Dataset(QUESTION.documents, QUESTION.queries, QUESTION.relevant)
+    monkeypatch.setattr(dataset, 'read', lambda name: data)
+
+    async def go():
+        await embedder.start_embedder(embedder.EmbedderStartForm(profile='e'))
+        served = embedder.served()
+        assert served is not None
+        while not await serve._port_answers(embedder.LLLM_EMBED_PORT):
+            await asyncio.sleep(0.1)
+        try:
+            return served, await _done(_job(RetrievalSetup(embedding_server='e'), embedder=served))
+        finally:
+            await embedder.shutdown()
+
+    served, [run] = asyncio.run(go())
+    assert run.status == 'done'
+    assert run.setup['embedding_server'] == served.config_id
+    assert run.environment['embedding_server_build'] == 'b1-stand-in'
 
 
 @pytest.mark.parametrize('hybrid', [True, False])

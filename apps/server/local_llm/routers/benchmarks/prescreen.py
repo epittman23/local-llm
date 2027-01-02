@@ -75,8 +75,10 @@ def running() -> bool:
 
 async def _gpu_busy() -> str | None:
     """What else is using the GPU, in words, or None."""
-    from local_llm.routers.benchmarks import retrieval, serve, tests
+    from local_llm.routers.benchmarks import embedder, retrieval, serve, tests
 
+    if embedder.busy():
+        return 'the embedding model is being started or stopped'
     if serve._job is not None and serve._job.running:
         return 'a model is being served from the Serve page'
     if serve._start_lock.locked():

@@ -178,6 +178,9 @@ class RetrievalJob:
             self._stage('loading', setup)
             reranker, reranking_dtype = await runner.load_reranker(setup)
             print_ = fingerprint(setup, embedding_dtype=embedding_dtype, reranking_dtype=reranking_dtype)
+            environment_ = await asyncio.to_thread(environment, self.served())
+            if setup.served is not None:
+                environment_['embedding_server_build'] = await runner.served_build(setup.served)
             # Written before the first document is stored, so a run that dies leaves its collection's name.
             await BenchmarkRetrievals.open(
                 run_id=run_id,
@@ -190,7 +193,7 @@ class RetrievalJob:
                 question_sha=question.sha(),
                 collection=collection,
                 depth=setup.depth(),
-                environment=await asyncio.to_thread(environment, self.served()),
+                environment=environment_,
                 cpu_turbo_off=power_cap.cpu_turbo_off(),
             )
             opened = True

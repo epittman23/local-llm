@@ -298,8 +298,12 @@ def validate_definition(definition: Mapping[str, Any]) -> dict[str, Any]:
     return checked
 
 
-#: Flags the launcher sets for an embedding model itself.
-_EMBEDDING_FLAGS = ('--embedding', '--embeddings', '--pooling', '--embd-normalize', '--device', '-dev')
+#: Flags the launcher sets for an embedding model itself. Of a repeated option the last wins, so
+#: one in the extra arguments could put the model on the network or the GPU.
+_EMBEDDING_FLAGS = (
+    *('--embedding', '--embeddings', '--pooling', '--embd-normalize', '--host', '--port'),
+    *('--device', '-dev', '-ngl', '--gpu-layers', '--n-gpu-layers'),
+)
 
 
 def _check_embedding(definition: Mapping[str, Any]) -> None:
@@ -311,9 +315,12 @@ def _check_embedding(definition: Mapping[str, Any]) -> None:
             raise ProfileError(f'{field} does not apply to an embedding model; leave it empty')
     if any(arg.split('=', 1)[0] in _EMBEDDING_FLAGS for arg in definition['extra']):
         raise ProfileError('the embedding flags are set by the launcher; they do not belong in the extra arguments')
-    ubatch = definition.get('ubatch') or DEFAULT_UBATCH
-    if definition['pooling'] != 'last' and ubatch < definition['ctx']:
-        raise ProfileError('mean and cls pooling need the whole text in one batch: set ubatch to at least ctx')
+    if definition['ngl'] != 0:
+        raise ProfileError('an embedding model runs on the CPU, beside the chat model: set ngl to 0')
+    # llama.cpp lowers ubatch to batch.
+    one_go = min(definition.get('batch') or DEFAULT_BATCH, definition.get('ubatch') or DEFAULT_UBATCH)
+    if definition['pooling'] != 'last' and one_go < definition['ctx']:
+        raise ProfileError('mean and cls pooling need the whole text at once: set batch and ubatch to at least ctx')
 
 
 def check_kind(kind: str, definition: Mapping[str, Any]) -> None:
