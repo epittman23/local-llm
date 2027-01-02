@@ -554,7 +554,9 @@ surface (see `docs/history/migration-plan.md`'s Phases 3-11).
   answers), `/watch`, `/s/:id`), which are top-level siblings because they
   must render without a session. `benchmarks/`
   holds the Overview (`OverviewPage.tsx`) and the six pages under Run, Tune
-  and Results; the Server page at `/server` (`ServerPage.tsx`, with
+  and Results (Run is `RunPage.tsx`, with `answering.ts`, what answers a run and
+  what holds it; `useTestsJob.ts` and `JobProgress.tsx`, the running job; and
+  `DatasetsPanel.tsx`); the Server page at `/server` (`ServerPage.tsx`, with
   `ChatModelPanel.tsx`, `LivePanel.tsx` and `EmbeddingPanel.tsx`, whose shared
   parts are in `serverParts.tsx`); the admin/feature-flag gate of both, and
   their shared pieces: `BenchmarksLayout.tsx` (the tabs, the strip of pages

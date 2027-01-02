@@ -618,7 +618,7 @@ export function ChatModelPanel() {
 					<Fact label="Used by">
 						{served?.used_by ? (
 							<Link
-								to={routePaths.benchmarksTests}
+								to={routePaths.benchmarksRun}
 								className="text-brand inline-flex min-h-6 items-center underline-offset-4 hover:underline pointer-coarse:min-h-11"
 							>
 								{served.used_by === 'item' ? 'A single test item' : 'A test run'}

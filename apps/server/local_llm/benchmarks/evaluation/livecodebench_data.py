@@ -117,7 +117,7 @@ def read_items(adapter: dict, base: Path | None = None) -> list[dict]:
     have = present(adapter, base)
     if not have:
         raise DatasetError(
-            f'{adapter["id"]} is not downloaded yet: fetch an increment from the Tests page (Datasets, Fetch)'
+            f'{adapter["id"]} is not downloaded yet: fetch an increment from the Run page (Datasets, Fetch)'
         )
     out: list[dict] = []
     for inc in increments(adapter):

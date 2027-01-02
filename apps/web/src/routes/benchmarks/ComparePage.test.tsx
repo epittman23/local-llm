@@ -433,7 +433,7 @@ describe('ComparePage', () => {
 		vi.mocked(api.getCompare).mockResolvedValue({ rows: [], blocks: [], notes: [] } as never);
 		const { unmount } = renderPage();
 		expect(await screen.findByText('No results to compare yet')).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Open Tests' })).toHaveAttribute('href', '/benchmarks/tests');
+		expect(screen.getByRole('link', { name: 'Open Run' })).toHaveAttribute('href', '/benchmarks/run');
 		unmount();
 		renderPage('/benchmarks/compare?tier=smoke');
 		fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));

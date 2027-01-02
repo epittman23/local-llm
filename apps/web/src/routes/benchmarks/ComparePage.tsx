@@ -181,10 +181,10 @@ export function ComparePage() {
 			return (
 				<ListEmptyState
 					title="No results to compare yet"
-					description="Compare reads the results of runs from the Tests page, grouped by configuration."
+					description="Compare reads the results of test runs, grouped by configuration."
 					action={
 						<Button variant="outline" size="sm" asChild>
-							<Link to={routePaths.benchmarksTests}>Open Tests</Link>
+							<Link to={routePaths.benchmarksRun}>Open Run</Link>
 						</Button>
 					}
 					filtered={tier !== ALL_TIER}

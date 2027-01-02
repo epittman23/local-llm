@@ -474,9 +474,6 @@
 		"apps/web/src/routes/automations/automationModel.test.ts": {
 			"lint/suspicious/noExplicitAny": 2
 		},
-		"apps/web/src/routes/benchmarks/TestsPage.tsx": {
-			"lint/suspicious/noArrayIndexKey": 2
-		},
 		"apps/web/src/routes/benchmarks/TunePage.tsx": {
 			"lint/security/noDangerouslySetInnerHtml": 1,
 			"lint/suspicious/noArrayIndexKey": 1

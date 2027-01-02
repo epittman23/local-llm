@@ -375,7 +375,7 @@ describe('ChatModelPanel', () => {
 		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
 		vi.mocked(api.streamServe).mockResolvedValue(stream([]));
 		renderPage();
-		expect((await screen.findByRole('link', { name: 'A test run' })).getAttribute('href')).toBe('/benchmarks/tests');
+		expect((await screen.findByRole('link', { name: 'A test run' })).getAttribute('href')).toBe('/benchmarks/run');
 		fireEvent.click(screen.getByRole('button', { name: 'Stop model' }));
 		const dialog = await screen.findByRole('alertdialog', { name: 'Stop qwen38?' });
 		expect(dialog.textContent).toContain('This ends the test run it is answering.');

@@ -23,7 +23,7 @@ export function Panel({
 			className="bg-surface-1 flex min-w-0 flex-col gap-4 rounded-panel border p-4"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-				<div className="flex min-w-0 flex-col gap-0.5">
+				<div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
 					<h2 id={`${id}-heading`} className="text-title font-title tracking-tight">
 						{title}
 					</h2>

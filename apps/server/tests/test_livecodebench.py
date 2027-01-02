@@ -811,4 +811,4 @@ def test_resuming_a_windowed_run_for_another_benchmark_is_not_refused(monkeypatc
     _resume_patches(monkeypatch, row, {'livecodebench': {'2025-01-05..'}})
     monkeypatch.setattr(runner.BenchmarkSuiteExclusions, 'record_exclusions', stop)
     with pytest.raises(RuntimeError, match='reached'):
-        asyncio.run(runner.prepare_suite(None, suite_name='smoke', resume=True, benchmark='mbppplus'))
+        asyncio.run(runner.prepare_suite(None, suite_name='smoke', resume=True, benchmarks=['mbppplus']))

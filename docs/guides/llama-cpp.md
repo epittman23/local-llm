@@ -268,7 +268,7 @@ no separate draft model is needed: the weights carry
 `qwen35.nextn_predict_layers = 1` and `blk.64.nextn.*` tensors, and `-ot`
 already keeps that block on the GPU. A draft depth of 2 is deliberately
 conservative — rejected drafts cost real compute on a model this CPU-bound.
-The Benchmarks section's Tests page reports `draft_n` and `draft_n_accepted`
+The Benchmarks section's Run page reports `draft_n` and `draft_n_accepted`
 in its timings, which is the acceptance rate to judge it by. The Serve
 page's `spec` override field turns it off for an A/B (empty replaces the
 profile's flags with none) or replaces them with a different set entirely —

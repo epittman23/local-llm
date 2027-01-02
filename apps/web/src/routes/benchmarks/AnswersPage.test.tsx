@@ -154,7 +154,7 @@ describe('AnswersPage', () => {
 		vi.mocked(api.getAnswerRuns).mockResolvedValue({ runs: [] });
 		renderPage();
 		expect(await screen.findByText('No runs yet')).toBeInTheDocument();
-		expect(screen.getByRole('link', { name: 'Open Tests' }).getAttribute('href')).toBe('/benchmarks/tests');
+		expect(screen.getByRole('link', { name: 'Open Run' }).getAttribute('href')).toBe('/benchmarks/run');
 	});
 
 	it('says when a filter leaves nothing, and a failed answer in place', async () => {

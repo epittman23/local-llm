@@ -656,6 +656,7 @@ async def run_items(
     ctx: dict,
     *,
     results: list[dict] | None = None,
+    on_ask: RecordCallback = None,
     on_record: RecordCallback = None,
     should_stop: StopCallback = None,
 ) -> list[dict]:
@@ -673,6 +674,8 @@ async def run_items(
     what was measured before it, and a return value would have been lost with
     the stack.
 
+    on_ask fires with each row just before its item is asked.
+
     on_record fires with each record as it lands (a live progress push, or a
     tuner watching for a mid-visit throughput collapse); should_stop is
     awaited/called before each item and ends the loop cleanly when it answers
@@ -686,6 +689,8 @@ async def run_items(
     for row in rows:
         if should_stop is not None and await _maybe_await(should_stop()):
             break
+        if on_ask is not None:
+            await _maybe_await(on_ask(row))
         record = await run_item(session, row, ctx)
         results.append(record)
         if on_record is not None:
@@ -792,7 +797,7 @@ async def context(
 
 def _select(
     suite_name: str,
-    benchmark: str | None,
+    benchmarks: list[str] | None,
     item_slice: str | None,
     window: tuple | None = None,
     notes: list[str] | None = None,
@@ -806,7 +811,7 @@ def _select(
     """
     adapters = load_adapters()
     suite = _guard(load_suite, suite_name)
-    selected, skipped = _guard(build_suite, suite, adapters, only=benchmark, window=window, notes=notes)
+    selected, skipped = _guard(build_suite, suite, adapters, only=benchmarks, window=window, notes=notes)
     if not selected:
         raise SuiteLoadError(f"suite '{suite_name}' selected no items")
 
@@ -847,7 +852,7 @@ async def prepare_suite(
     *,
     suite_name: str,
     profile_name: str | None = None,
-    benchmark: str | None = None,
+    benchmarks: list[str] | None = None,
     item_slice: str | None = None,
     system_name: str | None = None,
     resume: bool = False,
@@ -861,6 +866,8 @@ async def prepare_suite(
 ) -> tuple[dict, list[dict], list[dict]]:
     """Resolve a suite into (ctx, todo, skipped). No items are run.
 
+    `benchmarks` keeps the tier to those named; None is all of them.
+
     `window` is the release-date window a windowed benchmark draws from
     (livecodebench_data.parse_window()). ctx['notes'] says what the
     selection left out or shrank because of it.
@@ -873,7 +880,7 @@ async def prepare_suite(
     about what a tier actually contains.
     """
     notes: list[str] = []
-    suite, selected, skipped = await asyncio.to_thread(_select, suite_name, benchmark, item_slice, window, notes)
+    suite, selected, skipped = await asyncio.to_thread(_select, suite_name, benchmarks, item_slice, window, notes)
 
     ctx = await context(
         session,

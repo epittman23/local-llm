@@ -19,7 +19,7 @@ import { OverviewPage } from '@/routes/benchmarks/OverviewPage';
 import { PrescreenPage } from '@/routes/benchmarks/PrescreenPage';
 import { ReportPage } from '@/routes/benchmarks/ReportPage';
 import { ServerPage, ToServerPage } from '@/routes/benchmarks/ServerPage';
-import { TestsPage } from '@/routes/benchmarks/TestsPage';
+import { RunPage, ToRunPage } from '@/routes/benchmarks/RunPage';
 import { TunePage } from '@/routes/benchmarks/TunePage';
 import { CalendarPage } from '@/routes/calendar/CalendarPage';
 import { ChannelPage } from '@/routes/channels/ChannelPage';
@@ -190,7 +190,8 @@ const router = createBrowserRouter(
 							handle: folds,
 							children: [
 								{ index: true, element: <OverviewPage />, handle: layout('Benchmarks') },
-								{ path: routePaths.benchmarksTests, element: <TestsPage />, handle: layout('Tests') },
+								{ path: routePaths.benchmarksRun, element: <RunPage />, handle: layout('Run') },
+								{ path: routePaths.benchmarksTests, element: <ToRunPage />, handle: layout('Run') },
 								{ path: routePaths.benchmarksCompare, element: <ComparePage />, handle: layout('Compare') },
 								{ path: routePaths.benchmarksAnswers, element: <AnswersPage />, handle: layout('Answers') },
 								{ path: routePaths.benchmarksReport, element: <ReportPage />, handle: layout('Report') },

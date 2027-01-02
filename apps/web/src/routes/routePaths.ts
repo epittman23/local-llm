@@ -40,6 +40,8 @@ export const routePaths = {
 	// Both are the Server page now; they redirect to it with their query kept.
 	benchmarksServe: '/benchmarks/serve',
 	benchmarksLive: '/benchmarks/live',
+	benchmarksRun: '/benchmarks/run',
+	/** The Run page's address until 2027-01-02, which redirects to it. */
 	benchmarksTests: '/benchmarks/tests',
 	benchmarksCompare: '/benchmarks/compare',
 	benchmarksAnswers: '/benchmarks/answers',

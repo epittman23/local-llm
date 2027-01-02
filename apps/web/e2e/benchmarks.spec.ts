@@ -308,16 +308,20 @@ test('Tests runs a suite and streams per-item outcomes to completion', async ({ 
 		return route.fulfill({ status: 200, contentType: 'text/event-stream', body });
 	});
 
-	await page.goto('/benchmarks/tests');
+	await page.goto('/benchmarks/run?as=bare');
 
 	await expect(page.getByRole('heading', { name: 'Tests' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Run', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Run smoke' }).click();
 
-	await expect(page.getByText('20260101T000000Z-abc123')).toBeVisible();
-	await expect(page.getByText('HumanEval/0')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open in Answers' })).toHaveAttribute(
+		'href',
+		'/benchmarks/answers?run=20260101T000000Z-abc123'
+	);
+	await expect(page.getByText('HumanEval/0', { exact: true })).toBeVisible();
 	await expect(page.getByText('HumanEval/1')).toBeVisible();
 	await expect(page.getByText('AssertionError')).toBeVisible();
-	await expect(page.getByText('Final: 1 of 2 passed (50%)')).toBeVisible();
+	await expect(page.getByText(/2 of 2 items · 1 of 2 passed \(50%\)/)).toBeVisible();
 });
 
 // The Tests page's dataset actions (#141): each POSTs, then follows the one Tests stream.
@@ -389,8 +393,9 @@ test('Fetch on a vendored dataset says it is in the repository', async ({ page }
 		],
 		{ fetched: true }
 	);
-	await page.goto('/benchmarks/tests');
-	const panel = page.getByRole('region', { name: 'Datasets' });
+	await page.goto('/benchmarks/run?as=bare');
+	const panel = page.getByRole('region', { name: 'Datasets', exact: true });
+	await panel.getByRole('button', { name: /^Datasets/ }).click();
 	await panel.getByRole('button', { name: 'Fetch datasets', exact: true }).click();
 	await expect(
 		page.getByText('humanevalplus: in the repository, verified, 164 items, revision v0.1.10@42526ec0e7d5')
@@ -403,13 +408,14 @@ test('Tests fetches the datasets and shows what was downloaded', async ({ page }
 		{ type: 'dataset', benchmark: 'humanevalplus', n_items: 164, revision: '463c980b59e8', fetched: true },
 		{ type: 'done', cancelled: false }
 	]);
-	await page.goto('/benchmarks/tests');
-	const panel = page.getByRole('region', { name: 'Datasets' });
+	await page.goto('/benchmarks/run?as=bare');
+	const panel = page.getByRole('region', { name: 'Datasets', exact: true });
+	await panel.getByRole('button', { name: /^Datasets/ }).click();
 	// At this width the datasets are a table; the stacked blocks are for a narrow screen (DAT-6).
 	const table = panel.getByRole('region', { name: 'Dataset status' });
 	await expect(table.getByText('Not fetched')).toBeVisible();
 	// Nothing to check before anything is fetched.
-	await expect(panel.getByRole('button', { name: 'Selfcheck' })).toBeDisabled();
+	await expect(panel.getByRole('button', { name: 'Check reference solutions' })).toBeDisabled();
 	await panel.getByRole('button', { name: 'Fetch datasets', exact: true }).click();
 	await expect(page.getByText('humanevalplus: fetched, 164 items, revision 463c980b59e8')).toBeVisible();
 	expect(seen.body).toEqual({});
@@ -419,7 +425,8 @@ test('Tests fetches the datasets and shows what was downloaded', async ({ page }
 
 test('Tests force-refetches only after confirming', async ({ page }) => {
 	const seen = await mockTestsJob(page, 'fetch', [{ type: 'done', cancelled: false }]);
-	await page.goto('/benchmarks/tests');
+	await page.goto('/benchmarks/run?as=bare');
+	await page.getByRole('button', { name: /^Datasets/ }).click();
 	await page.getByRole('button', { name: 'Refetch datasets' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Refetch datasets' }).click();
 	await expect.poll(() => seen.body).toEqual({ force: true });
@@ -456,8 +463,9 @@ test('Tests selfcheck streams each reference solution and reports the calibratio
 		],
 		{ fetched: true }
 	);
-	await page.goto('/benchmarks/tests');
-	await page.getByRole('button', { name: 'Selfcheck' }).click();
+	await page.goto('/benchmarks/run?as=bare');
+	await page.getByRole('button', { name: /^Datasets/ }).click();
+	await page.getByRole('button', { name: 'Check reference solutions' }).click();
 	await expect(page.getByText('HumanEval/1')).toBeVisible();
 	await expect(page.getByText('ImportError')).toBeVisible();
 	await expect(page.getByText('humanevalplus: calibrated, 1/2 gradeable here')).toBeVisible();
@@ -480,11 +488,11 @@ test('Tests runs one item and shows its answer without recording it', async ({ p
 		},
 		{ type: 'done', cancelled: false }
 	]);
-	await page.goto('/benchmarks/tests');
-	const form = page.getByRole('region', { name: 'Run one item' });
+	await page.goto('/benchmarks/run?as=bare');
+	const form = page.getByRole('region', { name: 'One item' });
 	await expect(form.getByRole('button', { name: 'Run item' })).toBeDisabled();
 	await form.getByRole('combobox', { name: 'Item benchmark' }).click();
-	await page.getByRole('option', { name: 'mbppplus' }).click();
+	await page.getByRole('option', { name: 'MBPP+' }).click();
 	await form.getByLabel('Item id').fill('2');
 	await form.getByRole('button', { name: 'Run item' }).click();
 	const card = page.getByTestId('item-result');
@@ -494,7 +502,7 @@ test('Tests runs one item and shows its answer without recording it', async ({ p
 	await expect(card).toContainText('def neg(a):');
 	await expect(card).toContainText('2.3 s');
 	// The form's time limit per item, 15 minutes by default, goes with the item in seconds.
-	expect(seen.body).toEqual({ benchmark: 'mbppplus', item_id: '2', time_limit_s: 900 });
+	expect(seen.body).toEqual({ benchmark: 'mbppplus', item_id: '2', target: 'local', time_limit_s: 900 });
 });
 
 const compareOptions = { tiers: ['smoke'], benchmarks: ['ds1000'], systems: [] };
@@ -1124,7 +1132,7 @@ test('Tests Run settles while the run is still streaming', async ({ page }) => {
 		route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ tiers: ['smoke'], benchmarks: [], systems: [] })
+			body: JSON.stringify({ tiers: ['smoke'], benchmarks: ['humanevalplus'], systems: [] })
 		})
 	);
 	await page.route('**/api/v1/benchmarks/tests/run', (route) =>
@@ -1132,9 +1140,9 @@ test('Tests Run settles while the run is still streaming', async ({ page }) => {
 	);
 	await page.route('**/api/v1/benchmarks/tests/stream', () => {});
 
-	await page.goto('/benchmarks/tests');
+	await page.goto('/benchmarks/run?as=bare');
 	await page.getByRole('button', { name: 'Run smoke' }).click();
-	await expect(page.getByRole('button', { name: 'Cancel run' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Stop tests' })).toBeEnabled();
 	await expect(page.getByRole('button', { name: 'Starting…' })).toHaveCount(0);
 });
 
@@ -1150,8 +1158,8 @@ test('Tests names what is served and holds Run while nothing is', async ({ page 
 	await page.route('**/api/v1/benchmarks/live/', (route) =>
 		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ run: null }) })
 	);
-	await page.goto('/benchmarks/tests');
-	await expect(page.getByText('Nothing is being served')).toBeVisible();
+	await page.goto('/benchmarks/run?as=bare');
+	await expect(page.getByText('No local model is served', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Run smoke' })).toBeDisabled();
 
 	await page.route('**/api/v1/benchmarks/serve/check', (route) =>
@@ -1161,9 +1169,10 @@ test('Tests names what is served and holds Run while nothing is', async ({ page 
 			body: JSON.stringify({ port: 8090, model: 'qwen3.8-27b', profile: 'qwen38', running: true })
 		})
 	);
-	await page.goto('/benchmarks/tests?tier=standard');
-	await expect(page.getByText('Serving qwen3.8-27b')).toBeVisible();
-	await expect(page.getByText('Tests run against this server · profile qwen38 · port 8090.')).toBeVisible();
+	// The page's old address, which bookmarks still hold.
+	await page.goto('/benchmarks/tests?as=bare&tier=standard');
+	await expect(page).toHaveURL(/\/benchmarks\/run\?as=bare&tier=standard$/);
+	await expect(page.getByText('qwen38, the served model')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Run standard' })).toBeEnabled();
 });
 

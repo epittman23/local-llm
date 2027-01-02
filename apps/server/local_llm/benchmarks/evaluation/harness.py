@@ -870,6 +870,10 @@ async def ask(hctx: dict, prompt: str) -> HarnessAnswer:
     out.stats = {
         'rounds': len(trace.requests),
         'code_runs': len(trace.code_runs_ms),
+        'tool_calls': sum(
+            isinstance(item, dict) and item.get('type') == 'function_call'
+            for item in (assistant or {}).get('output') or []
+        ),
         'code_ms': round(sum(trace.code_runs_ms)),
         # None, not 0, when the connection reported no usage.
         'output_tokens': usage.get('output_tokens', usage.get('completion_tokens')),

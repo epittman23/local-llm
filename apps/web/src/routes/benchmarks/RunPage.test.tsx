@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
-import { TestsPage } from './TestsPage';
+import { RunPage } from './RunPage';
 
 vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@/lib/apis/benchmarks')>();
@@ -58,14 +58,17 @@ const noJob = () =>
 const nextStream = (next: [Response, AbortController]) =>
 	vi.mocked(api.streamTestRun).mockResolvedValueOnce(noJob()).mockResolvedValueOnce(next);
 
-const renderPage = (url = '/benchmarks/tests') =>
+const renderPage = (url = '/benchmarks/run?as=bare') =>
 	render(
 		<MemoryRouter initialEntries={[url]}>
 			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-				<TestsPage />
+				<RunPage />
 			</QueryClientProvider>
 		</MemoryRouter>
 	);
+
+/** Datasets is folded at the foot of the page. */
+const openDatasets = async () => fireEvent.click(await screen.findByRole('button', { name: /^Datasets/ }));
 
 const serving = () => {
 	vi.mocked(api.checkServe).mockResolvedValue({
@@ -78,7 +81,7 @@ const serving = () => {
 	vi.mocked(api.getLive).mockResolvedValue({ run: { config_id: 'c98ef02c', model: 'qwen3.8-27b' } });
 };
 
-describe('TestsPage release-date window', () => {
+describe('RunPage release-date window', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
 		vi.mocked(api.streamTestRun)
@@ -104,7 +107,7 @@ describe('TestsPage release-date window', () => {
 	it('names every select by its visible label (#987)', async () => {
 		renderPage();
 		expect(await screen.findByRole('combobox', { name: 'Tier' })).toBeTruthy();
-		expect(screen.getByRole('combobox', { name: 'Benchmark' })).toBeTruthy();
+		expect(screen.getByRole('group', { name: 'Benchmarks' })).toBeTruthy();
 		expect(screen.getByRole('combobox', { name: 'System prompt' })).toBeTruthy();
 		expect(screen.getByRole('combobox', { name: 'Item benchmark' })).toBeTruthy();
 	});
@@ -124,10 +127,14 @@ describe('TestsPage release-date window', () => {
 			])
 		);
 		renderPage();
+		// Left out until it is asked for, and then it needs a date before anything can start.
+		expect(await screen.findByLabelText('DS-1000')).toBeChecked();
+		expect(screen.getByLabelText('LiveCodeBench')).not.toBeChecked();
+		fireEvent.click(screen.getByLabelText('LiveCodeBench'));
 		const from = await screen.findByLabelText('Window from');
-		expect(
-			screen.getByText(/Without a window, livecodebench is left out · fetched problems: 2025-01-04 to 2025-04-06/)
-		).toBeInTheDocument();
+		expect(screen.getByText('Fetched problems: 2025-01-04 to 2025-04-06.')).toBeInTheDocument();
+		expect(screen.getByText('LiveCodeBench needs a first date.')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeDisabled();
 
 		fireEvent.change(from, { target: { value: '2025-01-05' } });
 		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
@@ -135,6 +142,8 @@ describe('TestsPage release-date window', () => {
 		await waitFor(() =>
 			expect(api.startTestRun).toHaveBeenCalledWith('test-token', {
 				suite: 'smoke',
+				target: 'local',
+				benchmarks: ['ds1000', 'livecodebench'],
 				window_min: '2025-01-05',
 				time_limit_s: 900
 			})
@@ -144,12 +153,12 @@ describe('TestsPage release-date window', () => {
 	});
 
 	it('names the increment a window still needs, and refuses a window that ends first', async () => {
-		renderPage();
+		renderPage('/benchmarks/run?as=bare&benchmark=livecodebench');
 		const from = await screen.findByLabelText('Window from');
 		fireEvent.change(from, { target: { value: '2024-12-01' } });
-		expect(screen.getByText('This window needs test5.jsonl: fetch it first.')).toBeInTheDocument();
+		expect(screen.getByText('These dates need test5.jsonl: fetch it under Datasets first.')).toBeInTheDocument();
 
-		fireEvent.change(screen.getByLabelText('Window to'), { target: { value: '2024-11-01' } });
+		fireEvent.change(screen.getByLabelText(/Window to/), { target: { value: '2024-11-01' } });
 		expect(screen.getByText('The window ends before it starts.')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeDisabled();
 	});
@@ -157,6 +166,7 @@ describe('TestsPage release-date window', () => {
 	it('fetches the increments ticked', async () => {
 		nextStream(stream([{ type: 'done', cancelled: false }]));
 		renderPage();
+		await openDatasets();
 		const box = await screen.findByLabelText(/test5\.jsonl: 167 problems, 2024-09-22 to 2025-01-04, 532 MiB/);
 		fireEvent.click(box);
 		fireEvent.click(screen.getByRole('button', { name: 'Fetch 1 increment · 532 MiB' }));
@@ -167,7 +177,7 @@ describe('TestsPage release-date window', () => {
 	});
 });
 
-describe('TestsPage datasets and item result', () => {
+describe('RunPage datasets and item result', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
 		vi.mocked(api.streamTestRun)
@@ -216,6 +226,7 @@ describe('TestsPage datasets and item result', () => {
 			}
 		]);
 		renderPage();
+		await openDatasets();
 		const table = await screen.findByRole('region', { name: 'Dataset status' });
 		const stale = await within(table).findByText('the file changed since it was calibrated');
 		expect(stale.className).toContain('text-warning');
@@ -259,7 +270,7 @@ describe('TestsPage datasets and item result', () => {
 	});
 });
 
-describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #1048)', () => {
+describe('RunPage target, tiers, progress and datasets (#918, #938, #1047, #1048)', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
 		vi.mocked(api.streamTestRun)
@@ -309,25 +320,24 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		await waitFor(() =>
 			expect(api.startTestRun).toHaveBeenCalledWith('test-token', {
 				suite: 'standard',
-				benchmark: 'mbppplus',
+				target: 'local',
+				benchmarks: ['mbppplus'],
 				system: 'assistant',
 				time_limit_s: 900
 			})
 		);
 	});
 
-	it('names what is served, with its profile, configuration and port', async () => {
+	it('names the served model a bare run measures, and holds nothing', async () => {
 		serving();
 		renderPage();
-		expect(await screen.findByText('Serving qwen3.8-27b')).toBeInTheDocument();
-		const notice = screen.getByText(/Tests run against this server/);
-		expect(notice.textContent).toBe(
-			'Tests run against this server · profile qwen38 · configuration c98ef02c · port 8090.'
-		);
-		expect(screen.getByRole('link', { name: 'Open Server' }).getAttribute('href')).toBe('/server');
+		expect(await screen.findByText('qwen38, the served model')).toBeInTheDocument();
+		// The section's own line above the page links to Server; the page only does when something is in the way.
+		expect(screen.queryByRole('link', { name: 'Open Server' })).toBeNull();
+		expect(await screen.findByRole('button', { name: 'Run smoke' })).toBeEnabled();
 	});
 
-	it('says nothing is served and holds Run and Run item, but not Selfcheck', async () => {
+	it('says nothing is served and holds Run and Run item, but not the reference check', async () => {
 		vi.mocked(api.checkServe).mockResolvedValue({
 			port: 8090,
 			model: 'qwen3.8-27b',
@@ -337,17 +347,16 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		});
 		vi.mocked(api.getLive).mockResolvedValue({ run: null });
 		renderPage();
-		expect(await screen.findByText('Nothing is being served')).toBeInTheDocument();
-		const run = screen.getByRole('button', { name: 'Run smoke' });
+		expect(await screen.findByText('No local model is served')).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Open Server' }).getAttribute('href')).toBe('/server');
+		const run = await screen.findByRole('button', { name: 'Run smoke' });
 		expect(run).toBeDisabled();
-		expect(run.getAttribute('aria-describedby')).toBe('tests-run-reason');
+		expect(run).toHaveAccessibleDescription(/No local model is served/);
 		fireEvent.change(screen.getByLabelText('Item id'), { target: { value: 'HumanEval/1' } });
 		expect(screen.getByRole('button', { name: 'Run item' })).toBeDisabled();
-		expect(screen.getByRole('button', { name: 'Selfcheck' })).toBeEnabled();
-		// B-D11 holds Run only; the notice says why Selfcheck stays on.
-		expect(
-			screen.getByText(/Selfcheck, under Datasets, grades the reference solutions and needs no model/)
-		).toBeInTheDocument();
+		// B-D11 holds Run only: the reference check asks no model.
+		await openDatasets();
+		expect(screen.getByRole('button', { name: 'Check reference solutions' })).toBeEnabled();
 	});
 
 	it('shows a failure to start beside Run (FBK-1)', async () => {
@@ -363,9 +372,10 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		vi.mocked(api.runSelfcheck).mockResolvedValue({ started: true });
 		nextStream(stream([]));
 		renderPage();
+		await openDatasets();
 		const table = await screen.findByRole('region', { name: 'Dataset status' });
 		expect(await within(table).findByText('In the repository')).toBeInTheDocument();
-		fireEvent.click(within(table).getByRole('button', { name: 'Run selfcheck' }));
+		fireEvent.click(within(table).getByRole('button', { name: 'Check now' }));
 		await waitFor(() => expect(api.runSelfcheck).toHaveBeenCalled());
 	});
 
@@ -373,6 +383,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		serving();
 		nextStream(stream([]));
 		renderPage();
+		await openDatasets();
 		fireEvent.click(await screen.findByRole('button', { name: 'Refetch datasets' }));
 		expect(await screen.findByText('Refetch every dataset?')).toBeInTheDocument();
 		expect(api.fetchDatasets).not.toHaveBeenCalled();
@@ -415,14 +426,15 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
 		await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('2'));
 		expect(bar.getAttribute('aria-valuetext')).toBe('2 of 4 items');
-		// One pass rate, skipped items left out, in the progress line and the final line alike.
+		// One pass rate, skipped items left out.
 		expect(screen.getByText(/2 of 4 items · 1 of 2 passed \(50%\)/)).toBeInTheDocument();
-		expect(screen.getByText('Final: 1 of 2 passed (50%)')).toBeInTheDocument();
-		expect(screen.getByText('Cancelled')).toBeInTheDocument();
+		expect(screen.getByText('Stopped')).toBeInTheDocument();
+		// Ended, it stays above the forms, which are back.
+		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeEnabled();
 		expect(screen.getByRole('link', { name: 'Open in Answers' }).getAttribute('href')).toBe(
 			'/benchmarks/answers?run=smoke-1'
 		);
-		const log = screen.getByRole('region', { name: 'Item log' });
+		const log = screen.getByRole('region', { name: 'Latest answers' });
 		expect(log.textContent).toContain('assert add(2, 2) == 4');
 		expect(log.textContent).toContain('passed');
 		fireEvent.click(screen.getByLabelText('Show failures only'));
@@ -454,7 +466,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		);
 		renderPage();
 		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
-		const log = await screen.findByRole('region', { name: 'Item log' });
+		const log = await screen.findByRole('region', { name: 'Latest answers' });
 		await waitFor(() => expect(log.textContent).toContain('no answer'));
 		expect(log.textContent).toContain('wrong answer');
 		fireEvent.click(screen.getByLabelText('Show failures only'));
@@ -487,7 +499,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		);
 		renderPage();
 		fireEvent.click(await screen.findByRole('button', { name: 'Run smoke' }));
-		const log = await screen.findByRole('region', { name: 'Item log' });
+		const log = await screen.findByRole('region', { name: 'Latest answers' });
 		await waitFor(() => expect(log.textContent).toContain('out of context'));
 		expect(log.textContent).toContain('out of time');
 		fireEvent.click(screen.getByLabelText('Show failures only'));
@@ -504,7 +516,12 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		fireEvent.change(limit, { target: { value: '60' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Run smoke' }));
 		await waitFor(() =>
-			expect(api.startTestRun).toHaveBeenCalledWith('test-token', { suite: 'smoke', time_limit_s: 3600 })
+			expect(api.startTestRun).toHaveBeenCalledWith('test-token', {
+				suite: 'smoke',
+				target: 'local',
+				benchmarks: ['humanevalplus', 'mbppplus'],
+				time_limit_s: 3600
+			})
 		);
 	});
 
@@ -522,6 +539,7 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 			expect(api.runOneItem).toHaveBeenCalledWith('test-token', {
 				benchmark: 'humanevalplus',
 				item_id: 'HumanEval/0',
+				target: 'local',
 				time_limit_s: 300
 			})
 		);
@@ -571,18 +589,18 @@ describe('TestsPage target, tiers, progress and datasets (#918, #938, #1047, #10
 		await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('4'));
 		expect(bar.getAttribute('aria-valuetext')).toBe('4 of 4 items');
 		expect(screen.getByText(/4 of 4 items · 2 of 3 passed \(67%\) · 1 skipped, not counted/)).toBeInTheDocument();
-		expect(screen.getByText('Final: 2 of 3 passed (67%)')).toBeInTheDocument();
-		// Every row its own number, the skipped one included.
-		const log = screen.getByRole('region', { name: 'Item log' });
-		const numbers = [...log.querySelectorAll('.tabular-nums')].map((el) => el.textContent);
-		expect(numbers).toEqual(['1', '2', '3', '4']);
+		expect(screen.getByText('Finished')).toBeInTheDocument();
+		// Newest first, and every row its own number, the skipped one included.
+		const log = screen.getByRole('region', { name: 'Latest answers' });
+		const numbers = () => [...log.querySelectorAll('tbody td:first-child')].map((el) => el.textContent);
+		expect(numbers()).toEqual(['4', '3', '2', '1']);
 		// Failures only keeps each failure's own number.
 		fireEvent.click(screen.getByLabelText('Show failures only'));
-		expect([...log.querySelectorAll('.tabular-nums')].map((el) => el.textContent)).toEqual(['3']);
+		expect(numbers()).toEqual(['3']);
 	});
 });
 
-describe('TestsPage picks the job back up when it is opened again', () => {
+describe('RunPage picks the job back up when it is opened again', () => {
 	const job = { type: 'job', job: 'run', started_at: Date.now() - 65_000 };
 	const start = { type: 'start', suite_run_id: 'smoke-1', total: 4, skipped: 0 };
 	const item = {
@@ -618,11 +636,19 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 			.mockResolvedValueOnce(openStream([job, start, item]))
 			.mockResolvedValueOnce(openStream([job, start, item]));
 		render(
-			<MemoryRouter initialEntries={['/benchmarks/tests']}>
+			<MemoryRouter initialEntries={['/benchmarks/run?as=bare']}>
 				<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 					<Routes>
-						<Route path="/benchmarks/tests" element={<TestsPage />} />
-						<Route path="/server" element={<Link to="/benchmarks/tests">Back to Tests</Link>} />
+						<Route
+							path="/benchmarks/run"
+							element={
+								<>
+									<Link to="/server">Leave</Link>
+									<RunPage />
+								</>
+							}
+						/>
+						<Route path="/server" element={<Link to="/benchmarks/run?as=bare">Back to Run</Link>} />
 					</Routes>
 				</QueryClientProvider>
 			</MemoryRouter>
@@ -632,15 +658,15 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 			expect(screen.getByRole('progressbar', { name: 'Run progress' }).getAttribute('aria-valuenow')).toBe('1')
 		);
 
-		fireEvent.click(screen.getByRole('link', { name: 'Open Server' }));
-		fireEvent.click(await screen.findByRole('link', { name: 'Back to Tests' }));
+		fireEvent.click(screen.getByRole('link', { name: 'Leave' }));
+		fireEvent.click(await screen.findByRole('link', { name: 'Back to Run' }));
 
 		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
 		expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 items');
-		expect(screen.getByRole('region', { name: 'Item log' }).textContent).toContain('HumanEval/0');
-		// Still running: Run waits, Cancel is on, and the elapsed time counts from the job's start, not from coming back.
-		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeDisabled();
-		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeEnabled();
+		expect(screen.getByRole('region', { name: 'Latest answers' }).textContent).toContain('HumanEval/0');
+		// Still running: the run takes the place of the forms, Stop is on, and the elapsed time counts from the job's start, not from coming back.
+		expect(screen.queryByRole('button', { name: 'Run smoke' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Stop tests' })).toBeEnabled();
 		expect(screen.getByText(/1 min \d+ s elapsed/)).toBeInTheDocument();
 		expect(api.streamTestRun).toHaveBeenCalledTimes(3);
 	});
@@ -665,13 +691,12 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		);
 		renderPage();
 		// The job header says it was a selfcheck, so the page labels it as one.
-		const bar = await screen.findByRole('progressbar', { name: 'Selfcheck progress' });
+		const bar = await screen.findByRole('progressbar', { name: 'Self-check progress' });
 		expect(bar.getAttribute('aria-valuetext')).toBe('1 of 1 items');
-		expect(screen.getByRole('heading', { name: 'Done' })).toBeInTheDocument();
 		expect(screen.getByText(/1 of 1 reference solutions pass/)).toBeInTheDocument();
 		expect(screen.getByText(/1 min 30 s elapsed/)).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeDisabled();
-		expect(screen.getByRole('button', { name: 'Run smoke' })).toBeEnabled();
+		expect(screen.queryByRole('button', { name: /^Stop/ })).toBeNull();
+		expect(await screen.findByRole('button', { name: 'Run smoke' })).toBeEnabled();
 	});
 
 	it('keeps the job it opened on out of a run started before that replay arrived', async () => {
@@ -701,11 +726,11 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 			])
 		);
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(screen.queryByRole('progressbar', { name: 'Selfcheck progress' })).toBeNull();
+		expect(screen.queryByRole('progressbar', { name: 'Self-check progress' })).toBeNull();
 		answerRun({ started: true });
 		const bar = await screen.findByRole('progressbar', { name: 'Run progress' });
 		await waitFor(() => expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 items'));
-		expect(screen.getByRole('region', { name: 'Item log' }).textContent).not.toContain('Mbpp/2');
+		expect(screen.getByRole('region', { name: 'Latest answers' }).textContent).not.toContain('Mbpp/2');
 	});
 
 	it('stays empty and idle when no job has run', async () => {
@@ -713,11 +738,11 @@ describe('TestsPage picks the job back up when it is opened again', () => {
 		expect(await screen.findByRole('button', { name: 'Run smoke' })).toBeEnabled();
 		await waitFor(() => expect(api.streamTestRun).toHaveBeenCalledTimes(1));
 		expect(screen.queryByRole('progressbar', { name: 'Run progress' })).toBeNull();
-		expect(screen.getByRole('button', { name: 'Cancel run' })).toBeDisabled();
+		expect(screen.queryByRole('button', { name: /^Stop/ })).toBeNull();
 	});
 });
 
-describe('TestsPage selfcheck progress', () => {
+describe('RunPage selfcheck progress', () => {
 	beforeEach(() => {
 		useAuthStore.setState({ token: 'test-token' });
 		vi.mocked(api.streamTestRun)
@@ -761,11 +786,11 @@ describe('TestsPage selfcheck progress', () => {
 			])
 		);
 		renderPage();
-		const bar = await screen.findByRole('progressbar', { name: 'Selfcheck progress' });
+		const bar = await screen.findByRole('progressbar', { name: 'Self-check progress' });
 		await waitFor(() => expect(bar.getAttribute('aria-valuetext')).toBe('4 of 5 items'));
 		expect(bar.getAttribute('aria-valuemax')).toBe('5');
 		expect(screen.getByText(/4 of 5 items · 4 of 4 reference solutions pass/)).toBeInTheDocument();
 		// A selfcheck records no suite run, so there is nothing to open in Answers.
-		expect(screen.queryByText(/Suite run/)).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Open in Answers' })).toBeNull();
 	});
 });

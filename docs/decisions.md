@@ -7,6 +7,14 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-02** (the Run page): **Tests becomes the Run page, and a run answers
+  as a chat unless the bare model is chosen** (phase 11 of
+  [the plan](plans/benchmarks.md)). The owner uses models through the app's chats, so that is
+  what a test should measure first; the bare model stays one choice away, and Tune
+  and Pre-screen still use it. Through the API a run without `harness_model` is
+  still bare. Where a chat runs follows from its model entry. The
+  page never picks a cloud entry by itself and asks before a cloud tier run, because
+  every answer is paid for and leaves this machine.
 - **2027-01-02** (project board): **Agents keep the owner's GitHub Project in
   step with the issues.** On 2026-12-18 the board was left to the owner, since
   a session could reach only repository endpoints. The project's own auto-add

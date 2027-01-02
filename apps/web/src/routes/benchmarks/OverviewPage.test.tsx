@@ -90,7 +90,7 @@ describe('Overview: what is running', () => {
 		renderPage();
 		const now = await screen.findByRole('region', { name: 'Now' });
 		await waitFor(() => expect(now).toHaveTextContent(/The last to finish was pre-screen on ling3, 2023-11-1/));
-		expect(screen.getAllByRole('link', { name: 'Set up a run' })[0]).toHaveAttribute('href', '/benchmarks/tests');
+		expect(screen.getAllByRole('link', { name: 'Set up a run' })[0]).toHaveAttribute('href', '/benchmarks/run');
 	});
 
 	it('shows a running test, how far it is and what it graded', async () => {
@@ -119,7 +119,7 @@ describe('Overview: what is running', () => {
 				.getAllByRole('listitem')
 				.map((li) => li.textContent)
 		).toEqual(['passed7', 'error3']);
-		expect(screen.getByRole('link', { name: 'Open the running job' })).toHaveAttribute('href', '/benchmarks/tests');
+		expect(screen.getByRole('link', { name: 'Open the running job' })).toHaveAttribute('href', '/benchmarks/run');
 	});
 
 	it('gives no time left before the first item is graded', async () => {

@@ -53,9 +53,9 @@ of the app rather than a separate process or port. See the sections
 below for the harnesses themselves. `/benchmarks` opens on the Overview.
 Since 2027-01-01 the section has four tabs in three groups (Overview | Run,
 Tune | Results). Tune and Results each still hold several pages, listed
-in a second strip (Pre-screen, Tune sweep; Compare, Answers, Report; Run is
-Tests alone), at the addresses they had, until each is rebuilt as one
-page ([the plan](../plans/benchmarks.md), phases 11 to 13). A line above every
+in a second strip (Pre-screen, Tune sweep; Compare, Answers, Report), at the
+addresses they had, until each is rebuilt as one page
+([the plan](../plans/benchmarks.md), phases 12 and 13). A line above every
 page says what is served, or which run is being recorded, and links to the
 [Server page](#the-server-page). A chip beside the tabs names the running job (a pre-screen, a tune
 sweep, a Tests job with how many items it has graded, a retrieval job) and
@@ -91,23 +91,34 @@ another process, such as a second backend on the same database):
   sweep is one entry, not one per candidate, and so is a retrieval start,
   whatever number of setups it scored. Neither list is polled: both are read
   again when a job ends.
-- **Tests** (`/benchmarks/tests`) runs a tier and streams one structured
-  event per graded item over SSE — in-process, not by shelling out to a
-  `lllm-test` that no longer exists, so cancelling mid-run stops the loop
-  directly rather than sending a signal to a subprocess; every item is still
-  its own committed transaction, so the run is exactly as resumable either
-  way. Tests opens on `smoke` (tiers listed smoke, standard, full) and names
-  the tier on Run. A notice at the top says what a run will measure: the
-  served model, its profile, the configuration Live is recording and the
-  port, with a link to Server. When nothing is served it says so, and
-  Run and Run item are held until a profile is started on Server; Selfcheck
-  needs no model. The page knows a server only through the Server page's check and
+- **Run** (`/benchmarks/run`; `/benchmarks/tests` redirects there) gives a model
+  a tier of test items, or one item. *What answers* is chosen once for both.
+  **Chat**, the default, answers through a Workspace model entry, as
+  [harness mode](#through-the-app-harness-mode) describes, and where it runs
+  follows from the entry: an entry on the local `llama-server` runs on this
+  machine, any other on its own connection, which is paid for. The page opens on
+  an entry for the model being served, or else on a local one, never on a cloud
+  one, and a cloud tier run asks before it starts. **Bare model** sends the items
+  straight to the served model, with or without a system prompt. When the model
+  a run needs is not served, the page names it, holds both Run buttons and links
+  to Server with its profile chosen; fetching and checking datasets need no
+  model. The page knows a server only through the Server page's check and
   recorded run, so a `llama-server` started outside the app, which
-  neither sees, keeps Run held too (an owner decision of 2026-11-16: start
-  it from Server). A running suite shows a progress bar, items done of the
-  total, the pass rate, skips, elapsed time and an estimate of the time
-  left, and links its suite run to Answers. The server keeps each Tests
-  job's events (a run, fetch, selfcheck or one item) until the next job
+  neither sees, keeps a local run held too (an owner decision of 2026-11-16:
+  start it from Server). If that check itself fails, the page says so and
+  leaves the refusal to the server.
+  *Tests* takes a tier (smoke, standard, full), a time limit per item, any of
+  the tier's benchmarks and, under Advanced, a slice, LiveCodeBench's dates and
+  resuming. *One item* is answered on the page and not recorded.
+  While a run goes on, its progress takes the place of the forms: items done of
+  the total, the pass rate, elapsed time and an estimate of the time left, the
+  item being answered, the outcomes so far and the latest answers, with a link
+  to the run in Answers. A reload shows the same, since the job itself says what
+  it was asked. *Datasets* is folded at the foot.
+  A job runs in-process and streams one structured event per graded item over
+  SSE, so stopping it stops the loop directly, and every item is its own
+  committed transaction, so a stopped run can be resumed. The server keeps each
+  job's events (a run, fetch, reference check or one item) until the next job
   starts, and `GET /tests/stream` replays them from the start to every
   reader before following the job live. So leaving the page and coming
   back, reloading it or opening a second tab picks the running job up
@@ -216,7 +227,7 @@ records throughput, GPU behaviour and per-request timings in detail, but until
 answered *correctly* — which is the question that decides whether local
 inference can replace OpenRouter.
 
-The Benchmarks section's Tests page now runs items from published benchmarks,
+The Benchmarks section's Run page now runs items from published benchmarks,
 grades them with each benchmark's own test code, and records the result
 beside the serving telemetry.
 
@@ -247,12 +258,13 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 
 | Page / action | What it does |
 | --- | --- |
-| Tests → run one item | Ask and grade one item against what is being served, with the run's system prompt, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, an item the adapter names to leave out, or a reference solution that fails here) |
-| Tests → run a tier | A whole `smoke`/`standard`/`full` tier. A benchmark filter restricts it, a resume action continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
-| Tests → system prompt | Send the selected system prompt with every item of that run — see below |
-| Tests → Datasets panel | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
-| Tests → Fetch / Force refetch | A vendored dataset (every one but LiveCodeBench) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Force refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
-| Tests → Selfcheck | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
+| Run → One item | Ask and grade one item, answered as chosen under What answers, and show the outcome and the answer. Pick a benchmark and an item id (e.g. `HumanEval/0`). Stop ends it at once. **Not recorded**: a one-item run would land in every comparison that spans tiers. It says when a suite here would leave the item out (the library filter, an item the adapter names to leave out, or a reference solution that fails here) |
+| Run → Tests | A whole `smoke`/`standard`/`full` tier. Any of its benchmarks can be left out, and Resume the previous run continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
+| Run → What answers | Chat, through a Workspace model entry ([harness mode](#through-the-app-harness-mode)), or Bare model |
+| Run → Bare model → System prompt | Send the selected system prompt with every item of that run — see below |
+| Run → Datasets | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
+| Run → Datasets → Fetch datasets / Refetch datasets | A vendored dataset (every one but LiveCodeBench) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
+| Run → Datasets → Check reference solutions | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
 | Compare | Rank models and configurations — see below |
 | Compare → export answers | Write a whole suite run's stored answers back out as flat markdown files, for grepping/diffing/archiving outside the app |
 | Answers → view one | Render one stored answer as markdown directly in the browser |
@@ -261,7 +273,7 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 | Pre-screen → Start dashboard | Start optuna-dashboard over the pre-screen's studies, on `127.0.0.1:8091` only, and link to it |
 | `psql` (or any Postgres client) against `DATABASE_URL` | Raw access to the app's own database (the `benchmark_*` tables) |
 
-The Tests page runs one job at a time (a tier run, a fetch, a selfcheck or one
+The Run page runs one job at a time (a tier run, a fetch, a selfcheck or one
 item), and none while a tune sweep runs, nor a sweep while one of them does: a
 fetch would change the datasets under a run, and each competes with a sweep for
 the server and the CPU it measures. A pre-screen runs alone too: it refuses to
@@ -383,8 +395,9 @@ server is already serving something.
 
 ## Through the app (harness mode)
 
-By default an item goes straight to `llama-server`, so a run measures the
-bare model. With `harness_model` set on a Tests run (`POST
+Without `harness_model` an item goes straight to `llama-server`, so a run
+measures the bare model (Answer as > Bare model on the Run page). With
+`harness_model` set on a Tests run (`POST
 /api/v1/benchmarks/tests/run` or `/item`, the id of a Workspace model entry),
 each item is answered the way a chat answers it instead:
 
@@ -472,8 +485,8 @@ A run reads the app's model list again when the entry or its base model is
 missing from it, because the list can still name the model served before. It
 refuses an entry for a missing model only after that.
 
-There is no switch on the Tests page yet (planned for the Run page, phase 11 of
-[the plan](../plans/benchmarks.md)).
+On the Run page this is Answer as > Chat, the default since 2027-01-02. Before
+that it could be asked for only through the API.
 
 **The model has to make structured tool calls** for the code interpreter to
 run. On 2026-10-24, `qwen25c` (Qwen2.5-Coder-7B) wrote its `execute_code`
@@ -684,15 +697,15 @@ OpenAI-compatible one but that `llama-server`, and needs `harness_model`
 ## System prompts
 
 By default a request carries one message: the item. Selecting a system
-prompt on the Tests page puts the text of the matching file under
+prompt on the Run page puts the text of the matching file under
 `apps/server/local_llm/benchmarks/data/prompts/` in front
 of it as a `system` message, which is where the app puts its own, and is
 the only place it can go — this `llama-server` build has no system-prompt
 flag.
 
-On the Tests page: pick `smoke` with no system prompt and run it as the
-baseline, then pick `smoke` again with the `assistant` system prompt — same
-24 items, with one difference — and read both off the Compare page.
+On the Run page, under Bare model: pick `smoke` with no system prompt and run it as the
+baseline, then pick `smoke` again with the `assistant` system prompt — the
+same items, with one difference — and read both off the Compare page.
 
 Both runs are recorded, and **they are separate rows**: `system_sha` joins
 `model`, `config_id` and `tier` in the grouping key, so a run with a prompt is
@@ -790,7 +803,7 @@ it did, and the limit is what bounds it.
 Request knobs, unchanged from the shell version and read the same way, just
 now by the backend process rather than a CLI: `LLAMA_TEST_TIMEOUT` (900 s,
 the time limit per item for a run that does not send its own: a Tune sweep,
-or an API caller that leaves `time_limit_s` out; the Tests page always sends
+or an API caller that leaves `time_limit_s` out; the Run page always sends
 one, so setting this does not change its runs),
 `LLAMA_TEST_CACHE_PROMPT` (`0`;
 prompt-cache reuse makes a prefill figure meaningless, so it is off unless
@@ -881,7 +894,7 @@ that directory (`BENCHMARKS_DATA_DIR` overrides it).
 
 LiveCodeBench (added 2026-10-25) is competition problems from LeetCode,
 AtCoder and Codeforces, each dated by its contest. A run draws them from a
-**release-date window** the user gives on the Tests page ("Window from", and
+**release-date window** the user gives on the Run page ("Window from", and
 optionally "Window to"): only problems from contests inside it. A model can
 then be measured on problems published after its training data was
 collected. The newest problem in the newest release is from **2025-04-06**,
@@ -1199,7 +1212,7 @@ because `(suite_run_id, benchmark, item_id)` is unique, resuming then skipped
 the item permanently. An HTTP error is deliberately not treated this way: the
 server answered, and a 400 can be specific to one item.
 
-> **The Tests page executes model-generated Python.** It runs in a
+> **The Run page executes model-generated Python.** It runs in a
 > subprocess, in a temporary working directory, under a timeout, and with
 > `-I` (and `-S` for HumanEval+/MBPP+, which need only the standard library).
 > It has no stdin and an environment of `PATH`, `LANG`, `LC_ALL`, `HOME`
@@ -1320,9 +1333,9 @@ copies ran llama.cpp build 13085 with the profiles' flags (`-c 8192 -t 6 -ngl 0 
 -b 512 -ub 512`, f16 KV cache, `--embedding --pooling last`) on
 `Qwen3-Embedding-0.6B-f16.gguf` and `Qwen3-Embedding-0.6B-Q8_0.gguf`.
 
-## Calibrating the graders — the Tests page's selfcheck action
+## Calibrating the graders
 
-The selfcheck action grades every benchmark's **own reference solution**
+Check reference solutions (the API's `selfcheck`) grades every benchmark's **own reference solution**
 (`canonical_solution`, `reference_code`). No model is involved, so a
 correct harness scores 100%; anything less is a bug in the grader, or in the
 dataset.
@@ -1414,7 +1427,7 @@ and reports itself stale when any of them changes — a calibration is only
 valid for the environment and the grader that produced it. Bump
 `HARNESS_VERSION` with any change to how programs are run that can change a
 verdict.
-Re-run selfcheck from the Tests page after upgrading pandas or refetching a
+Re-run Check reference solutions, under Datasets on the Run page, after upgrading pandas or refetching a
 dataset.
 
 Note the consequence for comparability: a `full` DS-1000 pass rate from this box
@@ -1462,7 +1475,7 @@ items invalidates them. Recording them per run made a 24-item `smoke` suite writ
 suite's rows that meant nothing. It now writes 24.
 
 **Every item is one committed transaction**, so an interrupted run leaves a
-valid partial store. Resuming from the Tests page continues where it stopped.
+valid partial store. Resuming from the Run page continues where it stopped.
 A `full` run is many hours on this hardware and will be interrupted.
 
 The serving telemetry is fed by the same transaction: a test run's requests

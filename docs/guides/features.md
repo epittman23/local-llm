@@ -718,10 +718,9 @@ What keeps a harness result trustworthy:
 
 Where it stands:
 
-- It is reachable through the API only (`POST /api/v1/benchmarks/tests/run`
-  or `/item` with `harness_model`, and `target` for a cloud entry). The Tests
-  page has no switch for it yet; the Run page of
-  [the plan](../plans/benchmarks.md) (phase 11) will. Compare and Report show
+- On Benchmarks > Run it is Answer as > Chat, the default (since 2027-01-02);
+  in the API, `POST /api/v1/benchmarks/tests/run` or `/item` with
+  `harness_model`, and `target` for a cloud entry. Compare and Report show
   its results apart from bare ones, by entry, target and reasoning effort.
 - It needs a model that makes structured tool calls. On 2026-10-24, on
   the Jupyter engine (since removed), `qwen25c` wrote its `execute_code`
