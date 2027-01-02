@@ -146,6 +146,9 @@ describe('compareFormat', () => {
 		expect(formatCell(false)).toBe('No');
 		expect(formatCell(3.075, 'gen_tps')).toBe('3.08');
 		expect(formatCell(75.157, 'prefill_tps')).toBe('75.2');
+		expect(formatCell('requests', 'source')).toBe('Tests');
+		expect(formatCell('metrics', 'source')).toBe('Server counters');
+		expect(formatCell('another', 'source')).toBe('another');
 		expect(formatCell(5658, 'peak_vram_mib')).toBe('5,658');
 		expect(formatCell('31.7', 'cpu_bandwidth_gib_s')).toBe('31.7');
 		expect(formatCell(257.7319, 'ms_per_token')).toBe('257.7');

@@ -303,11 +303,12 @@ describe('ComparePage', () => {
 					model: 'qwen3.8-27b',
 					ngl: '22',
 					gen_tps: 3.88,
+					source: 'metrics',
 					peak_vram_mib: 5658,
 					started_at: 1794718000
 				}
 			],
-			derived: [{ config_id: '47714ce1', ms_per_token: 257.73, cpu_bandwidth_gib_s: '31.7' }],
+			derived: [{ config_id: '47714ce1', source: 'metrics', ms_per_token: 257.73, cpu_bandwidth_gib_s: '31.7' }],
 			notes: []
 		} as never);
 		renderPage('/benchmarks/compare?by=serving&tier=smoke');
@@ -316,13 +317,23 @@ describe('ComparePage', () => {
 		const heads = within(region)
 			.getAllByRole('columnheader')
 			.map((th) => th.textContent);
-		expect(heads).toEqual(['Configuration', 'Model', 'GPU layers', 'Gen, t/s', 'Peak VRAM, MiB', 'Started']);
+		expect(heads).toEqual([
+			'Configuration',
+			'Model',
+			'GPU layers',
+			'Gen, t/s',
+			'Speed from',
+			'Peak VRAM, MiB',
+			'Started'
+		]);
+		expect(within(region).getByText('Server counters')).toBeTruthy();
 		expect(within(region).getByText('5,658')).toBeTruthy();
 		expect(within(region).getByText('5,658').closest('td')).toHaveClass('text-right');
 		expect(screen.getByText(/Worked out from the measurements above/)).toBeTruthy();
 		const derived = screen.getByRole('region', { name: 'Derived from the serving measurements' });
 		expect(within(derived).getByRole('columnheader', { name: 'CPU bandwidth, GiB/s' })).toBeTruthy();
 		expect(within(derived).getByText('257.7')).toBeTruthy();
+		expect(within(derived).getByText('Server counters')).toBeTruthy();
 	});
 
 	it('sorts from a heading button and says so in aria-sort (#974)', async () => {
