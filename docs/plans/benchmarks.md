@@ -285,7 +285,7 @@ is free except where a phase names a dependency.
      vendored file, MIT at every source.
    - Grading reads the letter of the last `Answer:` and guesses at nothing less plain.
    - `smoke` grows from 32 to 40 items, `standard` from 400 to 500. The other benchmarks keep their
-     items, but a Tune sweep begun earlier cannot be resumed.
+     items, but a Tune sweep over a whole tier begun earlier cannot be resumed.
    - D is correct for 129 of the 330, so always answering D scores 39%. The published
      order of the choices is kept, and the guide says so.
 8. **DS-1000 SciPy and Sklearn**, a new adapter over the vendored file;

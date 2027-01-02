@@ -903,8 +903,9 @@ MMLU is from 2021 and as widely trained on, so the same holds for MMLU
 statistics. Its scores also start well above zero: guessing gets 25%, and a
 model that always answers D gets 39% (129 of 330), because D is correct for 102 of
 the 216 high school questions. The choices keep their published order, as in
-every published MMLU score. A configuration that breaks a model can
-therefore still score 25 to 39% here, where it would score near zero on the others.
+every published MMLU score. So read 25 to 39% as no better than picking a letter:
+a model that still ends with an answer line but reasons badly lands there. One whose output is
+garbled gives no letter, and scores zero as on the others.
 
 **Coverage gap:** [AGENTS.md](../../AGENTS.md#why) lists math and statistics among four primary use
 cases. MATH-500 measures math (since 2026-12-08) and MMLU statistics measures
@@ -926,7 +927,7 @@ dataset's own id before sampling, so `smoke` is the same items on every run
 and under every configuration. Each benchmark is sampled on its own, so adding
 one (MATH-500, MMLU statistics) leaves the others' items unchanged. It does
 change what the tier as a whole holds: compare two runs of a tier from either side of
-such a date benchmark by benchmark, and a Tune sweep started before it cannot be resumed.
+such a date benchmark by benchmark, and a Tune sweep over the whole tier started before it cannot be resumed.
 
 **`smoke` is n=40. One item is 2.5 percentage points.** Use it to detect
 that a configuration *broke* something, not to rank two that both work. The
@@ -1060,7 +1061,7 @@ Each harness uses the benchmark's own evaluation logic:
   - The letter after the **last** `Answer:` of the final message counts, in
     either case. The reasoning field is never read. Markdown, brackets and
     `\boxed{}` around the letter are ignored, and the choice's text may follow it
-    (`Answer: B) 0.05`).
+    (`Answer: B) 0.05`), or a reason (`Answer: B, because ...`).
   - Another choice's letter is `fail_answer`. `no_answer` is everything that
     does not name one choice: no `Answer:` at all (a bare final letter is not
     guessed at), nothing after the last one, two letters, a letter past

@@ -159,7 +159,8 @@ Start here for "how do I run/use this."
   phases; approved 2026-12-24; built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
-  and 2 built; superseded by `benchmarks.md` 2026-12-18, where the rest is built),
+  and 2 built; superseded by `benchmarks.md` 2026-12-18, where Phase 3 is
+  built as its phase 7 and Phase 4 is planned),
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
