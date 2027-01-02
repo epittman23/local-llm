@@ -21,6 +21,7 @@ import re
 import tomllib
 
 from local_llm.benchmarks.evaluation.datasets import dotted
+from local_llm.benchmarks.evaluation.grading.choice import choice_lines
 from local_llm.benchmarks.paths import ADAPTERS_DIR
 
 
@@ -96,5 +97,9 @@ def render_prompt(adapter: dict, item: dict) -> str:
     if isinstance(starter, str) and starter and 'prompt_template_with_starter' in adapter:
         template = adapter['prompt_template_with_starter']
         fields['starter_code'] = starter
+    # A multiple-choice question: the row's list of choices, lettered.
+    if spec.get('choices_field'):
+        choices = dotted(item, spec['choices_field'])
+        fields['choices'] = choice_lines(choices if isinstance(choices, list) else [])
     # One pass, so a placeholder inside the problem text is left alone.
-    return re.sub(r'\{(prompt|starter_code)\}', lambda m: fields.get(m.group(1), m.group(0)), template)
+    return re.sub(r'\{(prompt|starter_code|choices)\}', lambda m: fields.get(m.group(1), m.group(0)), template)

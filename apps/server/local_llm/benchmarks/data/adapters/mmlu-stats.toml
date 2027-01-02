@@ -1,0 +1,51 @@
+# MMLU statistics - two subjects of MMLU, Hendrycks et al. 2021, "Measuring
+# Massive Multitask Language Understanding", https://arxiv.org/abs/2009.03300
+#
+# The test questions of high_school_statistics (216) and econometrics (114):
+# four choices, one correct. Kept as one benchmark (owner decision,
+# 2026-12-08); each row says its subject. Old and widely trained on, like
+# MATH-500, so it shows whether a serving configuration breaks statistics
+# answers, not which capable model is better.
+#
+# Guessing scores 25%, and always answering D scores 39%: the correct letter is D for
+# 102 of the 216 statistics questions. The choices are asked in the published
+# order all the same, as every published MMLU score is.
+#
+# Grading reads the letter of the reply's last "Answer:" (grading/choice.py).
+# This file never states an answer.
+
+id       = "mmlu-stats"
+name     = "MMLU statistics"
+license  = "MIT"
+homepage = "https://github.com/hendrycks/test"
+citation = "Hendrycks et al. 2021, arXiv:2009.03300"
+
+prompt_template = """{prompt}
+
+{choices}
+
+Think it through, then end with a line of the form "Answer: X", where X is the letter of the correct choice."""
+
+# test-00000-of-00001.parquet of both subjects from cais/mmlu at the commit
+# below, whose sha256 were
+#   high_school_statistics 4922828bda3ae4c4470e95d8fa809e3abe18f6239047b21d675267ebefb1c691
+#   econometrics           63501e9de9f822b4d0f60919024c660b40a78791b9cfcf1e69e759f16eef9123
+# as JSON lines, one file, rows in their order, gzipped (`gzip -n`). Nothing
+# was changed but one field added: MMLU gives its questions no identifier, so
+# `id` is <subject>/test/<row in that file>, which the pinned commit fixes.
+[source]
+kind    = "vendored"
+release = "c30699e8"
+url     = "https://huggingface.co/datasets/cais/mmlu/tree/c30699e8356da336a370243923dbaf21066bb9fe"
+path    = "mmlu-stats/MMLU-stats-c30699e8.jsonl.gz"
+sha256  = "fb35812d1def1846166d738c41127ff31d86a28d21a85677acb3a2f5ff1faab6"
+
+# No cluster fields: with two subjects, clusters would say nothing, and the
+# questions are treated as independent.
+[item]
+id_field      = "id"
+prompt_field  = "question"
+choices_field = "choices"
+
+[check]
+harness = "choice"    # the letter of the last "Answer:", compared with the row's answer

@@ -123,7 +123,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
 - **Measuring**: the Tests page runs scored items from HumanEval+, MBPP+
   and DS-1000 (vendored under `benchmarks/data/datasets/`, graded as EvalPlus
   grades them), from MATH-500 (vendored, answers checked for equivalence by
-  Math-Verify), and from LiveCodeBench (fetched by increment, drawn from a
+  Math-Verify), from MMLU's statistics and econometrics questions (vendored,
+  multiple choice, since 2027-01-01), and from LiveCodeBench (fetched by increment, drawn from a
   release-date window the run gives), against whatever is being served, either straight to
   `llama-server` or, with `harness_model` (a Workspace model entry; API only
   so far), through the app's own chat pipeline with the entry's prompt and
@@ -137,8 +138,9 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   and the run goes on. Compare ranks setups (configuration, model entry,
   reasoning effort) by pass rate and passes per minute, bare and app answers,
   and local and cloud ones, apart; Report writes the statistical comparison,
-  auditing the design first. Coding, data analysis and math are covered;
-  statistics is not yet (planned in `docs/plans/benchmarks.md`, phases 7 and 8).
+  auditing the design first. Coding, data analysis, math and statistics
+  knowledge are covered; statistics in code is not yet (planned in
+  `docs/plans/benchmarks.md`, phase 8).
   The document search is scored on its own, on SciFact, without a chat model
   (since 2027-01-01; API only so far, `benchmarks/retrieval/`).
 - **Older served throughput** (historical, WSL2, llama.cpp build 10472; a

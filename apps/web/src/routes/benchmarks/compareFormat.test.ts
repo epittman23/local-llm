@@ -153,6 +153,7 @@ describe('compareFormat', () => {
 		expect(formatCell('humanevalplus', 'benchmark')).toBe('HumanEval+');
 		expect(formatCell('math500', 'benchmark')).toBe('MATH-500');
 		expect(benchmarkName('math500')).toBe('MATH-500');
+		expect(benchmarkName('mmlu-stats')).toBe('MMLU statistics');
 		expect(formatCell(12345, 'unknown')).toBe('12,345');
 		expect(formatCell(1.23456, 'unknown')).toBe('1.23');
 		expect(formatCell([], 'x')).toBe('–');

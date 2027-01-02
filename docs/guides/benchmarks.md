@@ -206,7 +206,7 @@ in-filter items); rows recorded before that carry a NULL `adapter_sha`, show as
 | Tests → run a tier | A whole `smoke`/`standard`/`full` tier. A benchmark filter restricts it, a resume action continues the most recent run of that tier. The window dates include LiveCodeBench, drawn from that window; without them it is left out |
 | Tests → system prompt | Send the selected system prompt with every item of that run — see below |
 | Tests → Datasets panel | Each benchmark's dataset: its item count and pinned revision, and its calibration (gradeable items, or why it is stale) |
-| Tests → Fetch / Force refetch | A vendored dataset (HumanEval+, MBPP+, DS-1000) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Force refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
+| Tests → Fetch / Force refetch | A vendored dataset (every one but LiveCodeBench) downloads nothing: Fetch only verifies its file and reports "in the repository, verified". LiveCodeBench downloads the increments ticked under the table, streaming progress; Fetch keeps one already on disk, Force refetch (after a confirmation) downloads it again, and a failed or cancelled download leaves the increments already there whole |
 | Tests → Selfcheck | Grade every dataset's own reference solutions (LiveCodeBench has none, and says "not calibratable"), several at a time, streaming each verdict against the total of every dataset checked, and write the calibrations; cancelling writes none |
 | Compare | Rank models and configurations — see below |
 | Compare → export answers | Write a whole suite run's stored answers back out as flat markdown files, for grepping/diffing/archiving outside the app |
@@ -772,6 +772,7 @@ otherwise show up raw in a browser rather than being rendered.
 | [MBPP+](https://github.com/evalplus/evalplus) (`mbppplus`), release v0.2.0 | 378 | the same, a median of 105 plus inputs | Apache-2.0 (EvalPlus), over MBPP (CC-BY-4.0) | Liu et al. 2023; Austin et al. 2021, [arXiv:2108.07732](https://arxiv.org/abs/2108.07732) |
 | [DS-1000](https://github.com/xlang-ai/DS-1000) (`ds1000`), revision `4416080a` | 1000 (511 Pandas/Numpy) | `code_context`, which defines `test_execution(solution)` | CC-BY-SA-4.0 | Lai et al. 2022, [arXiv:2211.11501](https://arxiv.org/abs/2211.11501) |
 | [MATH-500](https://github.com/openai/prm800k) (`math500`), prm800k commit `7ecc7947` | 500 competition problems, 7 subjects, levels 1 to 5 | each problem's `answer`, compared for equivalence | MIT (prm800k), over MATH (MIT) | Lightman et al. 2023, [arXiv:2305.20050](https://arxiv.org/abs/2305.20050); Hendrycks et al. 2021, [arXiv:2103.03874](https://arxiv.org/abs/2103.03874) |
+| [MMLU statistics](https://github.com/hendrycks/test) (`mmlu-stats`), cais/mmlu commit `c30699e8` | 330 four-choice questions: 216 high school statistics, 114 econometrics | each question's `answer`, the correct letter | MIT | Hendrycks et al. 2021, [arXiv:2009.03300](https://arxiv.org/abs/2009.03300) |
 | [LiveCodeBench](https://livecodebench.github.io/) (`livecodebench`), release_v6 at commit `0fe84c39` | 1055, dated 2023-05-07 to 2025-04-06 | public and private tests per problem (stdin, or functional for LeetCode); no reference solutions | unclear (card `cc`, loader MIT), fetched, not redistributed | Jain et al. 2024, [arXiv:2403.07974](https://arxiv.org/abs/2403.07974) |
 
 HumanEval+ and MBPP+ replaced HumanEval and MBPP (sanitized) on 2026-10-25.
@@ -801,6 +802,12 @@ Datasets panel shows the refusal on that dataset's row.
   "Let's Verify Step by Step" held out, chosen at random. The pinned SHA-256
   is the file's own Git LFS object id. Hugging Face's `HuggingFaceH4/MATH-500`
   copy states no licence, so it is not the source.
+- The MMLU statistics file (since 2027-01-01) holds the test questions of MMLU's
+  `high_school_statistics` and `econometrics`, from `cais/mmlu` at commit
+  `c30699e8`. Its two Parquet files became one file of JSON lines, in their
+  order, with one field added: `id`, `<subject>/test/<row>`, because MMLU
+  numbers nothing. The pinned SHA-256 is of that file; the adapter also gives those of the
+  two it was made from.
 
 **Every result records the dataset's revision**, `<release>@<sha256[:12]>`
 (for example `v0.1.10@42526ec0e7d5`). DS-1000 is the exception: its rows are
@@ -815,7 +822,7 @@ Until 2026-10-25 the datasets were fetched from upstream branch heads into
 time. A fresh data directory had nothing to run until someone pressed Fetch.
 Vendoring reverses that decision; the 2026-10-25 entry in
 [docs/decisions.md](../decisions.md) gives the reasons, and
-[NOTICE](../../NOTICE) carries the three licenses. The fetch machinery stays,
+[NOTICE](../../NOTICE) carries their licenses. The fetch machinery stays,
 for LiveCodeBench, which is too large to vendor, and calibrations still live in
 that directory (`BENCHMARKS_DATA_DIR` overrides it).
 
@@ -892,27 +899,36 @@ MATH-500 is old and widely trained on too, and a 27B model scores high on
 it. The same reasoning applies: it is here to show that a configuration
 breaks math answers, not to rank capable models.
 
+MMLU is from 2021 and as widely trained on, so the same holds for MMLU
+statistics. Its scores also start well above zero: guessing gets 25%, and a
+model that always answers D gets 39% (129 of 330), because D is correct for 102 of
+the 216 high school questions. The choices keep their published order, as in
+every published MMLU score. A configuration that breaks a model can
+therefore still score 25 to 39% here, where it would score near zero on the others.
+
 **Coverage gap:** [AGENTS.md](../../AGENTS.md#why) lists math and statistics among four primary use
-cases. Since 2026-12-08 MATH-500 measures math; statistics is not measured
-yet. The plan in [docs/plans/benchmarks.md](../plans/benchmarks.md) (phases 7 and 8)
-adds MMLU's statistics and econometrics questions and DS-1000's SciPy and
-Sklearn problems. Until then, a pass rate here says nothing about the
-statistics work this assistant is also for.
+cases. MATH-500 measures math (since 2026-12-08) and MMLU statistics measures
+statistics (since 2027-01-01), but only as knowledge: choosing one of four answers
+to a textbook question. Statistics done in code is not measured yet; phase 8 of
+[docs/plans/benchmarks.md](../plans/benchmarks.md) adds DS-1000's SciPy and
+Sklearn problems for that.
 
 ## Tiers
 
 | Tier | Composition | Purpose |
 | --- | --- | --- |
-| `smoke` | 8 per benchmark: 32 items, 40 with a window (24 and 32 before MATH-500 joined, 2026-12-08) | The tuning loop: fast enough to run between two serving configurations |
-| `standard` | 100 per benchmark: 400 items, 500 with a window | An overnight run |
-| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25, plus MATH-500's 500 since 2026-12-08; DS-1000's count depends on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
+| `smoke` | 8 per benchmark: 40 items, 48 with a window (24 and 32 until MATH-500 joined, 2026-12-08; 32 and 40 until MMLU statistics joined, 2027-01-01) | The tuning loop: fast enough to run between two serving configurations |
+| `standard` | 100 per benchmark: 500 items, 600 with a window | An overnight run |
+| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25, plus MATH-500's 500 since 2026-12-08 and MMLU statistics' 330 since 2027-01-01; DS-1000's count depends on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
 
 Sampling is seeded (`seed = 20260830`, recorded in each result) and sorted by the
 dataset's own id before sampling, so `smoke` is the same items on every run
 and under every configuration. Each benchmark is sampled on its own, so adding
-one (MATH-500, 2026-12-08) leaves the others' items unchanged.
+one (MATH-500, MMLU statistics) leaves the others' items unchanged. It does
+change what the tier as a whole holds: compare two runs of a tier from either side of
+such a date benchmark by benchmark, and a Tune sweep started before it cannot be resumed.
 
-**`smoke` is n=32 (24 before MATH-500). One item is about three percentage points.** Use it to detect
+**`smoke` is n=40. One item is 2.5 percentage points.** Use it to detect
 that a configuration *broke* something, not to rank two that both work. The
 comparison output prints `passed/attempted` beside every rate and refuses to
 rank rows from different tiers against each other.
@@ -1037,6 +1053,19 @@ Each harness uses the benchmark's own evaluation logic:
     passes 500 of 500 here. That shows the grader reads every answer the
     dataset gives; it cannot show false positives, which is what the
     leniencies above are for.
+- **MMLU statistics** (`grading/choice.py`, harness `choice`, since
+  2027-01-01) — no model code runs, and no subprocess. The prompt shows the
+  question and its choices as `A.` to `D.`, and asks the model to think it through
+  and end with a line of the form `Answer: X`.
+  - The letter after the **last** `Answer:` of the final message counts, in
+    either case. The reasoning field is never read. Markdown, brackets and
+    `\boxed{}` around the letter are ignored, and the choice's text may follow it
+    (`Answer: B) 0.05`).
+  - Another choice's letter is `fail_answer`. `no_answer` is everything that
+    does not name one choice: no `Answer:` at all (a bare final letter is not
+    guessed at), nothing after the last one, two letters, a letter past
+    the choices, or a sentence (`Answer: a larger sample`).
+  - Calibration passes 330 of 330.
 
 **How a verdict is reached.** The program is not run directly: a small
 driver (`DRIVER` in `evaluation/grading/__init__.py`) runs it as the module

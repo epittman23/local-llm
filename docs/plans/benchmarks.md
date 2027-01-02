@@ -2,8 +2,9 @@
 
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
 > harness, phase 3, targets and result keys, phase 4, retrieval made ready
-> to compare, and phase 5, the retrieval runner, built 2027-01-01; phases 6 to 15
-> are planned, not built.** Written 2026-12-18 from the owner's answers of the
+> to compare, phase 5, the retrieval runner, phase 6, served embedding models,
+> and phase 7, MMLU statistics, built 2027-01-01; phases 8 to 15 are planned,
+> not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -278,6 +279,15 @@ is free except where a phase names a dependency.
    - Chats cannot use it yet. Phase 14's comparisons decide whether they should.
 7. **MMLU statistics and econometrics**, one multiple-choice benchmark in
    every tier, the licence confirmed. (Math and statistics phase 3.)
+
+   Built 2027-01-01. What the code settled:
+   - The id is `mmlu-stats`; nothing objected to the hyphen. 330 questions, both subjects in one
+     vendored file, MIT at every source.
+   - Grading reads the letter of the last `Answer:` and guesses at nothing less plain.
+   - `smoke` grows from 32 to 40 items, `standard` from 400 to 500. The other benchmarks keep their
+     items, but a Tune sweep begun earlier cannot be resumed.
+   - D is correct for 129 of the 330, so always answering D scores 39%. The published
+     order of the choices is kept, and the guide says so.
 8. **DS-1000 SciPy and Sklearn**, a new adapter over the vendored file;
    scikit-learn becomes a direct dependency. (Math and statistics phase 4.)
 

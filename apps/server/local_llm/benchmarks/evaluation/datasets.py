@@ -10,7 +10,8 @@ rows come from:
                         dataset (none ship today), INCREMENTS_KIND for
                         LiveCodeBench (livecodebench_data.py)
 
-HumanEval+, MBPP+ and DS-1000 are vendored (2026-10-25). Until then every
+HumanEval+, MBPP+ and DS-1000 are vendored (2026-10-25), and later MATH-500 and
+MMLU statistics. Until then every
 dataset was fetched, from branch heads that resolve to different content over
 time, so a fresh DATA_DIR had no data until someone pressed Fetch, and what it
 got was whatever upstream held that day. A vendored file is the same bytes on
