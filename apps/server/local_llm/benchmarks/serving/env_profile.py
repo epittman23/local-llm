@@ -10,7 +10,7 @@ the outer local-llm repo's own serving-profile layer, because that script was
 the single source of truth for serving configuration. It no longer is: the
 profiles live in this app's own database now (models/benchmarks/profiles.py),
 seeded from main.sh's profile table by migration 5a1f0c3e9b27 and editable
-from the Serve page (routers/benchmarks/profiles.py) -- see
+from the Server page (routers/benchmarks/profiles.py) -- see
 docs/history/migration-plan.md's Phase 2. `profile()` reads a profile from there and
 resolves it through benchmarks/serving/profiles.resolve(), the same function
 benchmarks/serving/launcher.py uses to build a server's actual argv, so what

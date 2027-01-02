@@ -40,7 +40,7 @@ _task: asyncio.Task | None = None
 # `_task` is fire-and-forget by design (a sweep runs for minutes to hours),
 # but that means any exception raised before or during `start_sweep()`/
 # `resume_sweep()` -- a bad grid file, a profile that fails to resolve, the
-# port already held by a server started from the Serve page, llama-server
+# port already held by a server started from the Server page, llama-server
 # refusing to load -- previously vanished into an unretrieved task
 # exception: the POST to /start had already returned 200, so the frontend
 # had no way to know the sweep never actually began. `_last_error` is set
@@ -119,7 +119,7 @@ def _refuse_alongside_other_jobs() -> None:
     if serve_router._start_lock.locked():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Serve page'),
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Server page'),
         )
 
 

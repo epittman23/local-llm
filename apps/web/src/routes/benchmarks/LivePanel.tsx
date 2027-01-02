@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { toastFailure } from '@/components/common/failureToast';
-import { ListEmptyState } from '@/components/common/ListChrome';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { TableSkeleton } from '@/components/common/TableSkeleton';
+import { Disclosure } from '@/components/settings/formFields';
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -19,12 +18,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { StatusNotice } from '@/components/ui/status-notice';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { getLive, killLive } from '@/lib/apis/benchmarks';
+import { checkServe, getLive, killLive } from '@/lib/apis/benchmarks';
 import { errorMessage } from '@/lib/apis/errors';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { dayjs } from '@/lib/utils/dates';
-import { routePaths } from '@/routes/routePaths';
-import { uptime } from './ServePage';
+import { uptime } from './ChatModelPanel';
+import { Fact, Facts, Panel } from './serverParts';
 
 const POLL_MS = 5000;
 /** The most samples a sparkline keeps: half an hour at the recorder's 5 s interval. */
@@ -96,16 +95,21 @@ export function useSeenSamples(runId: number | null, recent: Sample[]): Sample[]
 }
 
 /**
- * Ports d863707:apps/openwebui/src/lib/components/benchmarks/Live.svelte,
- * polled every 5 s. #1049: what the recorded run is and how long it has
- * run, four figures with their units and a sparkline each (VRAM with its
- * headroom, GPU utilisation while busy, power, temperature; COL-8),
- * throughput worked out from the server's counters, the spread in one
- * table, and a link to Serve beside Kill. #1050: a failed load is
- * LoadFailed in place of the page, never beside the empty state; a failed
- * refresh keeps the last figures under a notice.
+ * The live telemetry on the Server page: the run being recorded, polled every
+ * 5 s. Started as a port of d863707:apps/openwebui/src/lib/components/
+ * benchmarks/Live.svelte.
+ *
+ * Four figures with their units and a sparkline each (#1049; COL-8), the
+ * speeds worked out from the server's counters, and the rest folded under
+ * Every measurement. Nothing served and nothing recorded: not on the page.
+ * #1050: a failed load is LoadFailed in place of the figures; a failed
+ * refresh keeps the last ones under a notice.
+ *
+ * A run can also be recorded for a server this page did not start: a Tune
+ * sweep's, or one an earlier backend lost. Then it says which, and offers
+ * Kill, since Stop model cannot reach it.
  */
-export function LivePage() {
+export function LivePanel() {
 	const token = useAuthStore((state) => state.token) ?? '';
 	const queryClient = useQueryClient();
 	const [killOpen, setKillOpen] = useState(false);
@@ -116,6 +120,11 @@ export function LivePage() {
 		enabled: !!token,
 		refetchInterval: POLL_MS
 	});
+
+	const checkQuery = useQuery({ queryKey: ['serve-check'], queryFn: () => checkServe(token), enabled: !!token });
+	const served = checkQuery.data?.running === true;
+	// Only once it is known that the served model is not what is recorded.
+	const foreign = checkQuery.data?.running === false;
 
 	const killMutation = useMutation({
 		mutationFn: () => killLive(token),
@@ -128,83 +137,69 @@ export function LivePage() {
 	const recent: Sample[] = data?.recent_samples ?? [];
 	const seen = useSeenSamples(run?.run_id ?? null, recent);
 
-	const header = (
-		<div className="flex flex-wrap items-center justify-between gap-3">
-			<h2 className="text-title font-title tracking-tight">Live</h2>
-			{run && (
-				<div className="flex flex-wrap gap-2">
-					<Button asChild variant="outline">
-						<Link to={routePaths.benchmarksServe}>Open Serve</Link>
-					</Button>
-					<AlertDialog open={killOpen} onOpenChange={setKillOpen}>
-						<AlertDialogTrigger asChild>
-							{/* ACT-3: the danger is in the words and colour here; the dialog's confirm is the filled one. */}
-							<Button
-								variant="outline"
-								className="text-danger"
-								disabled={killMutation.isPending}
-								aria-busy={killMutation.isPending || undefined}
-							>
-								{killMutation.isPending ? 'Killing…' : 'Kill server'}
-							</Button>
-						</AlertDialogTrigger>
-						<AlertDialogContent>
-							<AlertDialogHeader>
-								<AlertDialogTitle>Kill the recorded server?</AlertDialogTitle>
-								<AlertDialogDescription>
-									This force-stops {String(run.model ?? 'the server')} at once instead of stopping it gracefully. A
-									request in progress is lost, and the run is closed as killed. To stop it normally, use Stop server on
-									Serve.
-								</AlertDialogDescription>
-							</AlertDialogHeader>
-							<AlertDialogFooter>
-								<AlertDialogCancel>Cancel</AlertDialogCancel>
-								<AlertDialogAction variant="destructive" onClick={() => killMutation.mutate()}>
-									Kill server
-								</AlertDialogAction>
-							</AlertDialogFooter>
-						</AlertDialogContent>
-					</AlertDialog>
-				</div>
-			)}
-		</div>
+	const kill = foreign && run && (
+		<AlertDialog open={killOpen} onOpenChange={setKillOpen}>
+			<AlertDialogTrigger asChild>
+				{/* ACT-3: the danger is in the words and colour here; the dialog's confirm is the filled one. */}
+				<Button
+					variant="outline"
+					className="text-danger"
+					disabled={killMutation.isPending}
+					aria-busy={killMutation.isPending || undefined}
+				>
+					{killMutation.isPending ? 'Killing…' : 'Kill server'}
+				</Button>
+			</AlertDialogTrigger>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>Kill the recorded server?</AlertDialogTitle>
+					<AlertDialogDescription>
+						This force-stops {String(run.model ?? 'the server')} at once instead of stopping it gracefully. A request in
+						progress is lost, and the run is closed as killed.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogAction variant="destructive" onClick={() => killMutation.mutate()}>
+						Kill server
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	);
+	const panel = (children: ReactNode) => (
+		<Panel
+			id="telemetry"
+			title="Live"
+			description={
+				foreign && run
+					? 'Recorded every 5 s, for a server that was not started here, such as a Tune sweep’s.'
+					: 'Recorded every 5 s while the chat model is served.'
+			}
+			action={kill || undefined}
+		>
+			{children}
+		</Panel>
 	);
 
-	if (liveQuery.isLoading) {
-		return (
-			<div className="flex flex-col gap-6">
-				{header}
-				<TableSkeleton label="live telemetry" rows={4} />
-			</div>
-		);
-	}
+	if (liveQuery.isLoading) return served ? panel(<TableSkeleton label="live telemetry" rows={4} />) : null;
 	if (liveQuery.isError && !data) {
-		return (
-			<div className="flex flex-col gap-6">
-				{header}
-				<LoadFailed
-					what="live telemetry"
-					error={liveQuery.error}
-					onRetry={() => liveQuery.refetch()}
-					retrying={liveQuery.isFetching}
-				/>
-			</div>
+		return panel(
+			<LoadFailed
+				what="live telemetry"
+				error={liveQuery.error}
+				onRetry={() => liveQuery.refetch()}
+				retrying={liveQuery.isFetching}
+			/>
 		);
 	}
 	if (!run) {
-		return (
-			<div className="flex flex-col gap-6">
-				{header}
-				<ListEmptyState
-					title="Nothing is being recorded"
-					description="Serve a model, and its GPU telemetry and throughput show here while it runs."
-					action={
-						<Button asChild>
-							<Link to={routePaths.benchmarksServe}>Open Serve</Link>
-						</Button>
-					}
-				/>
-			</div>
+		if (!served) return null;
+		return panel(
+			<p className="text-foreground-muted">
+				Nothing is being recorded yet. The recorder starts with the model; if nothing appears once it has loaded, this
+				server is running without one.
+			</p>
 		);
 	}
 
@@ -215,10 +210,8 @@ export function LivePage() {
 	const total = recent.find((s) => s.mem_total_mib)?.mem_total_mib ?? null;
 	const throttle = typeof summary.throttle === 'string' ? summary.throttle : '';
 
-	return (
-		<div className="flex flex-col gap-6">
-			{header}
-
+	return panel(
+		<>
 			{liveQuery.isError && (
 				<StatusNotice
 					tone="warning"
@@ -243,20 +236,22 @@ export function LivePage() {
 				</StatusNotice>
 			)}
 
-			<section aria-label="Recorded run" className="bg-surface-1 rounded-panel border p-4">
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-dense sm:grid-cols-3 lg:grid-cols-6">
-					<RunFact label="Model">{String(run.model ?? '–')}</RunFact>
-					<RunFact label="Configuration">
-						<span className="font-mono">{String(run.config_id ?? '–')}</span>
-					</RunFact>
-					<RunFact label="Up for">{run.started_at ? uptime(Date.now() / 1000 - run.started_at) : '–'}</RunFact>
-					<RunFact label="Requests">{figure(data?.requests ?? 0)}</RunFact>
-					<RunFact label="Prompt speed">{speed.prompt === null ? '–' : `${figure(speed.prompt, 1)} tokens/s`}</RunFact>
-					<RunFact label="Generation speed">
-						{speed.generation === null ? '–' : `${figure(speed.generation, 2)} tokens/s`}
-					</RunFact>
-				</dl>
-			</section>
+			<Facts>
+				{foreign && (
+					<>
+						<Fact label="Model">{String(run.model ?? '–')}</Fact>
+						<Fact label="Configuration">
+							<span className="font-mono">{String(run.config_id ?? '–')}</span>
+						</Fact>
+						<Fact label="Up for">{run.started_at ? uptime(Date.now() / 1000 - run.started_at) : '–'}</Fact>
+					</>
+				)}
+				<Fact label="Requests">{figure(data?.requests ?? 0)}</Fact>
+				<Fact label="Prompt speed">{speed.prompt === null ? '–' : `${figure(speed.prompt, 1)} tokens/s`}</Fact>
+				<Fact label="Generation speed">
+					{speed.generation === null ? '–' : `${figure(speed.generation, 2)} tokens/s`}
+				</Fact>
+			</Facts>
 
 			<div className="flex flex-col gap-2">
 				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -309,140 +304,139 @@ export function LivePage() {
 				</p>
 			</div>
 
-			<div className="grid gap-6 lg:grid-cols-2">
-				<div className="flex min-w-0 flex-col gap-2">
-					<h3 id="live-spread" className="font-strong">
-						Spread over the run
-					</h3>
-					<Table aria-label="Spread over the run">
-						<TableHeader>
-							<TableRow>
-								<TableHead scope="col">Measure</TableHead>
-								<TableHead scope="col" className="text-right">
-									Average
-								</TableHead>
-								<TableHead scope="col" className="text-right">
-									Median
-								</TableHead>
-								<TableHead scope="col" className="text-right">
-									95th percentile
-								</TableHead>
-								<TableHead scope="col" className="text-right">
-									Peak
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							<SpreadRow label="GPU utilisation, %" s={summary} k="util" digits={1} />
-							<SpreadRow label="Power, W" s={summary} k="power" digits={1} />
-							<SpreadRow label="SM clock, MHz" s={summary} k="sm" digits={0} />
-							<SpreadRow label="VRAM used, MiB" s={summary} k="mem" digits={0} />
-							<SpreadRow label="Temperature, °C" s={summary} k="temp" digits={1} />
-						</TableBody>
-					</Table>
-					<p className="text-foreground-muted text-dense">From {figure(summary.samples)} samples.</p>
-				</div>
+			<Disclosure
+				title="Every measurement"
+				description="The spread over the run, the server’s counters and the latest samples."
+				level={3}
+			>
+				<div className="flex flex-col gap-6">
+					<div className="grid gap-6 lg:grid-cols-2">
+						<div className="flex min-w-0 flex-col gap-2">
+							<h4 id="live-spread" className="font-strong">
+								Spread over the run
+							</h4>
+							<Table aria-label="Spread over the run">
+								<TableHeader>
+									<TableRow>
+										<TableHead scope="col">Measure</TableHead>
+										<TableHead scope="col" className="text-right">
+											Average
+										</TableHead>
+										<TableHead scope="col" className="text-right">
+											Median
+										</TableHead>
+										<TableHead scope="col" className="text-right">
+											95th percentile
+										</TableHead>
+										<TableHead scope="col" className="text-right">
+											Peak
+										</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									<SpreadRow label="GPU utilisation, %" s={summary} k="util" digits={1} />
+									<SpreadRow label="Power, W" s={summary} k="power" digits={1} />
+									<SpreadRow label="SM clock, MHz" s={summary} k="sm" digits={0} />
+									<SpreadRow label="VRAM used, MiB" s={summary} k="mem" digits={0} />
+									<SpreadRow label="Temperature, °C" s={summary} k="temp" digits={1} />
+								</TableBody>
+							</Table>
+							<p className="text-foreground-muted text-dense">From {figure(summary.samples)} samples.</p>
+						</div>
 
-				<div className="flex min-w-0 flex-col gap-2">
-					<h3 id="live-counters" className="font-strong">
-						Server counters
-					</h3>
-					<Table aria-label="Server counters">
-						<TableHeader>
-							<TableRow>
-								<TableHead scope="col">Counter</TableHead>
-								<TableHead scope="col" className="text-right">
-									Over the run
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{Object.entries(deltas).map(([name, value]) => (
-								<TableRow key={name}>
-									<TableCell className="whitespace-normal">
-										{COUNTER_NAMES[name] ?? <span className="font-mono">{name}</span>}
-									</TableCell>
-									<TableCell className="text-right tabular-nums">
-										{figure(value, name.includes('seconds') ? 1 : 0)}
-									</TableCell>
-								</TableRow>
-							))}
-							{speed.acceptance !== null && (
+						<div className="flex min-w-0 flex-col gap-2">
+							<h4 id="live-counters" className="font-strong">
+								Server counters
+							</h4>
+							<Table aria-label="Server counters">
+								<TableHeader>
+									<TableRow>
+										<TableHead scope="col">Counter</TableHead>
+										<TableHead scope="col" className="text-right">
+											Over the run
+										</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{Object.entries(deltas).map(([name, value]) => (
+										<TableRow key={name}>
+											<TableCell className="whitespace-normal">
+												{COUNTER_NAMES[name] ?? <span className="font-mono">{name}</span>}
+											</TableCell>
+											<TableCell className="text-right tabular-nums">
+												{figure(value, name.includes('seconds') ? 1 : 0)}
+											</TableCell>
+										</TableRow>
+									))}
+									{speed.acceptance !== null && (
+										<TableRow>
+											<TableCell>Draft tokens accepted, %</TableCell>
+											<TableCell className="text-right tabular-nums">{figure(speed.acceptance, 1)}</TableCell>
+										</TableRow>
+									)}
+									{Object.keys(deltas).length === 0 && (
+										<TableRow>
+											<TableCell colSpan={2} className="text-foreground-muted whitespace-normal">
+												No counters yet. They appear once the server has answered a request.
+											</TableCell>
+										</TableRow>
+									)}
+								</TableBody>
+							</Table>
+						</div>
+					</div>
+
+					<div className="flex min-w-0 flex-col gap-2">
+						<h4 id="live-samples" className="font-strong">
+							Latest samples
+						</h4>
+						<Table aria-label="Latest samples">
+							<TableHeader>
 								<TableRow>
-									<TableCell>Draft tokens accepted, %</TableCell>
-									<TableCell className="text-right tabular-nums">{figure(speed.acceptance, 1)}</TableCell>
+									<TableHead scope="col">Time</TableHead>
+									<TableHead scope="col" className="text-right">
+										Utilisation, %
+									</TableHead>
+									<TableHead scope="col" className="text-right">
+										VRAM used, MiB
+									</TableHead>
+									<TableHead scope="col" className="text-right">
+										Power, W
+									</TableHead>
+									<TableHead scope="col" className="text-right">
+										SM clock, MHz
+									</TableHead>
+									<TableHead scope="col" className="text-right">
+										Temperature, °C
+									</TableHead>
 								</TableRow>
-							)}
-							{Object.keys(deltas).length === 0 && (
-								<TableRow>
-									<TableCell colSpan={2} className="text-foreground-muted whitespace-normal">
-										No counters yet. They appear once the server has answered a request.
-									</TableCell>
-								</TableRow>
-							)}
-						</TableBody>
-					</Table>
+							</TableHeader>
+							<TableBody>
+								{recentRows.map((sample) => (
+									<TableRow key={String(sample.sample_id ?? sample.at)}>
+										<TableCell className="tabular-nums">
+											{sample.at ? dayjs(sample.at * 1000).format('HH:mm:ss') : '–'}
+										</TableCell>
+										<TableCell className="text-right tabular-nums">{figure(sample.util_pct)}</TableCell>
+										<TableCell className="text-right tabular-nums">{figure(sample.mem_used_mib)}</TableCell>
+										<TableCell className="text-right tabular-nums">{figure(sample.power_w, 1)}</TableCell>
+										<TableCell className="text-right tabular-nums">{figure(sample.sm_mhz)}</TableCell>
+										<TableCell className="text-right tabular-nums">{figure(sample.temp_c)}</TableCell>
+									</TableRow>
+								))}
+								{recentRows.length === 0 && (
+									<TableRow>
+										<TableCell colSpan={6} className="text-foreground-muted whitespace-normal">
+											No samples yet. The recorder takes one every 5 seconds.
+										</TableCell>
+									</TableRow>
+								)}
+							</TableBody>
+						</Table>
+					</div>
 				</div>
-			</div>
-
-			<div className="flex min-w-0 flex-col gap-2">
-				<h3 id="live-samples" className="font-strong">
-					Latest samples
-				</h3>
-				<Table aria-label="Latest samples">
-					<TableHeader>
-						<TableRow>
-							<TableHead scope="col">Time</TableHead>
-							<TableHead scope="col" className="text-right">
-								Utilisation, %
-							</TableHead>
-							<TableHead scope="col" className="text-right">
-								VRAM used, MiB
-							</TableHead>
-							<TableHead scope="col" className="text-right">
-								Power, W
-							</TableHead>
-							<TableHead scope="col" className="text-right">
-								SM clock, MHz
-							</TableHead>
-							<TableHead scope="col" className="text-right">
-								Temperature, °C
-							</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{recentRows.map((sample) => (
-							<TableRow key={String(sample.sample_id ?? sample.at)}>
-								<TableCell className="tabular-nums">
-									{sample.at ? dayjs(sample.at * 1000).format('HH:mm:ss') : '–'}
-								</TableCell>
-								<TableCell className="text-right tabular-nums">{figure(sample.util_pct)}</TableCell>
-								<TableCell className="text-right tabular-nums">{figure(sample.mem_used_mib)}</TableCell>
-								<TableCell className="text-right tabular-nums">{figure(sample.power_w, 1)}</TableCell>
-								<TableCell className="text-right tabular-nums">{figure(sample.sm_mhz)}</TableCell>
-								<TableCell className="text-right tabular-nums">{figure(sample.temp_c)}</TableCell>
-							</TableRow>
-						))}
-						{recentRows.length === 0 && (
-							<TableRow>
-								<TableCell colSpan={6} className="text-foreground-muted whitespace-normal">
-									No samples yet. The recorder takes one every 5 seconds.
-								</TableCell>
-							</TableRow>
-						)}
-					</TableBody>
-				</Table>
-			</div>
-		</div>
-	);
-}
-
-function RunFact({ label, children }: { label: string; children: ReactNode }) {
-	return (
-		<div className="flex min-w-0 flex-col gap-0.5">
-			<dt className="text-foreground-muted">{label}</dt>
-			<dd className="min-w-0 break-words tabular-nums">{children}</dd>
-		</div>
+			</Disclosure>
+		</>
 	);
 }
 
@@ -479,7 +473,7 @@ function Kpi({
 	tone: 1 | 2 | 3 | 4;
 }) {
 	return (
-		<section aria-label={title} className="bg-surface-1 flex min-w-0 flex-col gap-1 rounded-panel border p-3">
+		<section aria-label={title} className="bg-page flex min-w-0 flex-col gap-1 rounded-panel border p-3">
 			<h3 className="text-foreground-muted text-dense">{title}</h3>
 			<p className="text-title font-title tabular-nums">{value}</p>
 			<p className="text-foreground-muted text-dense">{detail}</p>

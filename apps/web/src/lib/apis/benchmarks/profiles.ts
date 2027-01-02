@@ -102,6 +102,10 @@ export type ProfileEntry = {
 export const listProfiles = async (token: string = '', includeArchived: boolean = false): Promise<ProfileEntry[]> =>
 	request(`/?include_archived=${includeArchived}`, token, { method: 'GET' });
 
+/** The profiles the embedding model is served from; `listProfiles` leaves them out. */
+export const listEmbeddingProfiles = async (token: string = ''): Promise<ProfileEntry[]> =>
+	request('/?include_archived=false&kind=embedding', token, { method: 'GET' });
+
 export const getProfile = async (token: string = '', name: string): Promise<ProfileEntry> =>
 	request(`/${encodeURIComponent(name)}`, token, { method: 'GET' });
 

@@ -283,7 +283,7 @@ _stop_reason = _STOPPED_WITH_THE_BACKEND
 
 
 def _refuse_during_a_switch() -> None:
-    """409 while a model is being started from the Serve page or the chat's picker, as Pre-screen does."""
+    """409 while a model is being started from the Server page or the chat's picker, as Pre-screen does."""
     from local_llm.routers.benchmarks import embedder
     from local_llm.routers.benchmarks import serve as serve_router
 
@@ -295,7 +295,7 @@ def _refuse_during_a_switch() -> None:
     if serve_router._start_lock.locked():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Serve page'),
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Server page'),
         )
 
 

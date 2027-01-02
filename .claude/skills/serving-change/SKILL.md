@@ -62,5 +62,5 @@ LLLM_SECRET_KEY=test-only-not-a-secret-0123456789abcdef0123456789abcdef \
 Then confirm the frozen cases still hold. The six shell lines and the 24
 shell captures in `fingerprints.json` must keep matching unless the change
 deliberately alters one, and the collision invariants must still collide.
-A real serve from Benchmarks > Serve is the only end-to-end check. It needs
+A real serve from the Server page is the only end-to-end check. It needs
 the GPU, so ask the owner before starting one.

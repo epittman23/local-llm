@@ -27,6 +27,7 @@ import {
 } from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useFieldErrors } from '@/lib/ui/useFieldErrors';
+import { routePaths } from '@/routes/routePaths';
 import { OutcomeBadge } from './OutcomeBadge';
 import {
 	appendNote,
@@ -349,7 +350,7 @@ export function TestsPage() {
 	};
 
 	// Each job is started with a POST and followed on the one Tests stream.
-	// Not awaited in onSuccess: see ServePage's startMutation.
+	// Not awaited in onSuccess: the stream lives as long as the job, and would keep the mutation pending.
 	const jobMutation = useMutation({
 		mutationFn: async (next: { job: Job; force?: boolean }) => {
 			if (next.job === 'fetch')
@@ -439,14 +440,9 @@ export function TestsPage() {
 						tone="success"
 						title={`Serving ${serveQuery.data?.model ?? liveQuery.data?.run?.model ?? 'a model'}`}
 						action={
-							<>
-								<Button asChild variant="outline" size="sm">
-									<Link to="/benchmarks/serve">Open Serve</Link>
-								</Button>
-								<Button asChild variant="outline" size="sm">
-									<Link to="/benchmarks/live">Open Live</Link>
-								</Button>
-							</>
+							<Button asChild variant="outline" size="sm">
+								<Link to={routePaths.server}>Open Server</Link>
+							</Button>
 						}
 					>
 						<p>
@@ -462,13 +458,14 @@ export function TestsPage() {
 						title="Nothing is being served"
 						action={
 							<Button asChild variant="outline" size="sm">
-								<Link to="/benchmarks/serve">Open Serve</Link>
+								<Link to={routePaths.server}>Open Server</Link>
 							</Button>
 						}
 					>
 						<p>
-							Run and Run item are off until a model is served: a run sends every item to it, so start a profile on
-							Serve first. Selfcheck, under Datasets, grades the reference solutions and needs no model, so it stays on.
+							Run and Run item are off until a model is served: a run sends every item to it, so serve a profile on
+							Server first. Selfcheck, under Datasets, grades the reference solutions and needs no model, so it stays
+							on.
 						</p>
 					</StatusNotice>
 				))}
@@ -715,7 +712,7 @@ export function TestsPage() {
 					</Button>
 					{nothingServed && (
 						<span id="tests-run-reason" className="text-foreground-muted text-dense">
-							Start a profile on Serve first.
+							Serve a profile on the Server page first.
 						</span>
 					)}
 				</div>

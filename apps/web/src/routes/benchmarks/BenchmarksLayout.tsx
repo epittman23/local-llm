@@ -10,22 +10,13 @@ import { type BenchmarksStatus, useBenchmarksStatus } from './useBenchmarksStatu
 
 /**
  * NAV-2: the section's tabs, in the order of the approved layout
- * (docs/plans/benchmarks.md). Run, Tune and Results each still hold several
- * pages, listed in a second strip, until phases 10 to 13 build each as one
- * page. Retrieval gets its tab with its page (phase 14).
+ * (docs/plans/benchmarks.md). Tune and Results each still hold several
+ * pages, listed in a second strip, until phases 12 and 13 build each as one
+ * page. Serving is not here: it has the Server page, beside Benchmarks. Retrieval gets its tab with its page (phase 14).
  */
 const TABS: { to: string; label: string; group: string; pages?: { to: string; label: string }[] }[] = [
 	{ to: routePaths.benchmarks, label: 'Overview', group: 'Now' },
-	{
-		to: routePaths.benchmarksTests,
-		label: 'Run',
-		group: 'Measure',
-		pages: [
-			{ to: routePaths.benchmarksTests, label: 'Tests' },
-			{ to: routePaths.benchmarksServe, label: 'Serve' },
-			{ to: routePaths.benchmarksLive, label: 'Live' }
-		]
-	},
+	{ to: routePaths.benchmarksTests, label: 'Run', group: 'Measure' },
 	{
 		to: routePaths.benchmarksPrescreen,
 		label: 'Tune',
@@ -123,14 +114,10 @@ function ServedLine({ status }: { status: BenchmarksStatus }) {
 				'No local model is served. '
 			)}
 			<Link
-				to={served?.to ?? routePaths.benchmarksServe}
+				to={routePaths.server}
 				className="text-brand inline-flex min-h-6 items-center underline-offset-4 hover:underline pointer-coarse:min-h-11"
 			>
-				{served?.to === routePaths.benchmarksLive
-					? 'Open Live'
-					: served || status.servingFailed
-						? 'Open Serve'
-						: 'Serve one'}
+				{served || status.servingFailed ? 'Open Server' : 'Serve one'}
 			</Link>
 		</p>
 	);
@@ -143,12 +130,10 @@ export function servedState({
 }: {
 	check?: { running?: boolean; profile?: string | null } | null;
 	live?: { run?: { config_id?: string | null; model?: string | null } | null } | null;
-}): { verb: 'Serving' | 'Recording'; name: string; detail?: string; to: string } | null {
+}): { verb: 'Serving' | 'Recording'; name: string; detail?: string } | null {
 	const detail = live?.run?.config_id ? live.run.config_id.slice(0, 8) : undefined;
-	if (check?.running) {
-		return { verb: 'Serving', name: check.profile ?? 'a model', detail, to: routePaths.benchmarksServe };
-	}
-	if (live?.run) return { verb: 'Recording', name: live.run.model ?? 'a run', detail, to: routePaths.benchmarksLive };
+	if (check?.running) return { verb: 'Serving', name: check.profile ?? 'a model', detail };
+	if (live?.run) return { verb: 'Recording', name: live.run.model ?? 'a run', detail };
 	return null;
 }
 
@@ -236,4 +221,9 @@ export function chipState({
 		};
 	}
 	return null;
+}
+
+/** The job a model cannot be served beside: a search or a retrieval run, which the server refuses a start during. */
+export function blockingJob(status: Omit<Parameters<typeof chipState>[0], 'tests'>): ChipState | null {
+	return chipState({ tune: status.tune, prescreen: status.prescreen, retrieval: status.retrieval });
 }

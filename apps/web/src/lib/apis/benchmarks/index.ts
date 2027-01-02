@@ -157,61 +157,83 @@ export const startServe = async (token: string = '', form: ServeStartForm = {}) 
 	return res;
 };
 
-export const stopServe = async (token: string = '') => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/serve/stop`, {
-		method: 'POST',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await errorBody(res);
-			return res.json();
+/** Stops the served model. `stopJobs` names the test run it is answering, once its end is confirmed (a 409 otherwise). */
+export const stopServe = (token: string = '', stopJobs: 'tests'[] = []) =>
+	answerOf<{ stopped: boolean }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/serve/stop`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			},
+			body: JSON.stringify({ stop_jobs: stopJobs })
 		})
-		.catch((err) => {
-			error = errorDetail(err);
-			console.error(err);
-			return null;
-		});
+	);
 
-	if (error) {
-		throw error;
-	}
-
-	return res;
+/** What is served (`GET /benchmarks/serve/check`). */
+export type ServeCheck = {
+	port: number;
+	model: string | null;
+	profile: string | null;
+	running: boolean;
+	/** Its model has loaded and it takes requests. */
+	ready: boolean;
+	/** The running server as it was started, and the Tests job it is answering. */
+	served?: { version: number | null; ctx: number; argv: string[]; used_by: 'run' | 'item' | null } | null;
+	/** The last server and the end of its log, when it stopped without being asked to. */
+	ended?: { profile: string; log: string[] } | null;
 };
 
-export const checkServe = async (token: string = '') => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/serve/check`, {
-		method: 'GET',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await errorBody(res);
-			return res.json();
+export const checkServe = (token: string = '') =>
+	answerOf<ServeCheck>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/serve/check`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
 		})
-		.catch((err) => {
-			error = errorDetail(err);
-			console.error(err);
-			return null;
-		});
+	);
 
-	if (error) {
-		throw error;
-	}
-
-	return res;
+/** The embedding model served beside the chat model (`GET /benchmarks/embedder/status`). */
+export type EmbedderStatus = {
+	running: boolean;
+	ready: boolean;
+	profile: string | null;
+	model: string | null;
+	config_id: string | null;
+	port: number;
+	log: string[];
+	/** The last one stopped without being asked to. */
+	ended: boolean;
 };
+
+export const getEmbedderStatus = (token: string = '') =>
+	answerOf<EmbedderStatus>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/embedder/status`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
+
+export const startEmbedder = (token: string = '', profile: string) =>
+	answerOf<{ started: boolean }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/embedder/start`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				authorization: `Bearer ${token}`
+			},
+			body: JSON.stringify({ profile })
+		})
+	);
+
+export const stopEmbedder = (token: string = '') =>
+	answerOf<{ stopped: boolean }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/embedder/stop`, {
+			method: 'POST',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 /** A benchmark job a switch would stop (#1240). */
 export type ServeJob = 'tests' | 'tune' | 'prescreen' | 'retrieval';

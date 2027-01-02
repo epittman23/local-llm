@@ -63,7 +63,15 @@ async function mockServer(page: Page, served: string | null) {
 	await page.route('**/api/v1/benchmarks/serve/**', (route) => {
 		const path = new URL(route.request().url()).pathname.split('/serve/')[1];
 		if (path === 'check')
-			return json(route, { port: 8090, model: seen.served, profile: seen.served, running: seen.served !== null });
+			return json(route, {
+				port: 8090,
+				model: seen.served,
+				profile: seen.served,
+				running: seen.served !== null,
+				ready: seen.served !== null,
+				served: seen.served && { version: 3, ctx: 175000, argv: ['llama-server', '-c', '175000'], used_by: null },
+				ended: null
+			});
 		if (path === 'preview')
 			return json(route, {
 				profile: 'qwen4',
@@ -98,6 +106,19 @@ async function mockServer(page: Page, served: string | null) {
 		}
 		return json(route, { weights_present: true });
 	});
+	await page.route(/\/api\/v1\/benchmarks\/profiles\/\?.*kind=embedding/, (route) => json(route, []));
+	await page.route('**/api/v1/benchmarks/embedder/status', (route) =>
+		json(route, {
+			running: false,
+			ready: false,
+			profile: null,
+			model: null,
+			config_id: null,
+			port: 8092,
+			log: [],
+			ended: false
+		})
+	);
 	await page.route(/\/api\/v1\/benchmarks\/live\/(\?|$)/, (route) =>
 		json(route, {
 			run: seen.served && { run_id: 1, model: seen.served, config_id: 'c98ef02c', port: 8090, started_at: 1700000000 },
@@ -126,11 +147,11 @@ test('what is served, Stop and Switch profile are on the first screen, and a swi
 	page
 }) => {
 	const seen = await mockServer(page, 'ling3');
-	await page.goto('/benchmarks/serve');
-	const status = page.getByRole('region', { name: 'Server status' });
-	await expect(status).toContainText('Serving ling3');
-	await expect(status).toContainText('Ready');
-	await expect(status.getByRole('button', { name: 'Stop server' })).toBeInViewport({ ratio: 1 });
+	await page.goto('/server');
+	const status = page.getByRole('region', { name: 'Chat model' });
+	await expect(status).toContainText('ling3 v3');
+	await expect(status).toContainText('Serving');
+	await expect(status.getByRole('button', { name: 'Stop model' })).toBeInViewport({ ratio: 1 });
 	const open = status.getByRole('button', { name: 'Switch profile' });
 	await expect(open).toBeInViewport({ ratio: 1 });
 	expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -146,24 +167,24 @@ test('what is served, Stop and Switch profile are on the first screen, and a swi
 	expect(seen.switches).toEqual([]);
 	await dialog.getByRole('button', { name: 'Switch profile' }).tap();
 	await expect(dialog).toBeHidden();
-	await expect(status).toContainText('Serving qwen4');
+	await expect(status).toContainText('qwen4 v3');
 	expect(seen.switches).toEqual([{ profile: 'qwen4', stop_jobs: ['tests'] }]);
 	// The log is the new server's.
+	await status.getByRole('button', { name: /^Server log/ }).tap();
 	await expect(page.getByText('main: loading qwen4')).toBeVisible();
 	await expect(page.getByText('main: loading ling3')).toHaveCount(0);
 
-	await status.getByRole('button', { name: 'Stop server' }).tap();
-	await expect(status).toContainText('Nothing served');
+	await status.getByRole('button', { name: 'Stop model' }).tap();
+	await expect(status).toContainText('Nothing is served.');
 	expect(seen.stops).toBe(1);
 });
 
-test('Start follows the profile closely, and a wrong override opens its section', async ({ page }) => {
+test('Serve is on the first screen, and a wrong override opens its section', async ({ page }) => {
 	await mockServer(page, null);
-	await page.goto('/benchmarks/serve');
-	const start = page.getByRole('button', { name: 'Start', exact: true });
+	await page.goto('/server');
+	const start = page.getByRole('button', { name: 'Serve qwen4', exact: true });
 	await expect(page.getByText('c98ef02c')).toBeVisible();
-	// Under a screen and a half down, where it was three.
-	expect((await start.boundingBox())?.y).toBeLessThan(SCREEN.height * 1.5);
+	await expect(start).toBeInViewport({ ratio: 1 });
 	expect(await sideways(page)).toBeLessThanOrEqual(0);
 
 	const overrides = page.getByRole('button', { name: /^Overrides/ });
@@ -180,8 +201,7 @@ test('Start follows the profile closely, and a wrong override opens its section'
 test('Live fits the screen, its tables scrolling inside their own frames', async ({ page }) => {
 	await mockServer(page, 'ling3');
 	await page.goto('/benchmarks/live');
-	await expect(page.getByRole('region', { name: 'Recorded run' })).toContainText('ling3');
-	await expect(page.getByRole('button', { name: 'Kill server' })).toBeInViewport({ ratio: 1 });
+	await page.getByRole('button', { name: /^Every measurement/ }).tap();
 	const samples = page.getByRole('region', { name: 'Latest samples' });
 	await expect(samples).toContainText('5,612');
 	// Wider than the screen, so it scrolls in its own frame rather than moving the page.
@@ -191,10 +211,11 @@ test('Live fits the screen, its tables scrolling inside their own frames', async
 
 test('Serve has no accessibility findings at phone width', async ({ page }) => {
 	await mockServer(page, 'ling3');
-	await page.goto('/benchmarks/serve');
+	await page.goto('/server');
+	// The checks reload the page in each theme, which folds the log again.
 	await expectAccessible(
 		page,
 		page.getByRole('button', { name: 'Switch profile' }),
-		page.getByText('all slots are idle')
+		page.getByRole('button', { name: /^Server log/ })
 	);
 });

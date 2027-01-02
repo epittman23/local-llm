@@ -52,8 +52,8 @@ for (const path of paths) {
 }
 
 test('a section page names the tab, not the section', async ({ page }) => {
-	await page.goto(routePaths.benchmarksServe);
-	await expect(page).toHaveTitle('Serve · local-llm');
+	await page.goto(routePaths.benchmarksCompare);
+	await expect(page).toHaveTitle('Compare · local-llm');
 	await expect(page.getByRole('heading', { level: 1, name: 'Benchmarks' })).toBeVisible();
 	await page.goto(routePaths.adminUsersOverview);
 	await expect(page).toHaveTitle('Users · local-llm');

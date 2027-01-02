@@ -371,7 +371,7 @@ export function TunePage() {
 		setStatusError(null);
 
 		// Stored before the fetch, so leaving the page or switching sweeps
-		// while it is pending aborts it (#144), as ServePage does.
+		// while it is pending aborts it (#144), as ChatModelPanel does.
 		const controller = new AbortController();
 		streamControllerRef.current = controller;
 		// A newer stream (or unmount) replaced this one: leave its state alone.

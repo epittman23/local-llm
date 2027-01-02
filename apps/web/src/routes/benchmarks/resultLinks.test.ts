@@ -33,7 +33,7 @@ describe('result links (B-D8)', () => {
 			LLAMA_SPEC: '--spec-type draft-mtp',
 			LLAMA_UBATCH: '1024'
 		});
-		expect(link?.startsWith('/benchmarks/serve?')).toBe(true);
+		expect(link?.startsWith('/server?')).toBe(true);
 		expect(params(link)).toEqual({
 			profile: 'qwen38',
 			ngl: '22',
@@ -102,6 +102,6 @@ describe('result links (B-D8)', () => {
 		expect(params(serveLink('qwen38', overrides))).toEqual({ profile: 'qwen38', ngl: '22' });
 		expect(params(profileVersionLink('qwen38', overrides))).toEqual({ edit: 'qwen38', 'def.ngl': '22' });
 		expect(splitKnobs(overrides)).toEqual({ serve: ['ngl'], version: ['ngl'], unsupported: ['spec'] });
-		expect(serveLink('qwen38', { LLAMA_SPEC: 'off' })).toBe('/benchmarks/serve?profile=qwen38&spec=off');
+		expect(serveLink('qwen38', { LLAMA_SPEC: 'off' })).toBe('/server?profile=qwen38&spec=off');
 	});
 });

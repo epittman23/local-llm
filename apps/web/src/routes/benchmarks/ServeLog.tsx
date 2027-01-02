@@ -1,5 +1,5 @@
 import { CheckIcon, CopyIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useCopy } from '@/lib/ui/useCopy';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,8 @@ const AT_END_PX = 8;
 export type LogLine = { n: number; text: string };
 
 export function ServeLog({ lines, streaming }: { lines: LogLine[]; streaming: boolean }) {
+	// The chat model's log and the embedding model's can both be on the page.
+	const titleId = useId();
 	const scroller = useRef<HTMLElement>(null);
 	const [follow, setFollow] = useState(true);
 	const { copied, copy } = useCopy();
@@ -40,7 +42,7 @@ export function ServeLog({ lines, streaming }: { lines: LogLine[]; streaming: bo
 	return (
 		<div className="bg-surface-1 flex flex-col rounded-panel border">
 			<div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-				<h3 id="serve-log-title" className="font-strong">
+				<h3 id={titleId} className="font-strong">
 					Log
 				</h3>
 				<span className="text-foreground-muted text-dense">
@@ -69,7 +71,7 @@ export function ServeLog({ lines, streaming }: { lines: LogLine[]; streaming: bo
 			</div>
 			<section
 				ref={scroller}
-				aria-labelledby="serve-log-title"
+				aria-labelledby={titleId}
 				// A tab stop once there is something to scroll (DAT-6, A11Y-2).
 				tabIndex={lines.length ? 0 : undefined}
 				onScroll={(e) => {
@@ -79,9 +81,7 @@ export function ServeLog({ lines, streaming }: { lines: LogLine[]; streaming: bo
 				}}
 				className="scroll-region max-h-96 overflow-y-auto px-3 py-2 font-mono text-dense break-words whitespace-pre-wrap"
 			>
-				{lines.length === 0 && (
-					<p className="text-foreground-muted">No log output yet. Start a server and its output appears here.</p>
-				)}
+				{lines.length === 0 && <p className="text-foreground-muted">No log output yet.</p>}
 				{lines.map((line) => {
 					const tone = lineTone(line.text);
 					return (

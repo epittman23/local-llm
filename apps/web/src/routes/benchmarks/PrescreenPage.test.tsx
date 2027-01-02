@@ -229,12 +229,12 @@ describe('PrescreenPage', () => {
 	});
 
 	it('shows a refusal from the backend', async () => {
-		vi.mocked(api.startPrescreen).mockRejectedValue('a model is being served from the Serve page');
+		vi.mocked(api.startPrescreen).mockRejectedValue('a model is being served from the Server page');
 		renderPage();
 		await screen.findByText('Points (3)');
 		openForm();
 		fireEvent.click(screen.getByRole('button', { name: 'Start pre-screen' }));
-		expect(await screen.findByText('a model is being served from the Serve page')).toBeTruthy();
+		expect(await screen.findByText('a model is being served from the Server page')).toBeTruthy();
 	});
 
 	it('cancels a running pre-screen only after confirming', async () => {
@@ -478,7 +478,7 @@ describe('PrescreenPage form, candidates and address', () => {
 		expect(within(table).getAllByText('5,790')).toHaveLength(3);
 
 		const serve = within(table).getByRole('link', { name: 'Serve with these overrides, candidate 1' });
-		expect(serve.getAttribute('href')).toBe('/benchmarks/serve?profile=qwen38&ngl=22');
+		expect(serve.getAttribute('href')).toBe('/server?profile=qwen38&ngl=22');
 		const version = new URL(
 			within(table).getByRole('link', { name: 'Create version of qwen38, candidate 1' }).getAttribute('href') ?? '',
 			'http://x'

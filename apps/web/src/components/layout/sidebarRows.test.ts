@@ -23,6 +23,15 @@ describe('parseChoices', () => {
 	});
 });
 
+describe('the Server row', () => {
+	it('is in the sidebar by default, after Benchmarks, and in More for a sidebar arranged before it existed', () => {
+		const shown = DEFAULT_CHOICES.filter((c) => c.shown).map((c) => c.id);
+		expect(shown.slice(-2)).toEqual(['benchmarks', 'server']);
+		const arranged = parseChoices([{ id: 'benchmarks', shown: true }]);
+		expect(arranged.find((c) => c.id === 'server')).toEqual({ id: 'server', shown: false });
+	});
+});
+
 describe('moveChoice', () => {
 	const list = ['a', 'b', 'c', 'd'].map((id) => ({ id, shown: true }));
 	const ids = (from: string, to: string) =>
