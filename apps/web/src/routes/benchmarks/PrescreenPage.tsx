@@ -132,7 +132,7 @@ const changesText = (changes: Overrides | undefined): string => knobsText(change
 const flagsText = (overrides: Overrides | undefined): string => knobsText(overrides);
 
 /** DAT-3: one word and colour per state (models/benchmarks/prescreen.py's statuses). */
-const SWEEP_STATUS: Record<string, { label: string; tone: Tone }> = {
+export const SWEEP_STATUS: Record<string, { label: string; tone: Tone }> = {
 	running: { label: 'Running', tone: 'secondary' },
 	done: { label: 'Done', tone: 'success' },
 	cancelled: { label: 'Cancelled', tone: 'secondary' },

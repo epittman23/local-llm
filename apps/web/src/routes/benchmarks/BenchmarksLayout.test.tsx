@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
-import { BenchmarksLayout, chipState } from './BenchmarksLayout';
+import { BenchmarksLayout, chipState, servedState } from './BenchmarksLayout';
 
 vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@/lib/apis/benchmarks')>();
@@ -16,13 +16,23 @@ vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 		getLiveStatus: vi.fn(),
 		getRecentSweeps: vi.fn(),
 		getPrescreenSweeps: vi.fn(),
-		getTestsStatus: vi.fn()
+		getTestsStatus: vi.fn(),
+		getRetrievalStatus: vi.fn()
 	};
 });
 
 const renderAt = (path: string) => {
 	const router = createMemoryRouter(
-		[{ path: '/benchmarks', element: <BenchmarksLayout />, children: [{ path: '*', element: <p>bench page</p> }] }],
+		[
+			{
+				path: '/benchmarks',
+				element: <BenchmarksLayout />,
+				children: [
+					{ index: true, element: <p>overview page</p> },
+					{ path: '*', element: <p>bench page</p> }
+				]
+			}
+		],
 		{ initialEntries: [path] }
 	);
 	render(
@@ -43,6 +53,7 @@ beforeEach(() => {
 	vi.mocked(api.getRecentSweeps).mockResolvedValue({ sweeps: [] });
 	vi.mocked(api.getPrescreenSweeps).mockResolvedValue({ sweeps: [], running: false, active: null, last_error: null });
 	vi.mocked(api.getTestsStatus).mockResolvedValue({ active: false, job: null, suite_run_id: null, started_at: null });
+	vi.mocked(api.getRetrievalStatus).mockResolvedValue({ active: false, job: null });
 });
 
 afterEach(() => {
@@ -51,27 +62,46 @@ afterEach(() => {
 });
 
 describe('BenchmarksLayout', () => {
-	it('opens with the Benchmarks heading and the eight tabs in workflow order, the open one current (LAY-5, NAV-1, NAV-2)', async () => {
+	it('opens with the Benchmarks heading and the tabs in workflow order, the open one current (LAY-5, NAV-1, NAV-2)', async () => {
 		signIn();
-		renderAt('/benchmarks/prescreen');
+		renderAt('/benchmarks');
 		expect(screen.getByRole('heading', { level: 1, name: 'Benchmarks' })).toBeInTheDocument();
 		const nav = screen.getByRole('navigation', { name: 'Benchmarks' });
 		const links = within(nav).getAllByRole('link');
-		expect(links.map((l) => l.textContent)).toEqual([
-			'Pre-screen',
-			'Tune',
-			'Serve',
-			'Live',
-			'Tests',
-			'Compare',
-			'Answers',
-			'Report'
+		expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+			['Overview', '/benchmarks'],
+			['Run', '/benchmarks/tests'],
+			['Tune', '/benchmarks/prescreen'],
+			['Results', '/benchmarks/compare']
 		]);
-		// Configure | Run | Analyse.
+		// Now | Measure | Read.
 		expect(nav.querySelectorAll('[data-slot="tab-group-separator"]')).toHaveLength(2);
-		expect(within(nav).getByRole('link', { name: 'Pre-screen' }).getAttribute('aria-current')).toBe('page');
-		expect(screen.getByText('bench page')).toBeInTheDocument();
+		expect(links.filter((l) => l.getAttribute('aria-current')).map((l) => l.textContent)).toEqual(['Overview']);
+		expect(screen.getAllByRole('navigation')).toHaveLength(1);
+		expect(screen.getByText('overview page')).toBeInTheDocument();
 		expect(await screen.findByText('Nothing running')).toBeInTheDocument();
+	});
+
+	it.each([
+		['serve', 'Run', ['Tests', 'Serve', 'Live'], 'Serve'],
+		['tune', 'Tune', ['Pre-screen', 'Tune sweep'], 'Tune sweep'],
+		['answers', 'Results', ['Compare', 'Answers', 'Report'], 'Answers']
+	])('lists the pages of the open tab, every old page among them (/%s)', (path, tab, pages, current) => {
+		signIn();
+		renderAt(`/benchmarks/${path}`);
+		const open = (name: string) =>
+			within(screen.getByRole('navigation', { name }))
+				.getAllByRole('link')
+				.filter((l) => l.getAttribute('aria-current') === 'page')
+				.map((l) => l.textContent);
+		expect(open('Benchmarks')).toEqual([tab]);
+		const strip = screen.getByRole('navigation', { name: `${tab} pages` });
+		expect(
+			within(strip)
+				.getAllByRole('link')
+				.map((l) => l.textContent)
+		).toEqual(pages);
+		expect(open(`${tab} pages`)).toEqual([current]);
 	});
 
 	it('shows a skeleton, not "Loading…", while the session loads (STA-2)', () => {
@@ -90,12 +120,11 @@ describe('BenchmarksLayout', () => {
 		});
 		signIn();
 		renderAt('/benchmarks/compare');
-		const chip = await screen.findByRole('link', { name: 'Serving qwen38 · c98ef02c' });
-		expect(chip.getAttribute('href')).toBe('/benchmarks/serve');
-		expect(chip.textContent).toContain('c98ef02c');
-		expect(chip.textContent).not.toContain('11aa');
-		// The chip is beside the strip, not one of its tabs.
-		expect(within(screen.getByRole('navigation', { name: 'Benchmarks' })).queryByText(/Serving/)).toBeNull();
+		const link = await screen.findByRole('link', { name: 'Open Serve' });
+		expect(link.getAttribute('href')).toBe('/benchmarks/serve');
+		expect(link.closest('p')?.textContent).toBe('Serving qwen38 · c98ef02c. Open Serve');
+		// What is served is not a job, so the chip does not repeat it.
+		expect(screen.getByRole('status').textContent).toBe('Nothing running');
 		// The light read, never Live's sample summary, on every tab.
 		expect(api.getLiveStatus).toHaveBeenCalledWith('t');
 		expect(api.getLive).not.toHaveBeenCalled();
@@ -103,49 +132,63 @@ describe('BenchmarksLayout', () => {
 
 	it('says the status is unavailable when a read fails and nothing else is known (STA-4)', async () => {
 		vi.mocked(api.checkServe).mockRejectedValue('backend restarting');
+		vi.mocked(api.getTestsStatus).mockRejectedValue('backend restarting');
 		signIn();
 		renderAt('/benchmarks/serve');
 		expect(await screen.findByText('Status unavailable')).toBeInTheDocument();
+		expect(await screen.findByText(/Can't tell what is served/)).toBeInTheDocument();
+	});
+});
+
+describe('servedState', () => {
+	it('names a served model, then a recorded run, else nothing', () => {
+		expect(servedState({ check: { running: true, profile: 'qwen38' } })).toEqual({
+			verb: 'Serving',
+			name: 'qwen38',
+			detail: undefined,
+			to: '/benchmarks/serve'
+		});
+		expect(servedState({ check: { running: true, profile: null } })?.name).toBe('a model');
+		expect(
+			servedState({ check: { running: false }, live: { run: { config_id: 'bd04a851', model: 'qwen3.8-27b' } } })
+		).toEqual({ verb: 'Recording', name: 'qwen3.8-27b', detail: 'bd04a851', to: '/benchmarks/live' });
+		expect(servedState({ live: { run: { config_id: null, model: null } } })?.name).toBe('a run');
+		expect(servedState({ check: { running: false }, live: { run: null } })).toBeNull();
 	});
 });
 
 describe('chipState', () => {
-	it('puts a pre-screen first, then a tune sweep, then a served model, then a recorded run, else nothing', () => {
-		const serving = { running: true, profile: 'qwen38' };
+	it('puts a pre-screen first, then a tune sweep, else nothing', () => {
 		const sweeps = { sweeps: [{ sweep_id: 't-1', verdict: 'running' }], running: true };
-		expect(
-			chipState({ check: serving, tune: sweeps, prescreen: { running: true, active: { sweep_id: 'p 1' } } })
-		).toEqual({ label: 'Pre-screen running', to: '/benchmarks/prescreen?sweep=p+1' });
-		expect(chipState({ check: serving, tune: sweeps, prescreen: { running: true } })?.to).toBe('/benchmarks/prescreen');
-		expect(chipState({ check: serving, tune: sweeps })).toEqual({
-			label: 'Tune sweep running',
-			to: '/benchmarks/tune?sweep=t-1'
+		expect(chipState({ tune: sweeps, prescreen: { running: true, active: { sweep_id: 'p 1' } } })).toEqual({
+			label: 'Pre-screen running',
+			to: '/benchmarks/prescreen?sweep=p+1'
 		});
-		expect(chipState({ check: serving, tune: { sweeps: [{ sweep_id: 't-1', verdict: 'adopted' }] } })).toEqual({
-			label: 'Serving qwen38',
-			detail: undefined,
-			to: '/benchmarks/serve'
-		});
-		expect(chipState({ check: { running: true, profile: null } })?.label).toBe('Serving a model');
-		expect(
-			chipState({ check: { running: false }, live: { run: { config_id: 'bd04a851', model: 'qwen3.8-27b' } } })
-		).toEqual({ label: 'Recording qwen3.8-27b', detail: 'bd04a851', to: '/benchmarks/live' });
-		expect(chipState({ live: { run: { config_id: null, model: null } } })?.label).toBe('Recording a run');
-		expect(chipState({ check: { running: false }, live: { run: null }, tune: { sweeps: [] } })).toBeNull();
+		expect(chipState({ tune: sweeps, prescreen: { running: true } })?.to).toBe('/benchmarks/prescreen');
+		expect(chipState({ tune: sweeps })).toEqual({ label: 'Tune sweep running', to: '/benchmarks/tune?sweep=t-1' });
+		expect(chipState({ tune: { sweeps: [{ sweep_id: 't-1', verdict: 'adopted' }] } })).toBeNull();
+		expect(chipState({ tune: { sweeps: [] } })).toBeNull();
 	});
 
-	it('names a running Tests job after a sweep and before the served model, and links to Tests', () => {
-		const serving = { running: true, profile: 'qwen38' };
+	it('names a running Tests job after a sweep, says how far it is, and links to Tests', () => {
 		const run = { active: true, job: 'run' } as const;
-		expect(chipState({ check: serving, tests: run })).toEqual({ label: 'Tests running', to: '/benchmarks/tests' });
+		const progress = { done: 112, total: 1200, outcomes: {}, tier: 'full', model: 'm', model_entry: null };
+		expect(chipState({ tests: run })).toEqual({ label: 'Tests running', detail: undefined, to: '/benchmarks/tests' });
+		expect(chipState({ tests: { ...run, progress } })?.detail).toBe('112 of 1,200');
 		expect(chipState({ tests: { active: true, job: 'fetch' } })?.label).toBe('Fetching datasets');
 		expect(chipState({ tests: { active: true, job: 'selfcheck' } })?.label).toBe('Selfcheck running');
 		expect(chipState({ tests: { active: true, job: 'item' } })?.label).toBe('Testing one item');
-		expect(chipState({ check: serving, tune: { sweeps: [], running: true }, tests: run })?.label).toBe(
-			'Tune sweep running'
-		);
+		expect(chipState({ tune: { sweeps: [], running: true }, tests: run })?.label).toBe('Tune sweep running');
 		// A finished job names its kind but is not running.
-		expect(chipState({ check: serving, tests: { active: false, job: 'run' } })?.label).toBe('Serving qwen38');
+		expect(chipState({ tests: { active: false, job: 'run' } })).toBeNull();
+	});
+
+	it('names a retrieval job without a link, as it has no page yet', () => {
+		const progress = { stage: 'searching', done: 3, total: 9, setup: null };
+		expect(chipState({ retrieval: { active: true, job: 'run', progress } })).toEqual({
+			label: 'Retrieval running',
+			detail: '3 of 9'
+		});
 	});
 
 	it('shows a running Tests job from the status read', async () => {

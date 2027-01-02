@@ -93,7 +93,7 @@ const candidateName = (c: { label?: string; config_id?: string | null; candidate
 	c.label || c.config_id || c.candidate_sha || '(unnamed)';
 
 /** A sweep's verdict as a status (COL-3, DAT-3); `null` while it runs. */
-const VERDICTS: Record<string, { label: string; tone: Tone }> = {
+export const VERDICTS: Record<string, { label: string; tone: Tone }> = {
 	adopted: { label: 'Adopted', tone: 'success' },
 	rejected: { label: 'No change', tone: 'secondary' },
 	indeterminate: { label: 'No verdict', tone: 'warning' },

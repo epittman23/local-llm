@@ -330,10 +330,19 @@ export type TestsStatus = {
 	job: 'run' | 'fetch' | 'selfcheck' | 'item' | null;
 	suite_run_id: string | null;
 	started_at: number | null;
+	/** How far a job that grades items has got; null until its total is known. */
+	progress?: {
+		done: number;
+		total: number;
+		outcomes: Record<string, number>;
+		tier: string | null;
+		model: string | null;
+		model_entry: string | null;
+	} | null;
 };
 
-export const getTestsStatus = async (token: string = ''): Promise<TestsStatus> => {
-	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/status`, {
+const getStatus = async <T>(token: string, path: string): Promise<T> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/${path}`, {
 		method: 'GET',
 		headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
 	}).catch((err) => {
@@ -342,6 +351,67 @@ export const getTestsStatus = async (token: string = ''): Promise<TestsStatus> =
 	if (!res.ok) throw errorDetail(await errorBody(res));
 	return res.json();
 };
+
+export const getTestsStatus = (token: string = '') => getStatus<TestsStatus>(token, 'tests/status');
+
+/** What a retrieval job is doing (`GET /benchmarks/retrieval/status`). */
+export type RetrievalStatus = {
+	active: boolean;
+	job: string | null;
+	started_at?: number | null;
+	progress?: { stage: string; done: number; total: number; setup: string | null } | null;
+};
+
+export const getRetrievalStatus = (token: string = '') => getStatus<RetrievalStatus>(token, 'retrieval/status');
+
+/** Local models answering as a chat, local models asked directly, and cloud models answering as a chat. */
+export type AnswerGroup = 'chat' | 'bare' | 'cloud';
+
+export type LeaderSetup = {
+	setup: string;
+	model: string;
+	model_entry: string | null;
+	config_id: string | null;
+	effort: string | null;
+	n_problems: number;
+	pass_rate: number | null;
+	pass_rate_ci: [number, number] | null;
+	last_run: string;
+};
+
+/** The best setup on one benchmark for one kind of answer, and its test against the next best. */
+export type Leader = {
+	benchmark: string;
+	name: string;
+	group: AnswerGroup;
+	block: string;
+	system: string;
+	item_window: string | null;
+	leader: LeaderSetup;
+	next_best: LeaderSetup | null;
+	pair: ComparePair | null;
+	/** Setups left out because they answered only part of the questions. */
+	partial: number;
+};
+
+export const getLeaders = (token: string, tier: string) =>
+	getStatus<{ tier: string; leaders: Leader[] }>(token, `overview/leaders?${new URLSearchParams({ tier })}`);
+
+type Ended = { id: string; ended_at: number; subject: string };
+
+/** One thing that finished. `ended_at` is in epoch seconds. */
+export type RecentEntry =
+	| (Ended & { kind: 'tests'; group: AnswerGroup; tier: string; passed: number | null; attempted: number | null })
+	| (Ended & { kind: 'tune'; tier: string; result: string | null })
+	| (Ended & { kind: 'prescreen'; result: string })
+	| (Ended & {
+			kind: 'retrieval';
+			dataset: string | null;
+			result: string;
+			scores: Record<string, number | null> | null;
+	  });
+
+export const getRecent = (token: string = '') => getStatus<{ recent: RecentEntry[] }>(token, 'overview/recent');
 
 export const getLive = async (token: string = '') => {
 	let error = null;
