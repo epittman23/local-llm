@@ -14,7 +14,10 @@ const under = (base: string, names: string) => names.split(' ').map((name) => ba
 // Benchmarks is being rebuilt page by page and is measured there once it is (#1265).
 const routes = [
 	...under('/', ' c/c1 home nope notes calendar automations channels playground server'),
-	...under('/workspace/', 'models models/create knowledge knowledge/create prompts prompts/create skills skills/create tools tools/create'),
+	...under(
+		'/workspace/',
+		'models models/create knowledge knowledge/create prompts prompts/create skills skills/create tools tools/create'
+	),
 	...under('/admin/', 'users/overview users/groups evaluations/leaderboard functions analytics'),
 	...under('/?settings=', 'general interface notifications shortcuts connections tools personalization'),
 	...under('/?settings=', 'audio data_controls archived_chats account about'),
@@ -40,7 +43,12 @@ const breaches = (page: Page) =>
 			if (el.matches('a[href="#content"]')) continue;
 			// The form field Radix hides behind a switch or a checkbox.
 			if (el.matches('input[aria-hidden="true"]')) continue;
-			const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || el.tagName).slice(0, 50);
+			const name = (
+				el.getAttribute('aria-label') ||
+				el.textContent ||
+				el.getAttribute('placeholder') ||
+				el.tagName
+			).slice(0, 50);
 			if (el.matches('input:not([type=checkbox], [type=radio], [type=range], [type=file]), textarea, select')) {
 				if (Number.parseFloat(style.fontSize) < 16) found.push(`"${name}" is set at ${style.fontSize}`);
 			}
@@ -68,7 +76,9 @@ const conversation = () => [
 for (const path of routes) {
 	test(`${path}: nothing is too small to tap, too small to type in or too wide`, async ({ page }) => {
 		await mockChat(page, { user: { role: 'admin' }, chats: conversation() });
-		await page.route(/\/api\/v1\/(groups|tools|functions|prompts\/tags|benchmarks\/profiles)(\/|$)/, (route) => json(route, []));
+		await page.route(/\/api\/v1\/(groups|tools|functions|prompts\/tags|benchmarks\/profiles)(\/|$)/, (route) =>
+			json(route, [])
+		);
 		await page.goto(path);
 		await expect(page.locator('main, [role=dialog]').last()).toContainText(/\w/, { timeout: 15_000 });
 		await page.waitForLoadState('networkidle');
@@ -146,7 +156,9 @@ test.describe('the upright screen (LAY-11)', () => {
 		await expect(message).toHaveText('half a question');
 	});
 
-	test('is not shown for an open keyboard, which makes the window wide but does not turn the phone', async ({ page }) => {
+	test('is not shown for an open keyboard, which makes the window wide but does not turn the phone', async ({
+		page
+	}) => {
 		await mockChat(page, { chats: conversation() });
 		await page.goto('/c/c1');
 		const devtools = await page.context().newCDPSession(page);
