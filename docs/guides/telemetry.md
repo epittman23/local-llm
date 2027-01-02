@@ -156,7 +156,7 @@ row.
 
 Two kinds of context are recorded but never fingerprinted, because they are
 observations of a run rather than settings — a run that served no request
-from the Benchmarks section's Tests page would otherwise be a different
+from the Benchmarks section's Run page would otherwise be a different
 configuration from one that did:
 
 - **`benchmark_request.params`** is what was actually in the request body,
@@ -334,7 +334,7 @@ was obtained.
 agree:**
 
 - **`benchmark_request` rows** are exact and per-request, but only the
-  Benchmarks section's Tests page contributes them — a version-controlled
+  Benchmarks section's Run page contributes them — a version-controlled
   prompt at `temperature 0`, which is what makes two runs comparable. Traffic
   from chat or a hand-written `curl` is not counted.
 - **`benchmark_metrics_scrape` rows** are the server's own counters, so they cover *every*
@@ -357,7 +357,7 @@ measurement.
 ## Crash durability, and the active run
 
 There is no marker file. A run whose `ended_at IS NULL` **is** the active run,
-which is how the Benchmarks section's Tests page knows which run its timings
+which is how the Benchmarks section's Run page knows which run its timings
 belong to, and a run whose
 recorded `pid` is no longer a live recorder is detectably stale and is closed (as
 `stale`) at backend startup, by the Server page's Live part, and by whatever checks for an active

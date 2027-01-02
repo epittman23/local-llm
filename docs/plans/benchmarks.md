@@ -5,7 +5,7 @@
 > to compare, phase 5, the retrieval runner, phase 6, served embedding models,
 > phase 7, MMLU statistics, phase 8, DS-1000 SciPy/Sklearn, phase 9,
 > navigation and the Overview, and phase 10, the Server page, built
-> 2027-01-01; phases 11 to 15 are
+> 2027-01-01; phase 11, the Run page, built 2027-01-02; phases 12 to 15 are
 > planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
@@ -44,8 +44,8 @@ twice.
 
 | Piece | Today |
 |---|---|
-| The section | Four tabs since phase 9 (Overview, Run, Tune, Results), Tune and Results each holding the older pages in a second strip. Serve and Live are the Server page since phase 10. The rework's phases 1 and 2 are built (#1192, #1225). |
-| Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, the local `llama-server`, or a cloud connection since phase 3) is reachable only through the API (`harness_model`). |
+| The section | Four tabs since phase 9 (Overview, Run, Tune, Results), Tune and Results each holding the older pages in a second strip. Serve and Live are the Server page since phase 10, and Tests is the Run page since phase 11. The rework's phases 1 and 2 are built (#1192, #1225). |
+| Tests | On the Run page, as a chat by default since phase 11; through the API, bare by default, straight to `llama-server`. The chat is the harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, the local `llama-server`, or a cloud connection since phase 3; `harness_model` in the API). |
 | Results | Compare and Report group by `harness_sha`, target, model entry and reasoning effort (phase 3); `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
 | Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
@@ -344,7 +344,15 @@ is free except where a phase names a dependency.
       sweep's.
 11. **The Run page**: Tests and Run item, sharing one choice of what
     answers: Answer as, and the model entry, which decides the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
-    phase 5 and chat mode phase 3's form.)
+    phase 5 and chat mode phase 3's form.) **Built 2027-01-02.** What the code
+    settled:
+    - The page opens on an entry for the served model, or else on a local one,
+      never on a cloud one. A cloud tier run asks before it starts.
+    - A job's first event says what it was asked, so a reload, or another tab,
+      shows the same run.
+    - A run takes any of its tier's benchmarks, not one or all.
+    - A single item's tool steps wait for phase 12, which shows them in Answers.
+    - `/benchmarks/tests` redirects, and a link with a `system` opens Bare model.
 12. **The Results page**: Compare, Answers and Report, grouped and labelled
     by the keys of phase 3, and Answers showing a chat-mode item's tool
     steps. (Rework phase 6 and chat mode phase 3's results.)

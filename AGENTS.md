@@ -122,18 +122,18 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   backend's `POST /openai/completions` to the connection's OpenAI-compatible
   `/v1/completions`. llama-server has one; OpenRouter's is unverified, so on
   the default connection Completions may not work.
-- **Measuring**: the Tests page runs scored items from HumanEval+, MBPP+
+- **Measuring**: the Run page runs scored items from HumanEval+, MBPP+
   and DS-1000 (two benchmarks, Pandas/NumPy and SciPy/scikit-learn; vendored under `benchmarks/data/datasets/`, graded as EvalPlus
   grades them), from MATH-500 (vendored, answers checked for equivalence by
   Math-Verify), from MMLU's statistics and econometrics questions (vendored,
   multiple choice, since 2027-01-01), and from LiveCodeBench (fetched by increment, drawn from a
   release-date window the run gives), against whatever is being served, either straight to
-  `llama-server` or, with `harness_model` (a Workspace model entry; API only
-  so far), through the app's own chat pipeline with the entry's prompt and
+  `llama-server` or, by default on the page, as a chat (`harness_model`, a
+  Workspace model entry), through the app's own chat pipeline with the entry's prompt and
   the builtin tools a chat offers, the web and a few others left out, as an account that owns nothing
   (`benchmarks/evaluation/harness.py`; since 2027-01-01). With `target: cloud`
   the entry's own connection answers instead, which sends the items to that
-  provider and is paid for (API only so far, never run against a real provider yet).
+  provider and is paid for (never run against a real provider yet).
   An answer may use the whole served context window (no `max_tokens`, since
   2026-12-10), and the run sets a time limit per item; an answer that runs
   out of either is recorded as `context_limit` or `timeout`, both failures,
@@ -313,7 +313,7 @@ applies it in the same change.
   record in `DATA_DIR/serving/served.json` (since 2026-12-24;
   `serving/detached.py`): the Server page shows it running and can stop it. A Tests
   job does not: it is a task in the backend's process, so a restart ends it
-  and its log, and the Tests page opens empty until the next job (checked
+  and its log, and the Run page opens empty until the next job (checked
   2026-12-10). A tune sweep is such a task too and can be resumed. A
   pre-screen does not either: its orchestrator runs in the backend, so every shutdown stops it
   (`stop_in_process_jobs()`), once open responses close (the page's stream ends
