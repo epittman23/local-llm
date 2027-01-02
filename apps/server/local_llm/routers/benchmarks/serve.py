@@ -70,6 +70,12 @@ _drain_task: asyncio.Task | None = None
 #: How long a new server waits for the old one's log to be read to its end.
 _DRAIN_SECONDS = 5.0
 
+#: The server someone asked to stop: any other that is no longer running ended on its own.
+_asked_to_stop: ServeProcess | None = None
+
+#: How many of its last log lines /check gives for a server that ended on its own.
+_ENDED_LOG_LINES = 50
+
 _DONE = object()  # sentinel pushed to subscriber queues when the job ends
 
 # Held across the whole of /start: the single-flight check and the spawn are
@@ -92,6 +98,13 @@ async def _drain_log(job: ServeProcess) -> None:
     # after a self-exit /stop answers 404 and nothing else would. Not in the
     # `finally`, so a cancelled drain (backend shutdown) doesn't stop a server.
     # ServeProcess.stop() is idempotent, so a concurrent /stop is fine.
+    await job.stop()
+
+
+async def _stop_server(job: ServeProcess) -> None:
+    """Stop the server because someone asked, so its end is not reported as a failure."""
+    global _asked_to_stop
+    _asked_to_stop = job
     await job.stop()
 
 
@@ -196,17 +209,11 @@ async def preview_serve(form_data: Annotated[ServeStartForm, Query()], user=Depe
     # The real class, never a stub: constructing it only reads the
     # environment (LLAMA_BIN, LLAMA_HOST, LLAMA_PORT); start() is what spawns.
     job = launcher.ServeProcess(config=resolved)
-    # __post_init__ has already filled both; the fallbacks only satisfy the Optional types.
-    host = job.host or launcher.DEFAULT_HOST
-    port = job.port or launcher.DEFAULT_PORT
     lines = config_lines(resolved, caps=host_caps())
     return {
         'profile': entry.profile.name,
         'version': entry.version.version,
-        'argv': [
-            'llama-server',
-            *launcher.build_argv(resolved, host=host, port=port, log_verbosity=job.log_verbosity),
-        ],
+        'argv': _argv(job),
         'config_id': config_id(resolved, lines),
         'config_lines': lines,
         'warning': launcher.dense_partial_offload_warning(resolved),
@@ -231,7 +238,13 @@ async def _start_serve_locked(form_data: ServeStartForm):
             detail=ERROR_MESSAGES.DEFAULT('a recorded run is already active on another process'),
         )
     from local_llm.routers.benchmarks import prescreen, retrieval
+    from local_llm.routers.benchmarks import tune as tune_router
 
+    # Between two candidates a sweep holds neither the port nor an open run, so it is asked itself.
+    if tune_router.running():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a tune sweep is running')
+        )
     if prescreen.running():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a pre-screen is running')
@@ -283,12 +296,36 @@ async def _port_answers(port: int | None) -> bool:
     return True
 
 
+class ServeStopForm(BaseModel):
+    """`stop_jobs` names the jobs on the served model whose end was confirmed (/check's `used_by`)."""
+
+    stop_jobs: list[Literal['tests']] = []
+
+    model_config = ConfigDict(extra='forbid')
+
+
 @router.post('/stop')
-async def stop_serve(user=Depends(get_admin_user)):
-    global _job
-    if _job is None or not _job.running:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
-    await _job.stop()
+async def stop_serve(form_data: ServeStopForm | None = None, user=Depends(get_admin_user)):
+    """Stop the served model, and first the test job it is answering, if stopping that was confirmed.
+
+    Without its model a test run goes on and fails every item left, so it is
+    a 409 until the caller says it may end. A job that does not use the
+    served model (an OpenRouter run, retrieval) goes on.
+    """
+    from local_llm.routers.benchmarks import tests
+
+    async with _start_lock:
+        job = _job
+        if job is None or not job.running:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+        if tests.on_served_model() is not None:
+            if form_data is None or 'tests' not in form_data.stop_jobs:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=ERROR_MESSAGES.DEFAULT('stopping the Tests run was not confirmed'),
+                )
+            await _stop_jobs(['tests'], reason='the served model was stopped, which stopped this job')
+        await _stop_server(job)
     return {'stopped': True}
 
 
@@ -320,7 +357,7 @@ async def shutdown() -> None:
     if _job is None or not _job.running:
         return
     log.info('==> Stopping the served model')
-    await _job.stop()
+    await _stop_server(_job)
     log.info('==> Stopped the served model')
 
 
@@ -339,7 +376,38 @@ async def check_serve(user=Depends(get_admin_user)):
         'profile': prof.get('name'),
         'running': running,
         'ready': ready,
+        'served': await _served_facts(_job) if _job is not None and running else None,
+        'ended': _ended_on_its_own(),
     }
+
+
+async def _served_facts(job: ServeProcess) -> dict:
+    """What the running server was started with, read from it and not from its profile, which may have changed since."""
+    from local_llm.routers.benchmarks import tests
+
+    version = await BenchmarkProfiles.get_version(job.profile_version_id) if job.profile_version_id else None
+    return {
+        'version': version.version if version else None,
+        'ctx': job.config.ctx,
+        'argv': _argv(job),
+        # The job it is answering, which stopping it would end (/stop's stop_jobs).
+        'used_by': tests.on_served_model(),
+    }
+
+
+def _ended_on_its_own() -> dict | None:
+    """The last server and the end of its log, when it stopped without being asked to: a failed load, or a crash."""
+    if _job is None or _job.running or _job is _asked_to_stop:
+        return None
+    return {'profile': _job.config.name, 'log': list(_log_buffer)[-_ENDED_LOG_LINES:]}
+
+
+def _argv(job: ServeProcess) -> list[str]:
+    """The llama-server command `job` runs, or would run."""
+    # The launcher's own class has already filled both; the fallbacks only satisfy the Optional types.
+    host = job.host or launcher.DEFAULT_HOST
+    port = job.port or launcher.DEFAULT_PORT
+    return ['llama-server', *launcher.build_argv(job.config, host=host, port=port, log_verbosity=job.log_verbosity)]
 
 
 async def _health_ok(session: aiohttp.ClientSession, port: int) -> bool:
@@ -374,13 +442,13 @@ def _running_jobs() -> list[str]:
     return jobs
 
 
-async def _stop_jobs(jobs: list[str]) -> None:
+async def _stop_jobs(jobs: list[str], reason: str = 'another model was served, which stopped this job') -> None:
     """Stop each named job and wait for it, as the backend's own shutdown does."""
     from local_llm.routers.benchmarks import prescreen, retrieval, tests
     from local_llm.routers.benchmarks import tune as tune_router
 
     stops = {
-        'tests': lambda: tests.shutdown(reason='another model was served, which stopped this job'),
+        'tests': lambda: tests.shutdown(reason=reason),
         'tune': tune_router.shutdown,
         'prescreen': prescreen.stop_sweep,
         'retrieval': retrieval.stop_job,
@@ -472,7 +540,7 @@ async def switch_serve(form_data: ServeSwitchForm, user=Depends(get_admin_user))
         old = _job
         stopped_server = old is not None and old.running
         if old is not None and old.running:
-            await old.stop()
+            await _stop_server(old)
         # Tests and Tune refuse to start while this lock is held, as Pre-screen does; this
         # catches one that began before they could see it.
         started = _running_jobs()
