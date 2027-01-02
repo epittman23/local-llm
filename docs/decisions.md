@@ -15,6 +15,17 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   chat model. It runs on the CPU, so it takes no GPU memory from that model. A run uses only
   that server's loopback address and sends no key, so a paid service stored for chats is
   never reached. What chats embed with does not change; phase 14's comparisons decide that.
+- **2027-01-01** (smart home): **A smart home and voice assistant is proposed as
+  local only, and its open questions are answered; nothing is built
+  ([docs/proposals/smart-home.md](proposals/smart-home.md)).** Owner decisions:
+  voice, home and camera data never goes to a cloud model. Admins may read
+  children's voice chats but not other adults', which needs a rule the app does
+  not have; `ENABLE_ADMIN_CHAT_ACCESS` stays on for other chats. Recognised
+  adults may search the web by voice until private or home data is in the chat.
+  Full-capability voice waits for the inference server. Tailscale stays. Voice
+  chats are kept 30 days, the log of sensitive requests 90 and camera recordings
+  7. Nothing is wired into the building while the owner may move. It stays on the
+  roadmap's long-term horizon.
 - **2027-01-01** (retrieval runner): **The app's document search can be scored on
   its own, on SciFact** (phase 5 of [the plan](plans/benchmarks.md)). Until now no
   measurement chose the embedding model, the reranker or the chunk sizes. A run

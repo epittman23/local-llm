@@ -89,7 +89,7 @@ describe('the calendar sidebar mini month', () => {
 	it('jumps the main date to the day that is pressed', async () => {
 		show();
 		const now = new Date();
-		// Not today, which keeps its own look when pressed.
+		// Never today, which keeps its own variant when it is pressed.
 		const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() === 2 ? 3 : 2);
 		const day = await screen.findByRole('button', { name: dayName(target) });
 		fireEvent.click(day);
