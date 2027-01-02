@@ -27,6 +27,7 @@ in containers:
 | Chat + Benchmarks UI and API (uvicorn, serving `apps/web/dist`) | `4000` | `make backend` |
 | UI dev server with hot reload (optional) | `5174` | `make frontend` |
 | optuna-dashboard over the pre-screen's studies (optional), always `127.0.0.1` | `8091` (`LLLM_OPTUNA_DASHBOARD_PORT`) | the Pre-screen page |
+| `llama-server` with an embedding model (optional), always `127.0.0.1` | `8092` (`LLLM_EMBED_PORT`) | `POST /benchmarks/embedder/start` |
 
 `make backend` still owns Postgres's (and Redis's) lifecycle (`infra/docker-compose.yml`),
 starting it before uvicorn and tearing it down via a trap when uvicorn stops,
@@ -1161,7 +1162,7 @@ time. It differs from a chat in four ways:
 - The claim is searched as written. By default a chat first has a model write its search
   queries, which would put that model's quality into the score.
 - The models are its own, loaded in the backend on the CPU, so the ones chats use are not
-  touched. A model that was never downloaded, a model service, or an embedder whose
+  touched. The embedding model can also be the one being served ([below](#a-served-embedding-model)). A model that was never downloaded, any other model service, or an embedder whose
   vectors are longer than the store's column is refused.
 - The documents go in a collection of its own, named `benchmark-retrieval-…`, which only an admin can
   reach and which is dropped at the end.
@@ -1190,6 +1191,46 @@ other, and Serve does not start a model during one. A model already up is left a
 model lists the run among what it stops. The job ends with the backend, and the
 next start closes what a dead one left open and drops its collections. Results are in
 `benchmark_retrieval_run` and `benchmark_retrieval_answer`.
+
+### A served embedding model
+
+Since 2027-01-01 a setup can embed with a `llama-server` in place of a model loaded in
+the backend, which makes a GGUF file's number format and its speed measurable. Start an embedding
+profile ([llama-cpp.md, "Embedding profiles"](llama-cpp.md#embedding-profiles)),
+wait for `ready`, and name the profile in the setup:
+
+```
+POST /benchmarks/embedder/start     {"profile": "qwen3-embed-f16"}
+GET  /benchmarks/embedder/status
+POST /benchmarks/retrieval/start    {"setups": [{"embedding_server": "qwen3-embed-f16"}]}
+```
+
+Leave `embedding_model` and `embedding_format` out: the profile decides both. The run embeds through the
+app's `openai` engine, always at that server's loopback address and without a
+key, whatever address and key Admin > Settings > Documents holds. The server's
+`config_id` is part of `setup_sha`, so two files of one model are two setups. That id leaves out the
+power caps, which change speed and not vectors; CPU turbo and the server's llama.cpp build are
+recorded with the times.
+
+The model cannot be started or stopped during a run, and only one is served at a time, so
+comparing two files takes two runs. They compare when they ask the same question
+(`question_sha`). If the server dies, the run fails.
+
+One check of the whole path, on 2027-01-01: Qwen3-Embedding-0.6B three ways over the same 10
+claims and 30 documents (91 chunks), by vectors alone (10 results) and with hybrid search (5
+results, no reranker). All three scored the same: recall@1 0.733 both ways, nDCG@10 0.913 and 0.890. So few
+queries cannot rank them; it shows only that the served copies work like the app's own.
+
+| Copy | Index, 91 chunks | Median query, vectors | Median query, hybrid |
+|---|---|---|---|
+| loaded in the backend, float32 | 62.4 s | 245 ms | 3,893 ms |
+| `qwen3-embed-f16` | 40.1 s | 153 ms | 2,396 ms |
+| `qwen3-embed-q8` | 43.6 s | 173 ms | 2,580 ms |
+
+Measured once each on the laptop's CPU with turbo off and no chat model served. The served
+copies ran llama.cpp build 13085 with the profiles' flags (`-c 8192 -t 6 -ngl 0 --device none
+-b 512 -ub 512`, f16 KV cache, `--embedding --pooling last`) on
+`Qwen3-Embedding-0.6B-f16.gguf` and `Qwen3-Embedding-0.6B-Q8_0.gguf`.
 
 ## Calibrating the graders — the Tests page's selfcheck action
 

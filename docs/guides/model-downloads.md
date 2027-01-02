@@ -13,7 +13,8 @@ the frozen record of the old shell profiles).
 These are the four profiles the seed migration
 (`migrations/versions/5a1f0c3e9b27_add_benchmark_serving_profiles.py`)
 creates, and the two `7a9807e21ba6_add_qwen4_and_ling3_serving_profiles.py`
-added on 2026-12-08. A profile created later from the Serve page lives only in Postgres;
+added on 2026-12-08, plus the two embedding profiles of
+`d8e41f6a2c95_add_embedding_serving_profiles.py` (2027-01-01). A profile created later from the Serve page lives only in Postgres;
 its command is the template below filled in from that profile's `hf_repo`,
 `hf_pattern` and `model_path` directory. The exception is a repository that
 keeps a quant in a folder of its own, as `qwen4`'s does: `hf download` keeps
@@ -84,6 +85,16 @@ HF_HUB_OFFLINE=0 .venv/bin/hf download Qwen/Qwen3-Reranker-0.6B
 
 The two Qwen3 commands were run on 2027-01-01, and both models load in the app's own
 code.
+
+## Embedding profiles
+Served by `llama-server` for the Retrieval benchmark
+([llama-cpp.md](llama-cpp.md#embedding-profiles)); not needed for anything else. Both files (1.7 GiB, Apache
+2.0) were downloaded and their SHA-256 checked on 2027-01-01.
+
+### Qwen3 Embedding 0.6B (`qwen3-embed-f16`, `qwen3-embed-q8`)
+```
+hf download Qwen/Qwen3-Embedding-0.6B-GGUF --local-dir ~/models/qwen3-embedding-0.6b --include "*.gguf"
+```
 
 ## Retired profiles
 Needed only to restore a profile retired on 2026-12-24.

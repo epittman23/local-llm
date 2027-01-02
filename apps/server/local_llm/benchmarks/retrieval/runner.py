@@ -5,8 +5,9 @@ Nothing of the search is copied here. Documents go in through
 `query_collection_with_hybrid_search` or `query_collection`, as a chat's do, so
 a change to either is measured without anyone porting it. Three things differ:
 
-- the models are this run's own, in a stand-in request: the ones chats use,
-  on `app.state`, are never touched, nor are the stored settings;
+- the models are this run's own, in a stand-in request, or the embedding model
+  this backend serves: the ones chats use, on `app.state`, are never touched,
+  nor are the stored settings;
 - the collection is the run's own and is dropped by whoever made it;
 - a failed step raises instead of being worked around (retrieval/strict.py).
 
@@ -26,7 +27,7 @@ from typing import Any
 
 from local_llm.benchmarks.retrieval import metrics
 from local_llm.benchmarks.retrieval.dataset import Question
-from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused, cached_config
+from local_llm.benchmarks.retrieval.setup import RetrievalSetup, ServedEmbedder, SetupRefused, cached_config
 
 #: Documents indexed between two looks at the cancel flag: few, so a backend shutdown need not wait long.
 BATCH = 4
@@ -66,6 +67,37 @@ def check_on_disk(model: str) -> None:
         raise SetupRefused(f'{model} is not in the Hugging Face cache; docs/guides/model-downloads.md has the command')
 
 
+async def check_served(served: ServedEmbedder) -> None:
+    """Refuse a server that is still loading, or that is not the one this backend started."""
+    import aiohttp
+
+    try:
+        async with (
+            aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session,
+            session.get(f'{served.url}/models') as response,
+        ):
+            names = [m['id'] for m in (await response.json())['data']] if response.status == 200 else None
+    except (aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError) as exc:
+        raise SetupRefused(
+            f'the embedding server does not answer (is it still starting?): {exc or type(exc).__name__}'
+        ) from exc
+    if names is None:
+        raise SetupRefused(f'the embedding model {served.alias} is still loading')
+    if served.alias not in names:
+        raise SetupRefused(f'the embedding server answers as {", ".join(names)}, not as {served.alias}')
+
+
+async def served_build(served: ServedEmbedder) -> str:
+    """The llama.cpp build the server is running, as it says itself: the one on disk may be newer."""
+    import aiohttp
+
+    async with (
+        aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10), raise_for_status=True) as session,
+        session.get(f'{served.url.removesuffix("/v1")}/props') as response,
+    ):
+        return (await response.json())['build_info']
+
+
 def _as_format(model: Any, number_format: str) -> tuple[Any, str]:
     """The model in the number format asked for, and the format it then has."""
     if not hasattr(model, 'parameters'):
@@ -82,17 +114,32 @@ async def load_embedder(setup: RetrievalSetup) -> tuple[Any, str]:
     from local_llm.routers.retrieval import get_ef
 
     assert setup.embedding_model
+    if setup.served is not None:
+        size = len(await _embed(setup, None, 1)('size'))
+        _fits(setup, size, VECTOR_LENGTH)
+        return None, 'served'
     await asyncio.to_thread(check_on_disk, setup.embedding_model)
     model = await asyncio.to_thread(get_ef, '', setup.embedding_model, False)
     if model is None:
         raise SetupRefused(f'{setup.embedding_model} did not load; the backend log says why')
-    size = len(await asyncio.to_thread(model.encode, 'size'))
-    if size > VECTOR_LENGTH:
+    _fits(setup, len(await asyncio.to_thread(model.encode, 'size')), VECTOR_LENGTH)
+    return _as_format(model, setup.embedding_format)
+
+
+def _fits(setup: RetrievalSetup, size: int, kept: int) -> None:
+    if size > kept:
         raise SetupRefused(
-            f'{setup.embedding_model} gives {size} dimensions and the vector store keeps {VECTOR_LENGTH}: '
+            f'{setup.embedding_model} gives {size} dimensions and the vector store keeps {kept}: '
             'the rest would be cut off'
         )
-    return _as_format(model, setup.embedding_format)
+
+
+def _embed(setup: RetrievalSetup, embedder, batch_size: int) -> Any:
+    """The app's own embedding function, over the loaded model or the server."""
+    from local_llm.retrieval.utils import get_embedding_function
+
+    engine, url = ('', '') if setup.served is None else ('openai', setup.served.url)
+    return get_embedding_function(engine, setup.embedding_model, embedder, url, '', batch_size)
 
 
 async def load_reranker(setup: RetrievalSetup) -> tuple[Any, str | None]:
@@ -161,7 +208,6 @@ async def ask_all(
     """Ask every query, one at a time so that each one's time is its own, and score what comes back."""
     from local_llm.retrieval.strict import failures_raise
     from local_llm.retrieval.utils import (
-        get_embedding_function,
         get_reranking_function,
         query_collection,
         query_collection_with_hybrid_search,
@@ -172,7 +218,7 @@ async def ask_all(
     if top_k is None or top_k_reranker is None or threshold is None or weight is None or enriched is None:
         raise ValueError('the setup has unset fields: fill it first')
     config = _config(config, setup)
-    embed = get_embedding_function('', setup.embedding_model, embedder, '', '', config.RAG_EMBEDDING_BATCH_SIZE)
+    embed = _embed(setup, embedder, config.RAG_EMBEDDING_BATCH_SIZE)
     rerank = get_reranking_function('', setup.reranking_model, reranker, config.RAG_RERANKING_BATCH_SIZE)
 
     async def search(text: str) -> dict:

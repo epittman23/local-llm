@@ -139,8 +139,9 @@ with `LLLM_STOP_JOBS_ON_SHUTDOWN=true`.
 - **A bounded shutdown:** without the timeout, uvicorn waits forever on an
   open stream, such as the Serve page's log.
 - **The backend stops its own jobs on exit:** a Tests job, a tune sweep, a
-  retrieval job, a pre-screen and its Optuna dashboard, and then the served `llama-server`.
-  By default the served model and the dashboard outlive the backend
+  retrieval job, a pre-screen and its Optuna dashboard, and then the served `llama-server`s
+  (the chat model, and an embedding model when one is up).
+  By default the served models and the dashboard outlive the backend
   (llama-cpp.md, Serving; benchmarks.md, The pre-screen). They are stopped under the same
   `==> Stopping benchmark jobs` step.
 
@@ -181,7 +182,8 @@ When the server does not say, the dialog says so instead of assuming that
 nothing is. Replies, Tests runs, Tune sweeps (which can be resumed),
 pre-screens, retrieval jobs and running chat sandboxes always stop with the backend process.
 So does the Optuna dashboard, which the dialog does not name: it only shows
-stored results, and Benchmarks > Pre-screen starts it again.
+stored results, and Benchmarks > Pre-screen starts it again. A served embedding model
+(since 2027-01-01) is kept or stopped with the chat model, and the dialog does not name it either.
 
 - **Unsaved work survives an update.** The page that asked reloads itself only
   when it holds nothing a reload would lose: no unsaved edits, no temporary
@@ -268,7 +270,8 @@ asks the backend's `/check` (as the admin signed in in its window, every 10 s
 and once more just before the stop) for the served model's port, and records
 the process listening there, by pid and start time, in `owned.json`. Only
 that process is ever offered or signalled, and only while it is still the same
-one (a reused pid is not); any other `llama-server` you run is left alone.
+one (a reused pid is not); any other `llama-server` you run is left alone. A served embedding model is not
+offered either; it uses no GPU memory, and the next start takes it back.
 With none recorded (no admin signed in, nothing served, or another process
 also listening on that port), nothing is offered. The sign-in cookie is looked
 up for the page actually loaded, so dev-server mode (`localhost:5174`) works too.

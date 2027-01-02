@@ -83,7 +83,7 @@ def client(monkeypatch):
 def test_list_profiles_passes_include_archived_through(client, monkeypatch):
     calls = []
 
-    async def fake_list_profiles(*, include_archived=False, db=None):
+    async def fake_list_profiles(*, include_archived=False, kind='chat', db=None):
         calls.append(include_archived)
         return [_entry()]
 
@@ -96,7 +96,7 @@ def test_list_profiles_passes_include_archived_through(client, monkeypatch):
 
 
 def test_get_profile_404_when_missing(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return None
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -105,7 +105,7 @@ def test_get_profile_404_when_missing(client, monkeypatch):
 
 
 def test_get_profile_200_when_present(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name)
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -124,7 +124,7 @@ def test_get_default_profile_404_when_none_set(client, monkeypatch):
 
 
 def test_list_versions_uses_the_profile_id(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=7)
 
     seen_ids = []
@@ -146,7 +146,7 @@ def test_list_versions_uses_the_profile_id(client, monkeypatch):
 
 
 def test_create_profile_409_when_name_taken(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name)
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -155,12 +155,12 @@ def test_create_profile_409_when_name_taken(client, monkeypatch):
 
 
 def test_create_profile_201_and_passes_created_by(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return None
 
     captured = {}
 
-    async def fake_create(*, name, display_name, definition, created_by=None, note=None, db=None):
+    async def fake_create(*, name, display_name, definition, kind='chat', created_by=None, note=None, db=None):
         captured.update(name=name, display_name=display_name, created_by=created_by, note=note)
         return _entry(name=name)
 
@@ -175,7 +175,7 @@ def test_create_profile_201_and_passes_created_by(client, monkeypatch):
 
 
 def test_create_profile_400_on_profile_error(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return None
 
     async def fake_create(**kwargs):
@@ -215,7 +215,7 @@ def test_create_profile_rejects_unknown_top_level_fields(client):
 
 
 def test_clone_profile_404_when_source_missing(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return None
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -224,7 +224,7 @@ def test_clone_profile_404_when_source_missing(client, monkeypatch):
 
 
 def test_clone_profile_409_when_new_name_taken(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name)  # both the source lookup and the taken-name check resolve
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -233,14 +233,14 @@ def test_clone_profile_409_when_new_name_taken(client, monkeypatch):
 
 
 def test_clone_profile_copies_the_source_definition_not_the_client_body(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         if name == 'source':
             return _entry(name='source', profile_id=3, version=2)
         return None  # the new name is free
 
     captured = {}
 
-    async def fake_create(*, name, display_name, definition, created_by=None, note=None, db=None):
+    async def fake_create(*, name, display_name, definition, kind='chat', created_by=None, note=None, db=None):
         captured.update(name=name, display_name=display_name, definition=definition, note=note)
         return _entry(name=name)
 
@@ -264,7 +264,7 @@ def test_clone_profile_copies_the_source_definition_not_the_client_body(client, 
 
 
 def test_add_version_404_when_profile_missing(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return None
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -273,7 +273,7 @@ def test_add_version_404_when_profile_missing(client, monkeypatch):
 
 
 def test_add_version_rejects_a_name_field_in_the_definition(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name)
 
     monkeypatch.setattr(profiles_router.BenchmarkProfiles, 'get_by_name', fake_get_by_name)
@@ -285,7 +285,7 @@ def test_add_version_rejects_a_name_field_in_the_definition(client, monkeypatch)
 
 
 def test_add_version_400_on_profile_error(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=5)
 
     async def fake_add_version(profile_id, *, definition, created_by=None, note=None, db=None):
@@ -304,7 +304,7 @@ def test_add_version_400_on_profile_error(client, monkeypatch):
 
 
 def test_set_default_400_when_archived(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=2)
 
     async def fake_set_default(profile_id, db=None):
@@ -318,7 +318,7 @@ def test_set_default_400_when_archived(client, monkeypatch):
 
 
 def test_archive_400_when_default(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=2, is_default=True)
 
     async def fake_archive(profile_id, db=None):
@@ -332,7 +332,7 @@ def test_archive_400_when_default(client, monkeypatch):
 
 
 def test_unarchive_200(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=2)
 
     calls = []
@@ -349,7 +349,7 @@ def test_unarchive_200(client, monkeypatch):
 
 
 def test_set_display_name_updates_and_returns_fresh_entry(client, monkeypatch):
-    async def fake_get_by_name(name, db=None):
+    async def fake_get_by_name(name, *, kind='chat', db=None):
         return _entry(name=name, profile_id=2)
 
     calls = []

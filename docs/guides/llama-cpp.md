@@ -284,6 +284,39 @@ the flag; a version that breaks it is refused on save, so versions stored
 before the rule are unaffected and still serve as they did. Other flags belong
 in a version's extra arguments.
 
+#### Embedding profiles
+
+Since 2027-01-01 a profile has a kind, `chat` or `embedding`, fixed when it is created.
+An embedding profile turns text into vectors for document search. It has a `pooling` (`last`, `mean` or
+`cls`), is never the default, and is offered by none of the Serve, Tests, Tune and Pre-screen pages. Two are seeded, for the same
+model in two number formats:
+
+| Profile | File | Size |
+|---|---|---|
+| `qwen3-embed-f16` | `Qwen3-Embedding-0.6B-f16.gguf` | 1.12 GiB |
+| `qwen3-embed-q8` | `Qwen3-Embedding-0.6B-Q8_0.gguf` | 0.60 GiB |
+
+Both run on the CPU alone (`-ngl 0 --device none`, so they take no GPU memory from the chat
+model), at an 8192 context with 6 threads, batches of 512 and an f16 KV cache, with
+`--embedding --pooling last` and without `--jinja`. Any embedding profile is held to that: saving one
+with a `-ngl` other than 0, or with a host, port or GPU option in its extra arguments, is refused. Their fingerprint has one more line, for the pooling;
+chat profiles' ids are unchanged.
+
+`routers/benchmarks/embedder.py` serves one at a time beside the chat model, always on `127.0.0.1` and
+`LLLM_EMBED_PORT` (8092). It is an API until the Server page is built (phase 10 of
+[the plan](../plans/benchmarks.md)): `/benchmarks/embedder/start`, `/stop` and
+`/status`, for admins. It records no run and no telemetry. Like the chat model it outlives the
+backend, the next one takes it back (`DATA_DIR/serving/embedder.json`), and a shutdown with
+`LLLM_STOP_JOBS_ON_SHUTDOWN` stops it. It does not start during a Tests, Tune, pre-screen or retrieval
+job, and none of them starts while it is being started or stopped. So far only the Retrieval benchmark embeds with it
+([benchmarks.md](benchmarks.md#a-served-embedding-model)); chats do not.
+
+**How close the vectors are**, checked 2027-01-01 on the laptop's CPU, llama.cpp build 13085, with
+the flags above: 13 texts, one of them 1,403 tokens long, against the model loaded by
+the app in float32. The token ids were the same for all 13. Cosine similarity was 1.0 for f16; for Q8_0 it averaged
+0.9991 and was lowest, 0.9965, on the long text. f16 with the launcher's usual `q8_0` KV cache fell
+to 0.9984, which is why these profiles use an f16 cache.
+
 #### Retired profiles
 
 The owner retired four profiles on 2026-12-24, leaving `qwen4` and `ling3`.

@@ -131,7 +131,7 @@ def build_argv(
         str(config.batch),
         '--ubatch-size',
         str(config.ubatch),
-        '--jinja',
+        *(() if config.pooling else ('--jinja',)),
         '--metrics',
         '--parallel',
         str(config.parallel),
@@ -159,6 +159,11 @@ def build_argv(
     if config.reasoning_effort is not None:
         kwargs = json.dumps({'reasoning_effort': config.reasoning_effort}, separators=(',', ':'))
         args += ['--chat-template-kwargs', kwargs]
+    if config.pooling is not None:
+        args += ['--embedding', '--pooling', config.pooling]
+        if config.ngl == 0:
+            # A CUDA build still puts some buffers on the GPU at -ngl 0, where the chat model needs the room.
+            args += ['--device', 'none']
     args += list(config.extra)
     return args
 
@@ -170,7 +175,7 @@ def dense_partial_offload_warning(config: ResolvedConfig) -> str | None:
     shell: at -ngl 99 there is no layer count being chosen, so the warning
     would have nothing to say.
     """
-    if config.arch == ARCH_DENSE and config.ngl != 99:
+    if config.arch == ARCH_DENSE and config.ngl != 99 and config.pooling is None:
         return (
             f'dense model {config.name!r}, partial offload (ngl={config.ngl}). Watch '
             "'n_layer' in the load log and confirm VRAM headroom before treating "

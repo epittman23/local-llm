@@ -266,6 +266,16 @@ is free except where a phase names a dependency.
    kind, a second CPU-only `llama-server` on `LLLM_EMBED_PORT` (8092) with
    `--pooling last`, reached through the `openai` engine, following the
    `serving-change` skill. (Retrieval phase 3, back end.)
+
+   Built 2027-01-01. What the code settled:
+   - Two profiles are seeded, f16 and Q8_0 of Qwen3-Embedding-0.6B. f16 matches the model loaded by
+     the app in float32; Q8_0 is very close.
+   - It is an API of its own, `/benchmarks/embedder`, not a second slot of Serve, because
+     everything that asks what is being served means the chat model.
+   - One embedding model is served at a time, so comparing two files takes two runs.
+   - A setup names the profile (`embedding_server`). The run's address is always that
+     server's, and the address and key stored for chats are never used.
+   - Chats cannot use it yet. Phase 14's comparisons decide whether they should.
 7. **MMLU statistics and econometrics**, one multiple-choice benchmark in
    every tier, the licence confirmed. (Math and statistics phase 3.)
 8. **DS-1000 SciPy and Sklearn**, a new adapter over the vendored file;

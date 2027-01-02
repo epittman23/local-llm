@@ -192,6 +192,10 @@ LLLM_STOP_JOBS_ON_SHUTDOWN = os.getenv('LLLM_STOP_JOBS_ON_SHUTDOWN', 'False').lo
 # (benchmarks/prescreen/dashboard.py). It always binds 127.0.0.1.
 LLLM_OPTUNA_DASHBOARD_PORT = int_env('LLLM_OPTUNA_DASHBOARD_PORT', 8091)
 
+# The loopback port of the second llama-server, which serves an embedding
+# model beside the chat model (routers/benchmarks/embedder.py).
+LLLM_EMBED_PORT = int_env('LLLM_EMBED_PORT', 8092)
+
 ####################################
 # Database
 ####################################

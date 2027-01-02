@@ -48,6 +48,9 @@ docs/serving-baseline/ still hold. `caps` is a required keyword so that no
 caller can leave it out by accident and file a capped run under the
 uncapped id.
 
+An embedding model (since 2027-01-01) adds a line with its pooling. A chat
+model has none, so no id from before changed.
+
 What a test actually sent, and what the server's load log said, are likewise
 observations of a *run* rather than settings, so they are recorded against the
 run and not fingerprinted -- otherwise a run that served no request would be a
@@ -133,6 +136,8 @@ def config_lines(config: ResolvedConfig, *, caps: HostCaps) -> list[str]:
         f'extra: {shlex.join(config.extra) if config.extra else UNSET}',
         f'fit: {FIT}',
     ]
+    if config.pooling is not None:
+        lines.append(f'embedding: pooling={config.pooling}')
     if caps.gpu_max_sm_mhz is not None:
         lines.append(f'gpu clock cap: {caps.gpu_max_sm_mhz} MHz')
     if caps.cpu_turbo_off:

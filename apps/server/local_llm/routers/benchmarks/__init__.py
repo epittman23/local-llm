@@ -6,7 +6,18 @@ from collections.abc import Awaitable, Callable
 from fastapi import APIRouter
 
 from local_llm.benchmarks.serving import recorded_run
-from local_llm.routers.benchmarks import answers, compare, live, prescreen, profiles, report, retrieval, serve, tests
+from local_llm.routers.benchmarks import (
+    answers,
+    compare,
+    embedder,
+    live,
+    prescreen,
+    profiles,
+    report,
+    retrieval,
+    serve,
+    tests,
+)
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +31,7 @@ router.include_router(answers.router, prefix='/answers')
 router.include_router(report.router, prefix='/report')
 router.include_router(prescreen.router, prefix='/prescreen')
 router.include_router(retrieval.router, prefix='/retrieval')
+router.include_router(embedder.router, prefix='/embedder')
 
 try:
     from local_llm.routers.benchmarks import tune
@@ -58,7 +70,7 @@ def served() -> str | None:
 
 
 async def shutdown(*, keep_served: bool = False) -> None:
-    """Stop every benchmark job, then the served model, for a backend exiting for good.
+    """Stop every benchmark job, then the served chat and embedding models, for a backend exiting for good.
 
     main.py's lifespan calls this only when LLLM_STOP_JOBS_ON_SHUTDOWN is set
     (the desktop app's backend); otherwise the served model deliberately
@@ -66,7 +78,7 @@ async def shutdown(*, keep_served: bool = False) -> None:
     Tests run would only fail against a model already stopped. A pre-screen
     and its dashboard count as jobs. The `==>` lines are the markers the
     desktop app's progress dialog follows. `keep_served` is for a refresh
-    (utils/refresh.py): the next backend takes the served model back.
+    (utils/refresh.py): the next backend takes the served models back.
     """
     sweeping = tune is not None and tune.running()
     if sweeping or tests.active() or prescreen.running() or prescreen.dashboard_running() or retrieval.running():
@@ -78,15 +90,20 @@ async def shutdown(*, keep_served: bool = False) -> None:
         await _stop_job(retrieval.stop_job)
         log.info('==> Stopped benchmark jobs')
     if not keep_served:
+        await embedder.shutdown()
         await serve.shutdown()
 
 
 async def startup() -> None:
-    """At backend startup: take back the served model, close a run, pre-screen or retrieval run left open."""
+    """At backend startup: take back the served models, close a run, pre-screen or retrieval run left open."""
     try:
         await serve.startup()
     except Exception:  # startup must go on; the model is then left as it runs
         log.exception('the served model could not be taken back')
+    try:
+        await embedder.startup()
+    except Exception:  # as above
+        log.exception('the served embedding model could not be taken back')
     try:
         await recorded_run.active_run()
     except Exception:  # startup must go on; the next Serve closes it

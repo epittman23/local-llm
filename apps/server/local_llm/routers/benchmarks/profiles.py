@@ -16,6 +16,7 @@ an edit gets a loud 422 rather than a silently ignored field.
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -55,6 +56,7 @@ class DefinitionForm(BaseModel):
     samplers: list[str] = []
     extra: list[str] = []
     reasoning_effort_default: str | None = None
+    pooling: str | None = None
     notes: str = ''
 
     model_config = ConfigDict(extra='forbid')
@@ -84,6 +86,7 @@ def _check_display_name(value: str) -> str:
 class CreateProfileForm(BaseModel):
     name: str
     display_name: str
+    kind: Literal['chat', 'embedding'] = 'chat'
     definition: DefinitionForm
     note: str | None = None
 
@@ -144,15 +147,17 @@ _VERSION_IDENTITY_FIELDS = {'version_id', 'profile_id', 'version', 'created_at',
 
 
 async def _get_or_404(name: str) -> BenchmarkProfileEntry:
-    entry = await BenchmarkProfiles.get_by_name(name)
+    entry = await BenchmarkProfiles.get_by_name(name, kind=None)
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     return entry
 
 
 @router.get('/')
-async def list_profiles(include_archived: bool = False, user=Depends(get_admin_user)):
-    return await BenchmarkProfiles.list_profiles(include_archived=include_archived)
+async def list_profiles(
+    include_archived: bool = False, kind: Literal['chat', 'embedding'] = 'chat', user=Depends(get_admin_user)
+):
+    return await BenchmarkProfiles.list_profiles(include_archived=include_archived, kind=kind)
 
 
 @router.get('/default')
@@ -176,7 +181,7 @@ async def list_versions(name: str, user=Depends(get_admin_user)):
 
 @router.post('/', status_code=status.HTTP_201_CREATED)
 async def create_profile(form_data: CreateProfileForm, user=Depends(get_admin_user)):
-    if await BenchmarkProfiles.get_by_name(form_data.name) is not None:
+    if await BenchmarkProfiles.get_by_name(form_data.name, kind=None) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=ERROR_MESSAGES.DEFAULT(f"a profile named '{form_data.name}' already exists"),
@@ -185,6 +190,7 @@ async def create_profile(form_data: CreateProfileForm, user=Depends(get_admin_us
         return await BenchmarkProfiles.create(
             name=form_data.name,
             display_name=form_data.display_name,
+            kind=form_data.kind,
             definition=form_data.definition.model_dump(),
             created_by=user.id,
             note=form_data.note,
@@ -198,7 +204,7 @@ async def create_profile(form_data: CreateProfileForm, user=Depends(get_admin_us
 @router.post('/{name}/clone', status_code=status.HTTP_201_CREATED)
 async def clone_profile(name: str, form_data: CloneProfileForm, user=Depends(get_admin_user)):
     source = await _get_or_404(name)
-    if await BenchmarkProfiles.get_by_name(form_data.name) is not None:
+    if await BenchmarkProfiles.get_by_name(form_data.name, kind=None) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=ERROR_MESSAGES.DEFAULT(f"a profile named '{form_data.name}' already exists"),
@@ -208,6 +214,7 @@ async def clone_profile(name: str, form_data: CloneProfileForm, user=Depends(get
         return await BenchmarkProfiles.create(
             name=form_data.name,
             display_name=form_data.display_name,
+            kind=source.profile.kind,
             definition=definition,
             created_by=user.id,
             note=form_data.note or f"cloned from '{name}' (version {source.version.version})",

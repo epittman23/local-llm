@@ -25,7 +25,7 @@ from importlib.metadata import version
 from itertools import groupby
 
 from local_llm.benchmarks.retrieval import dataset, metrics, runner
-from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused, fingerprint, sha
+from local_llm.benchmarks.retrieval.setup import RetrievalSetup, ServedEmbedder, SetupRefused, fingerprint, sha
 from local_llm.benchmarks.serving import power_cap
 from local_llm.models.benchmarks.retrieval import BenchmarkRetrievalAnswerModel, BenchmarkRetrievals
 
@@ -75,10 +75,11 @@ class RetrievalJob:
         seed: int,
         config,
         served: Callable[[], str | None] = lambda: None,
+        embedder: ServedEmbedder | None = None,
     ) -> None:
         self.batch_id = BenchmarkRetrievals.new_id()
         self.name, self.queries, self.documents, self.seed = name, queries, documents, seed
-        self.config, self.served = config, served
+        self.config, self.served, self.embedder = config, served, embedder
         self.asked_for = setups
         self.setups: list[RetrievalSetup] = []
         self.question: dataset.Question | None = None
@@ -89,14 +90,17 @@ class RetrievalJob:
         self.failures: list[dict] = []
 
     async def prepare(self) -> None:
-        filled = [setup.filled(self.config) for setup in self.asked_for]
+        filled = [setup.filled(self.config, self.embedder) for setup in self.asked_for]
         for n, setup in enumerate(filled):
             # What the models' stored formats turn out to be is only known once they are loaded.
             if any(self._same(setup, other) for other in filled[:n]):
                 raise SetupRefused(f'setup {n + 1} would search exactly as an earlier one does')
             if setup.hybrid and setup.reranking_model:
                 await asyncio.to_thread(runner.check_on_disk, setup.reranking_model)
-            await asyncio.to_thread(runner.check_on_disk, setup.embedding_model or '')
+            if setup.served is not None:
+                await runner.check_served(setup.served)
+            else:
+                await asyncio.to_thread(runner.check_on_disk, setup.embedding_model or '')
         data = await asyncio.to_thread(dataset.read, self.name)
         self.question = dataset.ask(self.name, data, queries=self.queries, documents=self.documents, seed=self.seed)
         # Setups that share an index become neighbours, in the order their first one was given.
@@ -174,6 +178,9 @@ class RetrievalJob:
             self._stage('loading', setup)
             reranker, reranking_dtype = await runner.load_reranker(setup)
             print_ = fingerprint(setup, embedding_dtype=embedding_dtype, reranking_dtype=reranking_dtype)
+            environment_ = await asyncio.to_thread(environment, self.served())
+            if setup.served is not None:
+                environment_['embedding_server_build'] = await runner.served_build(setup.served)
             # Written before the first document is stored, so a run that dies leaves its collection's name.
             await BenchmarkRetrievals.open(
                 run_id=run_id,
@@ -186,7 +193,7 @@ class RetrievalJob:
                 question_sha=question.sha(),
                 collection=collection,
                 depth=setup.depth(),
-                environment=await asyncio.to_thread(environment, self.served()),
+                environment=environment_,
                 cpu_turbo_off=power_cap.cpu_turbo_off(),
             )
             opened = True

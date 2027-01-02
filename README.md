@@ -328,7 +328,8 @@ chats.
 Postgres listens on `127.0.0.1:5432` (user/db `local_llm`, password from
 `infra/.env`), loopback only. So do Redis (`:6379`) and SearXNG
 (`:8080`), and the pre-screen's Optuna
-dashboard (`:8091`) while the Pre-screen page has it started.
+dashboard (`:8091`) while the Pre-screen page has it started, and the served
+embedding model (`:8092`, `LLLM_EMBED_PORT`) while one is up.
 
 ## Model setup
 

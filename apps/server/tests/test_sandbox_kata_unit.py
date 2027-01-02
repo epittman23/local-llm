@@ -2111,19 +2111,32 @@ def test_a_create_given_up_on_while_starting_removes_its_container(
     backend: KataDockerBackend, docker_client: FakeDocker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(kata, 'CREATE_TIMEOUT_S', 0.05)
-    release = threading.Event()
-    real_run = docker_client.containers.run
+    starting, release = threading.Event(), threading.Event()
+    real_run, real_wait_for = docker_client.containers.run, asyncio.wait_for
 
     def slow_run(**kwargs: Any) -> FakeContainer:
+        starting.set()
         release.wait(5)
         return real_run(**kwargs)
 
+    async def wait_for(call: Any, limit: float) -> Any:
+        # The limit counts from the container's start; a slow machine would else give up before it, and start nothing.
+        call = asyncio.ensure_future(call)
+        assert await asyncio.to_thread(starting.wait, 5)
+        return await real_wait_for(call, limit)
+
     docker_client.containers.run = slow_run
-    with pytest.raises(SandboxError, match='within'):
-        create(backend)
-    release.set()
-    # The same lock: once a stop gets it, the create has finished, and removed what it started.
-    asyncio.run(backend.stop(CID))
+    monkeypatch.setattr(kata.asyncio, 'wait_for', wait_for)
+
+    # One event loop throughout: asyncio.run would wait for the abandoned thread before it returned.
+    async def give_up_and_stop() -> None:
+        with pytest.raises(SandboxError, match='within 0.05 seconds'):
+            await backend.create(CID, SandboxSpec(CID, 'data'))
+        release.set()
+        # The same lock: once a stop gets it, the create has finished, and removed what it started.
+        await backend.stop(CID)
+
+    asyncio.run(give_up_and_stop())
     assert len(docker_client.run_calls) == 1
     assert f'lllm-sandbox-{CID}' in docker_client.removed
     assert f'lllm-sandbox-{CID}' not in docker_client.containers_by_name

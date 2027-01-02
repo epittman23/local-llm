@@ -173,6 +173,8 @@ every model; set but empty, it sends none.
 measured: on this laptop's CPU Qwen3-Embedding embeds 0.37 documents per second
 as the app loads it (bfloat16) and 1.06 in float32, against 1.48 for bge-m3
 ([report, with its configuration](../../experiments/embedding-throughput/report.md)).
+The Retrieval benchmark can also embed with a copy served by `llama-server`, which was faster in
+a small check ([benchmarks.md](benchmarks.md#a-served-embedding-model)).
 
 ### Whole files or retrieval
 

@@ -48,6 +48,8 @@ Local models, all evaluation only, one serving profile each. Since
 2026-12-24 there are two; `qwen38`, `qwen36`, `qwen25c` and `qwen3c` are
 retired: archived in the app, with their recorded runs kept
 ([llama-cpp.md, "Retired profiles"](docs/guides/llama-cpp.md#retired-profiles)).
+Two more are of the `embedding` kind (since 2027-01-01): `qwen3-embed-f16` and
+`qwen3-embed-q8`, Qwen3-Embedding-0.6B on the CPU, used only by the Retrieval benchmark.
 
 | Profile | File | Shape | Size | Notes |
 |---|---|---|---|---|
@@ -98,6 +100,11 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   profile in place of the current one, stopping confirmed Tests, Tune,
   pre-screen and retrieval jobs first, with Start's flags; `/serve/check`'s `ready` says
   when its model has loaded.
+- **An embedding model** (since 2027-01-01) is served beside the chat model by a
+  second, CPU-only `llama-server` on `127.0.0.1:8092` (`LLLM_EMBED_PORT`),
+  through `/benchmarks/embedder` (`routers/benchmarks/embedder.py`). It is no recorded
+  run, and only the Retrieval benchmark embeds with it. It outlives the backend
+  and is taken back like the chat model.
 - **Power caps** (since 2026-12-09): the host holds the GPU to a 1575 MHz
   SM clock ceiling, about 100 W at peak, and keeps CPU turbo off. Both are
   applied by a root systemd unit at boot and after resume

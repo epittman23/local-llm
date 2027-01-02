@@ -71,7 +71,7 @@ def _conflict(words: str) -> HTTPException:
 
 
 def _refuse_alongside_other_jobs() -> None:
-    from local_llm.routers.benchmarks import prescreen, serve, tests, tune
+    from local_llm.routers.benchmarks import embedder, prescreen, serve, tests, tune
 
     if running():
         raise _conflict('a retrieval job is already running')
@@ -83,6 +83,8 @@ def _refuse_alongside_other_jobs() -> None:
         raise _conflict('a pre-screen is running')
     if serve._start_lock.locked():
         raise _conflict('a model is being started from the Serve page')
+    if embedder.busy():
+        raise _conflict('the embedding model is being started or stopped')
 
 
 def _spawn(state: dict, work) -> None:
@@ -154,7 +156,7 @@ async def start_fetch(form_data: RetrievalFetchForm, user=Depends(get_admin_user
 @router.post('/start')
 async def start_run(form_data: RetrievalStartForm, user=Depends(get_admin_user)):
     global _job, _starting, _stop_fetch
-    from local_llm.routers.benchmarks import serve
+    from local_llm.routers.benchmarks import embedder, serve
     from local_llm.routers.retrieval import get_retrieval_config
 
     _spec_or_404(form_data.dataset)
@@ -169,6 +171,7 @@ async def start_run(form_data: RetrievalStartForm, user=Depends(get_admin_user))
             seed=form_data.seed,
             config=await get_retrieval_config(),
             served=serve.served,
+            embedder=embedder.served(),
         )
         try:
             await job.prepare()
