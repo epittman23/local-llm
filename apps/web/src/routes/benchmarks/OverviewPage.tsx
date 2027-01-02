@@ -379,9 +379,9 @@ function LeadersPanel() {
 									</span>
 								</TableCell>
 								<TableCell>
-									{l.pair && l.next_best ? (
+									{l.next_best ? (
 										<div className="flex flex-col items-start gap-1">
-											<VerdictBadge pair={l.pair} />
+											{l.pair && <VerdictBadge pair={l.pair} />}
 											<div className="text-dense">
 												<Setup setup={l.next_best} />
 											</div>

@@ -213,6 +213,17 @@ describe('Overview: leaders', () => {
 		expect(third).toHaveTextContent('The others answered only part of it');
 	});
 
+	it('names a next best it has no test for, without a verdict', async () => {
+		vi.mocked(api.getLeaders).mockResolvedValue({
+			tier: 'standard',
+			leaders: [leader({ next_best: setup({ setup: 'qwen4 @ c2', model: 'qwen4' }) })]
+		});
+		renderPage();
+		const row = (await screen.findByRole('link', { name: 'MBPP+' })).closest('tr');
+		expect(row).toHaveTextContent('qwen4');
+		expect(row).not.toHaveTextContent('The only one tested');
+	});
+
 	it('keeps the tier in the address, cheapest first, and reads that tier', async () => {
 		const router = renderPage('/benchmarks?tier=smoke');
 		await waitFor(() => expect(api.getLeaders).toHaveBeenCalledWith('t', 'smoke'));

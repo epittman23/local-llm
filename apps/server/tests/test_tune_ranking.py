@@ -18,6 +18,8 @@ import math
 import time
 import types
 
+import pytest
+
 from local_llm.benchmarks.tuning import tune
 from local_llm.benchmarks.tuning.tune_schedule import Budget, Candidate
 
@@ -403,3 +405,51 @@ def test_adoption_note_points_at_the_app_not_a_shell_script():
     assert note['reduces_context'] is True
     assert 'Create profile version' in note['note'] and 'Serve with these overrides' in note['note']
     assert 'llama-env' not in note['note']
+
+
+def _stub_sweep_start(monkeypatch, row=None):
+    async def nothing(*_args, **_kwargs):
+        return None
+
+    async def stored(_sweep_id):
+        return row
+
+    monkeypatch.setattr(tune, '_latest_here', 'an-earlier-sweep')
+    monkeypatch.setattr(tune, 'reclaim_stale_sweeps', nothing)
+    monkeypatch.setattr(tune, 'reclaim_stale_runs', nothing)
+    monkeypatch.setattr(tune.BenchmarkTuneSweeps, 'get_by_id', stored)
+
+
+def test_a_started_sweep_is_the_one_named_while_it_runs(monkeypatch):
+    seen = []
+
+    async def execute():
+        seen.append(tune.latest_here())
+        return {}
+
+    async def create(_opts, _session):
+        seen.append(tune.latest_here())
+        return types.SimpleNamespace(sweep_id='new', execute=execute)
+
+    _stub_sweep_start(monkeypatch)
+    monkeypatch.setattr(tune.Sweep, 'create', create)
+    asyncio.run(tune.start_sweep(tune.SweepOptions(), None))
+    # None while it is being prepared, never the sweep before it.
+    assert seen == [None, 'new']
+
+
+def test_a_resumed_sweep_is_the_one_named_though_its_row_has_ended(monkeypatch):
+    fields = ('profile', 'tier', 'benchmark', 'system_name', 'grid_path', 'budget_mode', 'budget_visits', 'eta')
+    fields += ('round_items', 'candidates', 'alpha', 'on_drift', 'seed')
+    row = types.SimpleNamespace(**dict.fromkeys(fields), stages='explore', ended_at=5, verdict='incomplete')
+    seen = []
+
+    async def create(opts, _session):
+        seen.append((opts.sweep_id, tune.latest_here()))
+        raise tune.TuneRefused('far enough')
+
+    _stub_sweep_start(monkeypatch, row)
+    monkeypatch.setattr(tune.Sweep, 'create', create)
+    with pytest.raises(tune.TuneRefused, match='far enough'):
+        asyncio.run(tune.resume_sweep('old', tune.SweepOptions(), None))
+    assert seen == [('old', 'old')]
