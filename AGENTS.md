@@ -274,8 +274,8 @@ and the `config_id` fingerprint), `ui-standard` (checking a UI change
 against the interface standard), `reindex` (refreshing the code-graph
 index below) and `workflow` (issue to merged PR, and unattended runs).
 Use the one that matches the change. **Load the `workflow` skill before
-starting any change or opening a pull request**, including small fixes and
-dependency PRs, and again after a context compaction if the work is still
+starting any change, opening or closing an issue, or opening a pull
+request**, including small fixes and dependency PRs, and again after a context compaction if the work is still
 in progress; it holds the order of work the others slot into. The
 `reviewer` subagent (`.claude/agents/`, Sonnet by default) reviews a
 branch before its PR, for what CI cannot judge; documentation that

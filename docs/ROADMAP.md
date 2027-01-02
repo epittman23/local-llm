@@ -204,6 +204,7 @@ timeline
       2027-01-01 (statistics in code) : DS-1000's SciPy and scikit-learn problems in every benchmark tier : 207 of 220 gradeable here : every use the assistant is for now has a benchmark
       2027-01-01 (Benchmarks Overview) : The Benchmarks section opens on what is running, who leads and what ran lately : four tabs instead of eight
       2027-01-01 (Server page) : Serving a model and its live telemetry become one page in the sidebar : the embedding server gets its controls there
+      2027-01-02 (project board) : Agents keep the GitHub Project in step with the issues they open and work on : added, in progress, done and archived : its columns and automations stay the owner's
       2027-01-02 (the Run page) : Tests becomes Run, where a model entry answers as a chat by default : the bare model stays one choice away
     section Near-Term
       "~1 week" : Resolve the blocking rack hole-type question : confirm riser and PSU questions : re-verify current component pricing

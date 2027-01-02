@@ -1,6 +1,6 @@
 ---
 name: workflow
-description: How work is done in this repo, from a new idea or issue to merged PR, and how an unattended multi-PR run is driven. Use when the owner describes a new feature or idea, when starting any change, opening or watching a PR, briefing a subagent, verifying against a real backend, or planning a long unattended run.
+description: How work is done in this repo, from a new idea or issue to merged PR, and how an unattended multi-PR run is driven. Use when the owner describes a new feature or idea, when starting any change, opening, closing or reopening an issue, opening or watching a PR, briefing a subagent, verifying against a real backend, or planning a long unattended run.
 ---
 
 # workflow
@@ -9,7 +9,8 @@ The rules are in `AGENTS.md`; this skill is the order of work. It points at
 the other project skills instead of repeating them. Sections B to G are
 owner decisions of 2026-11-26; intake step 7 and section A's steps 5 to 9
 were revised by the owner on 2026-12-13, and intake step 6 (tracking
-issues) added on 2026-12-18 (`docs/decisions.md`).
+issues) added on 2026-12-18. Section I (the project board) was added on
+2027-01-02 (`docs/decisions.md`).
 
 ## Intake: from an idea to an approved plan
 
@@ -57,8 +58,10 @@ job, and nothing is built until the plan is approved.
    A single-step item gets a `tracking` issue with no sub-issues. The plan
    PR's body names the parent without `Closes`, which would close it at
    once; each phase PR's body holds `Closes #<its sub-issue>`.
-   A phase added, split or dropped later changes its sub-issue in the same
-   PR; close the parent when its last sub-issue closes (section H).
+   Add the parent and every sub-issue to the project board as you open them
+   (section I).
+   A phase added, split or dropped later changes its sub-issue and its card
+   in the same PR; close the parent when its last sub-issue closes (section H).
 7. **Land the plan in its own docs PR first, always** (owner decision
    2026-12-13). It holds the plan file and the docs that record it as
    planned (its own decisions entry and roadmap line), and no code. It
@@ -76,6 +79,8 @@ job, and nothing is built until the plan is approved.
 ## A. Every change
 
 1. Branch fresh from an updated `main`. `main` takes squash-merged PRs only.
+   If the change has an issue, move its card to In Progress, and its
+   parent's too (section I).
 2. Plan first. For broad work explore before planning, so the plan fits what
    is there.
 3. Build, with tests that have no skip, only or suppression markers. Never
@@ -164,7 +169,7 @@ job, and nothing is built until the plan is approved.
    moves elsewhere, a usage limit is near), push-notify the owner with
    the open PR numbers first.
 10. After the merge, check the issue closed; close it by hand if the body
-    lacked `Closes #N`.
+    lacked `Closes #N`. Then check its card reads Done (section I).
 
 ## B. PR shape
 
@@ -197,7 +202,9 @@ job, and nothing is built until the plan is approved.
   binding decisions, the checkpoints to report verbatim, and the PR-gate
   cautions of C.
 - A subagent never opens a pull request: the main session opens it, so
-  Auto-fix wakes a session that can act (A.7, A.8).
+  Auto-fix wakes a session that can act (A.7, A.8). It never changes the
+  project board either: it reports the number of every issue it opens or
+  closes, and the main session changes the card (section I).
 - The orchestrator reads the diffs, screenshots and claims before committing
   or pushing; an agent's "done" is not evidence.
 - Parallel executors only on disjoint files. Retry on a git `index.lock`;
@@ -281,5 +288,48 @@ served model.
 ## H. Closeout
 
 Every PR merged, issues closed, the plan's parent (`tracking`) issue closed
-with a summary once its last sub-issue is closed,
-the cron deleted, memory updated, and a final report to the owner.
+with a summary once its last sub-issue is closed, every card of the work
+matching its issue on the project board (section I), the cron deleted, memory updated, and a final report to the owner.
+
+## I. The project board
+
+The owner follows the work on a GitHub Project, `local-llm`
+(https://github.com/users/epittman23/projects/2, private), so an issue
+that is missing from it or sits in the wrong column misleads them. Whoever
+opens an issue or works on one keeps its card right, in the same step
+(owner decision 2027-01-02). Only the main session does this, with the
+script beside this file:
+
+```bash
+.claude/skills/workflow/board.sh set Todo 1276 1277
+.claude/skills/workflow/board.sh set "In Progress" 1276
+.claude/skills/workflow/board.sh show 1276
+```
+
+`set` adds an issue that is not on the board yet, and both commands print
+the status the board then holds.
+
+| When | Card |
+|---|---|
+| An issue is opened: a parent, a phase, a single-step item, a bug | `set Todo`. Always add it yourself: the project's auto-add has missed most issues |
+| Work on it starts (A.1) | `set "In Progress"`, for the issue and for its parent |
+| Its work is put aside with no PR open | `set Todo`, and say why in a comment on the issue |
+| Its PR merges | Nothing to set: the closed issue moves its card to Done. Check with `show` |
+| A parent's last sub-issue closes | Close the parent by hand (section H), which moves its card to Done. Check with `show` |
+| It is dropped or superseded | Close the issue as not planned; if it has a card, wait for `show` to read Done; then `set Archived` |
+| It is closed, and has no card or one that stayed put | `set Done` |
+| A closed issue is reopened | `set Todo` or `"In Progress"`, whichever is true |
+
+- **Never move an open issue's card to Done.** The project closes the issue
+  of a card moved there, which would close it before its PR merged. The
+  script refuses it.
+- There is no column for waiting or blocked work: it stays In Progress, and
+  the owner is told as in A.9.
+- Change only the cards of the issues you work on. The project's columns,
+  fields, views and automations are the owner's, and so is any other card
+  that looks wrong: mention it in the reply.
+- **When the board cannot be reached**, carry on with the work. `gh` needs
+  the `project` scope, which only the owner can grant
+  (`gh auth refresh -h github.com -s project`), and a cloud session cannot
+  reach it at all. Say in the reply which cards were not changed and what
+  each should read, and give the command if the scope is what is missing.
