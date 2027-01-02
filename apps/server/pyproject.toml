@@ -125,6 +125,8 @@ dependencies = [
 
     # Benchmarks > Report (benchmarks/report*.py) and utils/tools.py.
     "scipy==1.18.1",
+    # Benchmarks > Tests: DS-1000's SciPy and Sklearn problems are graded with it.
+    "scikit-learn==1.9.1",
     # Benchmarks > Compare and Report: cluster-robust errors, Wilson, McNemar, Holm.
     "statsmodels==0.15.0",
     # Benchmarks > Pre-screen: the llama-bench search (Optuna, its studies in the

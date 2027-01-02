@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 
 NAME = 'ds1000'
 
@@ -17,10 +18,38 @@ NAME = 'ds1000'
 WANT_DEF = False
 
 
+# The line a reply is spliced in after, and the function it is spliced into.
+INSERT = re.compile(r'^(.*)\n\[insert\]', re.M)
+DEF = re.compile(r'^def\s+(\w+)\s*\(', re.M)
+
+
+def fit_function_body(code_context: str, code: str) -> str:
+    """The reply, laid out so that it can be spliced in as a function's body.
+
+    Some problems end inside a function, and upstream splices the reply in as
+    it is, so one without the body's indentation fails to compile whatever it
+    computes. Such a reply is indented; one that restates the whole function
+    follows a `pass`, and its definition is the one that is called. Any other
+    reply, and any problem outside a function, is left alone.
+    """
+    insert = INSERT.search(code_context)
+    if insert is None or not (insert[1].startswith('def ') or insert[1][:1].isspace()):
+        return code
+    lines = (line for line in code.splitlines() if line.strip() and not line.lstrip().startswith('#'))
+    if next(lines, ' ')[0].isspace():
+        return code
+    function = DEF.findall(code_context[: insert.start(1) + len(insert[1])])[-1]
+    if function in DEF.findall(code):
+        return f'    pass\n{code}'
+    return textwrap.indent(code, '    ')
+
+
 def build_program(item: dict, code: str, check: dict | None = None) -> str | None:
     """The full program to execute, or None when the answer has no usable code."""
     if not code.strip():
         return None
+    if (check or {}).get('fit_function_body'):
+        code = fit_function_body(item['code_context'], code)
     # json.dumps emits a valid Python string literal, which keeps the model's
     # quotes, backslashes and newlines out of the program's syntax.
     solution = json.dumps(code)

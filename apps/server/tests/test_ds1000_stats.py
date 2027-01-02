@@ -1,0 +1,100 @@
+"""DS-1000 SciPy/Sklearn: a second benchmark over the vendored DS-1000 file (#1260)."""
+
+from collections import Counter
+
+import pytest
+
+from local_llm.benchmarks.evaluation import adapters, datasets, grading, suites
+from local_llm.benchmarks.evaluation.suites import build_suite, filter_items, load_suite
+
+KNOWN = adapters.load_adapters()
+ADAPTER, DS1000 = KNOWN['ds1000-stats'], KNOWN['ds1000']
+KEPT, DROPPED = filter_items(ADAPTER, datasets.read_items('ds1000-stats'))
+BY_ID = {datasets.item_id(ADAPTER, item): item for item in KEPT}
+
+
+def test_it_holds_the_scipy_and_sklearn_problems_but_the_one_that_downloads():
+    assert Counter(item['metadata']['library'] for item in KEPT) == {'Scipy': 106, 'Sklearn': 114}
+    assert '819' not in BY_ID
+    reasons = Counter(suites.filter_reason(ADAPTER, item) for item in DROPPED)
+    assert reasons == {"outside the adapter's library filter": 779, 'downloads its data while it is graded': 1}
+
+
+def test_no_problem_it_keeps_names_a_download():
+    assert not [i for i, item in BY_ID.items() if 'fetch_' in item['code_context'] or 'urlopen' in item['code_context']]
+
+
+def test_ds1000_itself_is_unchanged_and_shares_only_the_file():
+    # Results recorded under this fingerprint must stay comparable.
+    assert DS1000['_sha'] == '762f7f29df54'
+    assert ADAPTER['_sha'] != DS1000['_sha']
+    assert ADAPTER['source'] == DS1000['source']
+    assert ADAPTER['item']['cluster_fields'] == DS1000['item']['cluster_fields']
+    assert not set(ADAPTER['filter']['values']) & set(DS1000['filter']['values'])
+    assert grading.calibration_path('ds1000-stats') != grading.calibration_path('ds1000')
+
+
+def test_the_prompt_says_how_to_answer_inside_a_function():
+    inside = [item for item in KEPT if 'return the solution in this function' in item['prompt']]
+    assert len(inside) == 21
+    assert 'reply with only the body of that function, indented by four spaces' in adapters.render_prompt(
+        ADAPTER, inside[0]
+    )
+
+
+@pytest.mark.parametrize('problem', ['711', '723', '831'])
+def test_a_reference_passes_and_a_wrong_answer_fails(problem):
+    item = BY_ID[problem]
+    answer = grading.ds1000.reference_answer(item)
+    assert answer is not None
+    assert grading.grade(ADAPTER, item, answer) == (grading.PASS, '')
+    assert grading.grade(ADAPTER, item, '```python\n    return None\n```')[0] in grading.FAILURES
+
+
+SOLVE = 'return sA.multiply(sB)'
+
+
+@pytest.mark.parametrize(
+    'reply',
+    [
+        f'    {SOLVE}',
+        SOLVE,
+        f'# elementwise\nif True:\n    {SOLVE}',
+        f'def f(sA, sB):\n    {SOLVE}',
+        f'import numpy as np\n\ndef f(sA=None, sB=None):\n    {SOLVE}',
+    ],
+)
+def test_a_functions_body_is_graded_however_it_is_laid_out(reply):
+    item, fenced = BY_ID['723'], f'```python\n{reply}\n```'
+    assert grading.grade(ADAPTER, item, fenced) == (grading.PASS, '')
+    wrong = fenced.replace('sA.multiply(sB)', 'sA')
+    assert grading.grade(ADAPTER, item, wrong)[0] in grading.FAILURES
+
+
+def test_only_this_benchmark_and_only_code_inside_a_function_is_laid_out():
+    inside, outside = BY_ID['723'], BY_ID['711']
+    laid_out = grading.ds1000.fit_function_body
+    assert laid_out(outside['code_context'], 'x = 1') == 'x = 1'
+    assert laid_out(inside['code_context'], 'x = 1') == '    x = 1'
+    # A function that has lines of its own before the solution.
+    assert laid_out(BY_ID['739']['code_context'], 'x = 1') == '    x = 1'
+    assert laid_out('no marker', 'x = 1') == 'x = 1'
+    assert 'fit_function_body' not in DS1000['check']
+    assert grading.grade(DS1000, inside, f'```python\n{SOLVE}\n```')[0] == grading.FAIL_ERROR
+
+
+def test_a_missing_library_skips_its_problems(monkeypatch):
+    monkeypatch.setattr(grading, 'libraries_available', lambda names: {'scipy'})
+    rows = [{'benchmark': 'ds1000-stats', 'item_id': i, 'item': BY_ID[i]} for i in ('711', '831')]
+    assert suites.missing_libraries(rows) == {'ds1000-stats/831': 'sklearn is not installed in the grading environment'}
+
+
+def test_the_tiers_gain_it_last_and_the_other_benchmarks_keep_their_items():
+    for tier, n in {'smoke': 8, 'standard': 100, 'full': 0}.items():
+        entries = [(entry['id'], entry['n']) for entry in load_suite(tier)['benchmark']]
+        assert entries[-1] == ('ds1000-stats', n)
+    suite = load_suite('smoke')
+    before = {**suite, 'benchmark': suite['benchmark'][:-1]}
+    with_it, without = build_suite(suite, KNOWN)[0], build_suite(before, KNOWN)[0]
+    assert [row['item_id'] for row in with_it[: len(without)]] == [row['item_id'] for row in without]
+    assert [row['benchmark'] for row in with_it[len(without) :]] == ['ds1000-stats'] * 8

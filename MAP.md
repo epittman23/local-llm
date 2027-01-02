@@ -150,7 +150,7 @@ Start here for "how do I run/use this."
   a mockup of the whole section, the chat harness, cloud targets and result
   keys, retrieval scoring and served embedders, MMLU statistics and DS-1000
   SciPy/Sklearn, then the Server, Run, Results, Tune and Retrieval pages, in
-  15 phases; the layout approved 2027-01-01, the rest planned),
+  15 phases; phases 1 to 8 built 2027-01-01, the pages planned),
   `chat-tools.md` (new chat tools, 2026-12-19: tool search, background
   sandbox jobs, `fetch_url` paging, a `preview_data` tool, `replace_all`
   and PDF pages, and display widgets, in 10 phases; planned),
@@ -159,8 +159,8 @@ Start here for "how do I run/use this."
   phases; approved 2026-12-24; built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
-  and 2 built; superseded by `benchmarks.md` 2026-12-18, where Phase 3 is
-  built as its phase 7 and Phase 4 is planned),
+  and 2 built; superseded by `benchmarks.md` 2026-12-18, which built
+  Phases 3 and 4 as its phases 7 and 8),
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),

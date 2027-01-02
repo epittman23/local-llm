@@ -2,7 +2,7 @@
 # thing as a published one -- and the only tier where a difference from a
 # published figure is evidence about this setup rather than about sampling.
 #
-# Cost on this hardware: 164 + 378 + 511 + 500 + 330 items (less what calibration
+# Cost on this hardware: 164 + 378 + 511 + 500 + 330 + 220 items (less what calibration
 # excludes) at roughly 3 t/s with reasoning tokens dominating. Budget days,
 # not hours, and expect to resume it.
 
@@ -39,4 +39,9 @@ n  = 0
 # Multiple choice; see smoke.toml.
 [[benchmark]]
 id = "mmlu-stats"
+n  = 0
+
+# Statistics in code, from the same file as ds1000.
+[[benchmark]]
+id = "ds1000-stats"
 n  = 0

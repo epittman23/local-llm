@@ -154,6 +154,7 @@ describe('compareFormat', () => {
 		expect(formatCell('math500', 'benchmark')).toBe('MATH-500');
 		expect(benchmarkName('math500')).toBe('MATH-500');
 		expect(benchmarkName('mmlu-stats')).toBe('MMLU statistics');
+		expect(benchmarkName('ds1000-stats')).toBe('DS-1000 SciPy/Sklearn');
 		expect(formatCell(12345, 'unknown')).toBe('12,345');
 		expect(formatCell(1.23456, 'unknown')).toBe('1.23');
 		expect(formatCell([], 'x')).toBe('–');

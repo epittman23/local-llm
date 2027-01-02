@@ -43,8 +43,9 @@ What the default install includes, and what it leaves out:
 - **`nltk` and `RestrictedPython`** (unused, with unpatched advisories of
   their own) were removed on 2026-10-09.
 
-Two dependencies exist for the Benchmarks section: `scikit-learn` widens the
-DS-1000 slice, and `pyyaml` is needed for DS-1000 items that round-trip through
+Two dependencies exist for the Benchmarks section: `scikit-learn` grades the
+DS-1000 SciPy/Sklearn problems (a direct dependency since 2027-01-01; it was only
+sentence-transformers' before), and `pyyaml` is needed for DS-1000 items that round-trip through
 YAML. scipy is a hard dependency (the Report page's request fails outright
 without it), and so is statsmodels (added 2026-10-19), which supplies the
 cluster-robust errors, Wilson intervals, exact McNemar and Holm behind Compare

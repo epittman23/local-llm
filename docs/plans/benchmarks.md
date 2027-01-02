@@ -3,8 +3,8 @@
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
 > harness, phase 3, targets and result keys, phase 4, retrieval made ready
 > to compare, phase 5, the retrieval runner, phase 6, served embedding models,
-> and phase 7, MMLU statistics, built 2027-01-01; phases 8 to 15 are planned,
-> not built.** Written 2026-12-18 from the owner's answers of the
+> phase 7, MMLU statistics, and phase 8, DS-1000 SciPy/Sklearn, built
+> 2027-01-01; phases 9 to 15, the pages, are planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -290,6 +290,16 @@ is free except where a phase names a dependency.
      order of the choices is kept, and the guide says so.
 8. **DS-1000 SciPy and Sklearn**, a new adapter over the vendored file;
    scikit-learn becomes a direct dependency. (Math and statistics phase 4.)
+
+   Built 2027-01-01. What the code settled:
+   - The id is `ds1000-stats`. Problem 819 is left out, because it downloads its data while it is
+     graded; an adapter's filter can now name items to leave out, with the reason.
+   - 207 of the 220 left can be graded here. The others fail on their own reference solution and are
+     skipped, as `ds1000`'s are.
+   - Its prompt adds one sentence to `ds1000`'s, for the 21 problems answered inside a function.
+     Its grader also indents such a reply when the model did not; upstream fails it as a syntax error.
+     `ds1000` itself is unchanged.
+   - `smoke` grows from 40 to 48 items, `standard` from 500 to 600.
 
 ### Stage 3: the pages, one per pull request
 

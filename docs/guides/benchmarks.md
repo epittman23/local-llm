@@ -771,6 +771,7 @@ otherwise show up raw in a browser rather than being rendered.
 | [HumanEval+](https://github.com/evalplus/evalplus) (`humanevalplus`), release v0.1.10 | 164 | `base_input` + `plus_input` (a median of 973 inputs per task); the expected outputs come from `canonical_solution` | Apache-2.0 (EvalPlus), over HumanEval (MIT) | Liu et al. 2023, [arXiv:2305.01210](https://arxiv.org/abs/2305.01210); Chen et al. 2021, [arXiv:2107.03374](https://arxiv.org/abs/2107.03374) |
 | [MBPP+](https://github.com/evalplus/evalplus) (`mbppplus`), release v0.2.0 | 378 | the same, a median of 105 plus inputs | Apache-2.0 (EvalPlus), over MBPP (CC-BY-4.0) | Liu et al. 2023; Austin et al. 2021, [arXiv:2108.07732](https://arxiv.org/abs/2108.07732) |
 | [DS-1000](https://github.com/xlang-ai/DS-1000) (`ds1000`), revision `4416080a` | 1000 (511 Pandas/Numpy) | `code_context`, which defines `test_execution(solution)` | CC-BY-SA-4.0 | Lai et al. 2022, [arXiv:2211.11501](https://arxiv.org/abs/2211.11501) |
+| DS-1000 SciPy/Sklearn (`ds1000-stats`), the same file | 220 (106 SciPy, 114 scikit-learn) of those 1000 | the same | the same | the same |
 | [MATH-500](https://github.com/openai/prm800k) (`math500`), prm800k commit `7ecc7947` | 500 competition problems, 7 subjects, levels 1 to 5 | each problem's `answer`, compared for equivalence | MIT (prm800k), over MATH (MIT) | Lightman et al. 2023, [arXiv:2305.20050](https://arxiv.org/abs/2305.20050); Hendrycks et al. 2021, [arXiv:2103.03874](https://arxiv.org/abs/2103.03874) |
 | [MMLU statistics](https://github.com/hendrycks/test) (`mmlu-stats`), cais/mmlu commit `c30699e8` | 330 four-choice questions: 216 high school statistics, 114 econometrics | each question's `answer`, the correct letter | MIT | Hendrycks et al. 2021, [arXiv:2009.03300](https://arxiv.org/abs/2009.03300) |
 | [LiveCodeBench](https://livecodebench.github.io/) (`livecodebench`), release_v6 at commit `0fe84c39` | 1055, dated 2023-05-07 to 2025-04-06 | public and private tests per problem (stdin, or functional for LeetCode); no reference solutions | unclear (card `cc`, loader MIT), fetched, not redistributed | Jain et al. 2024, [arXiv:2403.07974](https://arxiv.org/abs/2403.07974) |
@@ -796,7 +797,12 @@ Datasets panel shows the refusal on that dataset's row.
   byte.
 - The DS-1000 file is the pinned revision's `test.jsonl`, gzipped. Its 1000
   rows are identical, field for field, to what the datasets-server fetch
-  returned before.
+  returned before. Two benchmarks read it: `ds1000` takes the Pandas and NumPy
+  problems, `ds1000-stats` (since 2027-01-01) the SciPy and scikit-learn
+  ones. They are separate so that `ds1000` keeps its `adapter_sha` and its recorded
+  results. `ds1000-stats` leaves out problem 819, which downloads
+  its data each time it is graded, and tells the model to answer with a function's body
+  where the problem ends inside one (21 of them).
 - The MATH-500 file (since 2026-12-08) is `prm800k/math_splits/test.jsonl` at
   openai/prm800k commit `7ecc7947`, gzipped: the 500 MATH test problems
   "Let's Verify Step by Step" held out, chosen at random. The pinned SHA-256
@@ -909,27 +915,29 @@ garbled gives no letter, and scores zero as on the others.
 
 **Coverage gap:** [AGENTS.md](../../AGENTS.md#why) lists math and statistics among four primary use
 cases. MATH-500 measures math (since 2026-12-08) and MMLU statistics measures
-statistics (since 2027-01-01), but only as knowledge: choosing one of four answers
-to a textbook question. Statistics done in code is not measured yet; phase 8 of
-[docs/plans/benchmarks.md](../plans/benchmarks.md) adds DS-1000's SciPy and
-Sklearn problems for that.
+statistics as knowledge (since 2027-01-01): choosing one of four answers to a
+textbook question. DS-1000 SciPy/Sklearn (since 2027-01-01) measures it as code:
+fits, tests, distributions, optimization, and scikit-learn models and
+preprocessing. Many of its problems are about using the library rather than choosing
+a method, so neither says whether a model picks the right analysis for a question or
+reads its result correctly.
 
 ## Tiers
 
 | Tier | Composition | Purpose |
 | --- | --- | --- |
-| `smoke` | 8 per benchmark: 40 items, 48 with a window (24 and 32 until MATH-500 joined, 2026-12-08; 32 and 40 until MMLU statistics joined, 2027-01-01) | The tuning loop: fast enough to run between two serving configurations |
-| `standard` | 100 per benchmark: 500 items, 600 with a window | An overnight run |
-| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25, plus MATH-500's 500 since 2026-12-08 and MMLU statistics' 330 since 2027-01-01; DS-1000's count depends on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
+| `smoke` | 8 per benchmark: 48 items, 56 with a window (24 and 32 until MATH-500 joined, 2026-12-08; 32 and 40 until MMLU statistics and DS-1000 SciPy/Sklearn joined, 2027-01-01) | The tuning loop: fast enough to run between two serving configurations |
+| `standard` | 100 per benchmark: 600 items, 700 with a window | An overnight run |
+| `full` | Every gradeable item (163 + 377 + 456 = 996 on 2026-10-25, plus MATH-500's 500 since 2026-12-08 and MMLU statistics' 330 and DS-1000 SciPy/Sklearn's 207 since 2027-01-01; both DS-1000 counts depend on the grading environment), plus every LiveCodeBench problem in the window | The only tier comparable to a published score |
 
 Sampling is seeded (`seed = 20260830`, recorded in each result) and sorted by the
 dataset's own id before sampling, so `smoke` is the same items on every run
 and under every configuration. Each benchmark is sampled on its own, so adding
-one (MATH-500, MMLU statistics) leaves the others' items unchanged. It does
+one (MATH-500, MMLU statistics, DS-1000 SciPy/Sklearn) leaves the others' items unchanged. It does
 change what the tier as a whole holds: compare two runs of a tier from either side of
 such a date benchmark by benchmark, and a Tune sweep over the whole tier started before it cannot be resumed.
 
-**`smoke` is n=40. One item is 2.5 percentage points.** Use it to detect
+**`smoke` is n=48. One item is about two percentage points.** Use it to detect
 that a configuration *broke* something, not to rank two that both work. The
 comparison output prints `passed/attempted` beside every rate and refuses to
 rank rows from different tiers against each other.
@@ -974,7 +982,12 @@ Each harness uses the benchmark's own evaluation logic:
   outputs.
 - **DS-1000** — `code_context` is executed and its own `test_execution(solution)`
   is called with the extracted code as a string literal; `test_string(solution)`
-  too when the item defines it.
+  too when the item defines it. DS-1000 SciPy/Sklearn adds one thing
+  (`fit_function_body` in its `[check]`): 21 of its problems end inside a function, and
+  upstream splices the reply in as it is, so a reply without the body's indentation is
+  a syntax error whatever it computes. There it is indented, and a reply that restates the whole function
+  is used as that function. `ds1000`, with 29 such problems, still grades as
+  upstream does, because changing it would cut off its recorded results.
 - **LiveCodeBench** (`grading/livecodebench.py`) — LiveCodeBench's own
   semantics from `lcb_runner/evaluation/testing_util.py` at commit
   `28fef95e`:
@@ -1336,6 +1349,18 @@ versions, not the model — it would understate every model by about 11 points
 on that benchmark here (55 of 511), and did by about 14 under the 2026-08-30
 environment.
 
+**DS-1000 SciPy/Sklearn: 207 of 220 pass**, measured 2027-01-01 on the same laptop (CPU only)
+under Ubuntu 26.04, with the same dataset revision, harness version 3 and Python 3.12.16,
+numpy 2.5.3, pandas 3.1.2, scipy 1.18.1, scikit-learn 1.9.1, pyyaml 6.0.5.
+The 13 left out:
+
+| Problems | Why the reference fails here |
+| --- | --- |
+| SciPy 726, 727, 775, 794, 795, 796 | removed from SciPy since 2022 (`misc.face`, a sparse matrix's `.A`, `integrate.quadrature`, `dok_matrix._update`) |
+| SciPy 810; scikit-learn 919, 920, 931 | pandas and NumPy refuse what they used to accept |
+| scikit-learn 837, 838 | need `xgboost`, which is not installed |
+| scikit-learn 915 | scikit-learn refuses a table with repeated column names |
+
 So selfcheck writes `<DATA_DIR>/benchmarks/datasets/<benchmark>/CALIBRATION.json`,
 and those items are **skipped** when a suite runs, with the benchmark's own
 verdict as the evidence. The calibration records the dataset hash, the
@@ -1349,7 +1374,7 @@ dataset.
 
 Note the consequence for comparability: a `full` DS-1000 pass rate from this box
 is over the gradeable items (456 here on 2026-10-19), not 511, so it is not directly comparable to a published
-DS-1000 number. The excluded items are in `benchmark_suite_exclusion`, and
+DS-1000 number. Nor is a DS-1000 SciPy/Sklearn one. The excluded items are in `benchmark_suite_exclusion`, and
 their counts are reported beneath every comparison table.
 
 ## Where results are stored
@@ -1486,6 +1511,7 @@ Report uses too:
   `benchmark_result.cluster`, and the standard error is then cluster-robust
   (CR1). DS-1000 clusters by `(library, perturbation_origin_id)`; library
   alone would give two clusters, too few for the estimator to mean anything.
+  DS-1000 SciPy/Sklearn clusters the same way: 220 problems from 103 questions.
   Fewer than 20 clusters is reported with a warning.
 - **Pairs.** Every two configurations in a block are compared as paired
   differences on the problems both answered: the mean difference, its
