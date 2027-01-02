@@ -5,8 +5,8 @@
 > design and decisions; where the two differ, benchmarks.md holds.
 
 > **Status: approved 2026-12-08; Phase 1 (the answer budget, #1181) and
-> Phase 2 (MATH-500, #1186) built. Phase 3 (MMLU statistics) was built 2027-01-01
-> as phase 7 of benchmarks.md; Phase 4 is planned there, not built.** Both were on
+> Phase 2 (MATH-500, #1186) built. Phase 3 (MMLU statistics) and Phase 4 (DS-1000
+> SciPy/Sklearn) were built 2027-01-01 as phases 7 and 8 of benchmarks.md.** Both were on
 > hold from 2026-12-09, when the owner paused the run after Phase 2. Written 2026-12-08 from the owner's answers of the same
 > day (see "Decisions"). Each phase is one pull request; this file landed
 > with Phase 1. Since 2026-12-10 the 8,192-token budget it describes is

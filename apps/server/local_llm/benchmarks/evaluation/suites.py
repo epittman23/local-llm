@@ -39,15 +39,23 @@ def load_suite(name: str) -> dict:
 # filtering and sampling
 # ---------------------------------------------------------------------------
 def filter_items(adapter: dict, items: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split into (runnable, skipped) by the adapter's library filter."""
+    """Split into (runnable, skipped) by the adapter's library filter and the items it names to leave out."""
     spec = adapter.get('filter')
     if not spec:
         return items, []
-    field, wanted = spec['field'], set(spec['values'])
+    field, wanted, excluded = spec['field'], set(spec['values']), set(spec.get('exclude_ids', []))
     keep, drop = [], []
     for it in items:
-        (keep if dotted(it, field) in wanted else drop).append(it)
+        (keep if dotted(it, field) in wanted and item_id(adapter, it) not in excluded else drop).append(it)
     return keep, drop
+
+
+def filter_reason(adapter: dict, item: dict) -> str:
+    """Why filter_items() dropped this item."""
+    spec = adapter['filter']
+    if dotted(item, spec['field']) in set(spec['values']):
+        return spec['exclude_reason']
+    return "outside the adapter's library filter"
 
 
 def sample(items: list[dict], n: int, seed: int, adapter: dict) -> list[dict]:
@@ -125,7 +133,7 @@ def build_suite(
                     'benchmark': bench,
                     'item_id': item_id(adapter, it),
                     'kind': 'library_filter',
-                    'reason': "outside the adapter's library filter",
+                    'reason': filter_reason(adapter, it),
                 }
             )
 
@@ -225,17 +233,16 @@ def missing_libraries(selected: list[dict]) -> dict[str, str]:
     second, and a `full` DS-1000 run would otherwise pay it 510 times to learn
     the same fact.
     """
-    needs = {
-        'ds1000': {
-            'Pandas': 'pandas',
-            'Numpy': 'numpy',
-            'Scipy': 'scipy',
-            'Sklearn': 'sklearn',
-            'Matplotlib': 'matplotlib',
-            'Tensorflow': 'tensorflow',
-            'Pytorch': 'torch',
-        }
+    modules = {
+        'Pandas': 'pandas',
+        'Numpy': 'numpy',
+        'Scipy': 'scipy',
+        'Sklearn': 'sklearn',
+        'Matplotlib': 'matplotlib',
+        'Tensorflow': 'tensorflow',
+        'Pytorch': 'torch',
     }
+    needs = {'ds1000': modules, 'ds1000-stats': modules}
     wanted: set[str] = set()
     for row in selected:
         table = needs.get(row['benchmark'])

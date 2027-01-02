@@ -75,6 +75,7 @@ from local_llm.benchmarks.evaluation.grading import NOT_CALIBRATABLE, calibratio
 from local_llm.benchmarks.evaluation.suites import (
     build_suite,
     filter_items,
+    filter_reason,
     interleave,
     load_suite,
     missing_libraries,
@@ -569,7 +570,7 @@ def _find_item(benchmark: str, wanted: str) -> tuple[dict, dict, str]:
     if item is None:
         raise SuiteLoadError(f'{benchmark} has no item {wanted!r}')
     kept, _ = filter_items(adapter, [item])
-    why = '' if kept else "outside this benchmark's library filter"
+    why = '' if kept else filter_reason(adapter, item)
     return adapter, item, why or ungradeable(benchmark).get(wanted, '')
 
 

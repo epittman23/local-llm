@@ -116,11 +116,12 @@ def test_a_row_that_names_no_choice_has_no_reference(answer):
     assert choice.reference_answer({**ITEM, 'answer': answer}) is None
 
 
-def test_the_tiers_gain_it_last_and_the_other_benchmarks_keep_their_items():
+def test_the_tiers_gain_it_after_the_others_which_keep_their_items():
     for tier, n in {'smoke': 8, 'standard': 100, 'full': 0}.items():
         entries = [(entry['id'], entry['n']) for entry in load_suite(tier)['benchmark']]
-        assert entries[-1] == ('mmlu-stats', n)
+        assert entries[5] == ('mmlu-stats', n)
     suite, known = load_suite('smoke'), adapters.load_adapters()
+    suite['benchmark'] = suite['benchmark'][:6]
     before = {**suite, 'benchmark': suite['benchmark'][:-1]}
     with_it, without = build_suite(suite, known)[0], build_suite(before, known)[0]
     assert [row['item_id'] for row in with_it[: len(without)]] == [row['item_id'] for row in without]

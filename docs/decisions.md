@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (statistics in code): **DS-1000's SciPy and scikit-learn
+  problems join every benchmark tier, as a benchmark of their own** (phase 8 of
+  [the plan](plans/benchmarks.md)). Widening `ds1000` would have changed its fingerprint and
+  cut off every result recorded so far. 207 of 220 can be graded with the installed libraries. One
+  problem is left out because it downloads its data while it is graded, and a
+  result must not depend on the network. scikit-learn becomes a direct dependency.
+  Each of the four uses this assistant is for now has a benchmark.
 - **2027-01-01** (statistics questions): **MMLU's statistics and econometrics
   questions join every benchmark tier** (phase 7 of
   [the plan](plans/benchmarks.md)). Statistics is one of the four things this assistant is for, and

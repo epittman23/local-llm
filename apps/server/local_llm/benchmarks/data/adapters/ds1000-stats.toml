@@ -1,0 +1,55 @@
+# DS-1000 SciPy/Sklearn - the SciPy and scikit-learn problems of DS-1000
+# (Lai et al. 2022, https://arxiv.org/abs/2211.11501): statistics and modelling
+# done in code. Same vendored file and same harness as ds1000.toml, which
+# keeps the Pandas and NumPy problems; a benchmark of its own, so that one's
+# fingerprint and every result recorded under it stay as they are.
+
+id       = "ds1000-stats"
+name     = "DS-1000 SciPy/Sklearn"
+license  = "CC-BY-SA-4.0"
+homepage = "https://github.com/xlang-ai/DS-1000"
+citation = "Lai et al. 2022, arXiv:2211.11501"
+
+# ds1000.toml's instruction and one sentence more. 21 of these problems end
+# inside a function ("return the solution in this function"), and the harness
+# splices the reply in as its body; `fit_function_body` below is for replies
+# that do not follow the sentence.
+prompt_template = """{prompt}
+
+Reply with only the code that goes in the solution block above. Assign the answer to the variable the problem names for it. If the solution block is inside a function, reply with only the body of that function, indented by four spaces, and return the answer. Do not restate the setup code.
+"""
+
+# The file ds1000.toml names; see there.
+[source]
+kind     = "vendored"
+release  = "4416080a"
+revision = "4416080ac5cb80bdf7576aefb8f9a0b4d5426a44"
+url      = "https://huggingface.co/datasets/xlangai/DS-1000/blob/4416080ac5cb80bdf7576aefb8f9a0b4d5426a44/test.jsonl"
+path     = "ds1000/DS-1000-4416080a.jsonl.gz"
+sha256   = "26a492838b05f9d030b2f08a5715c6bafecafb601c157da912bf417fd8b0d363"
+
+# The StackOverflow question a problem was perturbed from; see ds1000.toml.
+[item]
+id_field       = "metadata.problem_id"
+prompt_field   = "prompt"
+cluster_fields = ["metadata.library", "metadata.perturbation_origin_id"]
+
+[filter]
+field  = "metadata.library"
+values = ["Scipy", "Sklearn"]
+# 819 calls fetch_california_housing(), which downloads the data every time it
+# is graded: its verdict would depend on the network.
+exclude_ids    = ["819"]
+exclude_reason = "downloads its data while it is graded"
+
+[check]
+harness  = "ds1000"
+timeout  = 60
+isolated = false    # the libraries live in site-packages
+# Indent a function's body, or let a whole restated function stand, where the
+# reply goes inside one. Upstream fails both as syntax errors: with a small
+# model on 2027-01-01 that was most of the replies to those problems, so they
+# measured whitespace. ds1000.toml stays as upstream grades.
+# A change to what the function does must change this value too, so that results
+# from either side of it are not averaged.
+fit_function_body = true

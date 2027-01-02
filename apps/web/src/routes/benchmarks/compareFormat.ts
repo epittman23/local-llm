@@ -24,7 +24,8 @@ const BENCHMARK_NAMES: Record<string, string> = {
 	ds1000: 'DS-1000',
 	livecodebench: 'LiveCodeBench',
 	math500: 'MATH-500',
-	'mmlu-stats': 'MMLU statistics'
+	'mmlu-stats': 'MMLU statistics',
+	'ds1000-stats': 'DS-1000 SciPy/Sklearn'
 };
 
 /** A benchmark as its authors write it: `humanevalplus` is "HumanEval+". */

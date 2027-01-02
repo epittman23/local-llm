@@ -121,7 +121,7 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   `/v1/completions`. llama-server has one; OpenRouter's is unverified, so on
   the default connection Completions may not work.
 - **Measuring**: the Tests page runs scored items from HumanEval+, MBPP+
-  and DS-1000 (vendored under `benchmarks/data/datasets/`, graded as EvalPlus
+  and DS-1000 (two benchmarks, Pandas/NumPy and SciPy/scikit-learn; vendored under `benchmarks/data/datasets/`, graded as EvalPlus
   grades them), from MATH-500 (vendored, answers checked for equivalence by
   Math-Verify), from MMLU's statistics and econometrics questions (vendored,
   multiple choice, since 2027-01-01), and from LiveCodeBench (fetched by increment, drawn from a
@@ -139,8 +139,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   reasoning effort) by pass rate and passes per minute, bare and app answers,
   and local and cloud ones, apart; Report writes the statistical comparison,
   auditing the design first. Coding, data analysis, math and statistics
-  knowledge are covered; statistics in code is not yet (planned in
-  `docs/plans/benchmarks.md`, phase 8).
+  (MMLU for knowledge, DS-1000's SciPy and scikit-learn problems for code)
+  are covered.
   The document search is scored on its own, on SciFact, without a chat model
   (since 2027-01-01; API only so far, `benchmarks/retrieval/`).
 - **Older served throughput** (historical, WSL2, llama.cpp build 10472; a
