@@ -176,7 +176,7 @@ function TodayBlock() {
 					{list.map((e) => (
 						<li key={e.instance_id ?? e.id}>
 							<RowButton
-								className="flex items-baseline gap-3 px-3 py-2"
+								className="flex items-baseline gap-3 px-3 py-2 pointer-coarse:py-3"
 								onClick={() => navigate(automationTarget(e) ?? routePaths.calendar)}
 							>
 								<span className="text-dense text-foreground-muted w-24 shrink-0 tabular-nums">

@@ -44,8 +44,9 @@ export function ListSearchBar({
 			</div>
 			{/* A list whose filters are all hidden (one account, no tags) gives the search the whole row. */}
 			{Children.toArray(children).length > 0 && (
-				<div className="flex max-w-full shrink-0 overflow-x-auto sm:max-w-[55%]">
-					<div className="flex w-fit gap-0.5 whitespace-nowrap">{children}</div>
+				<div className="flex max-w-full shrink-0 sm:max-w-[55%] sm:overflow-x-auto">
+					{/* LAY-4: a phone wraps the filters, where scrolling them cut the last one off unannounced. */}
+					<div className="flex gap-0.5 whitespace-nowrap max-sm:flex-wrap sm:w-fit">{children}</div>
 				</div>
 			)}
 		</div>

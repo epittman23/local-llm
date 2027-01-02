@@ -462,6 +462,18 @@
 		) {
 		font-size: var(--text-reading); /* TYP-4: 16px, so iOS does not zoom */
 	}
+	/* A menu's or a select's rows, and a list row that is one button. In a layer, so a
+	   row that asks for more (min-h-12) keeps it. */
+	@layer components {
+		[data-slot="dropdown-menu-item"],
+		[data-slot="dropdown-menu-checkbox-item"],
+		[data-slot="dropdown-menu-radio-item"],
+		[data-slot="dropdown-menu-sub-trigger"],
+		[data-slot="select-item"],
+		[data-slot="row-button"] {
+			min-height: var(--control-touch);
+		}
+	}
 	/* A chip (a role beside a name) keeps its 24 px look and dense type; an invisible
 	   layer around it takes the 44px target instead. */
 	:root :is(button, a)[data-size="chip"] {

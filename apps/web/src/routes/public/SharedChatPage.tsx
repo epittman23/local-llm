@@ -185,7 +185,10 @@ export function SharedChatPage() {
 		<div className="safe-screen bg-page flex h-svh w-full flex-col">
 			{/* #1005: what this page is, whose app it is in, and when it was captured (LAY-5, WRD-3). */}
 			<header className="border-border-divider flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2">
-				<Link to={routePaths.home} className="text-body font-title inline-flex items-center gap-2">
+				<Link
+					to={routePaths.home}
+					className="text-body font-title inline-flex items-center gap-2 pointer-coarse:min-h-11"
+				>
 					<AppMark size={24} />
 					{APP_NAME}
 				</Link>

@@ -7,6 +7,16 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-02** (phone fixes): **A phone is used upright, and every menu row on
+  touch is 44 px tall** (phase 3 of [the plan](plans/mobile-review.md)). The
+  upright rule is LAY-11: the manifest asks for portrait, which Android's
+  installed apps obey (tablets too, untested), and on an iPhone a phone turned
+  sideways shows "Turn your phone upright" over the page, which keeps its text and
+  what is open.
+  It departs from WCAG 1.3.4 by the owner's choice. The other changes hold
+  the app to rules it already had, and `e2e/phone-rules.spec.ts` now measures them
+  on every main page except Benchmarks. The rows grow on any touch
+  screen; the desktop's layout is unchanged.
 - **2027-01-02** (one app): **Everything is to be in one app: an iPhone app of our
   own that shows the web pages and adds native parts for CarPlay, Apple Watch,
   widgets and location. Nothing is built

@@ -14,6 +14,7 @@ import {
 import { Tip } from '@/components/common/Tip';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { isPhone } from './phone';
 
 /** The narrowest the content beside a side panel may become: 24 rem (CNV-2). */
 export const CONTENT_MIN = 384;
@@ -21,7 +22,11 @@ export const CONTENT_MIN = 384;
 const STEP = 16;
 const BIG_STEP = 64;
 
-/** Whether a media query matches. Without `matchMedia` (a test's DOM) it counts as matching. */
+/**
+ * Whether a width query (`min-width`) matches. Without `matchMedia` (a test's DOM) it
+ * counts as matching. A phone is never wide, even held sideways (LAY-11): moving to the
+ * desktop's layout under the upright screen would remount what is open on the page.
+ */
 export function useMediaQuery(query: string): boolean {
 	return useSyncExternalStore(
 		(onChange) => {
@@ -29,7 +34,7 @@ export function useMediaQuery(query: string): boolean {
 			mq?.addEventListener('change', onChange);
 			return () => mq?.removeEventListener('change', onChange);
 		},
-		() => window.matchMedia?.(query).matches ?? true,
+		() => !isPhone() && (window.matchMedia?.(query).matches ?? true),
 		() => true
 	);
 }

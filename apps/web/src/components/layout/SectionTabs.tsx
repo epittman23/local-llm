@@ -100,7 +100,7 @@ export function SectionTabs({ label, tabs, className }: { label: string; tabs: S
 							to={tab.to}
 							aria-current={active ? 'page' : undefined}
 							className={cn(
-								'text-body inline-flex min-h-6 shrink-0 items-center gap-1.5 border-b-2 px-1 pt-1 pb-2 whitespace-nowrap transition-colors select-none pointer-coarse:min-h-11',
+								'text-body inline-flex min-h-6 shrink-0 items-center gap-1.5 border-b-2 px-1 pt-1 pb-2 whitespace-nowrap transition-colors select-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center',
 								active
 									? 'border-foreground text-foreground font-strong'
 									: 'text-muted-foreground hover:text-foreground border-transparent'

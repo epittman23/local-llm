@@ -69,6 +69,8 @@ def test_the_manifest_makes_an_app_that_opens_without_the_browser(monkeypatch):
     assert manifest['display'] == 'standalone'
     assert manifest['id'] == manifest['start_url'] == manifest['scope'] == '/'
     assert manifest['theme_color'] == '#1f1f1f'
+    # LAY-11: a phone is used upright. Android obeys this.
+    assert manifest['orientation'] == 'portrait'
 
 
 def test_opensearch_names_the_mark(monkeypatch):

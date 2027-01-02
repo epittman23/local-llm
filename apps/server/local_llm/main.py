@@ -3092,6 +3092,8 @@ async def get_manifest_json():
             'start_url': '/',
             'scope': '/',
             'display': 'standalone',
+            # Android obeys this; iOS does not, so apps/web's UprightScreen asks there (LAY-11).
+            'orientation': 'portrait',
             # The dark theme's page colour (--page), and the mark (decision D1, 2026-11-14),
             # which apps/web/public holds and the frontend build serves at the root.
             'background_color': '#1f1f1f',

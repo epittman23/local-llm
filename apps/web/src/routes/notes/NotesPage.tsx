@@ -364,8 +364,16 @@ function Notes() {
 							items={accessItems}
 							onChange={setPermission}
 							trigger={
-								<Button variant="ghost" size="sm">
-									<span className="truncate">Access: {accessItems.find((i) => i.value === permission)?.label}</span>
+								<Button
+									variant="ghost"
+									size="sm"
+									aria-label={`Access: ${accessItems.find((i) => i.value === permission)?.label}`}
+								>
+									<span className="truncate">
+										{/* LAY-4: at 390 px the row holds both filters and the whole List/Grid switch. */}
+										<span className="max-sm:hidden">Access: </span>
+										{accessItems.find((i) => i.value === permission)?.label}
+									</span>
 								</Button>
 							}
 						/>

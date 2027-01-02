@@ -576,7 +576,8 @@ export function SearchChatsDialog({ open, onOpenChange }: DialogProps) {
 						{body}
 					</CommandList>
 					<p className="text-caption text-foreground-muted border-border-divider mt-2 border-t px-1 pt-2">
-						↑↓ to move · Enter to open · Filters: tag: folder: pinned:
+						<span className="pointer-coarse:hidden">↑↓ to move · Enter to open · </span>
+						Filters: tag: folder: pinned:
 					</p>
 				</Command>
 			</DialogContent>
