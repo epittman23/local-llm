@@ -11,6 +11,7 @@ from local_llm.routers.benchmarks import (
     compare,
     embedder,
     live,
+    overview,
     prescreen,
     profiles,
     report,
@@ -22,6 +23,7 @@ from local_llm.routers.benchmarks import (
 log = logging.getLogger(__name__)
 
 router = APIRouter()
+router.include_router(overview.router, prefix='/overview')
 router.include_router(serve.router, prefix='/serve')
 router.include_router(profiles.router, prefix='/profiles')
 router.include_router(live.router, prefix='/live')

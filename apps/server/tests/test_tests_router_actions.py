@@ -389,7 +389,7 @@ async def _collect(log) -> list[dict]:
 
 
 def test_the_status_is_idle_before_any_job_and_names_a_finished_one(data_dir):
-    idle = {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None}
+    idle = {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None, 'progress': None}
     with _client() as client:
         assert client.get('/tests/status').json() == idle
         client.post('/tests/fetch', json={'benchmarks': ['sample']})
@@ -412,7 +412,11 @@ def test_the_status_names_a_running_run_and_its_suite_run_once_it_has_one(monkey
 
         async def run(log) -> None:
             await started.wait()
-            await log.put({'type': 'start', 'suite_run_id': 'S1', 'total': 1, 'skipped': 0})
+            await log.put(
+                {'type': 'start', 'suite_run_id': 'S1', 'total': 3, 'skipped': 0, 'tier': 'smoke', 'model': 'm'}
+            )
+            for outcome in ('pass', 'fail_assert'):
+                await log.put({'type': 'item', 'outcome': outcome})
             await go_on.wait()
 
         tests_router._start('run', run)
@@ -427,6 +431,15 @@ def test_the_status_names_a_running_run_and_its_suite_run_once_it_has_one(monkey
     before, during = asyncio.run(scenario())
     assert (before['active'], before['job'], before['suite_run_id']) == (True, 'run', None)
     assert (during['active'], during['suite_run_id']) == (True, 'S1')
+    assert before['progress'] is None
+    assert during['progress'] == {
+        'done': 2,
+        'total': 3,
+        'outcomes': {'pass': 1, 'fail_assert': 1},
+        'tier': 'smoke',
+        'model': 'm',
+        'model_entry': None,
+    }
 
 
 # --- one item -------------------------------------------------------------------------------

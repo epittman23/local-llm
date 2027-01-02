@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from local_llm.internal.db import Base, get_async_db_context
+from local_llm.models.benchmarks.tune import BenchmarkTuneCandidate
 
 log = logging.getLogger(__name__)
 
@@ -529,36 +530,47 @@ class BenchmarkResultTable:
             )
             return result.scalars().first()
 
-    async def suite_runs(self, limit: int = 20, db: AsyncSession | None = None) -> list[dict]:
+    async def tune_runs(self, sweep_id: str, db: AsyncSession | None = None) -> set[str]:
+        """The suite runs a tune sweep's candidates record their answers under."""
+        async with get_async_db_context(db) as db:
+            rows = await db.execute(
+                select(BenchmarkTuneCandidate.suite_run_id).where(BenchmarkTuneCandidate.sweep_id == sweep_id)
+            )
+            return set(rows.scalars().all())
+
+    async def suite_runs(self, limit: int = 20, *, tune: bool = True, db: AsyncSession | None = None) -> list[dict]:
         """Recent suite runs, newest first, with what each of them scored.
 
         `skipped` is left out of the denominator: an item nobody attempted
         is not an item anybody failed. `config_id` is the serving
         configuration the run measured, so two runs of one model and tier
-        can be told apart.
+        can be told apart. Without `tune`, the runs a tune sweep made are left
+        out and the last to end comes first.
         """
         async with get_async_db_context(db) as db:
             passed_case = func.sum(func.cast(BenchmarkResult.outcome == 'pass', Integer))
             attempted_case = func.sum(func.cast(BenchmarkResult.outcome != 'skipped', Integer))
-            query = (
-                select(
-                    BenchmarkResult.suite_run_id,
-                    func.min(BenchmarkResult.at).label('started_at'),
-                    func.max(BenchmarkResult.at).label('ended_at'),
-                    BenchmarkResult.model,
-                    BenchmarkResult.tier,
-                    # An aggregate, not a grouping column: a run's items share one
-                    # serving configuration, and grouping by it would split a run
-                    # into several rows if one ever did not.
-                    func.max(BenchmarkResult.config_id).label('config_id'),
-                    attempted_case.label('attempted'),
-                    passed_case.label('passed'),
-                )
-                .group_by(BenchmarkResult.suite_run_id, BenchmarkResult.model, BenchmarkResult.tier)
-                .order_by(func.min(BenchmarkResult.at).desc())
-                .limit(limit)
-            )
-            result = await db.execute(query)
+            query = select(
+                BenchmarkResult.suite_run_id,
+                func.min(BenchmarkResult.at).label('started_at'),
+                func.max(BenchmarkResult.at).label('ended_at'),
+                BenchmarkResult.model,
+                BenchmarkResult.tier,
+                # An aggregate, not a grouping column: a run's items share one
+                # serving configuration, and grouping by it would split a run
+                # into several rows if one ever did not.
+                func.max(BenchmarkResult.config_id).label('config_id'),
+                func.max(BenchmarkResult.harness_sha).label('harness_sha'),
+                attempted_case.label('attempted'),
+                passed_case.label('passed'),
+            ).group_by(BenchmarkResult.suite_run_id, BenchmarkResult.model, BenchmarkResult.tier)
+            if tune:
+                query = query.order_by(func.min(BenchmarkResult.at).desc())
+            else:
+                query = query.where(
+                    BenchmarkResult.suite_run_id.not_in(select(BenchmarkTuneCandidate.suite_run_id))
+                ).order_by(func.max(BenchmarkResult.at).desc())
+            result = await db.execute(query.limit(limit))
             return [dict(row._mapping) for row in result.all()]
 
     async def get_pass_rate_by_group(self, db: AsyncSession | None = None) -> list[dict]:
