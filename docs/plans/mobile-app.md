@@ -4,7 +4,9 @@
 > on an iPhone 2026-12-30; phases 4 and 5 built 2026-12-30, not yet checked on
 > an iPhone; phase 6 written, its comparison to come.** Written 2026-12-29 from the owner's answers
 > of the same day (see "Decisions"). Tracked in #1309; phases 1 to 6 are
-> #1310 to #1315.
+> #1310 to #1315. Since 2027-01-02 the installed web app is a step towards an
+> iPhone app of our own, which is not planned in detail or started: see "Where
+> this leads: one app".
 
 ## What the owner asked for
 
@@ -50,6 +52,66 @@ Sources, read 2026-12-29:
 [Expo builds](https://docs.expo.dev/develop/development-builds/create-a-build/),
 [Expo Go and notifications](https://docs.expo.dev/push-notifications/faq/),
 [web push on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados).
+
+## Where this leads: one app
+
+> **Direction, not a plan. Nothing in this section is built or scheduled.** Owner
+> decision, 2027-01-02.
+
+The owner wants everything in one app: chat and the other pages, the smart
+home, talking to the assistant in the car through CarPlay, an Apple Watch app,
+widgets, and above all automations that start on arriving or leaving. Talking
+to the assistant matters most in the car; entering navigation was only an idea.
+
+A web app can offer none of the last four, so they need an iPhone app of our
+own. Its pages are still not rebuilt. It works as the desktop app does: it shows
+the pages from the server and adds what only native code can do.
+
+| Part | How |
+|---|---|
+| Chat, notes, calendar, settings, Home | `apps/web`, from the server, as in the browser |
+| CarPlay, Apple Watch, widgets, location | Small native parts that call the server's API |
+| Lights, thermostat, cameras | The server, through Home Assistant, whose own app nobody needs to open ([the proposal](../proposals/smart-home.md)) |
+
+**Why the pages stay web pages.** `apps/web`'s routes, components and libraries
+are about 119,000 lines without tests or the `/ui` demo; the shared frame that
+most of the phone redesign changes is about 1,900. The computer needs the web
+pages in any case, so native ones would mean building each feature twice, and
+would not bring CarPlay, the Watch, widgets or location any closer. If one page
+stays poor on a phone, that page alone can become native.
+
+**The logic stays on the server:** voice, permissions, approvals and what an
+arrival sets off. A native part only asks and shows.
+
+**The bridge follows the desktop app's rule.** Native abilities are offered
+only to pages of the configured server, over HTTPS
+([desktop.md](../guides/desktop.md), "Security model").
+
+### What is not known yet
+
+| Question | What is known |
+|---|---|
+| Will Apple allow it in CarPlay? **The largest uncertainty** | Apple approves each app by category. iOS 26.4 added [one for voice assistants](https://www.macrumors.com/2026/02/18/ios-26-4-carplay-support/). Nothing found says whether a private household app qualifies. If not, [Home Assistant's app](https://companion.home-assistant.io/docs/carplay/assist), which has voice in CarPlay, is the fallback for the car alone |
+| Could the assistant start navigation? | Developers have opened Apple Maps from CarPlay with a destination, and [report faults](https://developer.apple.com/forums/thread/787788). Asking Siri works today |
+| How does it get onto the household's phones? | A free Apple account's installs expire after 7 days, so it probably needs the 99 USD a year membership. Which way of installing suits a household is open |
+| How is it built without a Mac? | Expo's [cloud builds run on macOS](https://docs.expo.dev/build/introduction/); whether that suits a Watch app and CarPlay is untested |
+| What shows the pages? | Probably a small app of our own. Capacitor's setting for loading pages from a server is [not meant for production](https://capacitorjs.com/docs/config) |
+| Notifications | Web Push is for the installed web app. The iPhone app would probably need Apple's own push service, with the same rule: no chat content |
+
+### The order
+
+1. The phone review ([mobile-review.md](mobile-review.md)). Its pages become the
+   app's pages.
+2. The smart home proposal's phase 0 (safety), then its trial, with virtual
+   devices, behind Home pages in `apps/web`.
+3. The voice connection on the server, which the car, the Watch and home
+   speakers all use. Full voice still waits for the inference server.
+4. The iPhone app: the pages first, then location and widgets, then the Watch and
+   CarPlay. Apple is asked about CarPlay early, since the answer may take weeks.
+
+Each step gets its own plan and the owner's approval first. Until the iPhone app
+exists, the installed web app is the phone app. On Android it stays
+the phone app; whether Android ever gets more is not decided.
 
 ## What exists today
 
@@ -208,6 +270,7 @@ defaults, and accepted by the go-ahead to write this plan with them:
 | D5 | Which machine is the server? | The laptop for now, the dedicated server later (default) |
 | D6 | Are alerts through Apple's service acceptable? | Yes, generic and with no chat content (default) |
 | D7 | How is it run? | Everything that can be done in a cloud session is done there, starting with this plan; the owner had only a phone at the time |
+| D8 | One app or several? (2027-01-02) | One: an iPhone app of our own that shows the web pages and adds CarPlay, Watch, widgets and location, with Home Assistant behind the server. It probably ends D3's "free" for the iPhone |
 
 Decided from the code, and open to change in review: the push key's place,
 no new dependency for push, no offline mode, dictation through the keyboard,
@@ -306,8 +369,9 @@ first screen.
   laptop; running it on the iPhone needs phase 1 and Expo Go.
 
 Written 2026-12-30: [the prototype and its report](../../experiments/react-native-chat/report.md).
-It has run in a browser only. The comparison on the iPhone, and with it the
-owner's decision, is still to come.
+It has run in a browser only, and the comparison on the iPhone has not been
+made. Since 2027-01-02 the decision no longer waits for it: the pages are not
+rebuilt natively (see "Where this leads: one app").
 
 ## Risks and how they are handled
 
