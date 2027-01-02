@@ -106,48 +106,51 @@ function LatestAnswers({ items, chat }: { items: ItemEvent[]; chat: boolean }) {
 					{failuresOnly && items.length ? 'No failures so far.' : 'No items yet.'}
 				</p>
 			) : (
-				<div className="max-h-[60svh] overflow-y-auto">
-					<Table aria-label="Latest answers">
-						<TableHeader>
-							<TableRow>
+				<Table
+					aria-label="Latest answers"
+					stickyHeader
+					maxHeight="60dvh"
+					className="[--table-surface:var(--surface-1)]"
+				>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" className="text-right">
+								#
+							</TableHead>
+							<TableHead scope="col">Item</TableHead>
+							<TableHead scope="col">Outcome</TableHead>
+							{chat && (
 								<TableHead scope="col" className="text-right">
-									#
+									Tool calls
 								</TableHead>
-								<TableHead scope="col">Item</TableHead>
-								<TableHead scope="col">Outcome</TableHead>
-								{chat && (
-									<TableHead scope="col" className="text-right">
-										Tool calls
-									</TableHead>
-								)}
-								<TableHead scope="col" className="text-right">
-									Time, s
-								</TableHead>
+							)}
+							<TableHead scope="col" className="text-right">
+								Time, s
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{shown.map((item) => (
+							<TableRow key={item.n}>
+								<TableCell className="text-foreground-muted text-right tabular-nums">{item.n}</TableCell>
+								<TableCell>
+									<span className="font-mono">{item.item_id}</span>
+									<span className="text-foreground-muted text-caption block">{benchmarkName(item.benchmark)}</span>
+								</TableCell>
+								<TableCell className="max-w-64 whitespace-normal">
+									<OutcomeBadge outcome={item.outcome} />
+									{item.reason && (
+										<span className="text-foreground-muted text-caption mt-1 block break-words">{item.reason}</span>
+									)}
+								</TableCell>
+								{chat && <TableCell className="text-right tabular-nums">{item.tool_calls ?? '–'}</TableCell>}
+								<TableCell className="text-right tabular-nums">
+									{item.wall_ms == null ? '–' : seconds(item.wall_ms)}
+								</TableCell>
 							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{shown.map((item) => (
-								<TableRow key={item.n}>
-									<TableCell className="text-foreground-muted text-right tabular-nums">{item.n}</TableCell>
-									<TableCell>
-										<span className="font-mono">{item.item_id}</span>
-										<span className="text-foreground-muted text-caption block">{benchmarkName(item.benchmark)}</span>
-									</TableCell>
-									<TableCell className="max-w-64 whitespace-normal">
-										<OutcomeBadge outcome={item.outcome} />
-										{item.reason && (
-											<span className="text-foreground-muted text-caption mt-1 block break-words">{item.reason}</span>
-										)}
-									</TableCell>
-									{chat && <TableCell className="text-right tabular-nums">{item.tool_calls ?? '–'}</TableCell>}
-									<TableCell className="text-right tabular-nums">
-										{item.wall_ms == null ? '–' : seconds(item.wall_ms)}
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+						))}
+					</TableBody>
+				</Table>
 			)}
 		</div>
 	);

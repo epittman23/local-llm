@@ -247,3 +247,21 @@ def test_live_names_every_counter_as_the_recorder_stores_it(monkeypatch):
     panel = (WEB_SRC / 'routes/benchmarks/LivePanel.tsx').read_text()
     names = panel[panel.index('const COUNTER_NAMES') : panel.index('};', panel.index('const COUNTER_NAMES'))]
     assert set(re.findall(r'^\t(\S+): ', names, flags=re.M)) == set(stored)
+
+
+def test_run_reads_every_field_a_test_job_says_of_itself():
+    """A renamed field would leave Run showing a dash, which its own tests, on made-up events, cannot see."""
+    from local_llm.routers.benchmarks import tests as tests_router
+
+    router = Path(tests_router.__file__).read_text()
+    asked = tests_router._asked(tests_router.TestsRunForm(suite='smoke'), tier='smoke', benchmarks=None)
+    page = (WEB_SRC / 'routes/benchmarks/useTestsJob.ts').read_text()
+
+    def fields_of(declaration: str) -> set[str]:
+        body = page[page.index(declaration) :]
+        return set(re.findall(r'^\t(\w+)\??: ', body[: body.index('\n}')], flags=re.M))
+
+    assert set(asked) <= fields_of('export type Asked = {')
+    sent = router[router.index("'type': 'item',") : router.index("'attempted': attempted,")]
+    assert set(re.findall(r"^\s+'(\w+)': ", sent, flags=re.M)) <= fields_of('export type ItemEvent = {')
+    assert "'type': 'asking'" in router and "{ type: 'asking' }" in page

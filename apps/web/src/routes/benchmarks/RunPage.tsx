@@ -105,21 +105,24 @@ export function RunPage() {
 		recorded: !!liveQuery.data?.run
 	};
 	const servingKnown = serveQuery.isSuccess && liveQuery.isSuccess;
+	/** Answered or failed. A failure holds nothing here: the server still refuses what it cannot run. */
+	const servingAsked = !serveQuery.isPending && !liveQuery.isPending;
 
 	const systemParam = params.get('system') ?? '';
 	const system = systems.includes(systemParam) ? systemParam : '';
 	const bare = params.get('as') === 'bare' || (params.get('as') === null && systemParam !== '');
 	const entries = modelEntries(models);
 	const entry =
-		entries.find((e) => e.id === params.get('entry')) ?? (servingKnown ? defaultEntry(entries, serving) : undefined);
+		entries.find((e) => e.id === params.get('entry')) ?? (servingAsked ? defaultEntry(entries, serving) : undefined);
 	const cloud = !bare && !!entry && targetOf(entry) === 'cloud';
-	const known = bare ? servingKnown : modelsLoaded && servingKnown;
-	const blocker = known ? blockerOf(bare, entry, serving) : null;
+	const settled = cloud || (servingAsked && (bare || modelsLoaded || modelsFailed));
+	// What is served matters to every answer but a cloud one, and a chat needs an entry whatever is served.
+	const blocker = settled && (servingKnown || (!bare && !entry?.local)) ? blockerOf(bare, entry, serving) : null;
 	/** What answers, as both forms send it: the server never guesses where the items go. */
 	const answering = bare
 		? { target: 'local' as const, ...(system ? { system } : {}) }
 		: { target: cloud ? ('cloud' as const) : ('local' as const), harness_model: entry?.id };
-	const off = job.busy || !!held || !known || !!blocker;
+	const off = job.busy || !!held || !settled || !!blocker;
 
 	const entryName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
 	const showRun = job.log.job === 'run' && (job.busy || !!job.log.done || !!job.log.error || job.log.items.length > 0);
