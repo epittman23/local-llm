@@ -47,27 +47,30 @@ export function figure(value: unknown, digits = 0): string {
 	return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** llama-server's /metrics counters (telemetry_recorder.py COUNTERS) in words, with their units. */
+/**
+ * llama-server's /metrics counters in words, with their units, under the names the recorder stores them by:
+ * telemetry_recorder.py's COUNTERS without their `llamacpp:`.
+ */
 const COUNTER_NAMES: Record<string, string> = {
-	'llamacpp:prompt_tokens_total': 'Prompt tokens',
-	'llamacpp:prompt_tokens_cached_total': 'Prompt tokens from the cache',
-	'llamacpp:prompt_seconds_total': 'Prompt processing time, s',
-	'llamacpp:tokens_predicted_total': 'Generated tokens',
-	'llamacpp:tokens_predicted_seconds_total': 'Generation time, s',
-	'llamacpp:spec_decode_num_draft_tokens_total': 'Draft tokens',
-	'llamacpp:spec_decode_num_accepted_tokens_total': 'Accepted draft tokens',
-	'llamacpp:spec_decode_num_drafts_total': 'Drafts'
+	prompt_tokens_total: 'Prompt tokens',
+	prompt_tokens_cached_total: 'Prompt tokens from the cache',
+	prompt_seconds_total: 'Prompt processing time, s',
+	tokens_predicted_total: 'Generated tokens',
+	tokens_predicted_seconds_total: 'Generation time, s',
+	spec_decode_num_draft_tokens_total: 'Draft tokens',
+	spec_decode_num_accepted_tokens_total: 'Accepted draft tokens',
+	spec_decode_num_drafts_total: 'Drafts'
 };
 
 /** Prompt and generation speed, and the share of draft tokens accepted, worked out from the counters. */
 export function throughput(deltas: Record<string, number>) {
 	const rate = (tokens: string, seconds: string) =>
 		deltas[seconds] > 0 && deltas[tokens] !== undefined ? deltas[tokens] / deltas[seconds] : null;
-	const drafted = deltas['llamacpp:spec_decode_num_draft_tokens_total'];
-	const accepted = deltas['llamacpp:spec_decode_num_accepted_tokens_total'];
+	const drafted = deltas.spec_decode_num_draft_tokens_total;
+	const accepted = deltas.spec_decode_num_accepted_tokens_total;
 	return {
-		prompt: rate('llamacpp:prompt_tokens_total', 'llamacpp:prompt_seconds_total'),
-		generation: rate('llamacpp:tokens_predicted_total', 'llamacpp:tokens_predicted_seconds_total'),
+		prompt: rate('prompt_tokens_total', 'prompt_seconds_total'),
+		generation: rate('tokens_predicted_total', 'tokens_predicted_seconds_total'),
 		acceptance: drafted > 0 && accepted !== undefined ? (accepted / drafted) * 100 : null
 	};
 }
@@ -123,8 +126,6 @@ export function LivePanel() {
 
 	const checkQuery = useQuery({ queryKey: ['serve-check'], queryFn: () => checkServe(token), enabled: !!token });
 	const served = checkQuery.data?.running === true;
-	// Only once it is known that the served model is not what is recorded.
-	const foreign = checkQuery.data?.running === false;
 
 	const killMutation = useMutation({
 		mutationFn: () => killLive(token),
@@ -134,8 +135,16 @@ export function LivePanel() {
 
 	const data = liveQuery.data;
 	const run = data?.run ?? null;
+	// The served model's run stays open, here or in the recorder, for a moment after Stop or a crash, and is still not
+	// another server's. Kill is for one this page never saw served.
+	const runId = run?.run_id ?? null;
+	const [servedRun, setServedRun] = useState<number | null>(null);
+	useEffect(() => {
+		if (served && runId !== null) setServedRun(runId);
+	}, [served, runId]);
+	const foreign = checkQuery.data?.running === false && runId !== null && runId !== servedRun;
 	const recent: Sample[] = data?.recent_samples ?? [];
-	const seen = useSeenSamples(run?.run_id ?? null, recent);
+	const seen = useSeenSamples(runId, recent);
 
 	const kill = foreign && run && (
 		<AlertDialog open={killOpen} onOpenChange={setKillOpen}>
@@ -246,7 +255,7 @@ export function LivePanel() {
 						<Fact label="Up for">{run.started_at ? uptime(Date.now() / 1000 - run.started_at) : '–'}</Fact>
 					</>
 				)}
-				<Fact label="Requests">{figure(data?.requests ?? 0)}</Fact>
+				<Fact label="Test requests">{figure(data?.requests ?? 0)}</Fact>
 				<Fact label="Prompt speed">{speed.prompt === null ? '–' : `${figure(speed.prompt, 1)} tokens/s`}</Fact>
 				<Fact label="Generation speed">
 					{speed.generation === null ? '–' : `${figure(speed.generation, 2)} tokens/s`}

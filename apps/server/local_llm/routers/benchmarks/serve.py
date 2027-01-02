@@ -78,7 +78,7 @@ _ENDED_LOG_LINES = 50
 
 _DONE = object()  # sentinel pushed to subscriber queues when the job ends
 
-# Held across the whole of /start: the single-flight check and the spawn are
+# Held across the whole of /start, /switch and /stop: the single-flight check and the spawn are
 # separated by database awaits, so without it two concurrent requests could
 # both pass the check and start two servers, orphaning the first handle.
 _start_lock = asyncio.Lock()
@@ -363,9 +363,11 @@ async def shutdown() -> None:
 
 @router.get('/check')
 async def check_serve(user=Depends(get_admin_user)):
-    running = _job is not None and _job.running
+    # One server for the whole answer: another can take its place during the awaits below.
+    job = _job
+    running = job is not None and job.running
     # The running server's own profile when there is one, else the default.
-    prof = await env_profile.profile(_job.config.name if running else None)
+    prof = await env_profile.profile(job.config.name if job is not None and running else None)
     p = env_profile.port(prof)
     async with aiohttp.ClientSession() as session:
         model = await env_profile.served_model(session, p, prof)
@@ -376,8 +378,8 @@ async def check_serve(user=Depends(get_admin_user)):
         'profile': prof.get('name'),
         'running': running,
         'ready': ready,
-        'served': await _served_facts(_job) if _job is not None and running else None,
-        'ended': _ended_on_its_own(),
+        'served': await _served_facts(job) if job is not None and running else None,
+        'ended': None if running else _ended_on_its_own(job),
     }
 
 
@@ -395,11 +397,12 @@ async def _served_facts(job: ServeProcess) -> dict:
     }
 
 
-def _ended_on_its_own() -> dict | None:
+def _ended_on_its_own(job: ServeProcess | None) -> dict | None:
     """The last server and the end of its log, when it stopped without being asked to: a failed load, or a crash."""
-    if _job is None or _job.running or _job is _asked_to_stop:
+    # Without a process it is still being started, and the log is the last server's.
+    if job is None or job.server_proc is None or job.running or job is _asked_to_stop:
         return None
-    return {'profile': _job.config.name, 'log': list(_log_buffer)[-_ENDED_LOG_LINES:]}
+    return {'profile': job.config.name, 'log': list(_log_buffer)[-_ENDED_LOG_LINES:]}
 
 
 def _argv(job: ServeProcess) -> list[str]:

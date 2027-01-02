@@ -173,3 +173,29 @@ def test_check_tells_a_server_that_ended_on_its_own_from_one_that_was_stopped(cl
     assert client.get('/check').json()['ended'] is None
     client.post('/stop')
     assert client.get('/check').json()['ended'] is None
+
+
+def test_check_does_not_call_a_server_that_is_still_starting_an_ended_one(client, world):
+    """Its process is not there yet, and the log is still the last server's."""
+    serve_router._log_buffer.append('error loading model: out of memory')
+    serve_router._job = _StubServeProcess(SimpleNamespace(name='qwen25c'))
+    try:
+        assert client.get('/check').json()['ended'] is None
+    finally:
+        serve_router._log_buffer.clear()
+
+
+def test_stop_keeps_a_test_from_starting_until_the_model_is_gone(client, world, on_served, monkeypatch):
+    """A run that started between the check and the end of the model would fail every item."""
+    job = _serve(client)
+    held = []
+    stop_server = job.stop
+
+    async def stop():
+        held.append(serve_router._start_lock.locked())
+        await stop_server()
+
+    monkeypatch.setattr(job, 'stop', stop)
+    assert client.post('/stop').status_code == 200
+    assert held[0] is True
+    assert not serve_router._start_lock.locked()

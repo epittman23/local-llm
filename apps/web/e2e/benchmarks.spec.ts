@@ -213,10 +213,12 @@ test('Live is not on the page when nothing is served or recorded', async ({ page
 		})
 	);
 
+	const answered = page.waitForResponse('**/api/v1/benchmarks/live/');
 	await page.goto('/benchmarks/live');
 
 	await expect(page).toHaveURL(/\/server/);
 	await expect(page.getByRole('heading', { name: 'Embedding model' })).toBeVisible();
+	await answered;
 	await expect(page.getByRole('heading', { name: 'Live' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Kill server' })).not.toBeVisible();
 });
@@ -228,7 +230,7 @@ test('Live renders an active run and Kill requires AlertDialog confirmation', as
 			status: 200,
 			contentType: 'application/json',
 			body: JSON.stringify({
-				run: killed ? null : { model: 'qwen38', config_id: 'abc123', port: 8090 },
+				run: killed ? null : { run_id: 7, model: 'qwen38', config_id: 'abc123', port: 8090 },
 				summary: { 'util avg': 42, vram_headroom_mib: 512 },
 				deltas: { prompt_tokens: 100 },
 				requests: 3,

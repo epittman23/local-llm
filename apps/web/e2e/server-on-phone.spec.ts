@@ -51,7 +51,7 @@ const profile = (name: string, isDefault: boolean) => ({
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** A server whose state the page changes: Start, Stop and Switch profile. */
-async function mockServer(page: Page, served: string | null) {
+async function mockServer(page: Page, served: string | null, loaded = true) {
 	await mockWorkspaceBackend(page, { role: 'admin' });
 	await page.route('**/api/config', (route) =>
 		json(route, { name: 'local-llm', version: 'test', features: { enable_benchmarks: true } })
@@ -68,7 +68,7 @@ async function mockServer(page: Page, served: string | null) {
 				model: seen.served,
 				profile: seen.served,
 				running: seen.served !== null,
-				ready: seen.served !== null,
+				ready: loaded && seen.served !== null,
 				served: seen.served && { version: 3, ctx: 175000, argv: ['llama-server', '-c', '175000'], used_by: null },
 				ended: null
 			});
@@ -210,12 +210,12 @@ test('Live fits the screen, its tables scrolling inside their own frames', async
 });
 
 test('Serve has no accessibility findings at phone width', async ({ page }) => {
-	await mockServer(page, 'ling3');
+	// Still loading, which is when the log is open.
+	await mockServer(page, 'ling3', false);
 	await page.goto('/server');
-	// The checks reload the page in each theme, which folds the log again.
 	await expectAccessible(
 		page,
 		page.getByRole('button', { name: 'Switch profile' }),
-		page.getByRole('button', { name: /^Server log/ })
+		page.getByText('main: loading ling3')
 	);
 });

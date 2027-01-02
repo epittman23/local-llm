@@ -119,7 +119,7 @@ def _refuse_alongside_other_jobs() -> None:
     if serve_router._start_lock.locked():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Server page'),
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started or stopped on the Server page'),
         )
 
 

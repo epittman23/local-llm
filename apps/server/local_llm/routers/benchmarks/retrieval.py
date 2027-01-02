@@ -89,7 +89,7 @@ def _refuse_alongside_other_jobs() -> None:
     if prescreen.running():
         raise _conflict('a pre-screen is running')
     if serve._start_lock.locked():
-        raise _conflict('a model is being started from the Server page')
+        raise _conflict('a model is being started or stopped on the Server page')
     if embedder.busy():
         raise _conflict('the embedding model is being started or stopped')
 

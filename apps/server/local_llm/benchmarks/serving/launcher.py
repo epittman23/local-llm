@@ -330,7 +330,7 @@ class ServeProcess:
     never sees any model-load detail, not just a caller that misses a log
     view.
 
-    **With `record_path` set (the Serve page), both children outlive this
+    **With `record_path` set (the Server page), both children outlive this
     backend** and the next one takes them back with `adopt()`. The server then
     writes its log file itself, so no pipe breaks when the backend goes, and
     `lines()` follows that file. A sweep's and a pre-screen's candidates leave
@@ -522,7 +522,7 @@ class ServeProcess:
     async def _follow_log(self):
         """The server's own log file as it grows, until the server has exited and all of it is read.
 
-        A long log is joined near its end: the Serve page keeps only the last lines anyway.
+        A long log is joined near its end: the Server page keeps only the last lines anyway.
         """
         if self.server_proc is None or self.server_log_path is None:
             return

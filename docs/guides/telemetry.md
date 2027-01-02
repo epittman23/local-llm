@@ -373,7 +373,7 @@ Postgres, reached via `DATABASE_URL` (loaded from `infra/.env` by
 process rather than re-deriving it, see the top of this page). There
 is no `LLAMA_VRAM_LOG=0`-style opt-out and no way to attach a recorder to a
 server started some other way any more — those were `scripts/shell/
-vram-log.sh`'s job, and serving itself now only happens through the Serve
+vram-log.sh`'s job, and serving itself now only happens through the Server
 page's `ServeProcess`, which always attempts telemetry and degrades to a
 `telemetry_warning` rather than refusing to serve if `DATABASE_URL` is
 missing (see the 2026-09-17 fix in [docs/decisions.md](../decisions.md)).

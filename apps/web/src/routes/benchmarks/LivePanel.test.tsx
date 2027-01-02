@@ -42,13 +42,13 @@ const recording = (from = 0) => ({
 		throttle: ''
 	},
 	deltas: {
-		'llamacpp:prompt_tokens_total': 48211,
-		'llamacpp:prompt_seconds_total': 642.1,
-		'llamacpp:tokens_predicted_total': 131077,
-		'llamacpp:tokens_predicted_seconds_total': 36410.5,
-		'llamacpp:spec_decode_num_draft_tokens_total': 1000,
-		'llamacpp:spec_decode_num_accepted_tokens_total': 640,
-		'llamacpp:something_new': 3
+		prompt_tokens_total: 48211,
+		prompt_seconds_total: 642.1,
+		tokens_predicted_total: 131077,
+		tokens_predicted_seconds_total: 36410.5,
+		spec_decode_num_draft_tokens_total: 1000,
+		spec_decode_num_accepted_tokens_total: 640,
+		something_new: 3
 	},
 	requests: 37,
 	recent_samples: samples(from),
@@ -93,9 +93,29 @@ describe('LivePanel', () => {
 	it('is not on the page while nothing is served or recorded', async () => {
 		serving(false);
 		vi.mocked(api.getLive).mockResolvedValue({ run: null } as never);
-		renderPage();
-		await waitFor(() => expect(api.getLive).toHaveBeenCalled());
-		await waitFor(() => expect(screen.queryByRole('heading', { name: 'Live' })).toBeNull());
+		const client = renderPage();
+		await waitFor(() => {
+			expect(client.getQueryState(['live'])?.status).toBe('success');
+			expect(client.getQueryState(['serve-check'])?.status).toBe('success');
+		});
+		await act(async () => {});
+		expect(screen.queryByRole('heading', { name: 'Live' })).toBeNull();
+	});
+
+	it('never offers Kill for the model that was served until now, while its run is still open', async () => {
+		vi.mocked(api.getLive).mockResolvedValue(recording() as never);
+		const client = renderPage();
+		await screen.findByText('37');
+		serving(false); // stopped, or crashed, before the next poll of the telemetry
+		await act(() => client.refetchQueries({ queryKey: ['serve-check'] }));
+		expect(screen.queryByRole('button', { name: 'Kill server' })).toBeNull();
+		expect(screen.queryByText(/not started here/)).toBeNull();
+
+		// Another run, such as a Tune candidate's, is another server's.
+		const other = recording();
+		vi.mocked(api.getLive).mockResolvedValue({ ...other, run: { ...other.run, run_id: 13 } } as never);
+		await act(() => client.refetchQueries({ queryKey: ['live'] }));
+		expect(await screen.findByRole('button', { name: 'Kill server' })).toBeInTheDocument();
 	});
 
 	it('leaves out Kill, and what the chat model already says, for the model Serve started', async () => {
@@ -129,7 +149,7 @@ describe('LivePanel', () => {
 		await openAll();
 		expect(screen.getByText('Prompt tokens')).toBeInTheDocument();
 		expect(screen.getByText('48,211')).toBeInTheDocument();
-		expect(screen.getByText('llamacpp:something_new')).toBeInTheDocument();
+		expect(screen.getByText('something_new')).toBeInTheDocument();
 		expect(screen.getByText('64.0')).toBeInTheDocument();
 		expect(screen.getByText(/Throttling: none seen/)).toBeInTheDocument();
 		expect(screen.getByText('Little VRAM to spare')).toBeInTheDocument();
@@ -186,7 +206,7 @@ describe('Live helpers', () => {
 
 	it('works out the speeds only when their time is known', () => {
 		expect(throughput({})).toEqual({ prompt: null, generation: null, acceptance: null });
-		expect(throughput({ 'llamacpp:prompt_tokens_total': 10, 'llamacpp:prompt_seconds_total': 2 }).prompt).toBe(5);
+		expect(throughput({ prompt_tokens_total: 10, prompt_seconds_total: 2 }).prompt).toBe(5);
 	});
 
 	it('waits for two samples before drawing', () => {

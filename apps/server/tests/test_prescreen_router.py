@@ -426,7 +426,7 @@ def test_start_refuses_while_the_serve_page_is_starting_a_model(client, monkeypa
         async with serve_router._start_lock:
             return await prescreen_router._gpu_busy()
 
-    assert asyncio.run(scenario()) == 'a model is being started from the Server page'
+    assert asyncio.run(scenario()) == 'a model is being started or stopped on the Server page'
 
 
 def test_a_long_stream_ends_and_asks_the_page_to_reconnect(client, monkeypatch):

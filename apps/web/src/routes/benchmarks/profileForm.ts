@@ -5,7 +5,7 @@ import { dayjs } from '@/lib/utils/dates';
  * What a profile definition's fields are called on screen (WRD-2): a name in
  * words, and the llama-server flag the launcher builds from it
  * (serving/launcher.py `build_argv`), shown beside it in mono. Shared by the
- * profile form, the Serve page's profile summary and the version history's
+ * profile form, the Server page's profile summary and the version history's
  * changes, so a field reads the same everywhere.
  */
 export const FIELD_META = {

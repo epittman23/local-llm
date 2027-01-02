@@ -83,7 +83,7 @@ async def profile(name: str | None) -> dict:
 def _to_profile_json(config: ResolvedConfig) -> dict:
     """The shape `lllm-profile-json` produced, field for field and (mostly)
     type for type: `benchmarks/tuning/tune_schedule.py`'s `profile_key()`/
-    `Grid.violated()` and the Serve page's frontend both still read this
+    `Grid.violated()` and the Server page's frontend both still read this
     dict by those exact keys, and the knob values are still strings (as
     `jq`'s `--arg` always produced) rather than the native ints `resolve()`
     itself carries, so neither caller needs to change to keep working.

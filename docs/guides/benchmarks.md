@@ -136,7 +136,7 @@ another process, such as a second backend on the same database):
   shelling out to `lllm-serve`/`lllm-config-id`.
   Tune opens on the latest sweep (or the one in `?sweep=`) with its outcome
   first: the verdict, the winner's generation speed against the profile's
-  settings (the median log ratio, shown as a percentage), and links to Serve
+  settings (the median log ratio, shown as a percentage), and links to the Server page
   with these overrides, Create profile version (which opens the profile's
   Edit form prefilled; nothing is saved until Save) and Compare.
 - **Pre-screen** (`/benchmarks/prescreen`, since 2026-10-28) runs llama-bench
@@ -171,7 +171,7 @@ addresses redirect to it with their query. It has three parts:
   profile's details, this start's overrides and the command with the
   `config_id` the run would be recorded under. Serving is held while a
   pre-screen, a tune sweep or a retrieval job has the machine, and the page
-  links to it. A server that stopped on its own is named, with the end of its
+  says which. A server that stopped on its own is named, with the end of its
   log, until the next start. While a model is served the page shows the
   *running* server's own facts, which a newer version of its profile does not
   change: its state (Loading, Serving), how long it has been up, its context,
@@ -194,8 +194,9 @@ addresses redirect to it with their query. It has three parts:
   stopped. `?edit=<profile>&def.<field>=…` opens a new profile version
   prefilled, saved only on Save.
 - **Live** is there while a model is served or a run is recorded. It polls
-  every 5 s, to match the recorder's own sample interval. Requests and
-  the prompt and generation speeds worked out from the server's counters lead.
+  every 5 s, to match the recorder's own sample interval. The
+  requests the app's own tests sent (llama-server counts none itself) and the
+  prompt and generation speeds worked out from the server's counters lead.
   Four tiles follow: peak video memory with its headroom, GPU utilisation while
   busy, power and temperature, each with a line of the samples seen since the
   page opened. The tables, with the spread over the run and the latest samples,
@@ -330,7 +331,7 @@ dominates wall-clock time on this hardware), prompt processing (`pp`), or
 both, which ranks by Pareto front. Each candidate row lists what it changes
 from the profile. `ngl` and `threads` can be tried at once as Server page
 overrides; anything else (batch, ubatch, n-cpu-moe) needs a new profile
-version, from Serve's profile list.
+version, under the Server page's Manage profiles.
 
 **One at a time, and it does not outlive the backend.** The orchestrator
 runs inside the backend, so a backend shutdown stops a running pre-screen,

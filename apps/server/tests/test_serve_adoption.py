@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -201,6 +202,29 @@ def test_the_serve_page_shows_and_stops_a_server_taken_back(make_job, tmp_path, 
         assert not first.running
         assert benchmarks.served() is None
         await serve_router._drain_task
+
+    asyncio.run(scenario())
+
+
+def test_a_server_taken_back_that_then_crashes_is_reported_with_its_log(make_job, tmp_path, monkeypatch):
+    monkeypatch.setattr(serve_router, '_job', None)
+    monkeypatch.setattr(serve_router, '_drain_task', None)
+    monkeypatch.setattr(serve_router, '_asked_to_stop', None)
+    monkeypatch.setattr(serve_router, 'SERVED_RECORD', tmp_path / 'served.json')
+
+    async def scenario():
+        first = await make_job()
+        await serve_router.startup()
+        taken = serve_router._job
+        assert taken is not None
+        assert serve_router._ended_on_its_own(taken) is None
+        os.kill(first.server_proc.pid, signal.SIGKILL)
+        await first.server_proc.wait()
+        await asyncio.wait_for(serve_router._drain_task, timeout=10)
+        ended = serve_router._ended_on_its_own(taken)
+        assert ended is not None
+        assert ended['profile'] == 'ling3'
+        assert 'started' in ended['log'] or 'tick' in ended['log']
 
     asyncio.run(scenario())
 

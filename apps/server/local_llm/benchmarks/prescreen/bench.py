@@ -82,7 +82,7 @@ def build_argv(
     """The llama-bench arguments that measure this configuration.
 
     The fixed flags come from the resolved profile, so a point maps onto a
-    configuration the Serve page can serve. `-p`, `-n` and `-r` are the
+    configuration the Server page can serve. `-p`, `-n` and `-r` are the
     sweep's own settings, recorded on its row.
     """
     if config.flash_attn.startswith('legacy '):

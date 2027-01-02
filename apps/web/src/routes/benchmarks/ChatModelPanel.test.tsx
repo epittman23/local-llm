@@ -447,6 +447,52 @@ describe('ChatModelPanel', () => {
 		expect(log).toHaveAttribute('aria-expanded', 'false');
 	});
 
+	it('gives the focus to the profile after Stop when a retrieval run holds Serve', async () => {
+		vi.mocked(api.checkServe).mockResolvedValue(up());
+		vi.mocked(api.getRetrievalStatus).mockResolvedValue({ active: true, job: null });
+		vi.mocked(api.streamServe).mockResolvedValue(stream([]));
+		vi.mocked(api.stopServe).mockImplementation(async () => {
+			vi.mocked(api.checkServe).mockResolvedValue({ running: false, ready: false, port: 8090 } as never);
+			return { stopped: true };
+		});
+		renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Stop model' }));
+		await waitFor(() => expect(screen.getByRole('button', { name: /^Serve/ })).toBeDisabled());
+		await waitFor(() => expect(screen.getByRole('combobox', { name: 'Profile' })).toHaveFocus());
+	});
+
+	it('keeps the focus through a switch whose old server was seen gone', async () => {
+		vi.mocked(api.checkServe).mockResolvedValue(up());
+		vi.mocked(api.streamServe).mockImplementation(async () => stream([]));
+		vi.mocked(api.previewSwitch).mockResolvedValue({
+			current: { profile: 'qwen38', model: 'qwen38' },
+			jobs: [],
+			blocked: null
+		});
+		let finish = () => {};
+		vi.mocked(api.switchServe).mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finish = () => resolve({ started: true } as never);
+				})
+		);
+		const router = renderPage();
+		fireEvent.click(await screen.findByRole('button', { name: 'Switch profile' }));
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Serve instead' }), { key: 'Enter' });
+		fireEvent.click(await screen.findByRole('option'));
+		await screen.findByText(/Serving it stops/);
+		fireEvent.click(screen.getByRole('button', { name: 'Switch profile' }));
+		await waitFor(() => expect(api.switchServe).toHaveBeenCalled());
+		// A poll between the two servers finds none, so the page shows the start view behind the dialog.
+		vi.mocked(api.checkServe).mockResolvedValue({ running: false, port: 8090, profile: null } as never);
+		await act(() => router.client.refetchQueries({ queryKey: ['serve-check'] }));
+		await act(async () => finish());
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		vi.mocked(api.checkServe).mockResolvedValue(up('qwen25c'));
+		await act(() => router.client.refetchQueries({ queryKey: ['serve-check'] }));
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Stop model' })).toHaveFocus());
+	});
+
 	it('names a profile a link asks for that does not exist, and holds Serve', async () => {
 		renderPage('/server?profile=gone');
 		expect(await screen.findByText(/There is no profile called gone/)).toBeInTheDocument();

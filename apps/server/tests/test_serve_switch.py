@@ -233,7 +233,7 @@ def test_tests_and_tune_refuse_to_start_while_a_switch_holds_the_start_lock(star
     with pytest.raises(HTTPException) as e:
         asyncio.run(attempt())
     assert e.value.status_code == 409
-    assert 'a model is being started from the Server page' in e.value.detail
+    assert 'a model is being started or stopped on the Server page' in e.value.detail
 
 
 def test_a_tests_job_stopped_by_a_switch_says_so_in_its_log(monkeypatch):

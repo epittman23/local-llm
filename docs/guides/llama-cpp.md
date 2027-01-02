@@ -286,7 +286,7 @@ from build 11875's `common/arg.cpp` and not yet re-read from 13085's), and the f
 `spec` after its own `--host` and `--port`, and the last of a repeated option
 wins, so without this a Serve link's `spec=--host 0.0.0.0` would have served on
 every interface. `--spec-draft-hf` is left out because it downloads a model.
-An override that breaks the rule is a 422 from Serve's preview and Start, naming
+An override that breaks the rule is a 422 from the Server page's preview and start, naming
 the flag; a version that breaks it is refused on save, so versions stored
 before the rule are unaffected and still serve as they did. Other flags belong
 in a version's extra arguments.
@@ -295,7 +295,7 @@ in a version's extra arguments.
 
 Since 2027-01-01 a profile has a kind, `chat` or `embedding`, fixed when it is created.
 An embedding profile turns text into vectors for document search. It has a `pooling` (`last`, `mean` or
-`cls`), is never the default, and is offered by none of the Serve, Tests, Tune and Pre-screen pages. Two are seeded, for the same
+`cls`), is never the default, and is offered by none of Tests, Tune, Pre-screen and the Server page's chat model. Two are seeded, for the same
 model in two number formats:
 
 | Profile | File | Size |

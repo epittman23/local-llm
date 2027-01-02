@@ -301,8 +301,8 @@ export function ChatModelPanel() {
 
 	useEffect(() => stopLogStream, [stopLogStream]);
 
-	// The log is open while the model loads, since it is what says how far it is, and is never closed on its own.
-	// Open while the model loads, unless it was opened or folded by hand.
+	// The log is open while the model loads, since it is what says how far it is, and folded once it has, unless it
+	// was opened or folded by hand.
 	const [logChoice, setLogChoice] = useState<boolean | null>(null);
 	const logOpen = logChoice ?? (running && !ready);
 	const startMutation = useMutation({
@@ -327,6 +327,7 @@ export function ChatModelPanel() {
 		},
 		onSuccess: async () => {
 			stopLogStream();
+			void queryClient.invalidateQueries({ queryKey: ['live'] });
 			await queryClient.invalidateQueries({ queryKey: ['serve-check'] });
 		},
 		onError: (err: unknown) => {
@@ -336,11 +337,14 @@ export function ChatModelPanel() {
 		}
 	});
 	// Serve and Stop take each other's place, and a button that is disabled meanwhile loses the focus. It goes to
-	// whichever is there now, after a start, a stop, a refusal, or a model that ended at once.
+	// whichever is there now, after a start, a stop, a switch, a refusal, or a model that ended at once. Serve can be
+	// held by a job that Stop was not, and the profile then takes the focus in its place.
 	const acting = startMutation.isPending || stopMutation.isPending;
 	useEffect(() => {
 		if (acting || !pressed.current || document.activeElement !== document.body) return;
-		(running ? stopButton : serveButton).current?.focus({ preventScroll: true });
+		const button = (running ? stopButton : serveButton).current;
+		const next = button?.disabled ? document.getElementById('serve-profile') : button;
+		next?.focus({ preventScroll: true });
 	}, [acting, running]);
 	const stop = () => (served?.used_by ? setAsking(true) : stopMutation.mutate([]));
 
@@ -371,6 +375,7 @@ export function ChatModelPanel() {
 	};
 	// Another server answers next: its log starts again, and it runs without the last one's overrides.
 	const switched = (profile: string) => {
+		pressed.current = true; // the button the dialog gives the focus back to can still be replaced
 		setActionError(null);
 		setLinked(false);
 		setSelectedProfile(profile);

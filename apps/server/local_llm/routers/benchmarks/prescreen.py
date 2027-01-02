@@ -82,7 +82,7 @@ async def _gpu_busy() -> str | None:
     if serve._job is not None and serve._job.running:
         return 'a model is being served from the Server page'
     if serve._start_lock.locked():
-        return 'a model is being started from the Server page'
+        return 'a model is being started or stopped on the Server page'
     try:
         from local_llm.routers.benchmarks import tune
     except ImportError:
