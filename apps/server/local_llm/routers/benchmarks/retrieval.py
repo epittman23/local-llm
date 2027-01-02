@@ -24,7 +24,7 @@ from local_llm.benchmarks.retrieval import dataset, metrics
 from local_llm.benchmarks.retrieval.job import RetrievalJob, close_stale, now_ms
 from local_llm.benchmarks.retrieval.setup import RetrievalSetup, SetupRefused
 from local_llm.constants import ERROR_MESSAGES
-from local_llm.models.benchmarks.retrieval import BenchmarkRetrievals
+from local_llm.models.benchmarks.retrieval import MAX_SETUPS, BenchmarkRetrievals
 from local_llm.utils.auth import get_admin_user
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,9 @@ _starting = False
 class RetrievalStartForm(BaseModel):
     dataset: str = 'scifact'
     #: One empty setup is the app as it is configured.
-    setups: list[RetrievalSetup] = Field(default_factory=lambda: [RetrievalSetup()], min_length=1, max_length=20)
+    setups: list[RetrievalSetup] = Field(
+        default_factory=lambda: [RetrievalSetup()], min_length=1, max_length=MAX_SETUPS
+    )
     #: None takes them all. Every document takes hours per embedding model on a laptop.
     queries: int | None = Field(50, ge=1)
     documents: int | None = Field(500, ge=1)
@@ -64,6 +66,11 @@ class RetrievalFetchForm(BaseModel):
 def running() -> bool:
     """Whether a retrieval job (a run or a fetch) is running or starting."""
     return _starting or (_task is not None and not _task.done())
+
+
+def running_batch() -> str | None:
+    """The batch being scored now, or None; the setups it has finished are not a finished run."""
+    return _job.batch_id if running() and _job is not None else None
 
 
 def _conflict(words: str) -> HTTPException:

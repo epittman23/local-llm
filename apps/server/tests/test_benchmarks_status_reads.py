@@ -62,10 +62,11 @@ def test_recent_sweeps_say_no_sweep_is_running_without_a_live_task(monkeypatch):
 
     monkeypatch.setattr(tune_router.tune, 'list_recent_sweeps', recent)
     monkeypatch.setattr(tune_router, '_task', None)
+    monkeypatch.setattr(tune_router.tune, '_latest_here', 's-dead')
 
     body = _client(tune_router.router).get('/recent').json()
 
-    assert body == {'sweeps': [{'sweep_id': 's-dead', 'verdict': 'running'}], 'running': False}
+    assert body == {'sweeps': [{'sweep_id': 's-dead', 'verdict': 'running'}], 'running': False, 'running_sweep': None}
 
 
 def test_recent_sweeps_say_a_sweep_is_running_while_its_task_lives(monkeypatch):
@@ -79,8 +80,10 @@ def test_recent_sweeps_say_a_sweep_is_running_while_its_task_lives(monkeypatch):
     loop = asyncio.new_event_loop()
     task = loop.create_task(forever())
     monkeypatch.setattr(tune_router, '_task', task)
+    monkeypatch.setattr(tune_router.tune, '_latest_here', 's-resumed')
     try:
-        assert _client(tune_router.router).get('/recent').json()['running'] is True
+        body = _client(tune_router.router).get('/recent').json()
+        assert (body['running'], body['running_sweep']) == (True, 's-resumed')
     finally:
         task.cancel()
         loop.run_until_complete(asyncio.gather(task, return_exceptions=True))

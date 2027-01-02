@@ -1936,12 +1936,24 @@ async def plan_sweep(sweep: Sweep) -> dict:
     }
 
 
+#: The sweep this process last started or resumed. Whether it is still going is the caller's task to
+#: know (routers/benchmarks/tune.py): a resumed sweep's row still has the end and verdict of its last stop.
+_latest_here: str | None = None
+
+
+def latest_here() -> str | None:
+    return _latest_here
+
+
 async def start_sweep(opts: SweepOptions, session: aiohttp.ClientSession) -> dict:
     """Create and run a brand-new sweep end to end. The async port of `cmd_run`
     (minus --dry-run, which is plan_sweep())."""
+    global _latest_here
+    _latest_here = None
     await reclaim_stale_sweeps()
     await reclaim_stale_runs()
     sweep = await Sweep.create(opts, session)
+    _latest_here = sweep.sweep_id
     return await sweep.execute()
 
 
@@ -1961,6 +1973,8 @@ async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: ai
     from the stored pauses and the running time from the stored visits and
     pauses, so a resume continues against the original budget (#511).
     """
+    global _latest_here
+    _latest_here = None
     await reclaim_stale_sweeps()
     await reclaim_stale_runs()
 
@@ -1980,6 +1994,7 @@ async def resume_sweep(sweep_id: str | None, defaults: SweepOptions, session: ai
             f"llama-tune: sweep '{sweep_id}' is still running in another process (pid {row.pid}); "
             'stop it there, or wait for it to end'
         )
+    _latest_here = sweep_id
 
     merged = dataclasses.replace(
         defaults,

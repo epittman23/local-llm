@@ -126,10 +126,9 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 test('the Benchmarks gate admits an admin and Serve renders the profile list', async ({ page }) => {
-	await page.goto('/benchmarks');
+	await page.goto('/benchmarks/serve');
 
-	// Bare /benchmarks redirects to /serve (AppRouter.tsx's index route).
-	// Serve then keeps its profile in the address (NAV-1).
+	// Serve keeps its profile in the address (NAV-1).
 	await expect(page).toHaveURL(/\/benchmarks\/serve(\?profile=qwen38)?$/);
 	await expect(page.getByRole('heading', { name: 'Serve' })).toBeVisible();
 
@@ -1216,17 +1215,88 @@ test('the Benchmarks tabs follow the workflow, and the chip names what is served
 	);
 	await page.goto('/benchmarks');
 
-	// /benchmarks opens on Serve (B-D2). Serve then writes its profile into the address once the
-	// profiles load, so either form may be on screen when this looks.
-	const onServe = /\/benchmarks\/serve(\?profile=[^&]+)?$/;
-	await expect(page).toHaveURL(onServe);
+	// The section opens on its Overview; the old pages keep their addresses under the three other tabs.
+	await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 	const tabs = page.getByRole('navigation', { name: 'Benchmarks' }).getByRole('link');
-	await expect(tabs).toHaveText(['Pre-screen', 'Tune', 'Serve', 'Live', 'Tests', 'Compare', 'Answers', 'Report']);
-	const chip = page.getByRole('link', { name: 'Serving qwen38 · c98ef02c' });
-	await expect(chip).toBeVisible();
-	await page.getByRole('link', { name: 'Compare', exact: true }).click();
-	await chip.click();
-	await expect(page).toHaveURL(onServe);
+	await expect(tabs).toHaveText(['Overview', 'Run', 'Tune', 'Results']);
+	await expect(page.getByText('Serving qwen38 · c98ef02c.')).toBeVisible();
+	await page.getByRole('link', { name: 'Results', exact: true }).click();
+	await expect(page).toHaveURL(/\/benchmarks\/compare/);
+	await page.getByRole('link', { name: 'Open Serve' }).click();
+	await expect(page).toHaveURL(/\/benchmarks\/serve(\?profile=[^&]+)?$/);
+	await page.getByRole('navigation', { name: 'Run pages' }).getByRole('link', { name: 'Live' }).click();
+	await expect(page).toHaveURL(/\/benchmarks\/live/);
+});
+
+test('the Overview shows each group leader and what ran lately, and has no accessibility findings', async ({
+	page
+}) => {
+	const setup = (name: string, rate: number) => ({
+		setup: `${name} @ c1`,
+		model: name,
+		model_entry: null,
+		config_id: 'c98ef02c',
+		effort: 'medium',
+		n_problems: 100,
+		pass_rate: rate,
+		pass_rate_ci: [rate - 0.05, rate + 0.05],
+		last_run: '2026-12-30T10:00:00Z'
+	});
+	await page.route('**/api/v1/benchmarks/overview/leaders**', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				tier: 'standard',
+				leaders: [
+					{
+						benchmark: 'mbpp',
+						name: 'MBPP+',
+						group: 'bare',
+						block: 'b',
+						system: '-',
+						item_window: null,
+						leader: setup('ling3', 0.9),
+						next_best: setup('qwen4', 0.6),
+						pair: { a: 'ling3 @ c1', b: 'qwen4 @ c1', p: 0.001, significant: true, underpowered: false },
+						partial: 0
+					}
+				]
+			})
+		})
+	);
+	await page.route('**/api/v1/benchmarks/overview/recent**', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				recent: [
+					{
+						kind: 'tests',
+						id: 'S1',
+						ended_at: 1798000000,
+						subject: 'Coder',
+						group: 'chat',
+						tier: 'smoke',
+						passed: 30,
+						attempted: 48
+					}
+				]
+			})
+		})
+	);
+	await page.goto('/benchmarks');
+	const leaders = page.getByRole('region', { name: 'Leaders on standard' });
+	await expect(leaders.getByRole('link', { name: 'MBPP+' })).toHaveAttribute('href', /compare\?tier=standard/);
+	await expect(leaders.getByText('different')).toBeVisible();
+	await expect(page.getByRole('link', { name: /Tests: Coder/ })).toHaveAttribute('href', /answers\?run=S1/);
+	await page.getByRole('radio', { name: 'smoke' }).click();
+	await expect(page).toHaveURL(/tier=smoke/);
+	await expectAccessible(
+		page,
+		page.getByRole('heading', { name: 'Leaders' }),
+		page.getByRole('radio', { name: 'full' })
+	);
 });
 
 test('/benchmarks/serve has no accessibility findings', async ({ page }) => {

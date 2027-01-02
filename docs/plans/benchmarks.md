@@ -3,8 +3,9 @@
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
 > harness, phase 3, targets and result keys, phase 4, retrieval made ready
 > to compare, phase 5, the retrieval runner, phase 6, served embedding models,
-> phase 7, MMLU statistics, and phase 8, DS-1000 SciPy/Sklearn, built
-> 2027-01-01; phases 9 to 15, the pages, are planned, not built.** Written 2026-12-18 from the owner's answers of the
+> phase 7, MMLU statistics, phase 8, DS-1000 SciPy/Sklearn, and phase 9,
+> navigation and the Overview, built 2027-01-01; phases 10 to 15 are
+> planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
 > plans, which stay at their paths, marked superseded, because applied
@@ -42,7 +43,7 @@ twice.
 
 | Piece | Today |
 |---|---|
-| The section | Eight tabs in workflow order: Serve, Live, Tests, Compare, Answers, Report, Tune, Pre-screen (#1053). The rework's phases 1 and 2 are built (#1192, #1225). |
+| The section | Four tabs since phase 9 (Overview, Run, Tune, Results), the last three each holding the older pages in a second strip. The rework's phases 1 and 2 are built (#1192, #1225). |
 | Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, the local `llama-server`, or a cloud connection since phase 3) is reachable only through the API (`harness_model`). |
 | Results | Compare and Report group by `harness_sha`, target, model entry and reasoning effort (phase 3); `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
@@ -70,7 +71,7 @@ The owner approved the mockup on 2027-01-01, without changes. It is the
 routes `/benchmarks-next/*` and `/server-next` on the branch
 `mockup/benchmarks-section` (`d9503c71`), which stays on the owner's machine
 and is neither pushed nor merged. All its figures are invented. This section
-is the record the page phases build from; none of it is built yet.
+is the record the page phases build from; each phase says what is built.
 
 **The section.** Five tabs in three groups: Overview (Now); Run, Tune and
 Retrieval (Measure); Results (Read). One line above every page says what is
@@ -304,7 +305,20 @@ is free except where a phase names a dependency.
 ### Stage 3: the pages, one per pull request
 
 9. **Navigation and the Overview**, with redirects from the old URLs.
-   (Rework phase 4.)
+   (Rework phase 4.) **Built 2027-01-01.** What the code settled:
+   - Only `/benchmarks` changed what it shows. The pages that phases 10 to 13
+     replace keep their addresses until then, in a second strip under Run,
+     Tune and Results, and each of those phases redirects the addresses it
+     replaces. Redirecting now would have moved every link twice.
+   - Retrieval gets its tab with its page (phase 14), and until phase 10 the
+     line above the pages links to Serve rather than Server.
+   - A leader opens Compare on its tier; Compare cannot show one benchmark
+     alone before phase 12.
+   - A leader must have answered at least 95% as many items as the fullest
+     setup beside it, so a cancelled run or a slice cannot lead. The same holds
+     between ways of asking: a slice under a new prompt does not replace them.
+   - A search under way shows its name and a link, not its progress, until
+     phase 13.
 10. **The Server page**, `/server` in the sidebar: what Serve and Live do
     today, arranged as in "The approved layout", and the embedding server's
     controls from phase 6; Benchmarks

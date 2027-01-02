@@ -31,6 +31,10 @@ from local_llm.internal.db import Base, get_async_db_context
 ####################
 
 
+#: The most setups one start may score.
+MAX_SETUPS = 20
+
+
 class BenchmarkRetrievalRun(Base):
     """One setup asked one question. A start with several setups writes one row each, sharing `batch_id`."""
 
@@ -172,12 +176,14 @@ class BenchmarkRetrievalTable:
         limit: int = 50,
         status: str | None = None,
         question_sha: str | None = None,
+        ended: bool = False,
         db: AsyncSession | None = None,
     ) -> list[BenchmarkRetrievalRunModel]:
-        """The newest runs first."""
-        query = select(BenchmarkRetrievalRun).order_by(
-            BenchmarkRetrievalRun.started_at.desc(), BenchmarkRetrievalRun.run_id
-        )
+        """The newest runs first; with `ended`, only those that ended, the last to end first."""
+        newest = BenchmarkRetrievalRun.ended_at if ended else BenchmarkRetrievalRun.started_at
+        query = select(BenchmarkRetrievalRun).order_by(newest.desc(), BenchmarkRetrievalRun.run_id)
+        if ended:
+            query = query.where(BenchmarkRetrievalRun.ended_at.is_not(None))
         if status is not None:
             query = query.where(BenchmarkRetrievalRun.status == status)
         if question_sha is not None:

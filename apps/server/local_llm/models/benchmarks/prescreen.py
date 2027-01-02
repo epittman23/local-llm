@@ -296,14 +296,18 @@ class BenchmarkPrescreenSweepTable:
             return BenchmarkPrescreenSweepModel.model_validate(row) if row else None
 
     async def list_sweeps(
-        self, limit: int = 20, *, running_only: bool = False, db: AsyncSession | None = None
+        self, limit: int = 20, *, running_only: bool = False, ended: bool = False, db: AsyncSession | None = None
     ) -> list[BenchmarkPrescreenSweepModel]:
+        """The newest sweeps first; with `ended`, only those that ended, the last to end first."""
         async with get_async_db_context(db) as db:
             query = select(BenchmarkPrescreenSweep)
             if running_only:
                 query = query.filter(BenchmarkPrescreenSweep.status == 'running')
-            query = query.order_by(BenchmarkPrescreenSweep.started_at.desc()).limit(limit)
-            result = await db.execute(query)
+            newest = BenchmarkPrescreenSweep.started_at.desc()
+            if ended:
+                query = query.filter(BenchmarkPrescreenSweep.ended_at.is_not(None))
+                newest = BenchmarkPrescreenSweep.ended_at.desc()
+            result = await db.execute(query.order_by(newest).limit(limit))
             return [BenchmarkPrescreenSweepModel.model_validate(row) for row in result.scalars().all()]
 
 

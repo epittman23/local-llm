@@ -50,25 +50,47 @@ retired outright on 2026-09-08, and the whole suite now lives inside the
 app itself, as an admin-only **Benchmarks** section at
 `/benchmarks`, served by the same `make backend` as the rest
 of the app rather than a separate process or port. See the sections
-below for the harnesses themselves. Eight pages,
-none of them a thin passthrough to a CLI that no longer exists. `/benchmarks`
-opens on Serve. The tabs follow the workflow in three groups (Pre-screen,
-Tune | Serve, Live, Tests | Compare, Answers, Report), and a chip at the end
-of the strip says what is running (a pre-screen, a tune sweep, a Tests job,
-a served model, a run being recorded) and links to its page. The chip polls
-every 10 s on every page, so it reads light answers only: `GET
+below for the harnesses themselves. `/benchmarks` opens on the Overview.
+Since 2027-01-01 the section has four tabs in three groups (Overview | Run,
+Tune | Results). Run, Tune and Results each still hold several pages, listed
+in a second strip (Tests, Serve, Live; Pre-screen, Tune sweep; Compare,
+Answers, Report), at the addresses they had, until each is rebuilt as one
+page ([the plan](../plans/benchmarks.md), phases 10 to 13). A line above every
+page says what is served, or which run is being recorded, and links to Serve
+or Live. A chip beside the tabs names the running job (a pre-screen, a tune
+sweep, a Tests job with how many items it has graded, a retrieval job) and
+links to its page; a retrieval job has no page yet. Both ask again every 10 s
+on every page, so they read light answers only: `GET
 /benchmarks/live/status` names the recorded run without reading its samples,
-`GET /benchmarks/tests/status` names the Tests job (`{active, job,
-suite_run_id, started_at}`, from the job's log, without holding its stream
-open), and `GET
+`GET /benchmarks/tests/status` names the Tests job and how far it is
+(`{active, job, suite_run_id, started_at, progress}`, from the job's log,
+without holding its stream open), and `GET
 /benchmarks/tune/recent` carries `running`, whether this backend's sweep task
-is alive. A sweep a dead backend left without a verdict reads `running` in the
+is alive, and `running_sweep`, which sweep that is. A sweep a dead backend left without a verdict reads `running` in the
 list until it is resumed, and the chip goes by the task, not the row; Tune
 calls such a sweep Interrupted, in its picker and its result, and enables
 Resume sweep for it (resume closes it first and continues from the rounds
 already finished, and refuses a sweep still open under a live tuner in
 another process, such as a second backend on the same database):
 
+- **Overview** (`/benchmarks`) shows three things. *Now* is the running job:
+  its progress, the time left at its mean pace so far, and the outcomes, or
+  the last thing to finish when nothing runs. *Leaders* (`GET
+  /benchmarks/overview/leaders?tier=`) is the best pass rate on each benchmark
+  of one tier, with its 95% interval and Compare's own test against the next
+  best. Local models answering as a chat, local models asked directly and
+  cloud models each have their own leader, since their results are never
+  compared. Where a benchmark was asked in more than one way (another system
+  prompt, answer budget, date window or dataset version), the way asked last
+  is shown, once a setup has answered at least 95% as many items that way as
+  any did another way; a shorter tier or date window therefore keeps the older
+  way in view, and Compare shows both. A setup must have answered at least 95% as many items as the
+  fullest one beside it to lead or come next, so a cancelled run or a slice
+  does not; a run or sweep still going on is left out. *Recent* (`GET
+  /benchmarks/overview/recent`) lists what finished, the last first. A tune
+  sweep is one entry, not one per candidate, and so is a retrieval start,
+  whatever number of setups it scored. Neither list is polled: both are read
+  again when a job ends.
 - **Serve** (`/benchmarks/serve`) starts and stops `llama-server` from a
   profile with the same overrides the shell layer took, now typed request
   fields instead of environment variables. It opens on the served profile

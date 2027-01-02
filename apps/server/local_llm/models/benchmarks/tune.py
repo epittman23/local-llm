@@ -339,11 +339,19 @@ class BenchmarkTuneSweepTable:
             row = result.scalars().first()
             return BenchmarkTuneSweepModel.model_validate(row) if row else None
 
-    async def list_sweeps(self, limit: int = 20, db: AsyncSession | None = None) -> list[BenchmarkTuneSweepModel]:
-        async with get_async_db_context(db) as db:
-            result = await db.execute(
-                select(BenchmarkTuneSweep).order_by(BenchmarkTuneSweep.started_at.desc()).limit(limit)
+    async def list_sweeps(
+        self, limit: int = 20, *, ended: bool = False, db: AsyncSession | None = None
+    ) -> list[BenchmarkTuneSweepModel]:
+        """The newest sweeps first; with `ended`, only those that ended, the last to end first."""
+        query = select(BenchmarkTuneSweep).order_by(BenchmarkTuneSweep.started_at.desc())
+        if ended:
+            query = (
+                select(BenchmarkTuneSweep)
+                .filter(BenchmarkTuneSweep.ended_at.is_not(None))
+                .order_by(BenchmarkTuneSweep.ended_at.desc())
             )
+        async with get_async_db_context(db) as db:
+            result = await db.execute(query.limit(limit))
             return [BenchmarkTuneSweepModel.model_validate(row) for row in result.scalars().all()]
 
     async def latest_sweep(self, *, open_only: bool = False, db: AsyncSession | None = None) -> str | None:

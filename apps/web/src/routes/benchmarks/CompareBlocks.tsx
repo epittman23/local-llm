@@ -3,7 +3,7 @@ import { Tip } from '@/components/common/Tip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { CompareBlock, CompareRow } from '@/lib/apis/benchmarks';
+import type { CompareBlock, ComparePair, CompareRow } from '@/lib/apis/benchmarks';
 import { cn } from '@/lib/utils';
 import {
 	baselineRow,
@@ -38,6 +38,18 @@ const VERDICT_BADGE: Record<
 	'not different': { variant: 'secondary' },
 	'not tested': { variant: 'secondary' }
 };
+
+/** What a pair's test concluded, as the badge every page shows it with. */
+export function VerdictBadge({ pair }: { pair: ComparePair }) {
+	const verdict = pairVerdict(pair);
+	const { variant, icon: Icon } = VERDICT_BADGE[verdict];
+	return (
+		<Badge variant={variant}>
+			{Icon && <Icon aria-hidden data-icon="inline-start" />}
+			{verdict}
+		</Badge>
+	);
+}
 
 const NUM = 'text-right';
 
@@ -294,9 +306,6 @@ export function CompareBlocks({
 									</TableHeader>
 									<TableBody>
 										{block.pairs.map((pair) => {
-											const verdict = pairVerdict(pair);
-											const badge = VERDICT_BADGE[verdict];
-											const Icon = badge.icon;
 											return (
 												<TableRow key={`${pair.a}|${pair.b}`}>
 													<TableCell className={cn(oneModel && 'font-mono')}>{pairSide(pair.a, oneModel)}</TableCell>
@@ -311,10 +320,7 @@ export function CompareBlocks({
 														{pair.mde_holm === null ? '–' : (pair.mde_holm * 100).toFixed(1)}
 													</TableCell>
 													<TableCell>
-														<Badge variant={badge.variant}>
-															{Icon && <Icon aria-hidden data-icon="inline-start" />}
-															{verdict}
-														</Badge>
+														<VerdictBadge pair={pair} />
 														{pair.note && <div className="text-muted-foreground mt-0.5">{pair.note}</div>}
 													</TableCell>
 												</TableRow>

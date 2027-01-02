@@ -63,6 +63,7 @@ flowchart LR
 
   subgraph BENCH["Benchmarks: /benchmarks, admin + enable_benchmarks"]
     direction TB
+    bOverview["Overview: what is running, leaders, recent"]
     bServe["Serve: start llama-server from a profile"]
     bLive["Live: GPU telemetry"]
     bTests["Tests: graded coding and math items, bare, or through the harness (API only)"]
@@ -422,6 +423,7 @@ throughput is acceptable.
 
 | Page | What it does |
 |---|---|
+| Overview | What is running, who leads each benchmark, and what ran lately; the section opens here |
 | Serve | Starts `llama-server` from a serving profile on `:8090`, with GPU telemetry recording |
 | Live | The run being recorded, refreshed every 5 s |
 | Tests | Graded items from HumanEval+, MBPP+, DS-1000, MATH-500, MMLU statistics, DS-1000 SciPy/Sklearn and LiveCodeBench, sent bare or through the harness (below) |

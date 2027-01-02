@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (Benchmarks Overview): **The Benchmarks section opens on an
+  Overview and has four tabs instead of eight** (phase 9 of
+  [the plan](plans/benchmarks.md)). It answers what the owner opens the section for: what is
+  running, which setup is best at each benchmark, and what ran lately. Leaders
+  use Compare's own test, over the runs that have finished. The older pages keep their
+  addresses under Run, Tune and Results until phases 10 to 13 replace them, and
+  each of those phases redirects what it replaces.
 - **2027-01-01** (statistics in code): **DS-1000's SciPy and scikit-learn
   problems join every benchmark tier, as a benchmark of their own** (phase 8 of
   [the plan](plans/benchmarks.md)). Widening `ds1000` would have changed its fingerprint and

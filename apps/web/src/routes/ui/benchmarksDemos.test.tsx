@@ -45,10 +45,12 @@ describe('the Benchmarks demos on /ui', () => {
 			</MemoryRouter>
 		);
 		const nav = screen.getByRole('navigation', { name: 'Benchmarks, demo' });
-		expect(within(nav).getByRole('link', { name: 'Serve' })).toHaveAttribute('aria-current', 'page');
-		expect(within(nav).getAllByRole('link')).toHaveLength(8);
+		expect(within(nav).getByRole('link', { name: 'Run' })).toHaveAttribute('aria-current', 'page');
+		expect(within(nav).getAllByRole('link')).toHaveLength(4);
+		const pages = screen.getByRole('navigation', { name: 'Run pages, demo' });
+		expect(within(pages).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');
 		const [busy, idle] = screen.getAllByRole('status');
-		expect(within(busy).getByRole('link')).toHaveTextContent('Serving demo-model · demo1a2b');
+		expect(within(busy).getByRole('link')).toHaveTextContent('Tests running · 112 of 300');
 		expect(idle).toHaveTextContent('Nothing running');
 		expect(within(idle).queryByRole('link')).toBeNull();
 	});

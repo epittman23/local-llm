@@ -16,6 +16,7 @@ import { AnswersPage } from '@/routes/benchmarks/AnswersPage';
 import { BenchmarksLayout } from '@/routes/benchmarks/BenchmarksLayout';
 import { ComparePage } from '@/routes/benchmarks/ComparePage';
 import { LivePage } from '@/routes/benchmarks/LivePage';
+import { OverviewPage } from '@/routes/benchmarks/OverviewPage';
 import { PrescreenPage } from '@/routes/benchmarks/PrescreenPage';
 import { ReportPage } from '@/routes/benchmarks/ReportPage';
 import { ServePage } from '@/routes/benchmarks/ServePage';
@@ -186,10 +187,7 @@ const router = createBrowserRouter(
 							element: <BenchmarksLayout />,
 							handle: folds,
 							children: [
-								// Bare /benchmarks redirects to /serve, matching the Svelte app's
-								// own (app)/benchmarks/+page.svelte (an onMount goto, ported here
-								// as an index route's own element instead).
-								{ index: true, element: <Navigate to={routePaths.benchmarksServe} replace />, handle: layout('Serve') },
+								{ index: true, element: <OverviewPage />, handle: layout('Benchmarks') },
 								{ path: routePaths.benchmarksServe, element: <ServePage />, handle: layout('Serve') },
 								{ path: routePaths.benchmarksLive, element: <LivePage />, handle: layout('Live') },
 								{ path: routePaths.benchmarksTests, element: <TestsPage />, handle: layout('Tests') },

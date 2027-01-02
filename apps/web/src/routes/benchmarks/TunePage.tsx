@@ -93,14 +93,16 @@ const candidateName = (c: { label?: string; config_id?: string | null; candidate
 	c.label || c.config_id || c.candidate_sha || '(unnamed)';
 
 /** A sweep's verdict as a status (COL-3, DAT-3); `null` while it runs. */
-const VERDICTS: Record<string, { label: string; tone: Tone }> = {
+export const VERDICTS: Record<string, { label: string; tone: Tone }> = {
 	adopted: { label: 'Adopted', tone: 'success' },
 	rejected: { label: 'No change', tone: 'secondary' },
 	indeterminate: { label: 'No verdict', tone: 'warning' },
 	incomplete: { label: 'Incomplete', tone: 'warning' },
 	running: { label: 'In progress', tone: 'secondary' },
 	// No verdict, and no sweep task alive in this backend: a backend that died mid-sweep cut it off.
-	interrupted: { label: 'Interrupted', tone: 'warning' }
+	interrupted: { label: 'Interrupted', tone: 'warning' },
+	// The same sweep once the next Start or Resume has closed its row.
+	stale: { label: 'Interrupted', tone: 'warning' }
 };
 
 /** A round's stage, a pause's cause and its outcome in words (WRD-2; models/benchmarks/tune.py). */

@@ -310,7 +310,7 @@ export const streamServe = async (
 // Live
 // -----------------------------------------------------------------------------
 
-/** The run being recorded, by identity only (no samples): the section's status chip polls this. */
+/** The run being recorded, by identity only (no samples): the line above every Benchmarks page polls this. */
 export const getLiveStatus = async (
 	token: string = ''
 ): Promise<{ run: { run_id: string; model: string | null; config_id: string | null } | null }> => {
@@ -330,18 +330,109 @@ export type TestsStatus = {
 	job: 'run' | 'fetch' | 'selfcheck' | 'item' | null;
 	suite_run_id: string | null;
 	started_at: number | null;
+	/** How far a job that grades items has got; null until its total is known. */
+	progress?: {
+		done: number;
+		total: number;
+		outcomes: Record<string, number>;
+		tier: string | null;
+		model: string | null;
+		model_entry: string | null;
+	} | null;
 };
 
-export const getTestsStatus = async (token: string = ''): Promise<TestsStatus> => {
-	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/status`, {
-		method: 'GET',
-		headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
-	}).catch((err) => {
+/** A read's answer, or its error's detail thrown. Each caller writes its whole address, which tests/test_frontend_contract.py reads. */
+const answerOf = async <T>(response: Promise<Response>): Promise<T> => {
+	const res = await response.catch((err) => {
 		throw requestError(err);
 	});
 	if (!res.ok) throw errorDetail(await errorBody(res));
 	return res.json();
 };
+
+export const getTestsStatus = (token: string = '') =>
+	answerOf<TestsStatus>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/status`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
+
+/** What a retrieval job is doing (`GET /benchmarks/retrieval/status`). */
+export type RetrievalStatus = {
+	active: boolean;
+	job: string | null;
+	started_at?: number | null;
+	progress?: { stage: string; done: number; total: number; setup: string | null } | null;
+};
+
+export const getRetrievalStatus = (token: string = '') =>
+	answerOf<RetrievalStatus>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/retrieval/status`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
+
+/** Local models answering as a chat, local models asked directly, and cloud models answering as a chat. */
+export type AnswerGroup = 'chat' | 'bare' | 'cloud';
+
+export type LeaderSetup = {
+	setup: string;
+	model: string;
+	model_entry: string | null;
+	config_id: string | null;
+	effort: string | null;
+	n_problems: number;
+	pass_rate: number | null;
+	pass_rate_ci: [number, number] | null;
+	last_run: string;
+};
+
+/** The best setup on one benchmark for one kind of answer, and its test against the next best. */
+export type Leader = {
+	benchmark: string;
+	name: string;
+	group: AnswerGroup;
+	block: string;
+	system: string;
+	item_window: string | null;
+	leader: LeaderSetup;
+	next_best: LeaderSetup | null;
+	pair: ComparePair | null;
+	/** Setups left out because they answered only part of the questions. */
+	partial: number;
+};
+
+export const getLeaders = (token: string, tier: string) =>
+	answerOf<{ tier: string; leaders: Leader[] }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/overview/leaders?${new URLSearchParams({ tier })}`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
+
+type Ended = { id: string; ended_at: number; subject: string };
+
+/** One thing that finished. `ended_at` is in epoch seconds. */
+export type RecentEntry =
+	| (Ended & { kind: 'tests'; group: AnswerGroup; tier: string; passed: number | null; attempted: number | null })
+	| (Ended & { kind: 'tune'; tier: string; result: string | null })
+	| (Ended & { kind: 'prescreen'; result: string })
+	| (Ended & {
+			kind: 'retrieval';
+			result: string;
+			setups: number;
+			best_recall_at_5: number | null;
+	  });
+
+export const getRecent = (token: string = '') =>
+	answerOf<{ recent: RecentEntry[] }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/overview/recent`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 export const getLive = async (token: string = '') => {
 	let error = null;

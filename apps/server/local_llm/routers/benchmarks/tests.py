@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections import Counter
 from typing import Literal
 
 import aiohttp
@@ -230,6 +231,9 @@ async def _run_suite(form: TestsRunForm, log: _JobLog, request: Request | None =
                     'suite_run_id': ctx['suite_run_id'],
                     'total': total,
                     'skipped': len(skipped),
+                    'tier': ctx['tier'],
+                    'model': ctx['model'],
+                    'model_entry': form.harness_model,
                     'window': livecodebench_data.window_text(window) if window else None,
                     'notes': ctx.get('notes') or [],
                 }
@@ -295,6 +299,13 @@ def _refuse_during_a_switch() -> None:
 def active() -> bool:
     """Whether a Tests job (a run, fetch, selfcheck or one item) is running."""
     return _task is not None and not _task.done()
+
+
+def running_run() -> str | None:
+    """The suite run being graded now, or None."""
+    if _log is None or not active():
+        return None
+    return next((e.get('suite_run_id') for e in _log.events if e['type'] == 'start'), None)
 
 
 def _start(kind: str, job) -> dict:
@@ -632,14 +643,16 @@ async def stream_run(user=Depends(get_admin_user)):
 async def tests_status(user=Depends(get_admin_user)):
     """The current or last Tests job, read from its log without following it.
 
-    `{active, job, suite_run_id, started_at}`: the section's status chip names
+    `{active, job, suite_run_id, started_at, progress}`: the section's status chip names
     a running job from it, and Answers refreshes the run being graded. Unlike
     /stream it holds nothing open, so it is cheap to poll. `suite_run_id` is
     null until a run has prepared its suite, and always for the other jobs.
+    `progress` counts what the job has graded so far, a resumed run's earlier
+    items left out of both `done` and `total`; null until the total is known.
     """
     log = _log
     if log is None:
-        return {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None}
+        return {'active': False, 'job': None, 'suite_run_id': None, 'started_at': None, 'progress': None}
     first = log.events[0]
     start = next((e for e in log.events if e['type'] == 'start'), None)
     return {
@@ -647,4 +660,18 @@ async def tests_status(user=Depends(get_admin_user)):
         'job': first['job'],
         'suite_run_id': (start or {}).get('suite_run_id'),
         'started_at': first['started_at'],
+        'progress': _graded_so_far(log.events, start) if start else None,
+    }
+
+
+def _graded_so_far(events: list[dict], start: dict) -> dict:
+    # A self-check grades reference answers, which it logs as `reference`.
+    outcomes = Counter(e['outcome'] for e in events if e['type'] in ('item', 'reference') and e.get('outcome'))
+    return {
+        'done': outcomes.total(),
+        'total': start.get('total') or 0,
+        'outcomes': dict(outcomes),
+        'tier': start.get('tier'),
+        'model': start.get('model'),
+        'model_entry': start.get('model_entry'),
     }

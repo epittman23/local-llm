@@ -86,6 +86,11 @@ def running() -> bool:
     return _task is not None and not _task.done()
 
 
+def running_sweep() -> str | None:
+    """The sweep going on now; None when none is, or while one is still being prepared."""
+    return tune.latest_here() if running() else None
+
+
 def _refuse_alongside_other_jobs() -> None:
     from local_llm.routers.benchmarks import prescreen as prescreen_router
     from local_llm.routers.benchmarks import retrieval as retrieval_router
@@ -194,7 +199,12 @@ async def get_grids(user=Depends(get_admin_user)):
 async def get_recent(limit: int = 20, user=Depends(get_admin_user)):
     # `running` is this backend's sweep task: a sweep row left without a
     # verdict by a backend that died reads 'running' in the list forever.
-    return {'sweeps': await tune.list_recent_sweeps(limit=limit), 'running': running()}
+    # A resumed sweep's row reads as its last stop left it, so the id says which one it is.
+    return {
+        'sweeps': await tune.list_recent_sweeps(limit=limit),
+        'running': running(),
+        'running_sweep': running_sweep(),
+    }
 
 
 @router.get('/log')

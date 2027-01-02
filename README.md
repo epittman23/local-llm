@@ -257,7 +257,7 @@ Anything marked *admin* also needs `role === 'admin'`.
 | `/admin/functions/edit?id=<function-id>` | Function editor; query param |
 | `/admin/settings/<tab>` | The server's settings, one page per tab, with the tab list and its search beside it (tab ids below). Below 768 px `/admin/settings` is the list; from 768 px it opens the first tab. An unknown tab, or `pipelines` while no pipelines server is connected, goes back to the list |
 | `/admin/analytics` | Analytics, an Admin tab shown while admin analytics is on; otherwise it redirects to `/admin`. `/admin/analytics/<anything>` redirects here |
-| `/benchmarks` | Redirects to `/benchmarks/serve`. *Admin*, and the backend's `features.enable_benchmarks` must not be `false`; otherwise you're sent to `/` |
+| `/benchmarks` | Overview: what is running, the leader on each benchmark for one tier (`?tier=`, `standard` when absent), and what ran lately. *Admin*, and the backend's `features.enable_benchmarks` must not be `false`; otherwise you're sent to `/` |
 | `/benchmarks/serve` | Serve + the Profiles panel. `?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=` fill the form (never start; `spec` only when it holds speculative-decoding options alone); `?edit=<profile>&def.<field>=<value>&note=` opens a prefilled new version of that profile, saved only on Save |
 | `/benchmarks/live` | Live telemetry |
 | `/benchmarks/tests` | Test runs, one-item checks, and the datasets: verify the three in the repository, fetch LiveCodeBench's release increments, and calibrate the graders (executes model-generated Python; read [the warning](docs/guides/benchmarks.md#grading) first). `?tier=&benchmark=&system=` (tier `smoke` when absent) |
