@@ -341,18 +341,22 @@ export type TestsStatus = {
 	} | null;
 };
 
-const getStatus = async <T>(token: string, path: string): Promise<T> => {
-	const res = await fetch(`${WEBUI_API_BASE_URL}/benchmarks/${path}`, {
-		method: 'GET',
-		headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
-	}).catch((err) => {
+/** A read's answer, or its error's detail thrown. Each caller writes its whole address, which tests/test_frontend_contract.py reads. */
+const answerOf = async <T>(response: Promise<Response>): Promise<T> => {
+	const res = await response.catch((err) => {
 		throw requestError(err);
 	});
 	if (!res.ok) throw errorDetail(await errorBody(res));
 	return res.json();
 };
 
-export const getTestsStatus = (token: string = '') => getStatus<TestsStatus>(token, 'tests/status');
+export const getTestsStatus = (token: string = '') =>
+	answerOf<TestsStatus>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/tests/status`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 /** What a retrieval job is doing (`GET /benchmarks/retrieval/status`). */
 export type RetrievalStatus = {
@@ -362,7 +366,13 @@ export type RetrievalStatus = {
 	progress?: { stage: string; done: number; total: number; setup: string | null } | null;
 };
 
-export const getRetrievalStatus = (token: string = '') => getStatus<RetrievalStatus>(token, 'retrieval/status');
+export const getRetrievalStatus = (token: string = '') =>
+	answerOf<RetrievalStatus>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/retrieval/status`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 /** Local models answering as a chat, local models asked directly, and cloud models answering as a chat. */
 export type AnswerGroup = 'chat' | 'bare' | 'cloud';
@@ -395,7 +405,12 @@ export type Leader = {
 };
 
 export const getLeaders = (token: string, tier: string) =>
-	getStatus<{ tier: string; leaders: Leader[] }>(token, `overview/leaders?${new URLSearchParams({ tier })}`);
+	answerOf<{ tier: string; leaders: Leader[] }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/overview/leaders?${new URLSearchParams({ tier })}`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 type Ended = { id: string; ended_at: number; subject: string };
 
@@ -411,7 +426,13 @@ export type RecentEntry =
 			best_recall_at_5: number | null;
 	  });
 
-export const getRecent = (token: string = '') => getStatus<{ recent: RecentEntry[] }>(token, 'overview/recent');
+export const getRecent = (token: string = '') =>
+	answerOf<{ recent: RecentEntry[] }>(
+		fetch(`${WEBUI_API_BASE_URL}/benchmarks/overview/recent`, {
+			method: 'GET',
+			headers: { Accept: 'application/json', authorization: `Bearer ${token}` }
+		})
+	);
 
 export const getLive = async (token: string = '') => {
 	let error = null;
