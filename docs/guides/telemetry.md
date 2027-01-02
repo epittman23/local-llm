@@ -205,9 +205,11 @@ row is that configuration's **most recent run**, not an average of its history,
 because an older run may predate a llama.cpp rebuild or have shared the machine
 with something else, and averaging would hide the change being looked for.
 Configurations never measured sort last rather than as zero: they are unknown, not
-slow. A figure marked `*` came from `/metrics` rather than from a Tests-page
-run — it covers every client and whatever prompts they sent, so it answers a looser
-question than a row measured on the version-controlled prompt.
+slow. **Speed from** says where a row's speeds come from: *Tests*, or *Server
+counters* for a run no test was measured on. The counters cover every client and
+whatever prompts they sent, so such a row answers a looser question than one
+measured on the version-controlled prompt. Until 2027-01-02 these rows showed no
+speed, because the counters were looked up under names the recorder does not store.
 
 The `derived` table carries `cpu-resident layers`, `ms/token` (the reciprocal of
 generation t/s), `cpu bandwidth (GiB/s)` — the CPU-resident weights divided by the
@@ -217,8 +219,8 @@ the real effective bandwidth and is what says whether a configuration is bandwid
 bound. On an MoE it reads `n/a (moe)` rather than a number: only the routed experts
 are read per token, so dividing by all of them would understate it severalfold.
 
-When two or more configurations differ *only* in `-ngl`, a line beneath the table
-fits `ms/token` against `cpu-resident layers` by least squares and reports it as
+When two or more configurations the tests measured differ *only* in `-ngl`, a line
+beneath the table fits `ms/token` against `cpu-resident layers` by least squares and reports it as
 `<slope> ms per layer + <intercept> ms fixed`. Read the slope as the price of
 moving one layer off the GPU — that is the number an `-ngl` decision turns on. Do
 **not** divide `ms/token` by `cpu-resident layers` and call that the per-layer

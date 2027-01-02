@@ -11,6 +11,8 @@ Run from apps/server:
 
 from __future__ import annotations
 
+import asyncio
+import io
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +20,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from local_llm.benchmarks.analysis import compare
+from local_llm.benchmarks.serving import telemetry_recorder
 from local_llm.routers.benchmarks import compare as compare_router
 from local_llm.utils.auth import get_admin_user
 
@@ -354,3 +357,89 @@ def test_benchmark_names_are_read_once(monkeypatch):
     assert compare._benchmark_names() == {'humanevalplus': 'HumanEval+', 'x': 'x'}
     assert compare._benchmark_names() == {'humanevalplus': 'HumanEval+', 'x': 'x'}
     assert len(calls) == 1
+
+
+def _served(monkeypatch, runs, *, aggregates, deltas):
+    """A database of finished runs, one per configuration."""
+
+    def reads(values):
+        async def read(key):
+            return values.get(key)
+
+        return read
+
+    async def latest():
+        return [
+            SimpleNamespace(run_id=i, config_id=config, model='m', quant='Q4', build='b1', started_at=i, ended_at=i + 1)
+            for i, config in runs.items()
+        ]
+
+    configs = {
+        config: SimpleNamespace(
+            config_id=config, alias='a', config_text='\n'.join(CONFIG_A).replace('ngl: 20', f'ngl: {i}')
+        )
+        for i, config in runs.items()
+    }
+    loads = {
+        i: SimpleNamespace(model_dump=lambda i=i: {'run_id': i, 'layers_total': 40, 'layers_gpu': i}) for i in runs
+    }
+    monkeypatch.setattr(compare.BenchmarkRuns, 'get_latest_run_per_config', latest)
+    monkeypatch.setattr(compare.BenchmarkConfigs, 'get_by_id', reads(configs))
+    monkeypatch.setattr(compare.BenchmarkRequests, 'get_run_request_aggregate', reads(aggregates))
+    monkeypatch.setattr(compare.BenchmarkGpuSamples, 'get_run_aggregates', reads({}))
+    monkeypatch.setattr(compare.BenchmarkRunLoadInfos, 'get_by_run_id', reads(loads))
+    monkeypatch.setattr(compare.BenchmarkMetricsScrapes, 'get_delta', reads({**dict.fromkeys(runs, {}), **deltas}))
+
+
+def _scraped(monkeypatch, **values):
+    """What the recorder stores of a /metrics page holding these llama.cpp counters."""
+    page = '# HELP\n' + ''.join(f'llamacpp:{name} {value}\n' for name, value in values.items())
+    monkeypatch.setattr(telemetry_recorder.urllib.request, 'urlopen', lambda *a, **k: io.BytesIO(page.encode()))
+    return telemetry_recorder.scrape_metrics(8090)
+
+
+def _by_serving():
+    return compare.serving_rows(asyncio.run(compare.serving_summary()))
+
+
+TESTED = {'cold_prompt_n': 500, 'cold_prompt_ms': 5000, 'predicted_n': 300, 'predicted_ms': 10000}
+
+
+def test_a_run_no_test_was_measured_on_takes_its_speed_from_the_servers_counters(monkeypatch):
+    counters = _scraped(
+        monkeypatch,
+        tokens_predicted_total=3000,
+        tokens_predicted_seconds_total=20,
+        prompt_tokens_total=8000,
+        prompt_seconds_total=4,
+    )
+    _served(monkeypatch, {10: 'tested', 20: 'chatted', 30: 'idle'}, aggregates={10: TESTED}, deltas={20: counters})
+
+    rows, derived, _ = _by_serving()
+
+    speeds = {r['config_id']: (r['gen_tps'], r['prefill_tps'], r['source']) for r in rows}
+    assert speeds == {
+        'chatted': (150.0, 2000.0, 'metrics'),
+        'tested': (30.0, 100.0, 'requests'),
+        'idle': (None, None, None),
+    }
+    # The table of derived figures says it too, since they rest on the same speeds.
+    assert {r['config_id']: r['source'] for r in derived} == {
+        'chatted': 'metrics',
+        'tested': 'requests',
+        'idle': None,
+    }
+
+
+def test_the_cost_of_a_layer_is_fitted_to_the_speeds_the_tests_measured(monkeypatch):
+    counters = {'tokens_predicted_total': 3000.0, 'tokens_predicted_seconds_total': 20.0}
+    _served(monkeypatch, {10: 'tested', 20: 'chatted'}, aggregates={10: TESTED}, deltas={20: counters})
+    assert not any('cpu-resident layers over' in note for note in _by_serving()[2])
+
+    _served(
+        monkeypatch,
+        {10: 'tested', 20: 'tested too', 30: 'chatted'},
+        aggregates={10: TESTED, 20: TESTED},
+        deltas={30: counters},
+    )
+    assert any('over 2 configurations' in note for note in _by_serving()[2])

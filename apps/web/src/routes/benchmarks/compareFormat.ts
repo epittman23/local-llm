@@ -28,6 +28,9 @@ const BENCHMARK_NAMES: Record<string, string> = {
 	'ds1000-stats': 'DS-1000 SciPy/Sklearn'
 };
 
+/** Where a serving row's speeds come from: the tests' own requests, or every client's, as the server counted them. */
+const SPEED_SOURCES: Record<string, string> = { requests: 'Tests', metrics: 'Server counters' };
+
 /** A benchmark as its authors write it: `humanevalplus` is "HumanEval+". */
 export const benchmarkName = (benchmark: string): string => BENCHMARK_NAMES[benchmark] ?? benchmark;
 
@@ -65,7 +68,7 @@ const COLUMNS: Record<string, ColumnSpec> = {
 	prefill_tps: { label: 'Prefill, t/s', kind: 'fixed', digits: 1 },
 	gen_tps: { label: 'Gen, t/s', kind: 'fixed', digits: 2 },
 	acceptance: { label: 'Draft acceptance, %', kind: 'rate' },
-	source: { label: 'Source', kind: 'text' },
+	source: { label: 'Speed from', kind: 'text' },
 	peak_vram_mib: { label: 'Peak VRAM, MiB', kind: 'int' },
 	vram_headroom_mib: { label: 'VRAM headroom, MiB', kind: 'int' },
 	build: { label: 'llama.cpp build', kind: 'id' },
@@ -149,6 +152,7 @@ export function formatCell(value: unknown, col: string = '', spec: ColumnSpec = 
 	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 	if (spec.kind === 'time' && (typeof value === 'number' || typeof value === 'string')) return formatTime(value);
 	if (col === 'benchmark' && typeof value === 'string') return benchmarkName(value);
+	if (col === 'source' && typeof value === 'string') return SPEED_SOURCES[value] ?? value;
 	const n = asNumber(value);
 	if (n !== null) {
 		if (spec.kind === 'rate' && n >= 0 && n <= 1) return formatRate(n);

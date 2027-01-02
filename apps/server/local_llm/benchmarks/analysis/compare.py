@@ -988,15 +988,17 @@ async def serving_summary() -> list[dict]:
 
         if facts['gen_tps'] is None:
             delta = await BenchmarkMetricsScrapes.get_delta(run.run_id)
-            gen_n = delta.get('llamacpp:tokens_predicted_total')
-            gen_s = delta.get('llamacpp:tokens_predicted_seconds_total')
-            pp_n = delta.get('llamacpp:prompt_tokens_total')
-            pp_s = delta.get('llamacpp:prompt_seconds_total')
+            # As the recorder stores them: llama.cpp's names without their `llamacpp:`.
+            gen_n = delta.get('tokens_predicted_total')
+            gen_s = delta.get('tokens_predicted_seconds_total')
+            pp_n = delta.get('prompt_tokens_total')
+            pp_s = delta.get('prompt_seconds_total')
             if gen_n and gen_s:
                 facts['gen_tps'] = gen_n / gen_s
                 facts['source'] = 'metrics'
             if pp_n and pp_s and not facts['prefill_tps']:
                 facts['prefill_tps'] = pp_n / pp_s
+                facts['source'] = 'metrics'
         out.append(facts)
     return out
 
@@ -1011,7 +1013,8 @@ def serving_rows(facts: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
 
     Returns (rows, derived, notes): `derived` is the ms/token and
     cpu-bandwidth figures per configuration, and `notes` carries the
-    per-`-ngl`-family least-squares fit (see stats.ngl_fit) plus any
+    per-`-ngl`-family least-squares fit (see stats.ngl_fit), over the
+    speeds the tests measured and not the server's counters, plus any
     headroom warnings.
     """
     ordered = sorted(facts, key=lambda r: (r.get('gen_tps') is None, -(r.get('gen_tps') or 0)))
@@ -1055,13 +1058,16 @@ def serving_rows(facts: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
         derived.append(
             {
                 'config_id': r.get('config_id', ''),
+                'source': r.get('source'),
                 'cpu_resident_layers': cpu_layers,
                 'ms_per_token': (1000.0 / gen) if gen else None,
                 'cpu_bandwidth_gib_s': effective_bandwidth(arch, r.get('cpu_buffer_mib'), gen),
                 'headroom_in_layers': headroom_in_layers(r, r.get('vram_headroom_mib')),
             }
         )
-        fit_input.append({'config_text': r.get('config_text', ''), 'gen': gen, 'cpu_layers': cpu_layers})
+        # A line through points measured on different prompts would say what the prompts cost, not the layers.
+        if r.get('source') != 'metrics':
+            fit_input.append({'config_text': r.get('config_text', ''), 'gen': gen, 'cpu_layers': cpu_layers})
 
     notes = ['> note: ' + line for line in ngl_fit(fit_input)]
     # A run that fit with almost nothing to spare is a result that will not
