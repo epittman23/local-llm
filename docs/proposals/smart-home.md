@@ -10,7 +10,8 @@
 
 ## What the owner asked for
 
-Stated on 2027-01-01. These are requirements; everything after this section is a proposal.
+Stated on 2027-01-01. These and the decisions below are the owner's; everything after them is a
+proposal.
 
 1. Connect the whole app to a smart home on real hardware: a voice assistant (in the manner of
    Amazon Alexa), cameras, thermostat, TV, lights and so on.
@@ -25,6 +26,22 @@ Stated on 2027-01-01. These are requirements; everything after this section is a
 No design can promise that nothing will ever go wrong. Requirement 5 is read here as: one failure
 exposes as little as possible, and an uncertain case is refused.
 
+## Decisions
+
+The owner answered the proposal's open questions on 2027-01-01.
+
+| Question | Decision |
+| -------- | -------- |
+| Who can read voice chats? | Admins can read children's, not other adults'. Everyone is told |
+| Web search in a local-only chat? | Yes, for recognised adults, and never once private or home data is in the chat |
+| When does full-capability voice come? | After the inference server. Until then voice does only simple commands, through Home Assistant alone |
+| Private network? | Keep Tailscale |
+| How long are records kept? | Voice chats 30 days, the log 90 days, camera recordings 7 days |
+| What can be installed? | The owner may move, so only devices that can be taken along, until that is settled |
+| What is owned already? | Kasa plugs and a Google TV. New devices may be bought for the rest |
+| Who else is around? | Occasional visitors, who are guests |
+| When? | Much later. The roadmap's long-term horizon stands |
+
 ## Summary
 
 - **Home Assistant** is the hub. It talks to the devices, runs automations, and answers simple
@@ -36,8 +53,8 @@ exposes as little as possible, and an uncertain case is refused.
 - **The server enforces every rule** about people and data. A prompt, the model and the caller
   enforce none. The hub handles alone only what a guest may do.
 - **Locks, alarms and garage doors are not connected** in any phase below.
-- Full-capability voice waits for a local model that is fast enough and calls tools reliably,
-  in practice the inference server.
+- Full-capability voice waits for the inference server, and a model on it that calls tools
+  reliably.
 
 ## What exists today
 
@@ -53,7 +70,7 @@ Read from the code on 2027-01-01. Nothing here was run against Home Assistant.
 | Permissions | Cover features and workspace objects, per user and group | Nothing expresses "may unlock the front door" |
 | Background work | Titles and similar tasks can use a separate task model, chosen in settings (`get_task_model_id`) | A chat on a local model could still send its text elsewhere |
 | Model fallback | Off by default (`ENABLE_CUSTOM_MODEL_FALLBACK`); when on, a Workspace entry whose base model is missing runs on another | Must be impossible for local-only chats |
-| Other people's chats | An admin can open them: `ENABLE_ADMIN_CHAT_ACCESS` stays on (owner decision 2026-12-30) | That covers voice chats and children's chats too, unless the owner decides otherwise |
+| Other people's chats | An admin can open them: `ENABLE_ADMIN_CHAT_ACCESS` stays on (owner decision 2026-12-30) | The setting is all or nothing. Opening children's voice chats but not other adults' needs a new rule |
 | A person's own chats | A chat can search and read the same person's other chats, memories and notes, and create automations | A cloud chat could pull in what a local chat holds |
 | Phone alerts | Web push exists, encrypted to the device (`utils/web_push.py`) | Can carry "approval needed" |
 | Recordings | `/audio/transcriptions` keeps a recording only for the request | The voice service must do the same |
@@ -121,8 +138,8 @@ across a noisy room, or about children, so the cutoff comes from tests in the re
 - Every request is identified afresh. A match never carries over to the next one.
 - Below the cutoff, the request runs as **guest**. Between an adult and a child, it runs as the
   child. Guest limits are never looser than a child's, so an unrecognised child gains nothing.
-- Guest is an account of its own, with no memory, notes, calendar or sign-in. Its chats are kept
-  only as long as the log, and an admin can read them.
+- Guest is an account of its own, with no memory, notes, calendar or sign-in. An admin can read
+  its chats.
 - The identity is set by the server and is not part of the prompt, so "I'm Dad" changes nothing.
 - No admin account is ever used by voice. An admin has a separate everyday account.
 - The speaker claim comes from the hub, so a compromised hub could forge it. This is why it can
@@ -172,6 +189,21 @@ A chat that starts by voice, or is given house tools, is **local only**:
   speech as well as the reply.
 - **No fallback.** If no local model answers, the person is told so.
 
+### Who can read what, and for how long
+
+| Record | Who can read it in the app | Deleted after |
+| ------ | -------------------------- | ------------- |
+| An adult's voice chats | that adult | 30 days |
+| A child's voice chats | the child and admins | 30 days |
+| A guest's voice chats | admins | 30 days |
+| The log of sensitive requests | admins | 90 days |
+| Camera recordings | adults, signed in | 7 days |
+| Raw voice audio | nobody | once transcribed |
+
+Deletion is automatic and covers backups on the same schedule. Notes and memories a chat saved stay
+until their owner deletes them. These rules hold inside the app: whoever administers the server
+can still reach its database and disks, and people are told that too.
+
 ## External services
 
 | Service | What it would learn | Proposal |
@@ -179,14 +211,14 @@ A chat that starts by voice, or is given house tools, is **local only**:
 | OpenRouter and other cloud models | prompts, device states, tool results | never for local-only chats |
 | Cloud speech | recordings of the home | never |
 | Web search (SearXNG) | the engines it asks see the query and the home's IP address | adults only, and never once private or home data is in the chat |
-| Tailscale | accounts, device names, connection details; not content | already in use for phones; self-hosted WireGuard would avoid it. Its free plan allows six users, exactly the limit here |
+| Tailscale | accounts, device names, connection details; not content | kept (owner decision); already in use for phones. Its free plan allows six users, exactly the limit here |
 | Apple and Google push | which device, when, and the app's address; the text is encrypted | acceptable, with the fixed text above |
 | Device makers' clouds | usage, possibly video | choose devices that work locally; no cloud cameras |
 | Home Assistant's own cloud | remote connections | not used |
 | Update servers | the home's IP address and versions | needed for security updates |
 
-Web search in a local-only chat is the one deliberate way out. The owner decides whether to allow
-it at all (open question 2).
+Web search in a local-only chat is the one deliberate way out, allowed by the owner on those
+terms.
 
 ## Threats
 
@@ -218,19 +250,25 @@ it at all (open question 2).
 7. Wall switches, the thermostat and keys always work without any of this.
 8. No cameras or always-listening devices in bedrooms or bathrooms without the agreement of the
    person whose room it is.
+9. Visitors are told about microphones and cameras by a notice where they enter, and every
+   satellite can be muted by hand. Recording laws differ by place, are not covered here, and are
+   checked before the first camera or satellite is installed.
 
 ## Hardware
 
-Only the sourced rows were checked. Models and prices are to be confirmed before buying, and
-nothing is bought before phase 1 ends.
+Only the sourced rows were checked. This is for much later, so models and prices are chosen again
+before buying, and nothing is bought before phase 1 ends. Since the owner may move, nothing is
+wired into the building until that is settled.
 
 | Part | Candidate | Note |
 | ---- | --------- | ---- |
 | Hub | an Intel N100-class mini PC, or Home Assistant Green | the mini PC leaves room for speech |
 | Satellite | [Voice Preview Edition](https://www.home-assistant.io/voice-pe/) | $69 list price; open firmware |
-| Lights | Zigbee bulbs or wall switches, and a USB Zigbee stick | no cloud; switches still work by hand |
-| Thermostat | one with local Zigbee, Z-Wave or Matter control | check the wiring first |
-| Cameras | wired, RTSP, H.264 | no cloud account |
+| Lights | Zigbee bulbs and plugs, and a USB Zigbee stick | no cloud, and they move with the owner; wall switches wait |
+| Plugs | the owner's Kasa plugs | expected to work locally over Wi-Fi; to be confirmed for the exact models with their internet access blocked, and replaced if they need the cloud |
+| TV | the owner's Google TV | controllable from the hub, but it reports to Google whatever this design does, and its remote has a microphone of its own. It stays off the app's network |
+| Thermostat | one with local Zigbee, Z-Wave or Matter control | waits for a settled home; check the wiring first |
+| Cameras | wired, RTSP, H.264 | no cloud account; cabling waits for a settled home |
 | Recorder | Frigate, on [hardware it recommends](https://docs.frigate.video/frigate/hardware) | Hailo or Intel OpenVINO; Coral is no longer recommended for most new installs |
 | Network | a router and switch with VLANs | separates devices from the app |
 | Model | the [inference server](proposed-inference-server.md) | should serve at least two requests at once |
@@ -244,10 +282,10 @@ first.
 | ----- | ---- | --------- |
 | 0. Safety first | The roadmap's precondition: test agents run as their own Linux user, without `infra/.env` or Docker (phase 3 of [the agent account plan](../plans/agent-account.md)). Then the local-only mark, action levels, blocking after outside content, and the log | Tests show that no request of a marked chat reaches an address off the list, background tasks included; that an unmarked chat cannot read marked data; and that what a marked chat creates is marked |
 | 1. Trial, no purchases | Home Assistant in Docker with virtual devices, connected over MCP to typed chats on a local model | A typed chat controls a virtual light, and a page with hidden instructions cannot, in the same turn or a later one |
-| 2. First devices | The hub, the separate network, a few lights | It works with the internet unplugged |
+| 2. First devices | The hub, the separate network, a few lights, the Kasa plugs | It works with the internet unplugged |
 | 3. Accounts | Roles, child accounts, phone approval | Each cell of the table that exists by then has a test; later phases add theirs |
-| 4. Voice | The endpoint, the integration, one satellite, everyone as guest | Open commands work; nothing personal is reachable |
-| 5. Speaker recognition | The speech service and enrolment | The tests below meet limits the owner sets |
+| 4. Simple voice | One satellite, with Home Assistant's own commands and local speech. Everyone is a guest and the app is not involved | Open commands work; nothing else is reachable |
+| 5. Full voice, after the inference server | The endpoint and integration, then the speech service and enrolment | The model calls tools reliably in a test of its own, and the tests below meet limits the owner sets |
 | 6. Thermostat, TV, cameras | One at a time, each with its own review | The owner accepts each |
 
 Connecting a lock, an alarm or a garage door is outside this proposal. It would need a proposal
@@ -260,18 +298,3 @@ people who sound alike, TV noise, distance, a played-back recording and a cloned
 are reported for each person: how often someone else is taken for them, and how often they are
 turned away. Children are measured separately and enrolled again every 6 to 12 months, as their
 voices change.
-
-## Open questions for the owner
-
-1. An admin can open everyone's chats today. Should that hold for children's and other adults'
-   voice chats? Either way, they are told.
-2. May a local-only chat use web search at all?
-3. How long are voice chats, the log and camera recordings kept? Suggested: 30 days, 90 days and
-   7 days.
-4. Keep Tailscale, which the phones use, or move to self-hosted WireGuard?
-5. Does full-capability voice wait for the inference server, or is a slow version on the laptop
-   worth having?
-6. Which devices are already owned, and is the home rented? This settles switches, thermostat and
-   camera wiring.
-7. Are there visitors or housemates who must be told about microphones and cameras? Recording laws
-   differ by place and are not covered here.
