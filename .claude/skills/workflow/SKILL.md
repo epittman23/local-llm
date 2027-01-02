@@ -1,6 +1,6 @@
 ---
 name: workflow
-description: How work is done in this repo, from a new idea or issue to merged PR, and how an unattended multi-PR run is driven. Use when the owner describes a new feature or idea, when starting any change, opening or watching a PR, briefing a subagent, verifying against a real backend, or planning a long unattended run.
+description: How work is done in this repo, from a new idea or issue to merged PR, and how an unattended multi-PR run is driven. Use when the owner describes a new feature or idea, when starting any change, opening, closing or reopening an issue, opening or watching a PR, briefing a subagent, verifying against a real backend, or planning a long unattended run.
 ---
 
 # workflow
@@ -203,7 +203,8 @@ job, and nothing is built until the plan is approved.
   cautions of C.
 - A subagent never opens a pull request: the main session opens it, so
   Auto-fix wakes a session that can act (A.7, A.8). It never changes the
-  project board either (section I).
+  project board either: it reports the number of every issue it opens or
+  closes, and the main session changes the card (section I).
 - The orchestrator reads the diffs, screenshots and claims before committing
   or pushing; an agent's "done" is not evidence.
 - Parallel executors only on disjoint files. Retry on a git `index.lock`;
@@ -313,13 +314,15 @@ the status the board then holds.
 | An issue is opened: a parent, a phase, a single-step item, a bug | `set Todo`. Always add it yourself: the project's auto-add has missed most issues |
 | Work on it starts (A.1) | `set "In Progress"`, for the issue and for its parent |
 | Its work is put aside with no PR open | `set Todo`, and say why in a comment on the issue |
-| Its PR merges, or a parent's last sub-issue closes | Nothing to set: closing the issue moves the card to Done. Check with `show` |
-| It is dropped or superseded | Close the issue as not planned, wait for `show` to read Done, then `set Archived` |
+| Its PR merges | Nothing to set: the closed issue moves its card to Done. Check with `show` |
+| A parent's last sub-issue closes | Close the parent by hand (section H), which moves its card to Done. Check with `show` |
+| It is dropped or superseded | Close the issue as not planned; if it has a card, wait for `show` to read Done; then `set Archived` |
+| It is closed, and has no card or one that stayed put | `set Done` |
 | A closed issue is reopened | `set Todo` or `"In Progress"`, whichever is true |
 
-- **Never move a card to Done yourself.** The project closes the issue of a
-  card moved there, which would close it before its PR merged. The script
-  refuses it.
+- **Never move an open issue's card to Done.** The project closes the issue
+  of a card moved there, which would close it before its PR merged. The
+  script refuses it.
 - There is no column for waiting or blocked work: it stays In Progress, and
   the owner is told as in A.9.
 - Change only the cards of the issues you work on. The project's columns,

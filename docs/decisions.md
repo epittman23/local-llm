@@ -9,13 +9,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
   to re-derive it.
 - **2027-01-02** (project board): **Agents keep the owner's GitHub Project in
   step with the issues.** On 2026-12-18 the board was left to the owner, since
-  a session could reach only repository endpoints, and the project's own
-  auto-add was to fill it. It missed 15 of the 20 issues open today. The owner
+  a session could reach only repository endpoints. The project's own auto-add
+  missed 15 of the 20 issues open today. The owner
   gave the `gh` login the `project` scope, and the `workflow` skill (section
   I) now has an agent add each issue it opens, move it to In Progress when work
   starts, check that it reads Done after the merge, and archive what is
-  dropped. A script beside the skill does it. It never sets Done, because the
-  project closes the issue of a card moved there. The board's columns and
+  dropped. A script beside the skill does it. It never sets Done on an open issue,
+  because the project closes the issue of a card moved there. The board's columns and
   automations stay the owner's, and a cloud session, which cannot reach the
   board, reports the cards it could not change.
 - **2027-01-01** (the Server page): **Serve and Live become one page, Server, in
