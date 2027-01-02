@@ -7,6 +7,19 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-02** (one app): **Everything is to be in one app: an iPhone app of our
+  own that shows the web pages and adds native parts for CarPlay, Apple Watch,
+  widgets and location. Nothing is built
+  ([the direction](plans/mobile-app.md#where-this-leads-one-app)).** The owner considered a full
+  native rebuild. The pages stay web pages, because those four parts are
+  native code either way, the computer needs the web pages, and a rebuild would
+  redo about 119,000 lines and then every later feature twice. Home Assistant
+  stays behind the server. In the car, talking to the assistant matters most, and navigation was
+  only an idea. This supersedes the installed web app as the end point for the
+  iPhone; it stays in use until then. It probably ends "free", since Apple's
+  membership costs 99 USD a year, and whether Apple allows a private app in
+  CarPlay is unknown. The phone review's mockups leave room for a Home page,
+  approvals and a talk button.
 - **2027-01-02** (phone review planned): **The whole app is to be reviewed at
   phone size, and how it is laid out and navigated there may change; nothing is
   built ([the plan](plans/mobile-review.md)).** Owner decisions: every page at equal

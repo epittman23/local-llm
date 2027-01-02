@@ -13,6 +13,11 @@ fixes are merged, and a test keeps each measurable rule from slipping back.
 
 The desktop layout does not change.
 
+Later the same day the owner set where this leads: one app, an iPhone app of our
+own that shows these pages and adds CarPlay, Apple Watch, widgets and location
+([mobile-app.md](mobile-app.md), "Where this leads: one app"). The pages are not
+rebuilt natively, so this review's work carries over to it.
+
 ## What exists today
 
 The phone app is `apps/web` added to the home screen
@@ -132,6 +137,11 @@ Workspace. They are private pages the owner opens on the iPhone.
 | B | **Bottom tab bar** | Chats, Notes, Calendar, More at the thumb; hidden inside an open chat | Takes height, and four fixed places suit some people less than others |
 | C | **Chat list as the start** | The app opens on the chat list; a chat slides over it, with Back | One more tap to ask something new, unless the message box is on the list too |
 
+Each direction also shows where three later things would go: a **Home** page
+(rooms, devices, cameras), a request for **approval**, and a **talk** button.
+They are places in the layout, drawn with invented data, so that it need not
+change again when they are built. This review builds none of them.
+
 All three share one header row, one pattern for menus and sheets, and a save
 bar that appears only when something changed. They are compared on the same
 measures: taps per main task, pixels of content on the first screen, reach with
@@ -176,6 +186,7 @@ The owner's answers, all 2027-01-02:
 | D5 | Pace? | As fast as possible, prepared for usage limits |
 | D6 | Attended? | Mostly unattended; the owner is told when the mockups are ready |
 | D7 | Sideways? | Force upright where possible, so sideways needs no design |
+| D8 | What should the layout leave room for? | Everything in one app later: a Home page, approvals and a talk button |
 
 Decided here, and open to change in review:
 
@@ -206,7 +217,8 @@ mockups are not merged.
 
 ### Phase 2: the mockups
 
-- Directions A, B and C, the comparison and a recommendation.
+- Directions A, B and C, each with places for Home, approvals and a talk button;
+  the comparison and a recommendation.
 - **Stops for the owner,** who picks one or mixes them. The choice is recorded
   here and in the decisions log.
 

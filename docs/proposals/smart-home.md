@@ -23,6 +23,15 @@ proposal.
    are chosen carefully, and current and foreseeable vulnerabilities are considered.
 6. **Local only**: voice, home and camera data is never sent to a cloud model.
 
+Added by the owner on 2027-01-02:
+
+7. **One app.** All of this is used through local-llm's own app, which is to become an iPhone app
+   that shows the web pages and adds native parts
+   ([the phone app plan](../plans/mobile-app.md), "Where this leads: one app"). Home Assistant
+   works behind the server, and nobody needs to open its app.
+8. Talking to the assistant in the car through CarPlay, an Apple Watch app, widgets, and above all
+   automations that start on arriving or leaving. Entering navigation was only an idea.
+
 No design can promise that nothing will ever go wrong. Requirement 5 is read here as: one failure
 exposes as little as possible, and an uncertain case is refused.
 
@@ -41,6 +50,7 @@ The owner answered the proposal's open questions on 2027-01-01.
 | What is owned already? | Kasa plugs and a Google TV. New devices may be bought for the rest |
 | Who else is around? | Occasional visitors, who are guests |
 | When? | Much later. The roadmap's long-term horizon stands |
+| One app or several? (2027-01-02) | One, local-llm's own. Home Assistant's app is at most a fallback for the car |
 
 ## Summary
 
@@ -146,11 +156,45 @@ across a noisy room, or about children, so the cutoff comes from tests in the re
   never unlock more than the personal level below. People who do not want even that exposed turn
   the personal level off for voice.
 
+### The car, the watch and widgets
+
+Not built, and dependent on the iPhone app. They use the same voice endpoint and policy check as a
+home speaker, with one difference: **the signed-in phone says whose account it is**, so no voice
+needs recognising. That makes the phone the weak point, so these limits are proposed:
+
+- They act as that account, at no more than the personal level and web search. Anything
+  sensitive still needs an approval with a passkey on the phone, which is not asked for while
+  driving: the request waits or lapses.
+- An unlocked phone in someone else's hands could ask as its owner. Signing the device out, or
+  revoking its session, ends it.
+- These chats are local only, like any voice chat. Turning speech into text happens on the phone
+  itself or at home, never at a cloud service.
+- In the car, answers are short and spoken, and what should be read stays in the chat.
+- Away from home the phone reaches the server over Tailscale. Whether that holds up in a moving car
+  is untested. With no connection, nothing is done and the person is told.
+- Widgets show on a locked phone, so they hold no chat text or home state unless the person turns
+  that on.
+
+### Arriving and leaving
+
+The phone watches a few places the person chose, and tells the server "arrived" or "left" with the
+place's name. Coordinates stay on the phone.
+
+- It is off until each person turns it on for their own phone, and a child's needs a parent.
+- It is home data: it goes to no cloud model, and is deleted after 30 days with voice chats.
+- Others in the household do not see it, admins included, except where a shared automation shows it
+  by what it does. People are told that.
+- **An arrival proves little**, since a phone's position can be faked and a phone can be lent. It may
+  set off open and comfort actions only, and never anything sensitive.
+- iOS decides when a place is noticed, so it can be late or missed. Nothing safety-related depends
+  on it.
+
 ### What each account may do
 
 The levels are fixed in the backend, one per action. An action without a level is refused, so
 every tool of a normal chat needs one before voice is built. The table applies to voice and to
-any chat with house tools. Limits by room, hour and range are set per account.
+any chat with house tools, and equally to a Home page, a widget, the watch and the car: the server
+checks the account's level whichever way a request arrives. Limits by room, hour and range are set per account.
 
 | Level | Examples | Adult | Child | Guest |
 | ----- | -------- | ----- | ----- | ----- |
@@ -232,7 +276,8 @@ terms.
 | **A compromised hub.** Home Assistant [fixed critical flaws in 2026.12.2](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/) disclosed on 2026-12-10 | Prompt updates, no internet exposure, a credential for the voice endpoint only | A great deal: every connected device, everything said to a satellite and every spoken answer, and, by forging the speaker, anyone's personal level and web search. This is the strongest reason to turn the personal level off |
 | **A compromised camera or bulb** | Its own network, with no internet access and no way to reach the app | That device |
 | **A malicious add-on or model file** | Few add-ons, pinned versions, checksums | Supply-chain attacks cannot be ruled out |
-| **A stolen phone** | Passkey per approval, sessions that can be revoked | What is open on an unlocked phone |
+| **A stolen phone** | Passkey per approval, sessions that can be revoked | What is open on an unlocked phone, and asking the assistant as its owner |
+| **A faked or lent phone's position** | Arrivals set off open and comfort actions only | Lights or heating at the wrong time |
 | **A stolen hub or server** | Encrypted disks and backups | A machine taken while running |
 | **Misuse within the household**, such as watching or listening to others | Visible rules on who sees what, and a log | Largely a matter of trust |
 | **The model misunderstands** | Limits on ranges and rates, everything reversible | Small mistakes |
@@ -281,12 +326,13 @@ first.
 | Phase | Work | Done when |
 | ----- | ---- | --------- |
 | 0. Safety first | The roadmap's precondition: test agents run as their own Linux user, without `infra/.env` or Docker (phase 3 of [the agent account plan](../plans/agent-account.md)). Then the local-only mark, action levels, blocking after outside content, and the log | Tests show that no request of a marked chat reaches an address off the list, background tasks included; that an unmarked chat cannot read marked data; and that what a marked chat creates is marked |
-| 1. Trial, no purchases | Home Assistant in Docker with virtual devices, connected over MCP to typed chats on a local model | A typed chat controls a virtual light, and a page with hidden instructions cannot, in the same turn or a later one |
+| 1. Trial, no purchases | Home Assistant in Docker with virtual devices, connected over MCP to typed chats on a local model, and a first Home page in `apps/web` | A typed chat and the Home page control a virtual light, and a page with hidden instructions cannot, in the same turn or a later one |
 | 2. First devices | The hub, the separate network, a few lights, the Kasa plugs | It works with the internet unplugged |
 | 3. Accounts | Roles, child accounts, phone approval | Each cell of the table that exists by then has a test; later phases add theirs |
 | 4. Simple voice | One satellite, with Home Assistant's own commands and local speech. Everyone is a guest and the app is not involved | Open commands work; nothing else is reachable |
 | 5. Full voice, after the inference server | The endpoint and integration, then the speech service and enrolment | The model calls tools reliably in a test of its own, and the tests below meet limits the owner sets |
 | 6. Thermostat, TV, cameras | One at a time, each with its own review | The owner accepts each |
+| 7. Car, watch, widgets, arrivals | Native parts of the iPhone app, which has its own plan; arrivals need phase 3, and voice in the car needs phase 5 | Tested on the owner's phone and in the car; a lent phone can do nothing sensitive |
 
 Connecting a lock, an alarm or a garage door is outside this proposal. It would need a proposal
 and a security review of its own.
