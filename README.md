@@ -195,7 +195,7 @@ every pull request anyway, so it is optional; agents run only `make lint`
 and the tests their change touches (docs/guides/testing.md).
 
 The first account you create becomes the admin. Admin accounts also see a **Benchmarks** entry in the
-sidebar, at `/benchmarks` — serving, testing, comparison, reporting,
+sidebar, at `/benchmarks`, and a **Server** entry, at `/server` — serving, testing, comparison, reporting,
 tuning and a llama-bench pre-screen for the local-inference setup below,
 built into this same frontend and backend rather than served from a
 separate dashboard or port. The one exception is the pre-screen's optional
@@ -257,9 +257,9 @@ Anything marked *admin* also needs `role === 'admin'`.
 | `/admin/functions/edit?id=<function-id>` | Function editor; query param |
 | `/admin/settings/<tab>` | The server's settings, one page per tab, with the tab list and its search beside it (tab ids below). Below 768 px `/admin/settings` is the list; from 768 px it opens the first tab. An unknown tab, or `pipelines` while no pipelines server is connected, goes back to the list |
 | `/admin/analytics` | Analytics, an Admin tab shown while admin analytics is on; otherwise it redirects to `/admin`. `/admin/analytics/<anything>` redirects here |
+| `/server` | The served models, a page of its own in the sidebar: the chat model (start, switch, stop, its log and command, and the Profiles panel), its live telemetry, and the embedding model. *Admin*, with the same `features.enable_benchmarks` rule as Benchmarks. `?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=` fill the chat model's start (never start it; `spec` only when it holds speculative-decoding options alone); `?edit=<profile>&def.<field>=<value>&note=` opens a prefilled new version of that profile, saved only on Save; `?embed=<profile>` picks the embedding profile |
 | `/benchmarks` | Overview: what is running, the leader on each benchmark for one tier (`?tier=`, `standard` when absent), and what ran lately. *Admin*, and the backend's `features.enable_benchmarks` must not be `false`; otherwise you're sent to `/` |
-| `/benchmarks/serve` | Serve + the Profiles panel. `?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=` fill the form (never start; `spec` only when it holds speculative-decoding options alone); `?edit=<profile>&def.<field>=<value>&note=` opens a prefilled new version of that profile, saved only on Save |
-| `/benchmarks/live` | Live telemetry |
+| `/benchmarks/serve`, `/benchmarks/live` | Redirect to `/server`, keeping the query |
 | `/benchmarks/tests` | Test runs, one-item checks, and the datasets: verify the three in the repository, fetch LiveCodeBench's release increments, and calibrate the graders (executes model-generated Python; read [the warning](docs/guides/benchmarks.md#grading) first). `?tier=&benchmark=&system=` (tier `smoke` when absent) |
 | `/benchmarks/compare` | Compare runs. `?by=config\|benchmark\|failures\|serving` (`config` when absent), `?tier=`, `?baseline=<setup>`, or a config-id for its first row (config view); changing one replaces the history entry. A Failures row opens its item in Answers |
 | `/benchmarks/answers` | Answers. `?run=<suite run>&filter=failures\|all\|pass&benchmark=&item=&thinking=0` (the latest run, `failures` and thinking shown when absent); opening an item adds a history entry |
@@ -372,7 +372,7 @@ Model choices and the reasoning for changing them are logged in
 When ready to self-host (llama.cpp as above, or Ollama/vLLM), update the
 connection under **Admin Panel → Settings → Connections**: change the base URL
 to your local server's OpenAI-compatible endpoint (`http://localhost:8090/v1`
-for a server started from the Serve page, or `http://localhost:11434/v1`
+for a server started from the Server page, or `http://localhost:11434/v1`
 for Ollama), and update the API key if your local server requires one. No
 other changes should be necessary, since the backend talks to any
 OpenAI-compatible endpoint.

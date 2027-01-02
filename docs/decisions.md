@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (the Server page): **Serve and Live become one page, Server, in
+  the sidebar** (phase 10 of [the plan](plans/benchmarks.md)). Serving a model is for chats as
+  much as for benchmarks, so it is no longer a step inside Benchmarks, and the
+  embedding server gets its controls beside the chat model's. The old addresses
+  redirect. Stop now refuses to end a test run nobody confirmed ending, as Switch
+  already did. The model's own memory is not shown, because only the whole
+  card's is measured.
 - **2027-01-01** (Benchmarks Overview): **The Benchmarks section opens on an
   Overview and has four tabs instead of eight** (phase 9 of
   [the plan](plans/benchmarks.md)). It answers what the owner opens the section for: what is

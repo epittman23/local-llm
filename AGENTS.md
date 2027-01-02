@@ -24,7 +24,7 @@ A personal AI assistant built for private, unlimited use, prioritizing:
 The assistant runs against cloud-hosted open-weight models through
 OpenRouter (https://openrouter.ai), using its OpenAI-compatible API. Local
 inference is under evaluation in parallel: a llama.cpp `llama-server`,
-started from the app's own Benchmarks > Serve page, serves the same
+started from the app's own Server page, serves the same
 OpenAI-compatible API on port 8090. It is **not** the default backing for
 chat; OpenRouter stays the day-to-day path until local throughput is
 acceptable. Moving chat to local inference is a change to the connection's
@@ -89,7 +89,8 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   studies live in the `optuna` Postgres schema, and optuna-dashboard is a
   loopback process on `127.0.0.1:8091`. Results are in
   llama-cpp.md, "Preflight sweeps".
-- **Serving** starts from Benchmarks > Serve (`/benchmarks/serve`).
+- **Serving** starts from the Server page (`/server`, Benchmarks > Serve and
+  Live until 2027-01-01).
   `serving/launcher.py`'s `ServeProcess` spawns `llama-server` and the GPU
   telemetry recorder, which writes every sample, `/metrics` scrape and
   request timing into the app's own Postgres. Out-of-range overrides are a
@@ -99,10 +100,11 @@ owner served `ling3` from the Serve page and ran a Tune sweep on it.
   /benchmarks/serve/switch` (since 2026-12-19, #1240) serves another
   profile in place of the current one, stopping confirmed Tests, Tune,
   pre-screen and retrieval jobs first, with Start's flags; `/serve/check`'s `ready` says
-  when its model has loaded.
+  when its model has loaded. `POST /benchmarks/serve/stop` refuses (409) while
+  a test run uses the model, unless `stop_jobs` names it (since 2027-01-01).
 - **An embedding model** (since 2027-01-01) is served beside the chat model by a
   second, CPU-only `llama-server` on `127.0.0.1:8092` (`LLLM_EMBED_PORT`),
-  through `/benchmarks/embedder` (`routers/benchmarks/embedder.py`). It is no recorded
+  from the Server page too (`/benchmarks/embedder`, `routers/benchmarks/embedder.py`). It is no recorded
   run, and only the Retrieval benchmark embeds with it. It outlives the backend
   and is taken back like the chat model.
 - **Power caps** (since 2026-12-09): the host holds the GPU to a 1575 MHz
@@ -309,7 +311,7 @@ applies it in the same change.
 - A served `llama-server` outlives the backend on purpose, so a `--reload`
   restart keeps the model up, and the next backend takes it back from its
   record in `DATA_DIR/serving/served.json` (since 2026-12-24;
-  `serving/detached.py`): Serve shows it running and can stop it. A Tests
+  `serving/detached.py`): the Server page shows it running and can stop it. A Tests
   job does not: it is a task in the backend's process, so a restart ends it
   and its log, and the Tests page opens empty until the next job (checked
   2026-12-10). A tune sweep is such a task too and can be resumed. A

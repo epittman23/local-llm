@@ -8,7 +8,7 @@ hardware later](../../README.md#migrating-to-local-hardware-later)).
 
 ## Building llama.cpp
 
-The Serve page runs `llama-server` from `LLAMA_BIN` (default
+The Server page runs `llama-server` from `LLAMA_BIN` (default
 `~/llama.cpp/build/bin`; see `serving/launcher.py`), so llama.cpp has to be
 built there with CUDA. That needs the NVIDIA driver, the CUDA toolkit
 (`nvcc`) and `cmake`.
@@ -115,13 +115,13 @@ Serving lives entirely in the backend now — there is no shell layer or
 `~/.bashrc` helper to source any more (`scripts/shell/main.sh` and everything
 under `scripts/` were deleted in Phase 2c of the migration, 2026-09-18; see the 2026-09-18 entry in
 [docs/decisions.md](../decisions.md)). Start a server, stop it, and edit or pick
-a profile from the app's own **Serve** page at `/benchmarks/serve` (admin
+a profile from the app's own **Server** page at `/server` (admin
 only) once `make backend` is running — see [benchmarks.md](benchmarks.md) for
-what that page and its siblings do.
+what that page does.
 
 **Switching** (#1240, [local-models-in-picker.md](../plans/local-models-in-picker.md);
 the chat's model picker offers it for a local model that is not served,
-through the Serve now dialog described in features.md, and the Serve page
+through the Serve now dialog described in features.md, and the Server page
 has **Switch profile** since 2026-12-30):
 `GET /benchmarks/serve/switch?profile=` says what serving another profile
 would stop (`current`, the running `jobs` among `tests`, `tune` and
@@ -154,7 +154,7 @@ every interface.)
 
 A served `llama-server` runs in its own session, so it **outlives the
 backend**: a `--reload` restart, or Ctrl-C on `make backend`, leaves it
-holding VRAM. Since 2026-12-24 the next backend takes it back: the Serve
+holding VRAM. Since 2026-12-24 the next backend takes it back: the Server
 page shows it running, with the end of its log, and Stop stops it. The
 backend that started it leaves a record, `DATA_DIR/serving/served.json`, with
 the pid and start time of the server and of its telemetry recorder, so a pid
@@ -179,14 +179,21 @@ or Tests job. The exception is a refresh: when the file named by
 `LLLM_REFRESH_MARKER` exists at that moment, everything but the served model
 stops, and the marker is used up. It is removed at startup too, so an old one
 never counts.
-GPU telemetry while a server runs is the **Live** page, `/benchmarks/live`.
+GPU telemetry while a server runs is the **Live** part of the same page.
+
+**Stopping.** `POST /benchmarks/serve/stop` refuses (409) while a test run or a
+single item is using the model, unless its `stop_jobs` names `tests`; it then ends
+that run first (since 2027-01-01). `GET /benchmarks/serve/check` describes the
+server as it was started, in `served` (profile version, context, command, and
+`used_by`), and in `ended` one that stopped without being asked to, with the end
+of its log.
 
 Serving settings are grouped into profiles rather than scattered across env
 vars, stored in Postgres (`benchmark_profile`/`benchmark_profile_version`,
 versioned and append-only — editing a profile inserts a new version rather
 than overwriting one) and resolved by
 `apps/server/local_llm/benchmarks/serving/profiles.py`. The
-Serve page's profile list shows them and whether their weights are on
+Server page's profile list shows them and whether their weights are on
 disk; the table below is the same information, as of 2026-12-24:
 
 | profile | arch  | model                                    | size on disk | ctx   | threads | ngl | slots | n-cpu-moe | override-tensors                         |
@@ -248,9 +255,9 @@ The next two paragraphs use the retired `qwen38` as their example.
 model. `qwen38` also pins two tensor groups to the GPU with `-ot` regardless
 of `-ngl` — the output projection and the final block (the model has 65
 blocks, `blk.0` to `blk.64`), both touched on every token. The sweep below
-passes the same `-ot`, so its VRAM headroom matches what the Serve page will
+passes the same `-ot`, so its VRAM headroom matches what the Server page will
 see; override a served run's tensor pinning with the `ot` field. The server's
-own startup log (streamed live on the Serve page) still names the actual
+own startup log (streamed live on the Server page) still names the actual
 `n_layer` split it chose, worth checking before treating an `-ngl` as tuned —
 but only for a dense profile that is partially offloaded: at `-ngl 99` there
 is no layer count being chosen.
@@ -303,8 +310,8 @@ with a `-ngl` other than 0, or with a host, port or GPU option in its extra argu
 chat profiles' ids are unchanged.
 
 `routers/benchmarks/embedder.py` serves one at a time beside the chat model, always on `127.0.0.1` and
-`LLLM_EMBED_PORT` (8092). It is an API until the Server page is built (phase 10 of
-[the plan](../plans/benchmarks.md)): `/benchmarks/embedder/start`, `/stop` and
+`LLLM_EMBED_PORT` (8092). It is started and stopped from the Server page, through
+`/benchmarks/embedder/start`, `/stop` and
 `/status`, for admins. It records no run and no telemetry. Like the chat model it outlives the
 backend, the next one takes it back (`DATA_DIR/serving/embedder.json`), and a shutdown with
 `LLLM_STOP_JOBS_ON_SHUTDOWN` stops it. It does not start during a Tests, Tune, pre-screen or retrieval
@@ -321,7 +328,7 @@ to 0.9984, which is why these profiles use an f16 cache.
 
 The owner retired four profiles on 2026-12-24, leaving `qwen4` and `ling3`.
 They are archived, not deleted: the pickers no longer offer them, their
-recorded runs stay, and **Manage profiles** on the Serve page can restore one.
+recorded runs stay, and **Manage profiles** on the Server page can restore one.
 Their grids stay in `data/prescreen/` and `data/tuning/` for that.
 
 | profile | arch | model | size | ctx | flags | weights here on 2026-12-24 |
@@ -336,7 +343,7 @@ the migrations that added them are append-only. There, make `qwen4` the
 default first (the default cannot be archived), then archive the four.
 
 Every profile serves with `--parallel 1` (one server slot), overridable with
-the Serve page's `parallel` field. This is passed unconditionally and independently of the
+the Server page's `parallel` field. This is passed unconditionally and independently of the
 speculative flags, because omitting `--parallel` is *not* the same as passing
 1: `llama-server` defaults it to `-1` (auto), and auto means **4 slots with
 `kv_unified = true`** (build 10597, `common/arg.cpp:1400` and
@@ -370,12 +377,12 @@ What the old shell functions became, now that `scripts/` is gone (Phase 2c,
 
 | shell command | now |
 | --- | --- |
-| `lllm-serve [profile]` | Serve page, `/benchmarks/serve` — pick a profile, set overrides (`ngl`, `ctx`, `threads`, `parallel`, `ot`, `reasoning`, `spec`), start. Overrides are range-checked in the page and by the server (`ngl` ≥ 0; `ctx`, `threads`, `parallel` ≥ 1; anything else is a 422; a `spec` holding anything but speculative-decoding options is a 422 too). While stopped, the page shows a launch preview: the exact `llama-server` command and the `config_id` the run would be recorded under, from `GET /benchmarks/serve/preview` (the same resolution Start uses, `build_argv` and `serving/fingerprint.py`; read-only, starts nothing). Server log streams live in the page. `--metrics` and `-lv 4` are still always passed underneath, for the same reasons as before (server-wide token totals; the load-info block), and are still excluded from the config fingerprint |
+| `lllm-serve [profile]` | Server page, `/server` — pick a profile, set overrides (`ngl`, `ctx`, `threads`, `parallel`, `ot`, `reasoning`, `spec`), start. Overrides are range-checked in the page and by the server (`ngl` ≥ 0; `ctx`, `threads`, `parallel` ≥ 1; anything else is a 422; a `spec` holding anything but speculative-decoding options is a 422 too). While stopped, the page shows a launch preview: the exact `llama-server` command and the `config_id` the run would be recorded under, from `GET /benchmarks/serve/preview` (the same resolution Start uses, `build_argv` and `serving/fingerprint.py`; read-only, starts nothing). Server log streams live in the page. `--metrics` and `-lv 4` are still always passed underneath, for the same reasons as before (server-wide token totals; the load-info block), and are still excluded from the config fingerprint |
 | `lllm-fetch [profile]` | no UI: `serving/weights.py`'s `FetchProcess` exists but no route mounts it, so it is the `hf` CLI by hand, see [model-downloads.md](model-downloads.md) |
 | `lllm-sweep-threads`, `lllm-sweep-ngl` | deleted outright; since 2026-10-28 the Pre-screen page, `/benchmarks/prescreen`, runs llama-bench over a profile's grid (see "Preflight sweeps" below, which keeps the raw invocations as a fallback) |
-| `lllm-check` | the Serve page shows whether a server is running directly, no separate check |
-| `lllm-vram` | Live page, `/benchmarks/live` — polled GPU telemetry, free VRAM called out |
-| `lllm-profiles`, `lllm-profile-json`, `lllm-profile-names` | the Serve page's profile list (full CRUD: list, create, clone, edit as a new version, archive, set default) |
+| `lllm-check` | the Server page shows whether a server is running directly, no separate check |
+| `lllm-vram` | Server page, Live — polled GPU telemetry, free VRAM called out |
+| `lllm-profiles`, `lllm-profile-json`, `lllm-profile-names` | the Server page's profile list (full CRUD: list, create, clone, edit as a new version, archive, set default) |
 
 Profile CRUD replaces `scripts/shell/main.sh` as the single source of truth
 for serving configuration with the `benchmark_profile`/
@@ -487,7 +494,7 @@ GPU-layer sweep, dense profiles (none in use since 2026-12-24):
 - **One process per value, on purpose.** llama-bench gives up on every
   remaining value after a failed load. It also retained GPU allocations
   across model reloads on WSL2 (not rechecked on native Linux).
-- **Pass `-ot` through,** so the headroom matches what the Serve page will
+- **Pass `-ot` through,** so the headroom matches what the Server page will
   see.
 - **Change `-ot`'s separator.** llama-bench separates overrides with `;`,
   where llama-server uses `,`, and reads a `,` as the start of another value

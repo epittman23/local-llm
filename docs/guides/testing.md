@@ -327,7 +327,7 @@ change:
    startup step, and the app opens at `http://127.0.0.1:4000`.
 2. **Close it.** The dialog shows the shutdown steps. Afterwards
    `pgrep -a -x make` and `docker compose -f infra/docker-compose.yml ps`
-   are empty. With a model served from Benchmarks > Serve and its log
+   are empty. With a model served from the Server page and its log
    open, "Stop the served model" runs, and `pgrep -a llama-server` is empty
    too.
 3. **Attach:** start `make backend` in a terminal, then the app. It opens

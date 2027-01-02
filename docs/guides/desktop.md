@@ -137,7 +137,7 @@ with `LLLM_STOP_JOBS_ON_SHUTDOWN=true`.
   app owns the stack, until you apply them as an update (below). Use a terminal `make backend` while working on the backend; the
   app then attaches to it.
 - **A bounded shutdown:** without the timeout, uvicorn waits forever on an
-  open stream, such as the Serve page's log.
+  open stream, such as the Server page's log.
 - **The backend stops its own jobs on exit:** a Tests job, a tune sweep, a
   retrieval job, a pre-screen and its Optuna dashboard, and then the served `llama-server`s
   (the chat model, and an embedding model when one is up).

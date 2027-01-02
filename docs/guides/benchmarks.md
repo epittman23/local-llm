@@ -27,7 +27,7 @@ in containers:
 | Chat + Benchmarks UI and API (uvicorn, serving `apps/web/dist`) | `4000` | `make backend` |
 | UI dev server with hot reload (optional) | `5174` | `make frontend` |
 | optuna-dashboard over the pre-screen's studies (optional), always `127.0.0.1` | `8091` (`LLLM_OPTUNA_DASHBOARD_PORT`) | the Pre-screen page |
-| `llama-server` with an embedding model (optional), always `127.0.0.1` | `8092` (`LLLM_EMBED_PORT`) | `POST /benchmarks/embedder/start` |
+| `llama-server` with an embedding model (optional), always `127.0.0.1` | `8092` (`LLLM_EMBED_PORT`) | the Server page |
 
 `make backend` still owns Postgres's (and Redis's) lifecycle (`infra/docker-compose.yml`),
 starting it before uvicorn and tearing it down via a trap when uvicorn stops,
@@ -52,12 +52,12 @@ app itself, as an admin-only **Benchmarks** section at
 of the app rather than a separate process or port. See the sections
 below for the harnesses themselves. `/benchmarks` opens on the Overview.
 Since 2027-01-01 the section has four tabs in three groups (Overview | Run,
-Tune | Results). Run, Tune and Results each still hold several pages, listed
-in a second strip (Tests, Serve, Live; Pre-screen, Tune sweep; Compare,
-Answers, Report), at the addresses they had, until each is rebuilt as one
-page ([the plan](../plans/benchmarks.md), phases 10 to 13). A line above every
-page says what is served, or which run is being recorded, and links to Serve
-or Live. A chip beside the tabs names the running job (a pre-screen, a tune
+Tune | Results). Tune and Results each still hold several pages, listed
+in a second strip (Pre-screen, Tune sweep; Compare, Answers, Report; Run is
+Tests alone), at the addresses they had, until each is rebuilt as one
+page ([the plan](../plans/benchmarks.md), phases 11 to 13). A line above every
+page says what is served, or which run is being recorded, and links to the
+[Server page](#the-server-page). A chip beside the tabs names the running job (a pre-screen, a tune
 sweep, a Tests job with how many items it has graded, a retrieval job) and
 links to its page; a retrieval job has no page yet. Both ask again every 10 s
 on every page, so they read light answers only: `GET
@@ -91,32 +91,6 @@ another process, such as a second backend on the same database):
   sweep is one entry, not one per candidate, and so is a retrieval start,
   whatever number of setups it scored. Neither list is polled: both are read
   again when a job ends.
-- **Serve** (`/benchmarks/serve`) starts and stops `llama-server` from a
-  profile with the same overrides the shell layer took, now typed request
-  fields instead of environment variables. It opens on the served profile
-  (else the default), shows the server's state (Stopped, Loading, Ready)
-  with its config_id, uptime and endpoint, previews the command and
-  config_id before Start, and streams the server's output. While a model is
-  served, **Switch profile** serves another in its place, after saying what
-  that stops, with the new profile's own settings. On a phone the profile's
-  details and the overrides are folded away. The profile and
-  overrides are in the address
-  (`?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=`), which
-  fills the form and never starts anything (`spec=off` drops the profile's
-  speculative flags, and any other `spec` text, a Tune winner's flags, is
-  offered in the select and replaces them for that run, on the link's own
-  profile only: after a switch to another profile the flags are dropped, and
-  they come back on a switch back. `spec` text holding anything but
-  speculative-decoding options, such as `--host 0.0.0.0`, is never taken: the
-  page names it as needing a profile version, and the server refuses it with
-  a 422 (llama-cpp.md); `?edit=<profile>&def.<field>=…`
-  opens a new profile version prefilled, saved only on Save.
-- **Live** (`/benchmarks/live`) polls the run being recorded right now, every
-  5s to match the recorder's own sample interval: peak VRAM with its
-  headroom, GPU utilisation while busy, power and temperature, each with a
-  line of the samples seen since the page opened, prompt and generation
-  tokens/s worked out from the server's counters, and the spread over the
-  run.
 - **Tests** (`/benchmarks/tests`) runs a tier and streams one structured
   event per graded item over SSE — in-process, not by shelling out to a
   `lllm-test` that no longer exists, so cancelling mid-run stops the loop
@@ -125,12 +99,12 @@ another process, such as a second backend on the same database):
   way. Tests opens on `smoke` (tiers listed smoke, standard, full) and names
   the tier on Run. A notice at the top says what a run will measure: the
   served model, its profile, the configuration Live is recording and the
-  port, with links to Serve and Live. When nothing is served it says so, and
-  Run and Run item are held until a profile is started on Serve; Selfcheck
-  needs no model. The page knows a server only through Serve's check and
-  Live's recorded run, so a `llama-server` started outside the app, which
+  port, with a link to Server. When nothing is served it says so, and
+  Run and Run item are held until a profile is started on Server; Selfcheck
+  needs no model. The page knows a server only through the Server page's check and
+  recorded run, so a `llama-server` started outside the app, which
   neither sees, keeps Run held too (an owner decision of 2026-11-16: start
-  it from Serve). A running suite shows a progress bar, items done of the
+  it from Server). A running suite shows a progress bar, items done of the
   total, the pass rate, skips, elapsed time and an estimate of the time
   left, and links its suite run to Answers. The server keeps each Tests
   job's events (a run, fetch, selfcheck or one item) until the next job
@@ -184,6 +158,54 @@ that speaks that connection string — rather than a bespoke wrapper: every
 table from the old schema is there under a `benchmark_` prefix (`config` →
 `benchmark_config`, `result` → `benchmark_result`, and so on — see [The
 tables](telemetry.md#the-tables)).
+
+## The Server page
+
+`/server` is a page of its own in the sidebar, after Benchmarks and for the
+same accounts (an account that had already arranged its sidebar finds it under
+More). Since 2027-01-01 it replaces Benchmarks > Serve and Live, whose
+addresses redirect to it with their query. It has three parts:
+
+- **Chat model** starts and stops `llama-server` from a profile. While nothing
+  is served it holds the profile, **Manage profiles**, and, folded, the
+  profile's details, this start's overrides and the command with the
+  `config_id` the run would be recorded under. Serving is held while a
+  pre-screen, a tune sweep or a retrieval job has the machine, and the page
+  links to it. A server that stopped on its own is named, with the end of its
+  log, until the next start. While a model is served the page shows the
+  *running* server's own facts, which a newer version of its profile does not
+  change: its state (Loading, Serving), how long it has been up, its context,
+  its `config_id`, and whether a test run is using it. **Switch profile**
+  serves another in its place, after saying what that stops, with the new
+  profile's own settings. **Stop model** asks first when a test run is using
+  the model, and then ends that run; the server itself refuses an unconfirmed
+  one (409). The log is open while the model loads and folded afterwards.
+
+  The profile and overrides are in the address
+  (`?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=`), which
+  fills the start and never starts anything (`spec=off` drops the profile's
+  speculative flags, and any other `spec` text, a Tune winner's flags, is
+  offered in the select and replaces them for that run, on the link's own
+  profile only: after a switch to another profile the flags are dropped, and
+  they come back on a switch back). `spec` text holding anything but
+  speculative-decoding options, such as `--host 0.0.0.0`, is never taken: the
+  page names it as needing a profile version, and the server refuses it with
+  a 422 (llama-cpp.md). A link opened while a model is served waits until it is
+  stopped. `?edit=<profile>&def.<field>=…` opens a new profile version
+  prefilled, saved only on Save.
+- **Live** is there while a model is served or a run is recorded. It polls
+  every 5 s, to match the recorder's own sample interval. Requests and
+  the prompt and generation speeds worked out from the server's counters lead.
+  Four tiles follow: peak video memory with its headroom, GPU utilisation while
+  busy, power and temperature, each with a line of the samples seen since the
+  page opened. The tables, with the spread over the run and the latest samples,
+  are folded under **Every measurement**. Memory is the whole card's, not
+  the model's alone. A server this page did not start, such as a Tune
+  sweep's, is named here, with **Kill server**.
+- **Embedding model** starts and stops the second, CPU-only server
+  ([below](#a-served-embedding-model)), and shows its state, its log and
+  whether a retrieval run is using it. It cannot be stopped during one. Its
+  profile is `?embed=` in the address.
 
 ## Correctness, not just speed
 
@@ -306,7 +328,7 @@ cache buys at the profile's context.
 The objective is generation speed (`tg`, the default, since generation
 dominates wall-clock time on this hardware), prompt processing (`pp`), or
 both, which ranks by Pareto front. Each candidate row lists what it changes
-from the profile. `ngl` and `threads` can be tried at once as Serve page
+from the profile. `ngl` and `threads` can be tried at once as Server page
 overrides; anything else (batch, ubatch, n-cpu-moe) needs a new profile
 version, from Serve's profile list.
 
@@ -352,7 +374,7 @@ llama-bench, llama-server and nvidia-smi binaries. The raw llama-bench commands 
 replaces are kept in [llama-cpp.md](llama-cpp.md#preflight-sweeps) as a
 fallback.
 
-The profile picker on the Serve page names the serving profile whose alias
+The profile picker on the Server page names the serving profile whose alias
 and `reasoning_effort` are used; the model name itself is read from the
 running server (`GET /v1/models`) and a mismatch warns rather than
 mislabels, since the profile describes an intended configuration while the
@@ -1262,7 +1284,7 @@ next start closes what a dead one left open and drops its collections. Results a
 Since 2027-01-01 a setup can embed with a `llama-server` in place of a model loaded in
 the backend, which makes a GGUF file's number format and its speed measurable. Start an embedding
 profile ([llama-cpp.md, "Embedding profiles"](llama-cpp.md#embedding-profiles)),
-wait for `ready`, and name the profile in the setup:
+on the [Server page](#the-server-page) or as below, wait for `ready`, and name the profile in the setup:
 
 ```
 POST /benchmarks/embedder/start     {"profile": "qwen3-embed-f16"}
