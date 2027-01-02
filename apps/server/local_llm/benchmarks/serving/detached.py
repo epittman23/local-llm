@@ -1,6 +1,6 @@
 """benchmarks/serving/detached.py - child processes that outlive the backend, and the record that finds them again.
 
-The Serve page's llama-server keeps running when the backend restarts, so
+The Server page's llama-server keeps running when the backend restarts, so
 the next backend has to be able to take it back: show it as running, stop
 it, and stop it when the app closes. Two things make that possible.
 

@@ -105,6 +105,34 @@ test.beforeEach(async ({ page, context }) => {
 			body: JSON.stringify([{ ...qwen38Entry.version, note: 'Seeded from the shell profile' }])
 		})
 	);
+	await page.route(/\/api\/v1\/benchmarks\/profiles\/\?.*kind=embedding/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify([
+				{
+					profile: { ...qwen38Entry.profile, name: 'qwen3-embed', display_name: 'Qwen3 Embedding', is_default: false },
+					version: { ...qwen38Entry.version, ngl: 0 }
+				}
+			])
+		})
+	);
+	await page.route('**/api/v1/benchmarks/embedder/status', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				running: false,
+				ready: false,
+				profile: null,
+				model: null,
+				config_id: null,
+				port: 8092,
+				log: [],
+				ended: false
+			})
+		})
+	);
 	// P1: Serve's launch preview and weights check (GETs, read-only).
 	await page.route('**/api/v1/benchmarks/serve/preview?**', (route) =>
 		route.fulfill({
@@ -125,21 +153,22 @@ test.beforeEach(async ({ page, context }) => {
 	);
 });
 
-test('the Benchmarks gate admits an admin and Serve renders the profile list', async ({ page }) => {
+test('the Benchmarks gate admits an admin, and Serve’s old address opens Server with the profile list', async ({
+	page
+}) => {
 	await page.goto('/benchmarks/serve');
 
-	// Serve keeps its profile in the address (NAV-1).
-	await expect(page).toHaveURL(/\/benchmarks\/serve(\?profile=qwen38)?$/);
-	await expect(page.getByRole('heading', { name: 'Serve' })).toBeVisible();
+	// The chat model's profile is kept in the address (NAV-1).
+	await expect(page).toHaveURL(/\/server(\?profile=qwen38)?$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Server' })).toBeVisible();
 
-	// Three comboboxes exist on this page (profile, reasoning effort, spec) --
-	// the profile picker is the first one rendered.
-	await expect(page.getByRole('combobox').first()).toBeVisible();
-	await expect(page.getByText('Stopped', { exact: false })).toBeVisible();
+	await expect(page.locator('#serve-profile')).toContainText('qwen38');
+	await expect(page.getByText('Nothing is served.', { exact: false })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Server' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('the Profiles panel lists profiles from the CRUD backend', async ({ page }) => {
-	await page.goto('/benchmarks/serve');
+	await page.goto('/server');
 
 	await page.getByRole('button', { name: 'Manage profiles' }).click();
 	const dialog = page.getByRole('dialog');
@@ -151,7 +180,7 @@ test('the Profiles panel lists profiles from the CRUD backend', async ({ page })
 });
 
 test('Edit opens a version-history-backed form pre-filled from the current definition', async ({ page }) => {
-	await page.goto('/benchmarks/serve');
+	await page.goto('/server');
 
 	await page.getByRole('button', { name: 'Manage profiles' }).click();
 	await page.getByRole('button', { name: 'Edit qwen38' }).click();
@@ -165,7 +194,7 @@ test('Edit opens a version-history-backed form pre-filled from the current defin
 });
 
 test('History shows the version table for a profile', async ({ page }) => {
-	await page.goto('/benchmarks/serve');
+	await page.goto('/server');
 
 	await page.getByRole('button', { name: 'Manage profiles' }).click();
 	await page.getByRole('button', { name: 'History of qwen38' }).click();
@@ -175,7 +204,7 @@ test('History shows the version table for a profile', async ({ page }) => {
 	await expect(page.getByRole('dialog').getByText('Seeded from the shell profile')).toBeVisible();
 });
 
-test('Live shows the empty state when nothing is recording', async ({ page }) => {
+test('Live is not on the page when nothing is served or recorded', async ({ page }) => {
 	await page.route('**/api/v1/benchmarks/live/', (route) =>
 		route.fulfill({
 			status: 200,
@@ -184,10 +213,13 @@ test('Live shows the empty state when nothing is recording', async ({ page }) =>
 		})
 	);
 
+	const answered = page.waitForResponse('**/api/v1/benchmarks/live/');
 	await page.goto('/benchmarks/live');
 
-	await expect(page.getByRole('heading', { name: 'Live' })).toBeVisible();
-	await expect(page.getByText('Nothing is being recorded')).toBeVisible();
+	await expect(page).toHaveURL(/\/server/);
+	await expect(page.getByRole('heading', { name: 'Embedding model' })).toBeVisible();
+	await answered;
+	await expect(page.getByRole('heading', { name: 'Live' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Kill server' })).not.toBeVisible();
 });
 
@@ -198,7 +230,7 @@ test('Live renders an active run and Kill requires AlertDialog confirmation', as
 			status: 200,
 			contentType: 'application/json',
 			body: JSON.stringify({
-				run: killed ? null : { model: 'qwen38', config_id: 'abc123', port: 8090 },
+				run: killed ? null : { run_id: 7, model: 'qwen38', config_id: 'abc123', port: 8090 },
 				summary: { 'util avg': 42, vram_headroom_mib: 512 },
 				deltas: { prompt_tokens: 100 },
 				requests: 3,
@@ -212,11 +244,12 @@ test('Live renders an active run and Kill requires AlertDialog confirmation', as
 		return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ killed: true }) });
 	});
 
-	await page.goto('/benchmarks/live');
+	await page.goto('/server');
 
-	// The section's status chip names the run too; these read the Live page's own copy.
-	await expect(page.getByText('qwen38', { exact: true })).toBeVisible();
-	await expect(page.getByText('abc123').and(page.locator(':not([role="status"] *)'))).toBeVisible();
+	// Serve has nothing up, so this is a server of something else, such as a sweep.
+	const live = page.getByRole('region', { name: 'Live' });
+	await expect(live.getByText('qwen38', { exact: true })).toBeVisible();
+	await expect(live.getByText('abc123')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Kill server' }).click();
 	await expect(page.getByRole('heading', { name: 'Kill the recorded server?' })).toBeVisible();
@@ -225,7 +258,7 @@ test('Live renders an active run and Kill requires AlertDialog confirmation', as
 	await expect(page.getByText('force-stops', { exact: false })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Kill server', exact: true }).last().click();
-	await expect(page.getByText('Nothing is being recorded')).toBeVisible();
+	await expect(live).toHaveCount(0);
 });
 
 test('Tests runs a suite and streams per-item outcomes to completion', async ({ page }) => {
@@ -1039,7 +1072,7 @@ test('a non-admin user is bounced out of Benchmarks entirely', async ({ page }) 
 		})
 	);
 
-	await page.goto('/benchmarks/serve');
+	await page.goto('/server');
 
 	// useBenchmarksGate.ts redirects to routePaths.home (react-router's own
 	// navigate, not a full page load -- this is one of *our* routes).
@@ -1052,6 +1085,21 @@ test('a non-admin user is bounced out of Benchmarks entirely', async ({ page }) 
 // "Starting…" for the server's whole lifetime.
 test('Serve Start settles while the log stream is still open', async ({ page }) => {
 	let started = 0;
+	await page.route('**/api/v1/benchmarks/serve/check', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				port: 8090,
+				model: 'qwen38',
+				profile: 'qwen38',
+				running: started > 0,
+				ready: false,
+				served: started > 0 ? { version: 1, ctx: 4096, argv: ['llama-server'], used_by: null } : null,
+				ended: null
+			})
+		})
+	);
 	await page.route('**/api/v1/benchmarks/serve/start', (route) => {
 		started++;
 		return route.fulfill({
@@ -1063,11 +1111,11 @@ test('Serve Start settles while the log stream is still open', async ({ page }) 
 	// Never answered: a live server's log stream doesn't end.
 	await page.route('**/api/v1/benchmarks/serve/stream', () => {});
 
-	await page.goto('/benchmarks/serve');
-	await page.getByRole('button', { name: 'Start' }).click();
+	await page.goto('/server');
+	await page.getByRole('button', { name: 'Serve qwen38' }).click();
 	await expect.poll(() => started).toBe(1);
 	await expect(page.getByText('Streaming', { exact: true })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Stop model' })).toBeEnabled();
 	await expect(page.getByRole('button', { name: 'Starting…' })).toHaveCount(0);
 });
 
@@ -1222,10 +1270,10 @@ test('the Benchmarks tabs follow the workflow, and the chip names what is served
 	await expect(page.getByText('Serving qwen38 · c98ef02c.')).toBeVisible();
 	await page.getByRole('link', { name: 'Results', exact: true }).click();
 	await expect(page).toHaveURL(/\/benchmarks\/compare/);
-	await page.getByRole('link', { name: 'Open Serve' }).click();
-	await expect(page).toHaveURL(/\/benchmarks\/serve(\?profile=[^&]+)?$/);
-	await page.getByRole('navigation', { name: 'Run pages' }).getByRole('link', { name: 'Live' }).click();
-	await expect(page).toHaveURL(/\/benchmarks\/live/);
+	await page.getByRole('link', { name: 'Open Server' }).click();
+	await expect(page).toHaveURL(/\/server(\?profile=[^&]+)?$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Server' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Benchmarks' })).toHaveCount(0);
 });
 
 test('the Overview shows each group leader and what ran lately, and has no accessibility findings', async ({
@@ -1299,7 +1347,7 @@ test('the Overview shows each group leader and what ran lately, and has no acces
 	);
 });
 
-test('/benchmarks/serve has no accessibility findings', async ({ page }) => {
-	await page.goto('/benchmarks/serve');
-	await expectAccessible(page, page.getByText('Stopped', { exact: false }), page.getByRole('combobox').first());
+test('/server has no accessibility findings', async ({ page }) => {
+	await page.goto('/server');
+	await expectAccessible(page, page.getByText('Nothing is served.', { exact: false }), page.locator('#serve-profile'));
 });

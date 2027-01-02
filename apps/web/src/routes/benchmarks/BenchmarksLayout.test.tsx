@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '@/lib/apis/benchmarks';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useConfigStore } from '@/lib/stores/configStore';
-import { BenchmarksLayout, chipState, servedState } from './BenchmarksLayout';
+import { BenchmarksLayout, blockingJob, chipState, servedState } from './BenchmarksLayout';
 
 vi.mock('@/lib/apis/benchmarks', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@/lib/apis/benchmarks')>();
@@ -48,7 +48,13 @@ const signIn = () => {
 };
 
 beforeEach(() => {
-	vi.mocked(api.checkServe).mockResolvedValue({ port: 8090, model: null, profile: 'qwen38', running: false });
+	vi.mocked(api.checkServe).mockResolvedValue({
+		port: 8090,
+		model: null,
+		profile: 'qwen38',
+		running: false,
+		ready: false
+	});
 	vi.mocked(api.getLiveStatus).mockResolvedValue({ run: null });
 	vi.mocked(api.getRecentSweeps).mockResolvedValue({ sweeps: [] });
 	vi.mocked(api.getPrescreenSweeps).mockResolvedValue({ sweeps: [], running: false, active: null, last_error: null });
@@ -83,7 +89,7 @@ describe('BenchmarksLayout', () => {
 	});
 
 	it.each([
-		['serve', 'Run', ['Tests', 'Serve', 'Live'], 'Serve'],
+		['prescreen', 'Tune', ['Pre-screen', 'Tune sweep'], 'Pre-screen'],
 		['tune', 'Tune', ['Pre-screen', 'Tune sweep'], 'Tune sweep'],
 		['answers', 'Results', ['Compare', 'Answers', 'Report'], 'Answers']
 	])('lists the pages of the open tab, every old page among them (/%s)', (path, tab, pages, current) => {
@@ -107,22 +113,28 @@ describe('BenchmarksLayout', () => {
 	it('shows a skeleton, not "Loading…", while the session loads (STA-2)', () => {
 		useAuthStore.setState({ status: 'pending', user: null } as never);
 		useConfigStore.setState({ config: null });
-		renderAt('/benchmarks/serve');
+		renderAt('/benchmarks/tests');
 		expect(screen.getByRole('status').textContent).toBe('Loading benchmarks');
 		expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
 		expect(api.checkServe).not.toHaveBeenCalled();
 	});
 
-	it("says what is served, with the recorded run's config, and links to Serve (B-D2)", async () => {
-		vi.mocked(api.checkServe).mockResolvedValue({ port: 8090, model: 'qwen3.8-27b', profile: 'qwen38', running: true });
+	it("says what is served, with the recorded run's config, and links to Server (B-D2)", async () => {
+		vi.mocked(api.checkServe).mockResolvedValue({
+			port: 8090,
+			model: 'qwen3.8-27b',
+			profile: 'qwen38',
+			running: true,
+			ready: true
+		});
 		vi.mocked(api.getLiveStatus).mockResolvedValue({
 			run: { run_id: 'r1', config_id: 'c98ef02c11aa', model: 'qwen3.8-27b' }
 		});
 		signIn();
 		renderAt('/benchmarks/compare');
-		const link = await screen.findByRole('link', { name: 'Open Serve' });
-		expect(link.getAttribute('href')).toBe('/benchmarks/serve');
-		expect(link.closest('p')?.textContent).toBe('Serving qwen38 · c98ef02c. Open Serve');
+		const link = await screen.findByRole('link', { name: 'Open Server' });
+		expect(link.getAttribute('href')).toBe('/server');
+		expect(link.closest('p')?.textContent).toBe('Serving qwen38 · c98ef02c. Open Server');
 		// What is served is not a job, so the chip does not repeat it.
 		expect(screen.getByRole('status').textContent).toBe('Nothing running');
 		// The light read, never Live's sample summary, on every tab.
@@ -134,9 +146,22 @@ describe('BenchmarksLayout', () => {
 		vi.mocked(api.checkServe).mockRejectedValue('backend restarting');
 		vi.mocked(api.getTestsStatus).mockRejectedValue('backend restarting');
 		signIn();
-		renderAt('/benchmarks/serve');
+		renderAt('/benchmarks/tests');
 		expect(await screen.findByText('Status unavailable')).toBeInTheDocument();
 		expect(await screen.findByText(/Can't tell what is served/)).toBeInTheDocument();
+	});
+});
+
+describe('blockingJob', () => {
+	it('names a search or a retrieval run, which a model cannot be served beside, but not a test run', () => {
+		const tests = { active: true, job: 'run' as const, progress: null };
+		expect(blockingJob({ tune: { running: true, running_sweep: 's1' } })).toEqual({
+			label: 'Tune sweep running',
+			to: '/benchmarks/tune?sweep=s1'
+		});
+		expect(blockingJob({ prescreen: { running: true } })?.label).toBe('Pre-screen running');
+		expect(blockingJob({ retrieval: { active: true, job: 'run', progress: null } })?.label).toBe('Retrieval running');
+		expect(blockingJob({ tests } as never)).toBeNull();
 	});
 });
 
@@ -145,13 +170,12 @@ describe('servedState', () => {
 		expect(servedState({ check: { running: true, profile: 'qwen38' } })).toEqual({
 			verb: 'Serving',
 			name: 'qwen38',
-			detail: undefined,
-			to: '/benchmarks/serve'
+			detail: undefined
 		});
 		expect(servedState({ check: { running: true, profile: null } })?.name).toBe('a model');
 		expect(
 			servedState({ check: { running: false }, live: { run: { config_id: 'bd04a851', model: 'qwen3.8-27b' } } })
-		).toEqual({ verb: 'Recording', name: 'qwen3.8-27b', detail: 'bd04a851', to: '/benchmarks/live' });
+		).toEqual({ verb: 'Recording', name: 'qwen3.8-27b', detail: 'bd04a851' });
 		expect(servedState({ live: { run: { config_id: null, model: null } } })?.name).toBe('a run');
 		expect(servedState({ check: { running: false }, live: { run: null } })).toBeNull();
 	});

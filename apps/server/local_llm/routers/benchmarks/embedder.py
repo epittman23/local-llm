@@ -40,6 +40,8 @@ _job: ServeProcess | None = None
 _reader: asyncio.Task | None = None
 #: The last lines the server printed, kept after it ends so that a failed load can be explained.
 _log: collections.deque[str] = collections.deque(maxlen=200)
+#: Whether the last one was asked to stop; one that is gone otherwise ended on its own.
+_asked_to_stop = False
 # Held across a start or a stop. Every benchmark job refuses to start meanwhile.
 _lock = asyncio.Lock()
 
@@ -84,8 +86,9 @@ async def _read_log(job: ServeProcess) -> None:
 
 
 def _follow(job: ServeProcess) -> None:
-    global _job, _reader
+    global _asked_to_stop, _job, _reader
     _job = job
+    _asked_to_stop = False
     _log.clear()
     _reader = asyncio.create_task(_read_log(job))
 
@@ -144,6 +147,7 @@ async def start_embedder(form_data: EmbedderStartForm, user=Depends(get_admin_us
 
 @router.post('/stop')
 async def stop_embedder(user=Depends(get_admin_user)):
+    global _asked_to_stop
     from local_llm.routers.benchmarks import retrieval
 
     async with _lock:
@@ -152,6 +156,7 @@ async def stop_embedder(user=Depends(get_admin_user)):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
         if retrieval.running():
             raise _conflict('a retrieval job is running')
+        _asked_to_stop = True
         await job.stop()
     return {'stopped': True}
 
@@ -176,6 +181,8 @@ async def get_status(user=Depends(get_admin_user)):
         'config_id': up.config_id if up else None,
         'port': port,
         'log': list(_log)[-50:],
+        # It stopped without being asked to: a failed load, or a crash, which the log explains.
+        'ended': _job is not None and up is None and not _asked_to_stop,
     }
 
 

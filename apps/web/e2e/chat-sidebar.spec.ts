@@ -184,7 +184,16 @@ test.describe('on a touch phone', () => {
 		await page.getByRole('button', { name: 'Open navigation menu' }).click();
 		const drawer = page.getByRole('dialog', { name: 'Navigation' });
 		const rows = drawer.getByRole('list', { name: 'Pages' }).getByRole('listitem');
-		await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+		await expect(rows).toHaveText([
+			'New chat',
+			'Search',
+			'Workspace',
+			'Notes',
+			'Automations',
+			'Benchmarks',
+			'Server',
+			'More'
+		]);
 		for (const row of await rows.all()) {
 			expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 			// Every box in the row, since a name is cut off inside its own.
@@ -217,7 +226,16 @@ test('a row is hidden, moved and dragged in Customize sidebar, and saved with th
 	});
 	await page.goto('/');
 	const rows = page.getByRole('list', { name: 'Pages' }).getByRole('listitem');
-	await expect(rows).toHaveText(['New chat', 'Search', 'Workspace', 'Notes', 'Automations', 'Benchmarks', 'More']);
+	await expect(rows).toHaveText([
+		'New chat',
+		'Search',
+		'Workspace',
+		'Notes',
+		'Automations',
+		'Benchmarks',
+		'Server',
+		'More'
+	]);
 
 	const more = page.getByRole('button', { name: 'More', exact: true });
 	await more.click();
@@ -247,14 +265,14 @@ test('a row is hidden, moved and dragged in Customize sidebar, and saved with th
 	await expect(dialog.getByRole('listitem').first()).toHaveText('Benchmarks');
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(more).toBeFocused();
-	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'More']);
+	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'Server', 'More']);
 	// Saved whole, beside the settings it does not touch, and there after a reload and on the rail.
 	await expect
 		.poll(() => (ui.sidebarRows as { id: string }[] | undefined)?.map((c) => c.id).slice(0, 3))
 		.toEqual(order.map((name) => name.toLowerCase()));
 	expect(ui.theme).toBe('dark');
 	await page.reload();
-	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'More']);
+	await expect(rows).toHaveText(['New chat', ...order, 'Automations', 'Server', 'More']);
 	await page.getByRole('button', { name: 'Close sidebar' }).click();
 	const rail = page.getByRole('complementary', { name: 'Sidebar' });
 	await expect(rail.getByRole('link', { name: 'Benchmarks' })).toBeVisible();

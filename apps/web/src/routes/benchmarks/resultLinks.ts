@@ -3,12 +3,12 @@ import { routePaths } from '@/routes/routePaths';
 /**
  * Tune's and Pre-screen's results name serving knobs as llama-env keys
  * (`LLAMA_UBATCH`) or as their lower-case short form (`ubatch`, a pre-screen
- * candidate's `changes`). These turn a result into the two links the Serve
+ * candidate's `changes`). These turn a result into the two links the Server
  * page reads (B-D8, the URL contract in the section's plan):
  *
- * - `/benchmarks/serve?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=`
- *   fills the Serve form with one-off overrides and never starts anything;
- * - `/benchmarks/serve?edit=<profile>&def.<field>=<value>…&note=` opens the
+ * - `/server?profile=&ngl=&ctx=&threads=&parallel=&ot=&reasoning=&spec=`
+ *   fills the chat model's form with one-off overrides and never starts anything;
+ * - `/server?edit=<profile>&def.<field>=<value>…&note=` opens the
  *   profile's Edit form with those fields changed, saved only on Save.
  */
 
@@ -115,7 +115,7 @@ export const SPEC_OPTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether Serve may take this `spec` from a link: empty, `off`, or only
+ * Whether the Server page may take this `spec` from a link: empty, `off`, or only
  * speculative options and their values, the rule of profiles.py's
  * check_speculative_args. Anything else (`--host 0.0.0.0`) never becomes a
  * one-off override, from a link or a result.
@@ -129,7 +129,7 @@ export function speculativeOnly(value: string): boolean {
 	});
 }
 
-/** The Serve page's override parameters, by knob. */
+/** The Server page's override parameters, by knob. */
 const SERVE_PARAM: Record<string, string> = {
 	ngl: 'ngl',
 	ctx: 'ctx',
@@ -199,12 +199,12 @@ export function splitKnobs(overrides: Overrides | null | undefined): {
 	};
 }
 
-/** The Serve form filled with the overrides it takes; null when it takes none of them. */
+/** The Server page's form filled with the overrides it takes; null when it takes none of them. */
 export function serveLink(profile: string, overrides: Overrides | null | undefined): string | null {
 	const params = new URLSearchParams({ profile });
 	for (const [key, value] of entries(overrides))
 		if (key in SERVE_PARAM && (key !== 'spec' || speculativeOnly(value))) params.set(SERVE_PARAM[key], value);
-	return [...params.keys()].length > 1 ? `${routePaths.benchmarksServe}?${params}` : null;
+	return [...params.keys()].length > 1 ? `${routePaths.server}?${params}` : null;
 }
 
 /** The profile's Edit form with these fields changed; null when no field can hold them. */
@@ -219,7 +219,7 @@ export function profileVersionLink(
 			params.set(`def.${DEFINITION_FIELD[key]}`, value);
 	if ([...params.keys()].length === 1) return null;
 	if (note) params.set('note', note);
-	return `${routePaths.benchmarksServe}?${params}`;
+	return `${routePaths.server}?${params}`;
 }
 
 /** "ngl 22, ubatch 1024": the knobs as their flags' short names, in a result's own order. */

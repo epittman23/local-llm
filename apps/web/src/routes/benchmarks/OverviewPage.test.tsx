@@ -66,7 +66,7 @@ const renderPage = (path = '/benchmarks') => {
 
 beforeEach(() => {
 	useAuthStore.setState({ status: 'authenticated', token: 't', user: { id: 'u1', role: 'admin' } } as never);
-	vi.mocked(api.checkServe).mockResolvedValue({ running: false });
+	vi.mocked(api.checkServe).mockResolvedValue({ running: false, ready: false, port: 8090, model: null, profile: null });
 	vi.mocked(api.getLiveStatus).mockResolvedValue({ run: null });
 	vi.mocked(api.getRecentSweeps).mockResolvedValue({ sweeps: [], running: false });
 	vi.mocked(api.getPrescreenSweeps).mockResolvedValue({ sweeps: [], running: false, active: null, last_error: null });

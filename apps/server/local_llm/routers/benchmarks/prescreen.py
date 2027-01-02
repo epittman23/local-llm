@@ -80,9 +80,9 @@ async def _gpu_busy() -> str | None:
     if embedder.busy():
         return 'the embedding model is being started or stopped'
     if serve._job is not None and serve._job.running:
-        return 'a model is being served from the Serve page'
+        return 'a model is being served from the Server page'
     if serve._start_lock.locked():
-        return 'a model is being started from the Serve page'
+        return 'a model is being started or stopped on the Server page'
     try:
         from local_llm.routers.benchmarks import tune
     except ImportError:

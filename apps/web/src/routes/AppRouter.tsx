@@ -15,11 +15,10 @@ import { AutomationsPage } from '@/routes/automations/AutomationsPage';
 import { AnswersPage } from '@/routes/benchmarks/AnswersPage';
 import { BenchmarksLayout } from '@/routes/benchmarks/BenchmarksLayout';
 import { ComparePage } from '@/routes/benchmarks/ComparePage';
-import { LivePage } from '@/routes/benchmarks/LivePage';
 import { OverviewPage } from '@/routes/benchmarks/OverviewPage';
 import { PrescreenPage } from '@/routes/benchmarks/PrescreenPage';
 import { ReportPage } from '@/routes/benchmarks/ReportPage';
-import { ServePage } from '@/routes/benchmarks/ServePage';
+import { ServerPage, ToServerPage } from '@/routes/benchmarks/ServerPage';
 import { TestsPage } from '@/routes/benchmarks/TestsPage';
 import { TunePage } from '@/routes/benchmarks/TunePage';
 import { CalendarPage } from '@/routes/calendar/CalendarPage';
@@ -182,14 +181,15 @@ const router = createBrowserRouter(
 							element: <CalendarPage />,
 							handle: page('Calendar')
 						},
+						{ path: routePaths.server, element: <ServerPage />, handle: page('Server') },
+						{ path: routePaths.benchmarksServe, element: <ToServerPage />, handle: page('Server') },
+						{ path: routePaths.benchmarksLive, element: <ToServerPage />, handle: page('Server') },
 						{
 							path: routePaths.benchmarks,
 							element: <BenchmarksLayout />,
 							handle: folds,
 							children: [
 								{ index: true, element: <OverviewPage />, handle: layout('Benchmarks') },
-								{ path: routePaths.benchmarksServe, element: <ServePage />, handle: layout('Serve') },
-								{ path: routePaths.benchmarksLive, element: <LivePage />, handle: layout('Live') },
 								{ path: routePaths.benchmarksTests, element: <TestsPage />, handle: layout('Tests') },
 								{ path: routePaths.benchmarksCompare, element: <ComparePage />, handle: layout('Compare') },
 								{ path: routePaths.benchmarksAnswers, element: <AnswersPage />, handle: layout('Answers') },

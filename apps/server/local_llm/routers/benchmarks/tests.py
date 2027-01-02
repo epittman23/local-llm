@@ -61,7 +61,10 @@ class _JobLog:
     through `loop.call_soon_threadsafe`.
     """
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, *, on_served: bool = False) -> None:
+        self.kind = kind
+        #: Whether its items are answered by the model Serve is serving.
+        self.on_served = on_served
         self.events: list[dict] = [{'type': 'job', 'job': kind, 'started_at': _now_ms()}]
         self._changed = asyncio.Event()
 
@@ -280,7 +283,7 @@ _stop_reason = _STOPPED_WITH_THE_BACKEND
 
 
 def _refuse_during_a_switch() -> None:
-    """409 while a model is being started from the Serve page or the chat's picker, as Pre-screen does."""
+    """409 while a model is being started or stopped from the Server page or the chat's picker, as Pre-screen does."""
     from local_llm.routers.benchmarks import embedder
     from local_llm.routers.benchmarks import serve as serve_router
 
@@ -292,13 +295,22 @@ def _refuse_during_a_switch() -> None:
     if serve_router._start_lock.locked():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=ERROR_MESSAGES.DEFAULT('a model is being started from the Serve page'),
+            detail=ERROR_MESSAGES.DEFAULT('a model is being started or stopped on the Server page'),
         )
 
 
 def active() -> bool:
     """Whether a Tests job (a run, fetch, selfcheck or one item) is running."""
     return _task is not None and not _task.done()
+
+
+def on_served_model() -> str | None:
+    """The job the served model is answering now (`run` or `item`), or None.
+
+    A fetch and a self-check ask no model, and a cloud job asks OpenRouter's,
+    so the served model can stop without ending any of them.
+    """
+    return _log.kind if _log is not None and _log.on_served and active() else None
 
 
 def running_run() -> str | None:
@@ -308,7 +320,7 @@ def running_run() -> str | None:
     return next((e.get('suite_run_id') for e in _log.events if e['type'] == 'start'), None)
 
 
-def _start(kind: str, job) -> dict:
+def _start(kind: str, job, *, on_served: bool = False) -> dict:
     """Run `job(log)` as the one Tests job, streamed by /stream.
 
     One at a time, and never alongside a tune sweep, a pre-screen or a retrieval job: a fetch
@@ -337,7 +349,7 @@ def _start(kind: str, job) -> dict:
             status_code=status.HTTP_409_CONFLICT, detail=ERROR_MESSAGES.DEFAULT('a retrieval job is running')
         )
     _refuse_during_a_switch()
-    log = _log = _JobLog(kind)
+    log = _log = _JobLog(kind, on_served=on_served)
     _cancel = False
     _stop_reason = _STOPPED_WITH_THE_BACKEND
 
@@ -373,7 +385,7 @@ def _benchmarks(names: list[str] | None) -> list[str]:
 
 @router.post('/run')
 async def start_run(request: Request, form_data: TestsRunForm, user=Depends(get_admin_user)):
-    return _start('run', lambda log: _run_suite(form_data, log, request, user))
+    return _start('run', lambda log: _run_suite(form_data, log, request, user), on_served=form_data.target == 'local')
 
 
 def _short_revision(manifest: dict) -> str:
@@ -596,7 +608,7 @@ async def start_item(request: Request, form_data: ItemForm, user=Depends(get_adm
         except Exception as exc:  # noqa: BLE001 - reported to the client
             await log.put({'type': 'error', 'message': str(exc)})
 
-    return _start('item', job)
+    return _start('item', job, on_served=form_data.target == 'local')
 
 
 async def shutdown(reason: str = 'the backend stopped this job') -> None:

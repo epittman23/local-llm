@@ -43,7 +43,7 @@ export function ErrorReply({
 	onTryAnotherModel?: () => void;
 }) {
 	const admin = useAuthStore((s) => s.user?.role === 'admin');
-	// The sidebar's gate for Benchmarks: only then can Serve be opened.
+	// The sidebar's gate for Benchmarks: only then can Server be opened.
 	const benchmarks = useConfigStore((s) => s.config?.features?.enable_benchmarks !== false);
 	const openSettings = useSettingsModalStore((s) => s.openSettings);
 	const detail = errorDetail(message);
@@ -61,7 +61,7 @@ export function ErrorReply({
 				)}
 				{hint === 'local' && (
 					<p className="text-body text-foreground-muted">
-						If this is the local server, it may not be running: start it from Benchmarks &gt; Serve.
+						If this is the local server, it may not be running: start it on the Server page.
 					</p>
 				)}
 				<div className="mt-1 flex flex-wrap gap-2">
@@ -83,7 +83,7 @@ export function ErrorReply({
 					)}
 					{hint === 'local' && admin && benchmarks && (
 						<Button asChild variant="ghost" size="sm">
-							<Link to={routePaths.benchmarksServe}>Open Serve</Link>
+							<Link to={routePaths.server}>Open Server</Link>
 						</Button>
 					)}
 				</div>

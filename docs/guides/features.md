@@ -106,7 +106,7 @@ The page at `/` (a saved chat at `/c/<id>`, a new chat in a folder at
   its name; choosing it opens a dialog that says what serving it would
   stop (the model being served and any reply it is writing, and any Tests
   run, Tune sweep or pre-screen) and offers Serve now, Open the Server page
-  (`/benchmarks/serve?profile=<name>`) and Cancel. Serve now switches the
+  (`/server?profile=<name>`) and Cancel. Serve now switches the
   server, waits for the model to load, refreshes the model list and changes
   the chat to it; closing the dialog meanwhile does not stop the load. `@`
   in the input offers only models that are served

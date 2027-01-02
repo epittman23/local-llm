@@ -41,7 +41,7 @@ pkexec sh -c "install -D -m 644 $PWD/infra/power-cap/power-cap.conf /etc/lllm/po
 The backend reads the caps afresh every time it starts a server, so it
 needs no restart. A `llama-server` already being served when the caps go in
 does: its run was recorded under the uncapped id. Stop it and Start again
-from Benchmarks > Serve.
+from the Server page.
 
 ## Check
 

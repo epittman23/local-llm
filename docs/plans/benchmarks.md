@@ -3,8 +3,9 @@
 > **Status: phase 1, the mockup, approved 2027-01-01; phase 2, the chat
 > harness, phase 3, targets and result keys, phase 4, retrieval made ready
 > to compare, phase 5, the retrieval runner, phase 6, served embedding models,
-> phase 7, MMLU statistics, phase 8, DS-1000 SciPy/Sklearn, and phase 9,
-> navigation and the Overview, built 2027-01-01; phases 10 to 15 are
+> phase 7, MMLU statistics, phase 8, DS-1000 SciPy/Sklearn, phase 9,
+> navigation and the Overview, and phase 10, the Server page, built
+> 2027-01-01; phases 11 to 15 are
 > planned, not built.** Written 2026-12-18 from the owner's answers of the
 > same day (see "Decisions"). Each phase is one pull request.
 > This is the only live plan for the Benchmarks section. It supersedes four
@@ -43,12 +44,12 @@ twice.
 
 | Piece | Today |
 |---|---|
-| The section | Four tabs since phase 9 (Overview, Run, Tune, Results), the last three each holding the older pages in a second strip. The rework's phases 1 and 2 are built (#1192, #1225). |
+| The section | Four tabs since phase 9 (Overview, Run, Tune, Results), Tune and Results each holding the older pages in a second strip. Serve and Live are the Server page since phase 10. The rework's phases 1 and 2 are built (#1192, #1225). |
 | Tests | Bare by default, straight to `llama-server`. A harness mode (a `temporary:` chat per item through a Workspace entry, the builtin tools a chat offers less a few since phase 2, the local `llama-server`, or a cloud connection since phase 3) is reachable only through the API (`harness_model`). |
 | Results | Compare and Report group by `harness_sha`, target, model entry and reasoning effort (phase 3); `params.max_tokens = "context"` marks full-context results. |
 | Retrieval | Runs `BAAI/bge-m3` and `bge-reranker-v2-m3` with hybrid search (stored settings); nothing measures it. |
 | Benchmarks | HumanEval+, MBPP+, DS-1000 (Pandas/Numpy), MATH-500, LiveCodeBench. No statistics. |
-| Serving | One `llama-server` on port 8090, started from Benchmarks > Serve. |
+| Serving | One `llama-server` on port 8090, started from the Server page (Benchmarks > Serve until phase 10). |
 
 ## How the three plans conflicted, and how this plan settles it
 
@@ -325,7 +326,22 @@ is free except where a phase names a dependency.
     keeps a one-line status of what is served. The row is shown by default,
     to the accounts that see Benchmarks. An account that has already arranged
     its sidebar finds it under More, as [app-layout.md](app-layout.md) settled
-    for rows added later. (Chat mode phase 4.)
+    for rows added later. (Chat mode phase 4.) **Built 2027-01-01.** What the
+    code settled:
+    - The chat model's memory is left out of its facts: the recorder reads the
+      whole card, so the figure is not the model's own. Live shows it as the
+      card's, with its headroom.
+    - Stop asks, and the server refuses an unconfirmed one, only for a test run
+      on the served model. A search starts its own server, a retrieval run uses
+      the embedding server, and a cloud run uses neither. Switch still stops
+      every job it names, because the new model needs the machine.
+    - The facts come from the running server, not its profile, which may have a
+      newer version by then.
+    - A model that stops on its own is said, with the end of its log.
+    - Overrides are not shown beside a served model; a link that fills them in
+      waits until it is stopped.
+    - Kill stays for a recorded server the page did not start, such as a Tune
+      sweep's.
 11. **The Run page**: Tests and Run item, sharing one choice of what
     answers: Answer as, and the model entry, which decides the target. Chat is the default; Tune and Pre-screen stay bare. (Rework
     phase 5 and chat mode phase 3's form.)

@@ -2,7 +2,7 @@
 
 The manual replacement for the deleted `lllm-fetch` shell command (Phase 2c
 of the migration, 2026-09-18): there is no "download weights" action in the
-Serve page (`serving/weights.py`'s `FetchProcess` exists, but no route mounts
+Server page (`serving/weights.py`'s `FetchProcess` exists, but no route mounts
 it), so weights for a profile not already on disk are fetched by hand
 with these `hf` CLI commands, one per profile. Repo, quant pattern and local
 dir come from the seed migrations below, which are what `serving/profiles.py`
@@ -14,7 +14,7 @@ These are the four profiles the seed migration
 (`migrations/versions/5a1f0c3e9b27_add_benchmark_serving_profiles.py`)
 creates, and the two `7a9807e21ba6_add_qwen4_and_ling3_serving_profiles.py`
 added on 2026-12-08, plus the two embedding profiles of
-`d8e41f6a2c95_add_embedding_serving_profiles.py` (2027-01-01). A profile created later from the Serve page lives only in Postgres;
+`d8e41f6a2c95_add_embedding_serving_profiles.py` (2027-01-01). A profile created later from the Server page lives only in Postgres;
 its command is the template below filled in from that profile's `hf_repo`,
 `hf_pattern` and `model_path` directory. The exception is a repository that
 keeps a quant in a folder of its own, as `qwen4`'s does: `hf download` keeps
@@ -32,7 +32,7 @@ hf download < model > --local-dir ~/models/< alias > --include "*< quant >*"
 `~/models` is the default for `LLAMA_MODELS`, the directory
 `serving/launcher.py`'s `resolve_model_path()` substitutes into a profile's
 `{LLAMA_MODELS}/...` path. If `LLAMA_MODELS` is set to somewhere else,
-download there instead, or the Serve page will not find the file.
+download there instead, or the Server page will not find the file.
 
 ---
 ## Every profile

@@ -8,6 +8,7 @@ import {
 	type LucideIcon,
 	NotebookText,
 	Search,
+	Server,
 	ShieldCheck
 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
@@ -29,6 +30,7 @@ export const SIDEBAR_ROWS: SidebarRow[] = [
 	{ id: 'notes', label: 'Notes', icon: NotebookText, to: routePaths.notes },
 	{ id: 'automations', label: 'Automations', icon: Clock, to: routePaths.automations },
 	{ id: 'benchmarks', label: 'Benchmarks', icon: ChartBar, to: routePaths.benchmarks },
+	{ id: 'server', label: 'Server', icon: Server, to: routePaths.server },
 	{ id: 'home', label: 'Home', icon: House, to: routePaths.homePage },
 	{ id: 'calendar', label: 'Calendar', icon: Calendar, to: routePaths.calendar },
 	{ id: 'playground', label: 'Playground', icon: FlaskConical, to: routePaths.playground },
@@ -38,7 +40,7 @@ export const SIDEBAR_ROWS: SidebarRow[] = [
 /** Saves a change to the choices as they are now, or goes back to the default for null. */
 export type SaveChoices = (change: ((current: SidebarChoice[]) => SidebarChoice[]) | null) => void;
 
-const SHOWN = new Set(['search', 'workspace', 'notes', 'automations', 'benchmarks']);
+const SHOWN = new Set(['search', 'workspace', 'notes', 'automations', 'benchmarks', 'server']);
 export const DEFAULT_CHOICES: SidebarChoice[] = SIDEBAR_ROWS.map(({ id }) => ({ id, shown: SHOWN.has(id) }));
 
 /**
@@ -113,7 +115,7 @@ export function useSidebarRows() {
 	const isAdmin = user?.role === 'admin';
 	const allowed = (id: string) => {
 		if (id === 'admin') return isAdmin;
-		if (id === 'benchmarks') return isAdmin && config?.features?.enable_benchmarks !== false;
+		if (id === 'benchmarks' || id === 'server') return isAdmin && config?.features?.enable_benchmarks !== false;
 		if (id === 'notes' || id === 'automations' || id === 'calendar' || id === 'playground')
 			return canUseFeature(id, user, config);
 		return true;
