@@ -107,7 +107,6 @@ export type JobLog = {
 	suiteRunId: string | null;
 	model: string | null;
 	total: number;
-	skipped: number;
 	window: string | null;
 	asking: Asking | null;
 	items: ItemEvent[];
@@ -124,7 +123,6 @@ const EMPTY: JobLog = {
 	suiteRunId: null,
 	model: null,
 	total: 0,
-	skipped: 0,
 	window: null,
 	asking: null,
 	items: [],
@@ -155,7 +153,6 @@ export function withEvent(log: JobLog, data: JobEvent): JobLog {
 				suiteRunId: data.suite_run_id ?? null,
 				model: data.model ?? null,
 				total: data.total,
-				skipped: data.skipped,
 				window: data.window ?? null
 			});
 		case 'asking':

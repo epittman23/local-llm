@@ -59,11 +59,6 @@ export function JobProgress({ job }: { job: TestsJob }) {
 					{running && progress.leftMs !== null && ` · about ${formatDuration(progress.leftMs)} left`}
 					{log.window && ` · release-date window ${log.window}`}
 				</p>
-				{log.skipped > 0 && (
-					<p className="text-foreground-muted text-dense">
-						{log.skipped.toLocaleString('en')} problems were left out of the draw: they can't be graded on this machine.
-					</p>
-				)}
 				{running && log.asking && (
 					<p className="text-dense">
 						Now answering <span className="font-mono break-all">{log.asking.item_id}</span>, for{' '}
@@ -137,8 +132,8 @@ function LatestAnswers({ items, chat }: { items: ItemEvent[]; chat: boolean }) {
 						{shown.map((item) => (
 							<TableRow key={item.n}>
 								<TableCell className="text-foreground-muted text-right tabular-nums">{item.n}</TableCell>
-								<TableCell>
-									<span className="font-mono">{item.item_id}</span>
+								<TableCell className="min-w-32 whitespace-normal">
+									<span className="font-mono [overflow-wrap:anywhere]">{item.item_id}</span>
 									<span className="text-foreground-muted text-caption block">{benchmarkName(item.benchmark)}</span>
 								</TableCell>
 								<TableCell className="max-w-64 whitespace-normal">

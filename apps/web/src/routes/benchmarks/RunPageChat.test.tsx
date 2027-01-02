@@ -237,9 +237,9 @@ describe('Run while a job goes on', () => {
 		);
 		renderPage();
 		expect(await screen.findByText(/Now answering/)).toHaveTextContent(/Now answering c, for 1 min \d+ s\./);
-		// Problems no run here could draw are not items of this one.
+		// Problems a benchmark leaves out (another library's, mostly) are not items of this run.
 		expect(screen.getByText(/2 of 3 items/)).not.toHaveTextContent('skipped');
-		expect(screen.getByText(/^1,270 problems were left out of the draw/)).toBeInTheDocument();
+		expect(screen.queryByText(/1,?270/)).not.toBeInTheDocument();
 		const counts = screen.getByRole('list', { name: 'Graded so far' });
 		expect(
 			within(counts)
