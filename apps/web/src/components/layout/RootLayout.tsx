@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router';
+import { UprightScreen } from './UprightScreen';
 import { useWebUIName } from '@/lib/stores/configStore';
 import { installSystemThemeListener } from '@/lib/theme';
 import { composeTitle, useRouteTitle } from '@/lib/ui/pageTitle';
@@ -10,7 +11,8 @@ import { composeTitle, useRouteTitle } from '@/lib/ui/pageTitle';
  *
  * - the tab title, `<Page> · local-llm` (LAY-5, WRD-3), from the deepest route's
  *   `handle.title` or the page's own dynamic piece (lib/ui/pageTitle.ts);
- * - "System" theme following the OS while the page is open (COL-6).
+ * - "System" theme following the OS while the page is open (COL-6);
+ * - the screen that asks for an upright phone (LAY-11).
  *
  * Base.astro's static boot splash is taken down by AppRouter, outside the
  * routes, so it also goes when a route fails to render.
@@ -25,5 +27,10 @@ export function RootLayout() {
 
 	useEffect(installSystemThemeListener, []);
 
-	return <Outlet />;
+	return (
+		<>
+			<Outlet />
+			<UprightScreen />
+		</>
+	);
 }

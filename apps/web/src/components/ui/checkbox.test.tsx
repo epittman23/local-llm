@@ -9,8 +9,8 @@ describe('Checkbox', () => {
 		const box = screen.getByRole('checkbox');
 		// 16px box, ::after 12px out on each side and 8px up and down: 40 by 32.
 		expect(box).toHaveClass('size-4', 'after:-inset-x-3', 'after:-inset-y-2');
-		// 16 + 2 × 14 = 44 under a coarse pointer.
-		expect(box).toHaveClass('pointer-coarse:after:-inset-3.5');
+		// Measured from inside the 1px border: 14 + 2 × 16 = 46 under a coarse pointer.
+		expect(box).toHaveClass('pointer-coarse:after:-inset-4');
 	});
 
 	it('does not animate its focus outline in', () => {

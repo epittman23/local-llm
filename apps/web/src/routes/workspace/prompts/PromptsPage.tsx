@@ -377,12 +377,14 @@ export function PromptsPage({ showCreateOnMount = false }: { showCreateOnMount?:
 											</div>
 											{/* LAY-4: line 2 says what it is; below sm it also carries the time. */}
 											<div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-caption leading-4">
-												<span className="text-muted-foreground max-w-[50%] min-w-0 shrink-0 truncate font-mono">
+												<span className="text-muted-foreground min-w-0 truncate font-mono sm:max-w-[50%] sm:shrink-0">
 													{slashCommand(prompt.command)}
 												</span>
 												{prompt.content && (
 													<Tip content={prompt.content} side="top">
-														<span className="text-foreground-muted min-w-0 truncate">{prompt.content}</span>
+														<span className="text-foreground-muted hidden min-w-0 truncate sm:block">
+															{prompt.content}
+														</span>
 													</Tip>
 												)}
 												<span aria-hidden className="text-foreground-muted ms-auto shrink-0 sm:hidden">

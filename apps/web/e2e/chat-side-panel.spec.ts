@@ -191,7 +191,7 @@ test.describe('the message box on a phone', () => {
 		const field = page.getByRole('dialog').getByRole('textbox');
 		await field.fill('https://example.com/a');
 		await page.setViewportSize({ width: 844, height: 390 });
-		await expect(page.getByRole('button', { name: 'Model: Qwen', exact: true, includeHidden: true })).toBeAttached();
+		await expect(page.getByTestId('upright-screen')).toBeVisible();
 		await expect(field).toHaveValue('https://example.com/a');
 	});
 

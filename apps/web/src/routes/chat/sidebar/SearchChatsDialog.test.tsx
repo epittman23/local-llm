@@ -200,7 +200,10 @@ describe('SearchChatsDialog', () => {
 	it('has no close button over the field, and says which keys and filters work', () => {
 		show();
 		expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
-		expect(screen.getByText(/Enter to open · Filters: tag: folder: pinned:/)).toBeInTheDocument();
+		const hint = screen.getByText(/Filters: tag: folder: pinned:/);
+		expect(hint).toHaveTextContent('Enter to open · Filters: tag: folder: pinned:');
+		// A touch screen has no arrow keys to explain.
+		expect(screen.getByText(/Enter to open/)).toHaveClass('pointer-coarse:hidden');
 	});
 });
 

@@ -354,7 +354,7 @@ export function SpaceSection() {
 			id="space"
 			title="Space, shape and size"
 			lead="Seven distances, four corner sizes and three control heights. A corner says what kind of thing something is; it is not a style applied to everything."
-			rules={['LAY-1', 'LAY-2', 'LAY-3', 'LAY-8', 'SHP-1', 'SHP-2']}
+			rules={['LAY-1', 'LAY-2', 'LAY-3', 'LAY-8', 'LAY-11', 'SHP-1', 'SHP-2']}
 		>
 			<Example title="Distances">
 				<ul className="flex flex-col gap-2">
@@ -409,7 +409,7 @@ export function SpaceSection() {
 			</Example>
 			<Example
 				title="Clear of the phone's own parts"
-				note="A phone draws its notch and home indicator over the page, and its keyboard over the bottom. A surface reaches the screen's edge; words and controls stay inside these distances, which are 0 on a computer."
+				note="A phone draws its notch and home indicator over the page, and its keyboard over the bottom. A surface reaches the screen's edge; words and controls stay inside these distances, which are 0 on a computer. A phone is used upright, so one turned sideways asks to be turned back (LAY-11)."
 			>
 				<ul className="text-dense flex flex-col gap-1">
 					{[

@@ -267,7 +267,8 @@ has one height.
 touch**, including the space that belongs to it. `Checkbox` and `Switch` reach
 44 by 44 on touch through their `::after` hit area, and so does a `Button` of
 size `chip` (a value changed in place, such as a user's role), which keeps its
-24 px pill and dense type on touch; `CheckboxMark` is a
+24 px pill and dense type on touch; a menu's and a
+select's rows, and a `RowButton`, are 44 px tall on touch (`standard.css`); `CheckboxMark` is a
 checkbox's picture for a row that is itself `role="checkbox"`. A `Textarea`'s
 least height is its `rows`, in lines, on every pointer and never under 44 px
 on touch; set `rows`, not a `min-h-*` class, to make one taller.
@@ -291,6 +292,9 @@ At 390 a list row keeps only its menu and switch beside it: secondary actions
 editor page (a model, skill, tool or prompt) does not repeat its section's
 header and tabs below `sm`; its own header has Back, and the app bar names
 the page.
+A list's filters (`ListSearchBar`) wrap under its search field on a phone, so
+none is cut off; a filter may drop its prefix there ('Can edit' for 'Access:
+Can edit') and keeps the whole name for a screen reader.
 
 **LAY-5. Every page opens the same way:** an `h1` with the page's name, one
 sentence saying what the page is for, and the page's primary action at the
@@ -380,6 +384,19 @@ title and menu at the start, and Activity at the end. A new chat shows
 middle; the first message moves the box to the bottom. It stays one mounted
 element, so its text and focus are kept. A folder's page keeps the box at the
 bottom, below its chats.
+
+**LAY-11. A phone is used upright** (owner decision, 2027-01-02), so no page
+needs a sideways layout. The manifest asks for it (`orientation: portrait`),
+which Android's installed apps obey, tablets too; Safari offers a web app no
+way to lock the screen. There, a phone turned sideways shows "Turn your phone
+upright" over the page (`components/layout/UprightScreen.tsx`). The page stays
+mounted underneath in its phone layout (`useMdUp` and its siblings never call a
+phone wide), so its text, an open menu and an open dialog are there on turning
+back; an open select closes. It is shown only on a touch screen whose own orientation is landscape
+and whose short side is under 500 px: never on a tablet, a computer, a
+zoomed-in window, or because a keyboard is open. This departs from WCAG 1.3.4;
+nothing under it is made inert, so a screen reader still reaches the page. The
+short-screen layout (A11Y-5) stays, since 200% zoom needs it.
 
 **SHP-1. A corner says what kind of thing something is.** 4 px (`rounded`):
 checkboxes, inline code. 8 px (`rounded-lg`): buttons, fields, menu items.
@@ -1488,7 +1505,8 @@ yourself.
 
 ## What the Playwright suite checks
 
-Two checks run with the rest of the suite, in CI too (since 2026-12-24):
+Three checks run with the rest of the suite, in CI too (the first two since
+2026-12-24):
 
 - **An accessibility scan** (axe, the WCAG 2.2 A and AA rules) of `/ui`, a
   chat and eleven main pages, each in dark and light
@@ -1503,3 +1521,10 @@ Two checks run with the rest of the suite, in CI too (since 2026-12-24):
   to a shared component shows as a diff. After a change that was meant,
   record the new pictures and look at them before committing:
   `cd apps/web && bunx playwright test ui-screenshots --project=chromium --update-snapshots`.
+- **The phone rules that can be measured** (`apps/web/e2e/phone-rules.spec.ts`, since
+  2027-01-02): at 390 × 693 on a touch screen, each main page, settings tab and
+  Workspace create page does not scroll sideways (LAY-4), has no control under 44 by 44 px
+  (LAY-3) and no field under 16 px (TYP-4); so do the rows of a menu and of a select,
+  and the upright screen covers a phone turned sideways and nothing else (LAY-11). Pages are measured as they open, on
+  empty data. Benchmarks is not among them yet. A new page is added to its
+  list.

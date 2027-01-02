@@ -227,6 +227,8 @@ mockups are not merged.
 - P1 (44 px menu and select rows), P8, P9 and the review's other breaches of
   existing rules, plus the one new rule that no layout depends on: "Upright
   only", which settles P7. Runs while the mockups wait.
+- **Built 2027-01-02:** P1, P8, P9 and P7. What the review found after that is in
+  its own issues. Turning a real phone is not tested yet (phase 8).
 
 ### Phase 4: the frame
 

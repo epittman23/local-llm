@@ -218,6 +218,10 @@ def test_a_server_taken_back_that_then_crashes_is_reported_with_its_log(make_job
         taken = serve_router._job
         assert taken is not None
         assert serve_router._ended_on_its_own(taken) is None
+        # On a busy machine it may not have printed yet, and a crash before its first line leaves no log to report.
+        async with asyncio.timeout(10):
+            while not first.server_log_path.stat().st_size:
+                await asyncio.sleep(0.01)
         os.kill(first.server_proc.pid, signal.SIGKILL)
         await first.server_proc.wait()
         await asyncio.wait_for(serve_router._drain_task, timeout=10)

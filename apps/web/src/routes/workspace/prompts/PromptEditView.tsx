@@ -553,14 +553,15 @@ export function PromptEditView({
 					<Button
 						variant="ghost"
 						size="xs"
-						className="max-w-56 min-w-0 shrink truncate font-mono"
+						className="max-w-56 min-w-0 shrink truncate sm:font-mono"
 						type="button"
 						onClick={() => {
 							copyToClipboard(prompt.id);
 							toast.success('ID copied');
 						}}
 					>
-						<span className="truncate">{prompt.id}</span>
+						<span className="sm:hidden">Copy ID</span>
+						<span className="truncate max-sm:hidden">{prompt.id}</span>
 					</Button>
 				</Tip>
 			</div>
