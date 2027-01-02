@@ -23,7 +23,8 @@ const BENCHMARK_NAMES: Record<string, string> = {
 	mbppplus: 'MBPP+',
 	ds1000: 'DS-1000',
 	livecodebench: 'LiveCodeBench',
-	math500: 'MATH-500'
+	math500: 'MATH-500',
+	'mmlu-stats': 'MMLU statistics'
 };
 
 /** A benchmark as its authors write it: `humanevalplus` is "HumanEval+". */

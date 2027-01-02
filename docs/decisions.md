@@ -7,6 +7,13 @@ Dated record of why the project is the way it is. Moved verbatim from `docs/CLAU
 - Keep a short, dated log here of model evaluation results and any changes to the
   model/provider choices above, so future sessions have that context without needing
   to re-derive it.
+- **2027-01-01** (statistics questions): **MMLU's statistics and econometrics
+  questions join every benchmark tier** (phase 7 of
+  [the plan](plans/benchmarks.md)). Statistics is one of the four things this assistant is for, and
+  nothing measured it. They are 330 multiple-choice questions, MIT-licensed and kept in the
+  repository. Only a plain `Answer: X` is graded, so a reply that names no one choice counts as
+  no answer. They test knowledge; statistics in code is phase 8. A whole-tier rate
+  from before this date covers fewer benchmarks and does not compare with one after it.
 - **2027-01-01** (served embedders): **A second, CPU-only `llama-server` can serve an
   embedding model, and the retrieval benchmark can measure it** (phase 6 of
   [the plan](plans/benchmarks.md)). Serving profiles have a kind, `chat` or `embedding`, and

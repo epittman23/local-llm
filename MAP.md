@@ -159,7 +159,8 @@ Start here for "how do I run/use this."
   phases; approved 2026-12-24; built),
   `math-stats-benchmarks.md` (MATH-500, MMLU statistics and econometrics,
   and DS-1000 SciPy/Sklearn in four phases; approved 2026-12-08; Phases 1
-  and 2 built; superseded by `benchmarks.md` 2026-12-18),
+  and 2 built; superseded by `benchmarks.md` 2026-12-18, where Phase 3 is
+  built as its phase 7 and Phase 4 is planned),
   `chat-visibility.md` (the plan above the composer, a context meter, the
   Agents and Files tabs of a Workspace panel, in four phases; approved
   2026-12-12; Phase 1, the plan, built),
@@ -409,7 +410,7 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   program; `ds1000.py`; `livecodebench.py`, with `livecodebench_runtime.py`
   for its LeetCode problems; `mathanswer.py`, harness `math`, with
   `mathanswer_runtime.py`, MATH-500's Math-Verify comparison run in a
-  subprocess), and `livecodebench_data.py` (fetching
+  subprocess; `choice.py`, the multiple-choice letters of MMLU statistics), and `livecodebench_data.py` (fetching
   LiveCodeBench's release increments, decoding them, and its release-date
   window). `utils/upstream_trace.py` is the
   observer `harness.py` relies on: the upstream requests and code runs one
@@ -450,7 +451,7 @@ than a second app glued on by a userscript. See `docs/decisions.md` for the migr
   here from this repo's old `tests/adapters/`, `tests/suites/`,
   `tests/tuning/`, `prompts/system/`), the vendored datasets
   (`data/datasets/<id>/`, HumanEval+, MBPP+ and DS-1000 since 2026-10-25,
-  MATH-500 since 2026-12-08),
+  MATH-500 since 2026-12-08, MMLU statistics since 2027-01-01),
   and the one module that locates them.
 
 ### `apps/web/` (Astro + React + shadcn/ui)

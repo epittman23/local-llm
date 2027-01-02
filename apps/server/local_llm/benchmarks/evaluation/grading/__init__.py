@@ -13,9 +13,10 @@ single-admin local deployment and not safe against adversarial output. This is
 an unchanged trust model from the original CLI tool; no new sandboxing was
 added in this port.
 
-The exception is mathanswer.py (MATH-500), which runs no model code: it reads
+Two run no model code. choice.py (MMLU statistics) reads the letter a reply
+ends with. mathanswer.py (MATH-500) reads
 the model's `\\boxed{}` answer as data and has Math-Verify compare it with the
-dataset's. It still runs in a subprocess under a timeout, because SymPy can
+dataset's; that still runs in a subprocess under a timeout, because SymPy can
 hang on hostile LaTeX.
 
 REGISTRY dispatches by harness name (adapter['check']['harness']), which for
@@ -40,7 +41,7 @@ from pathlib import Path
 from local_llm.benchmarks.evaluation.datasets import dataset_identity, datasets_base_dir
 from local_llm.env import SERVER_DIR
 
-from . import ds1000, evalplus, livecodebench, mathanswer
+from . import choice, ds1000, evalplus, livecodebench, mathanswer
 
 # ---------------------------------------------------------------------------
 # outcomes
@@ -51,7 +52,7 @@ from . import ds1000, evalplus, livecodebench, mathanswer
 # a quality improvement.
 #
 # `fail_answer` and `no_answer` are for benchmarks whose answer is not code
-# (MATH-500): an answer was found and is not the dataset's, or none could be
+# (MATH-500, MMLU statistics): an answer was found and is not the dataset's, or none could be
 # found. `fail_assert` ("assert failed") and `no_code` ("no code") would put
 # false words on the page for them. Both count as failures.
 #
@@ -81,6 +82,7 @@ GRADED = FAILURES | {PASS}  # everything except skipped
 # per-benchmark dispatch
 # ---------------------------------------------------------------------------
 REGISTRY = {
+    choice.NAME: choice,
     ds1000.NAME: ds1000,
     evalplus.NAME: evalplus,
     livecodebench.NAME: livecodebench,
