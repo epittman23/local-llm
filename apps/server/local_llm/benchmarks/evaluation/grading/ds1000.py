@@ -7,6 +7,7 @@ states an answer.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import textwrap
@@ -18,12 +19,14 @@ NAME = 'ds1000'
 WANT_DEF = False
 
 
-# The line a reply is spliced in after, and the function it is spliced into.
-INSERT = re.compile(r'^(.*)\n\[insert\]', re.M)
+# How the prompt ends when the solution goes inside a function: the marker has
+# the body's indentation. The program around the reply does not say it, since a
+# finished function may stand right before the place (problem 772).
+IN_FUNCTION = re.compile(r'\n[ \t]+### BEGIN SOLUTION\s*\Z')
 DEF = re.compile(r'^def\s+(\w+)\s*\(', re.M)
 
 
-def fit_function_body(code_context: str, code: str) -> str:
+def fit_function_body(item: dict, code: str) -> str:
     """The reply, laid out so that it can be spliced in as a function's body.
 
     Some problems end inside a function, and upstream splices the reply in as
@@ -32,16 +35,25 @@ def fit_function_body(code_context: str, code: str) -> str:
     follows a `pass`, and its definition is the one that is called. Any other
     reply, and any problem outside a function, is left alone.
     """
-    insert = INSERT.search(code_context)
-    if insert is None or not (insert[1].startswith('def ') or insert[1][:1].isspace()):
+    if not IN_FUNCTION.search(item['prompt']):
         return code
     lines = (line for line in code.splitlines() if line.strip() and not line.lstrip().startswith('#'))
     if next(lines, ' ')[0].isspace():
         return code
-    function = DEF.findall(code_context[: insert.start(1) + len(insert[1])])[-1]
+    function = DEF.findall(item['code_context'].split('[insert]')[0])[-1]
     if function in DEF.findall(code):
         return f'    pass\n{code}'
-    return textwrap.indent(code, '    ')
+    # extract_code() strips an unfenced reply, which takes the indentation off its first line alone.
+    whole, first_line = textwrap.indent(code, '    '), f'    {code}'
+    return first_line if not _is_body(whole) and _is_body(first_line) else whole
+
+
+def _is_body(code: str) -> bool:
+    try:
+        ast.parse(f'def f():\n{code}\n')
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    return True
 
 
 def build_program(item: dict, code: str, check: dict | None = None) -> str | None:
@@ -49,7 +61,7 @@ def build_program(item: dict, code: str, check: dict | None = None) -> str | Non
     if not code.strip():
         return None
     if (check or {}).get('fit_function_body'):
-        code = fit_function_body(item['code_context'], code)
+        code = fit_function_body(item, code)
     # json.dumps emits a valid Python string literal, which keeps the model's
     # quotes, backslashes and newlines out of the program's syntax.
     solution = json.dumps(code)

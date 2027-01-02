@@ -50,4 +50,6 @@ isolated = false    # the libraries live in site-packages
 # reply goes inside one. Upstream fails both as syntax errors: with a small
 # model on 2027-01-01 that was most of the replies to those problems, so they
 # measured whitespace. ds1000.toml stays as upstream grades.
+# A change to what the function does must change this value too, so that results
+# from either side of it are not averaged.
 fit_function_body = true

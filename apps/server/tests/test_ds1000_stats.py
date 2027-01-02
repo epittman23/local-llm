@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from local_llm.benchmarks.evaluation import adapters, datasets, grading, suites
+from local_llm.benchmarks.evaluation import adapters, datasets, grading, runner, suites
 from local_llm.benchmarks.evaluation.suites import build_suite, filter_items, load_suite
 
 KNOWN = adapters.load_adapters()
@@ -42,13 +42,29 @@ def test_the_prompt_says_how_to_answer_inside_a_function():
     )
 
 
-@pytest.mark.parametrize('problem', ['711', '723', '831'])
-def test_a_reference_passes_and_a_wrong_answer_fails(problem):
+@pytest.mark.parametrize(
+    ('problem', 'wrong'),
+    [
+        ('711', 'result = np.polyfit(x, y, 1)'),
+        ('723', '    return sA'),
+        ('772', 'prob = 0.0'),
+        ('831', 'clf.steps.pop(-1); clf.steps.pop(-1)'),
+    ],
+)
+def test_a_reference_passes_and_a_wrong_answer_that_runs_fails(problem, wrong):
     item = BY_ID[problem]
     answer = grading.ds1000.reference_answer(item)
     assert answer is not None
     assert grading.grade(ADAPTER, item, answer) == (grading.PASS, '')
-    assert grading.grade(ADAPTER, item, '```python\n    return None\n```')[0] in grading.FAILURES
+    assert grading.grade(ADAPTER, item, f'```python\n{wrong}\n```')[0] == grading.FAIL_ASSERT
+
+
+def test_the_one_left_out_is_skipped_by_a_suite_and_explained_for_a_single_item():
+    _, skipped = build_suite(load_suite('full'), KNOWN, only='ds1000-stats')
+    row = next(row for row in skipped if row['item_id'] == '819')
+    assert row['kind'] == 'library_filter' and row['reason'] == 'downloads its data while it is graded'
+    assert runner._find_item('ds1000-stats', '819')[2] == 'downloads its data while it is graded'
+    assert runner._find_item('ds1000-stats', '711')[2] == ''
 
 
 SOLVE = 'return sA.multiply(sB)'
@@ -74,11 +90,19 @@ def test_a_functions_body_is_graded_however_it_is_laid_out(reply):
 def test_only_this_benchmark_and_only_code_inside_a_function_is_laid_out():
     inside, outside = BY_ID['723'], BY_ID['711']
     laid_out = grading.ds1000.fit_function_body
-    assert laid_out(outside['code_context'], 'x = 1') == 'x = 1'
-    assert laid_out(inside['code_context'], 'x = 1') == '    x = 1'
+    assert laid_out(outside, 'x = 1') == 'x = 1'
+    assert laid_out(inside, 'x = 1') == '    x = 1'
+    # An unfenced reply reaches the grader with only its first line stripped.
+    assert laid_out(inside, 'x = 1\n    return x') == '    x = 1\n    return x'
+    assert laid_out(inside, 'if a:\n    b()\nreturn x') == '    if a:\n        b()\n    return x'
+    assert laid_out(inside, 'not ( python') == '    not ( python'
     # A function that has lines of its own before the solution.
-    assert laid_out(BY_ID['739']['code_context'], 'x = 1') == '    x = 1'
-    assert laid_out('no marker', 'x = 1') == 'x = 1'
+    assert laid_out(BY_ID['739'], 'x = 1') == '    x = 1'
+    # A finished function stands before the solution, which goes after it.
+    assert laid_out(BY_ID['772'], 'x = 1') == 'x = 1'
+    changed = [i for i, item in BY_ID.items() if laid_out(item, 'x = 1') != 'x = 1']
+    assert len(changed) == 21
+    assert all(laid_out(item, item['reference_code']) == item['reference_code'] for item in KEPT)
     assert 'fit_function_body' not in DS1000['check']
     assert grading.grade(DS1000, inside, f'```python\n{SOLVE}\n```')[0] == grading.FAIL_ERROR
 
